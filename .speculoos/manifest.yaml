@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-024-user-api-merge-lane-design
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-024-user-api-merge-lane-design
   default_branch: main
 status:
-  phase: release-published
-  pret_a_coder: idle
+  phase: design
+  pret_a_coder: satisfied-local
   blocker_summary:
-    - No active task after v0.3.0 publication.
+    - Design-only user_api merge-lane refinement; no auth setup or live merge execution.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -60,9 +60,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: open
+    number: 24
+    url: https://github.com/fr-meyer/speculoos/pull/24
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-024-user-api-merge-lane-design
     default_branch: main
   vibe_kanban:
     enabled: planned

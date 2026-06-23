@@ -22,6 +22,35 @@ included yet.
 
 Future auth/device-flow work needs fresh explicit approval before it starts.
 
+## Design Checkpoint
+
+PR-024 keeps the lane design-only. It defines what later auth and execution
+commands must prove, but does not add any auth setup, device flow, credential
+lookup, token minting, or merge write.
+
+The intended split is:
+
+- `merge-plan`: read-only readiness report and exact approval prompt.
+- future `auth status`: read-only report of whether a private host-side
+  `user_api` route appears configured, without printing paths or secrets.
+- future auth setup: separate fresh approval gate before any device flow or
+  user access token setup.
+- future merge execution: separate fresh approval gate for the exact PR, base,
+  head branch, head SHA, and merge method.
+
+The lane must remain useful when the selected target repository is not
+Speculoos itself. A dogfood run against a real Model a la Carte PR showed three
+portable prerequisites that target repositories must satisfy before a
+`user_api` merge can be considered ready:
+
+- committed `.speculoos/actors.json` must define `user_api` as a generic
+  `merge_actor` profile;
+- committed `.speculoos/review-evidence.json` must define local validation and
+  GitHub checks evidence;
+- live GitHub check normalization must treat successful required check runs as
+  evidence, even when the legacy combined status API has no successful status
+  contexts.
+
 ## Required Inputs
 
 A live merge run must know:
@@ -38,6 +67,46 @@ A live merge run must know:
 
 If any of these are missing, the lane must stop before execution.
 
+The exact approval wording should be concrete enough to be auditable. Default
+shape:
+
+```text
+I approve user_api merge for <owner>/<repo> PR #<number> into <base>
+from <head-branch> at head SHA <40-char-sha> using <merge-method>.
+```
+
+Approval must be collected after the final read-only merge plan and before any
+credential resolution or merge API call. If the PR head SHA changes after
+approval, the approval is stale and the lane must stop.
+
+## Host-Side Auth Boundary
+
+`user_api` credentials belong outside the repository and outside the execution
+container logs. The committed repo may name the generic profile only:
+
+```yaml
+merge_actor: user_api
+```
+
+Private host config maps that generic profile to the approving GitHub account
+through a GitHub App user access token lane. The lane should be constrained by
+both the GitHub App permissions and the user's own repository access.
+
+The CLI and broker must never print or commit:
+
+- access tokens;
+- refresh tokens;
+- device codes;
+- auth headers;
+- SecretRefs;
+- private auth profile names;
+- private host file paths;
+- raw request/response dumps that could include authorization data.
+
+A future `auth status` command may report sanitized states such as
+`not_configured`, `configured_unverified`, `available`, or `expired`, but it
+must not reveal where or how secrets are stored.
+
 ## Dry-Run Report
 
 Before any live merge, Speculoos should produce a dry-run report containing:
@@ -53,6 +122,14 @@ Before any live merge, Speculoos should produce a dry-run report containing:
 
 The dry-run must fail closed if the live PR head SHA differs from the expected
 head SHA.
+
+The dry-run must also fail closed when target repo metadata is incomplete. At a
+minimum, it needs:
+
+- an actor profile that supports `merge_actor`;
+- local validation evidence;
+- GitHub checks evidence from committed review metadata or the live check read;
+- a read-only broker result proving the PR state was read without writes.
 
 Current dry-run command:
 
@@ -79,6 +156,22 @@ checks ready, but it does not write those live results back to metadata.
 The lane must not silently fall back to a bot/app merge. `mergeguez` remains an
 explicit override only.
 
+## Readiness States
+
+The lane should distinguish:
+
+- `blocked`: required PR, head SHA, actor, auth, or evidence is missing or
+  mismatched.
+- `ready_for_approval`: dry-run checks passed, and the only remaining action is
+  explicit human approval for the exact PR/head SHA.
+- `approved_pending_execution`: approval exists but execution has not started.
+- `merged_verified`: GitHub reports merged and `merged_by.login` matches the
+  expected user.
+- `merged_unverified`: GitHub reports merged, but actor verification is missing
+  or ambiguous.
+
+`merged_unverified` is a stop state. It is not permission to retry a merge.
+
 ## Evidence
 
 Committed evidence may include:
@@ -91,6 +184,7 @@ Committed evidence may include:
 - selected actor profile name;
 - timestamp;
 - validation summary.
+- approval wording hash or sanitized reference, when available.
 
 Committed evidence must not include:
 
@@ -101,6 +195,22 @@ Committed evidence must not include:
 - private host config paths;
 - SecretRefs;
 - full request/response dumps that may contain credentials.
+
+When storing evidence for a merge, prefer a narrow record:
+
+```yaml
+merge:
+  actor_profile: user_api
+  expected_actor_login: <public-login>
+  pr_number: 123
+  base_branch: dev
+  head_branch: feature/example
+  expected_head_sha: <40-char-sha>
+  merge_method: merge
+  merge_commit_sha: <40-char-sha>
+  merged_by_login: <public-login>
+  verified_at: <iso8601>
+```
 
 ## Failure Behavior
 
