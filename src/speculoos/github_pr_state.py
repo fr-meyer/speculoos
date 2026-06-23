@@ -28,6 +28,144 @@ def _safe_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
 
+def _lower_contains_pullfrog(value: object) -> bool:
+    return "pullfrog" in _safe_text(value).lower()
+
+
+def _status_from_check_run(run: dict[str, Any]) -> str:
+    status = _safe_text(run.get("status")).lower()
+    conclusion = _safe_text(run.get("conclusion")).lower()
+    if status and status != "completed":
+        return "pending"
+    if conclusion == "success":
+        return "approved"
+    if conclusion in {"failure", "timed_out", "cancelled", "action_required"}:
+        return "failed"
+    if conclusion in {"skipped", "neutral"}:
+        return "skipped"
+    return "pending"
+
+
+def _status_from_commit_status(status: dict[str, Any]) -> str:
+    state = _safe_text(status.get("state")).lower()
+    if state == "success":
+        return "approved"
+    if state in {"failure", "error"}:
+        return "failed"
+    if state == "pending":
+        return "pending"
+    return "missing"
+
+
+def _status_from_review(review: dict[str, Any]) -> str:
+    state = _safe_text(review.get("state")).upper()
+    body = _safe_text(review.get("body")).lower()
+    if state == "APPROVED":
+        return "approved"
+    if state == "CHANGES_REQUESTED":
+        return "failed"
+    if state == "COMMENTED" and any(phrase in body for phrase in ("no issues", "no findings", "looks good")):
+        return "approved"
+    if state == "COMMENTED":
+        return "commented"
+    if state == "DISMISSED":
+        return "skipped"
+    return "pending"
+
+
+def _pullfrog_evidence_from_reviews(payload: dict[str, Any]) -> dict[str, str] | None:
+    reviewers = payload.get("reviewers")
+    if isinstance(reviewers, dict):
+        pullfrog = reviewers.get("pullfrog")
+        if isinstance(pullfrog, dict):
+            return {
+                "status": _safe_text(pullfrog.get("status")) or "missing",
+                "summary": _safe_text(pullfrog.get("summary")) or "Pullfrog evidence read through broker PR state.",
+                "evidence_ref": _safe_text(pullfrog.get("evidence_ref")) or _safe_text(pullfrog.get("html_url")),
+                "updated_at": _safe_text(pullfrog.get("updated_at")),
+            }
+    reviews = payload.get("reviews")
+    review_items: list[dict[str, Any]] = []
+    if isinstance(reviews, list):
+        review_items = [item for item in reviews if isinstance(item, dict)]
+    elif isinstance(reviews, dict):
+        raw_items = reviews.get("pull_request_reviews", reviews.get("items", []))
+        if isinstance(raw_items, list):
+            review_items = [item for item in raw_items if isinstance(item, dict)]
+    pullfrog_reviews = [
+        review
+        for review in review_items
+        if _lower_contains_pullfrog(review.get("user_login"))
+        or (
+            isinstance(review.get("user"), dict)
+            and (
+                _lower_contains_pullfrog(review["user"].get("login"))
+                or _lower_contains_pullfrog(review["user"].get("type"))
+            )
+        )
+        or _lower_contains_pullfrog(review.get("author_association"))
+        or _lower_contains_pullfrog(review.get("body"))
+        or _lower_contains_pullfrog(review.get("html_url"))
+    ]
+    if not pullfrog_reviews:
+        return None
+    latest = pullfrog_reviews[-1]
+    return {
+        "status": _status_from_review(latest),
+        "summary": "Pullfrog PR review evidence read from live PR state.",
+        "evidence_ref": _safe_text(latest.get("html_url")),
+        "updated_at": _safe_text(latest.get("submitted_at")),
+    }
+
+
+def _pullfrog_evidence_from_checks(checks_payload: dict[str, Any]) -> dict[str, str] | None:
+    raw_check_runs = checks_payload.get("check_runs")
+    check_runs = raw_check_runs if isinstance(raw_check_runs, list) else []
+    for run in check_runs:
+        if not isinstance(run, dict):
+            continue
+        if (
+            _lower_contains_pullfrog(run.get("name"))
+            or _lower_contains_pullfrog(run.get("app_slug"))
+            or _lower_contains_pullfrog(run.get("app"))
+            or _lower_contains_pullfrog(run.get("html_url"))
+        ):
+            return {
+                "status": _status_from_check_run(run),
+                "summary": "Pullfrog check-run evidence read from live PR state.",
+                "evidence_ref": _safe_text(run.get("html_url")),
+                "updated_at": _safe_text(run.get("completed_at")) or _safe_text(run.get("started_at")),
+            }
+
+    combined_status = checks_payload.get("combined_status")
+    statuses = combined_status.get("statuses") if isinstance(combined_status, dict) else []
+    if not isinstance(statuses, list):
+        return None
+    for status in statuses:
+        if not isinstance(status, dict):
+            continue
+        if _lower_contains_pullfrog(status.get("context")) or _lower_contains_pullfrog(status.get("target_url")):
+            return {
+                "status": _status_from_commit_status(status),
+                "summary": "Pullfrog commit-status evidence read from live PR state.",
+                "evidence_ref": _safe_text(status.get("target_url")),
+                "updated_at": _safe_text(status.get("updated_at")),
+            }
+    return None
+
+
+def _pullfrog_evidence(payload: dict[str, Any], checks_payload: dict[str, Any]) -> dict[str, str]:
+    evidence = _pullfrog_evidence_from_reviews(payload) or _pullfrog_evidence_from_checks(checks_payload)
+    if evidence:
+        return evidence
+    return {
+        "status": "missing",
+        "summary": "No Pullfrog review, check-run, or status evidence found in live PR state.",
+        "evidence_ref": _safe_text(payload.get("html_url")),
+        "updated_at": "",
+    }
+
+
 def _run_broker(args: Namespace, pr_number: str) -> tuple[dict[str, Any] | None, str | None]:
     broker = getattr(args, "broker_command", None) or "mergeguez"
     command = [broker, "pr-state", _broker_repo_alias(args), pr_number]
@@ -103,6 +241,7 @@ def collect_github_pr_state(
     base = payload.get("base") if isinstance(payload.get("base"), dict) else {}
     head = payload.get("head") if isinstance(payload.get("head"), dict) else {}
     checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
+    pullfrog_evidence = _pullfrog_evidence(payload, checks_payload)
     base_ref = _safe_text(base.get("ref"))
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
@@ -122,6 +261,7 @@ def collect_github_pr_state(
             "live_pr_mergeable": str(mergeable).lower(),
             "live_pr_mergeable_state": mergeable_state or "unknown",
             "live_pr_checks": "ready" if checks_ready else "blocked",
+            "live_pullfrog_status": pullfrog_evidence["status"],
             "live_pr_token_mode": _safe_text(payload.get("token_permission_mode")),
         }
     )
@@ -185,5 +325,8 @@ def collect_github_pr_state(
         "blockers": blockers,
         "checks": checks,
         "state": payload,
-        "review_evidence_overrides": {"github_checks": "passed"} if checks_ready else {},
+        "review_evidence_overrides": {
+            **({"github_checks": "passed"} if checks_ready else {}),
+            "pullfrog": pullfrog_evidence,
+        },
     }

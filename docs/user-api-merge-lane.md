@@ -151,6 +151,9 @@ speculoos merge-plan --pr 123 --expected-head-sha <40-char-sha> --actor user_api
 The current command reads `.speculoos/review-evidence.json`. A live check can
 satisfy `github_checks` for the current dry-run plan when the broker reports
 checks ready, but it does not write those live results back to metadata.
+Live Pullfrog evidence is handled the same way: broker-read review/check/status
+facts can satisfy `pullfrog` in memory for the current merge plan, while repo
+metadata remains stable.
 
 ## Execution Sequence
 
