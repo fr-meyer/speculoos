@@ -1,0 +1,21 @@
+id: pr-012-idle-after-v0-2-0-release
+title: Mark Speculoos idle after v0.2.0 release
+status: self-closing
+branch: speculoos/pr-012-idle-after-v0-2-0-release
+base_branch: dev
+scope:
+  - clear active task from manifest
+  - mark PR-011 release closeout as merged
+  - record idle release-published phase
+out_of_scope:
+  - package code changes
+  - release publication
+  - user_api auth setup
+acceptance:
+  - manifest canonical_task is null
+  - manifest PR head_branch is null
+  - local validation passes
+evidence:
+  - PYTHONPATH=src python3 -m speculoos validate --repo . --task pr-012-idle-after-v0-2-0-release ... --json passed
+  - Ruby YAML parse passed for manifest and task metadata
+  - git diff --check passed
