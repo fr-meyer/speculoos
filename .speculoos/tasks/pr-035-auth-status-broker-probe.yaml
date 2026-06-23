@@ -24,6 +24,9 @@ evidence:
   - local validation passed before publication
   - read-only broker status smoke reported user_api as expired_refresh_available
   - smoke output omitted token values, host paths, device codes, and auth headers
+  - Pullfrog reviewed head 3d78626 with no new issues before metadata commit
+  - dogfood found and fixed stale Pullfrog review detection for post-review commits
+  - broker pr-state now exposes Pullfrog review commit_id for head matching
 boundaries:
   - read-only broker user-token-status probe only
   - no user-auth-start

@@ -108,6 +108,7 @@ class ReviewEvidenceTests(unittest.TestCase):
         pullfrog_status: str | None = None,
         include_pullfrog_reviewer: bool = False,
         include_pullfrog_comment_review: bool = False,
+        pullfrog_review_commit_sha: str | None = None,
     ) -> dict[str, object]:
         payload: dict[str, object] = {
             "repo": "fr-meyer/speculoos",
@@ -145,6 +146,7 @@ class ReviewEvidenceTests(unittest.TestCase):
                         "html_url": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
                         "submitted_at": "2026-06-23T12:00:00Z",
                         "user_login": "pullfrog[bot]",
+                        "commit_id": pullfrog_review_commit_sha or head_sha,
                     }
                 ]
             }
@@ -248,6 +250,22 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["facts"]["live_pullfrog_status"], "missing")
         self.assertIn("required review evidence source pullfrog is missing", " ".join(report["blockers"]))
+
+    def test_live_check_blocks_stale_required_pullfrog(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            pullfrog_policy="required",
+            pullfrog_status="pending-live-read",
+        )
+        payload = self.broker_payload(
+            include_pullfrog_comment_review=True,
+            pullfrog_review_commit_sha="b" * 40,
+        )
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["live_pullfrog_status"], "stale")
+        self.assertIn("required review evidence source pullfrog is stale", " ".join(report["blockers"]))
 
     def test_live_check_blocks_head_sha_mismatch(self) -> None:
         with patch(

@@ -74,7 +74,7 @@ def _status_from_review(review: dict[str, Any]) -> str:
     return "pending"
 
 
-def _pullfrog_evidence_from_reviews(payload: dict[str, Any]) -> dict[str, str] | None:
+def _pullfrog_evidence_from_reviews(payload: dict[str, Any], head_sha: str = "") -> dict[str, str] | None:
     reviewers = payload.get("reviewers")
     if isinstance(reviewers, dict):
         pullfrog = reviewers.get("pullfrog")
@@ -111,9 +111,16 @@ def _pullfrog_evidence_from_reviews(payload: dict[str, Any]) -> dict[str, str] |
     if not pullfrog_reviews:
         return None
     latest = pullfrog_reviews[-1]
+    status = _status_from_review(latest)
+    review_commit = _safe_text(latest.get("commit_id")).lower()
+    current_head = _safe_text(head_sha).lower()
+    summary = "Pullfrog PR review evidence read from live PR state."
+    if status == "approved" and current_head and review_commit and review_commit != current_head:
+        status = "stale"
+        summary = "Pullfrog PR review does not match the current PR head."
     return {
-        "status": _status_from_review(latest),
-        "summary": "Pullfrog PR review evidence read from live PR state.",
+        "status": status,
+        "summary": summary,
         "evidence_ref": _safe_text(latest.get("html_url")),
         "updated_at": _safe_text(latest.get("submitted_at")),
     }
@@ -155,8 +162,8 @@ def _pullfrog_evidence_from_checks(checks_payload: dict[str, Any]) -> dict[str, 
     return None
 
 
-def _pullfrog_evidence(payload: dict[str, Any], checks_payload: dict[str, Any]) -> dict[str, str]:
-    evidence = _pullfrog_evidence_from_reviews(payload) or _pullfrog_evidence_from_checks(checks_payload)
+def _pullfrog_evidence(payload: dict[str, Any], checks_payload: dict[str, Any], head_sha: str = "") -> dict[str, str]:
+    evidence = _pullfrog_evidence_from_reviews(payload, head_sha) or _pullfrog_evidence_from_checks(checks_payload)
     if evidence:
         return evidence
     return {
@@ -242,10 +249,10 @@ def collect_github_pr_state(
     base = payload.get("base") if isinstance(payload.get("base"), dict) else {}
     head = payload.get("head") if isinstance(payload.get("head"), dict) else {}
     checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
-    pullfrog_evidence = _pullfrog_evidence(payload, checks_payload)
     base_ref = _safe_text(base.get("ref"))
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
+    pullfrog_evidence = _pullfrog_evidence(payload, checks_payload, head_sha)
     expected_head_branch = _safe_text(getattr(args, "expected_head_branch", None))
     checks_ready = checks_payload.get("ready") is True
     mergeable = payload.get("mergeable")

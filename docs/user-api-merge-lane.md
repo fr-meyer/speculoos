@@ -178,6 +178,9 @@ facts can satisfy `pullfrog` in memory for the current merge plan, while repo
 metadata remains stable.
 When Pullfrog is required, `merge-plan` must use `--live-check`; committed
 review metadata alone is not enough.
+The live Pullfrog review must also match the current PR head. If a clean review
+belongs to an older head SHA, the evidence is `stale` and merge planning must
+block until Pullfrog reviews the current head.
 
 ## Execution Sequence
 

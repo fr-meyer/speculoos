@@ -14,7 +14,7 @@ from .status import collect_status
 REVIEW_EVIDENCE_FILE = ".speculoos/review-evidence.json"
 READY_STATUSES = {"approved", "passed", "success"}
 FAILED_STATUSES = {"blocked", "error", "failed", "failure"}
-WAITING_STATUSES = {"missing", "pending", "pending-live-read", "skipped", "unavailable"}
+WAITING_STATUSES = {"missing", "pending", "pending-live-read", "skipped", "stale", "unavailable"}
 REVIEWER_POLICIES = {"required", "optional", "disabled"}
 
 
