@@ -60,7 +60,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: not-yet-created
+    status: open
+    number: 25
+    url: https://github.com/fr-meyer/speculoos/pull/25
     base_branch: dev
     head_branch: speculoos/pr-025-auth-status-plumbing
     default_branch: main
