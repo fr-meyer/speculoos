@@ -74,6 +74,7 @@ class CliTests(unittest.TestCase):
                 "/home/node/.openclaw/bin/mergeguez",
                 "--broker-repo",
                 "speculoos",
+                "--broker-status-check",
                 "--json",
             ]
         )
@@ -82,6 +83,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.actor, "user_api")
         self.assertEqual(args.role, "merge_actor")
         self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_status_check)
         self.assertTrue(args.json)
 
     def test_merge_plan_arguments_are_registered(self) -> None:

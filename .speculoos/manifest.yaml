@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-035-auth-status-broker-probe
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,11 +10,11 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: user-api-auth-status-refinement
+  pret_a_coder: in-progress
   blocker_summary:
-    - No active task after reviewer-gate dogfood.
-    - Pullfrog is required for future PR merge planning.
+    - PR #35 keeps auth work read-only.
+    - No user_api device flow, refresh, token minting, or merge execution.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -66,9 +66,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: planned
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-035-auth-status-broker-probe
     default_branch: main
   vibe_kanban:
     enabled: planned

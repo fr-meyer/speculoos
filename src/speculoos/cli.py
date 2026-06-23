@@ -152,6 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
     auth_parser.add_argument("--actor", help="Actor profile name. Defaults from .speculoos/actors.json.")
     auth_parser.add_argument("--broker-command", default="mergeguez", help="Future broker command shape to report.")
     auth_parser.add_argument("--broker-repo", help="Future broker repository alias shape to report.")
+    auth_parser.add_argument(
+        "--broker-status-check",
+        action="store_true",
+        help="Call broker user-token-status read-only and report sanitized user_api availability.",
+    )
     auth_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     merge_plan_parser = subparsers.add_parser("merge-plan", help="Plan a PR merge without writing.")
