@@ -71,6 +71,25 @@ Required Pullfrog is a live gate. Committed metadata alone must not satisfy it,
 because reviewer state can become stale after new commits. `merge-plan` must be
 run with `--live-check` when Pullfrog is required.
 
+`review-evidence` can also perform the same read-only live check when the goal
+is to inspect reviewer readiness before planning a merge:
+
+```bash
+speculoos review-evidence \
+  --pr 33 \
+  --expected-head-sha <40-char-sha> \
+  --expected-base dev \
+  --expected-head-branch speculoos/pr-033-live-review-evidence \
+  --broker-command /home/node/.openclaw/bin/mergeguez \
+  --broker-repo speculoos \
+  --broker-with-project-token \
+  --live-check
+```
+
+This command reads PR state through the broker and overrides transient
+`github_checks` and `pullfrog` evidence in memory only. It does not trigger
+Pullfrog, write metadata, approve, or merge.
+
 ## Boundaries
 
 - Do not open artificial PRs just to exercise reviewers.

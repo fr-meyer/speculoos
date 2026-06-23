@@ -119,6 +119,10 @@ or failed required reviewer evidence must block merge planning.
 source in memory for the current dry-run report without writing live API results
 back to the repository.
 
+`review-evidence --live-check` uses the same live PR-state reader for a narrower
+readiness report. Use it before merge planning when a task needs to wait for a
+reviewer result such as Pullfrog without producing a merge plan yet.
+
 Reviewer evidence may be satisfied the same way. A live PR read can override
 `pullfrog` for the current report when the broker returns sanitized Pullfrog
 evidence under `reviewers.pullfrog`, or when Pullfrog-named check/status/review

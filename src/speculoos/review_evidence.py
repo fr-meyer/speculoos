@@ -7,6 +7,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
+from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .status import collect_status
 
@@ -71,7 +72,7 @@ def _reviewer_policies(requirements: dict[str, Any]) -> tuple[dict[str, dict[str
 
 def collect_review_evidence(
     repo: str | Path = ".",
-    status_overrides: dict[str, str] | None = None,
+    status_overrides: dict[str, str | dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     root = Path(repo)
     path = root / REVIEW_EVIDENCE_FILE
@@ -221,19 +222,31 @@ def collect_review_evidence(
 
 def review_evidence_command(args: Namespace) -> int:
     status = collect_status(args.repo, args.base, args.repo_slug)
-    evidence = collect_review_evidence(status["repo"])
+    live_state = collect_github_pr_state(
+        args,
+        getattr(args, "pr", None),
+        getattr(args, "expected_head_sha", None),
+        getattr(args, "expected_base", None) or args.base,
+    )
+    evidence = collect_review_evidence(
+        status["repo"],
+        status_overrides=live_state["review_evidence_overrides"],
+    )
     facts = dict(status["facts"])
+    facts.update(live_state["facts"])
     facts.update(evidence["facts"])
+    blockers = list(status["blockers"]) + live_state["blockers"] + evidence["blockers"]
     report = {
         "command": "review-evidence",
         "repo": status["repo"],
         "repo_slug": args.repo_slug,
-        "status": "blocked" if status["blockers"] or evidence["blockers"] else evidence["status"],
+        "status": "blocked" if blockers else evidence["status"],
         "facts": facts,
-        "warnings": list(status["warnings"]) + evidence["warnings"],
-        "blockers": list(status["blockers"]) + evidence["blockers"],
-        "checks": list(status["checks"]) + evidence["checks"],
+        "warnings": list(status["warnings"]) + live_state["warnings"] + evidence["warnings"],
+        "blockers": blockers,
+        "checks": list(status["checks"]) + live_state["checks"] + evidence["checks"],
         "sources": evidence["sources"],
+        "live_pr_state": live_state["state"],
     }
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0
