@@ -1,0 +1,30 @@
+id: pr-021-v0-3-0-release-prep
+title: Prepare v0.3.0 release
+status: review-ready
+branch: speculoos/pr-021-v0-3-0-release-prep
+base_branch: dev
+scope:
+  - bump package version to 0.3.0
+  - finalize v0.3.0 release notes
+  - add v0.3.0 release metadata
+  - validate package and release artifacts locally
+out_of_scope:
+  - release promotion to main
+  - GitHub Release publication
+  - package-index publication
+  - public repository switch
+  - user_api auth setup
+acceptance:
+  - speculoos --version reports 0.3.0
+  - release notes contain v0.3.0 without unreleased marker
+  - release metadata records merge-plan, review-evidence, and live-check scope
+  - wheel build succeeds locally
+  - local validation passes
+evidence:
+  - 34 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - python3 -m compileall -q src tests passed
+  - git diff --check passed
+  - Ruby YAML parse passed for manifest, task metadata, and release metadata
+  - speculoos --version reports 0.3.0
+  - wheel built at /tmp/speculoos-wheelhouse-v030/speculoos-0.3.0-py3-none-any.whl
+  - speculoos validate passed with no blockers
