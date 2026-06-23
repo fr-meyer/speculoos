@@ -24,6 +24,8 @@ evidence:
   - PR #33 opened against dev
   - Pullfrog policy set to required for dogfood
   - local validation passed before publication
+  - Pullfrog reviewed head 4c67b5f with no new issues
+  - dogfood found and fixed clean COMMENTED review normalization for "No new issues found"
 boundaries:
   - read-only live PR-state checks only
   - no Pullfrog workflow dispatch or reviewer rerun

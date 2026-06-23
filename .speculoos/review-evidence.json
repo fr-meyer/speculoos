@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos validate, unit tests, compileall, diff check, and YAML parse passed for PR #33 before publication.",
+      "summary": "Speculoos validate, unit tests, compileall, diff check, and YAML parse passed for PR #33 after the Pullfrog clean-comment regression fix.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-033-pre-publish"
+      "updated_at": "pr-033-pullfrog-phrase-fix"
     },
     "github_checks": {
       "kind": "github_checks",

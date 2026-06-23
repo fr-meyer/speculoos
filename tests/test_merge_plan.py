@@ -122,6 +122,7 @@ class MergePlanTests(unittest.TestCase):
         pullfrog_status: str | None = None,
         include_pullfrog_reviewer: bool = False,
         include_pullfrog_check: bool = False,
+        include_pullfrog_comment_review: bool = False,
     ) -> dict[str, object]:
         check_runs: list[dict[str, object]] = []
         if include_pullfrog_check:
@@ -160,6 +161,18 @@ class MergePlanTests(unittest.TestCase):
                     "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
                     "updated_at": "2026-06-23T11:00:00Z",
                 }
+            }
+        if include_pullfrog_comment_review:
+            payload["reviews"] = {
+                "pull_request_reviews": [
+                    {
+                        "state": "COMMENTED",
+                        "body": "> ✅ No new issues found.",
+                        "html_url": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
+                        "submitted_at": "2026-06-23T11:00:00Z",
+                        "user_login": "pullfrog[bot]",
+                    }
+                ]
             }
         return payload
 
@@ -253,6 +266,17 @@ class MergePlanTests(unittest.TestCase):
         repo = self.make_repo()
         self.write_review_evidence(repo, pullfrog_policy="required", pullfrog_status="pending")
         payload = self.broker_payload(include_pullfrog_check=True, pullfrog_status="approved")
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_merge_plan(
+                self.args(repo, live_check=True, broker_with_project_token=True)
+            )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pullfrog_status"], "approved")
+
+    def test_live_pullfrog_no_new_issues_comment_satisfies_required_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, pullfrog_policy="required", pullfrog_status="pending")
+        payload = self.broker_payload(include_pullfrog_comment_review=True)
         with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
             exit_code, report = self.run_merge_plan(
                 self.args(repo, live_check=True, broker_with_project_token=True)

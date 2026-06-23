@@ -107,6 +107,7 @@ class ReviewEvidenceTests(unittest.TestCase):
         head_sha: str = "a" * 40,
         pullfrog_status: str | None = None,
         include_pullfrog_reviewer: bool = False,
+        include_pullfrog_comment_review: bool = False,
     ) -> dict[str, object]:
         payload: dict[str, object] = {
             "repo": "fr-meyer/speculoos",
@@ -134,6 +135,18 @@ class ReviewEvidenceTests(unittest.TestCase):
                     "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
                     "updated_at": "2026-06-23T12:00:00Z",
                 }
+            }
+        if include_pullfrog_comment_review:
+            payload["reviews"] = {
+                "pull_request_reviews": [
+                    {
+                        "state": "COMMENTED",
+                        "body": "> ✅ No new issues found.",
+                        "html_url": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
+                        "submitted_at": "2026-06-23T12:00:00Z",
+                        "user_login": "pullfrog[bot]",
+                    }
+                ]
             }
         return payload
 
@@ -211,6 +224,18 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(report["facts"]["live_pr_state"], "read")
         self.assertEqual(report["facts"]["live_pullfrog_status"], "approved")
         self.assertEqual(report["facts"]["review_evidence_status"], "ready")
+
+    def test_live_check_accepts_pullfrog_no_new_issues_comment(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            pullfrog_policy="required",
+            pullfrog_status="pending-live-read",
+        )
+        payload = self.broker_payload(include_pullfrog_comment_review=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pullfrog_status"], "approved")
 
     def test_live_check_blocks_missing_required_pullfrog(self) -> None:
         repo = self.make_repo(

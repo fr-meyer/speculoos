@@ -64,7 +64,8 @@ def _status_from_review(review: dict[str, Any]) -> str:
         return "approved"
     if state == "CHANGES_REQUESTED":
         return "failed"
-    if state == "COMMENTED" and any(phrase in body for phrase in ("no issues", "no findings", "looks good")):
+    clean_review_phrases = ("no issues", "no new issues", "no findings", "looks good")
+    if state == "COMMENTED" and any(phrase in body for phrase in clean_review_phrases):
         return "approved"
     if state == "COMMENTED":
         return "commented"
