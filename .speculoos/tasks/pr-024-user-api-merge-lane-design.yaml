@@ -1,0 +1,33 @@
+id: pr-024-user-api-merge-lane-design
+title: Refine user_api merge-lane design
+status: in_progress
+branch: speculoos/pr-024-user-api-merge-lane-design
+base_branch: dev
+scope:
+  - refine the design-only user_api merge lane
+  - define host-side auth/status boundaries
+  - define exact approval wording for future live merge execution
+  - record target-repository prerequisites found during v0.3.0 dogfood
+  - keep credential setup and live merge execution out of scope
+non_goals:
+  - creating GitHub App user access tokens
+  - adding device-flow setup
+  - reading private auth config
+  - executing a live merge
+  - changing package version
+acceptance:
+  - docs describe the future user_api auth boundary without exposing secrets
+  - docs define exact PR/head SHA approval wording
+  - docs record actor-profile and review-evidence prerequisites for target repos
+  - docs record the check-run versus combined-status readiness requirement
+  - local validation passes
+evidence:
+  - Dogfood against Model a la Carte PR #37 used Speculoos v0.3.0 read-only.
+  - status and validate passed on the target PR.
+  - review-evidence correctly blocked because the target repo lacked .speculoos/review-evidence.json.
+  - merge-plan --live-check correctly verified PR number, base, head branch, head SHA, and mergeability.
+  - merge-plan --live-check blocked on missing target actor profiles, missing target review evidence, and GitHub check readiness normalization.
+notes:
+  - This PR is design-only.
+  - Future user_api auth/device-flow setup still needs fresh explicit approval.
+  - Future live user-authenticated merge execution still needs fresh explicit approval for the exact PR and head SHA.
