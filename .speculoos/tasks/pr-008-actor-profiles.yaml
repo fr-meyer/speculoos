@@ -1,0 +1,27 @@
+id: pr-008-actor-profiles
+title: Add selectable actor profiles
+status: in-progress
+branch: speculoos/pr-008-actor-profiles
+base_branch: dev
+scope:
+  - add committed non-secret actor profile defaults
+  - add actor list/show/select CLI reports
+  - keep user_api as default merge actor
+  - document private host config boundary
+out_of_scope:
+  - GitHub App user access token setup
+  - device-flow implementation
+  - live merge execution through user_api
+  - public repository switch
+acceptance:
+  - actors CLI subcommand is registered
+  - default merge_actor resolves to user_api
+  - unsupported role/profile selections block
+  - reports state dry-run/no-write boundary
+  - local validation passes
+evidence:
+  - 21 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - python3 -m compileall -q src tests passed
+  - git diff --check passed
+  - Ruby YAML parse passed for manifest and task metadata
+  - PYTHONPATH=src python3 -m speculoos actors select --repo . --role merge_actor --json passed

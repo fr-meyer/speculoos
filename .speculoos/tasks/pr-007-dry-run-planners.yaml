@@ -1,6 +1,6 @@
 id: pr-007-dry-run-planners
 title: Port dry-run workflow planners
-status: in-progress
+status: merged
 branch: speculoos/pr-007-dry-run-planners
 base_branch: dev
 scope:
@@ -27,3 +27,4 @@ evidence:
   - python3 -m compileall -q src tests passed
   - git diff --check passed
   - Ruby YAML parse passed for manifest, release metadata, and task metadata
+  - PR #10 merged into dev at 6800509d2ac4d978d5cad3f5695d3105a345430d

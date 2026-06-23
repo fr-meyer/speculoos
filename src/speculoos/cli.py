@@ -6,6 +6,7 @@ import argparse
 from collections.abc import Sequence
 
 from . import __version__
+from .actors import actors_command
 from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 from .preflight import preflight_command
 from .status import status_command
@@ -132,6 +133,14 @@ def build_parser() -> argparse.ArgumentParser:
     release_parser.add_argument("--release-notes-source", default="RELEASE_NOTES.md")
     release_parser.add_argument("--dry-run", action="store_true")
     release_parser.add_argument("--json", action="store_true")
+
+    actors_parser = subparsers.add_parser("actors", help="Inspect and choose actor profiles without writing.")
+    add_common_repo_options(actors_parser)
+    actors_parser.add_argument("action", nargs="?", choices=("list", "show", "select"), default="list")
+    actors_parser.add_argument("--role", help="Actor role to select, such as merge_actor.")
+    actors_parser.add_argument("--profile", help="Actor profile name, such as user_api.")
+    actors_parser.add_argument("--dry-run", action="store_true")
+    actors_parser.add_argument("--json", action="store_true")
     return parser
 
 
@@ -171,5 +180,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return debrief_command(args)
     if args.command == "release-plan":
         return release_plan_command(args)
+    if args.command == "actors":
+        return actors_command(args)
     parser.print_help()
     return 0

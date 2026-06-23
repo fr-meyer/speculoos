@@ -20,6 +20,7 @@ CLI surface.
 | `scripts/speculoos-loop close` | `speculoos close --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | dry-run planner ported |
+| actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 
 ## Later Explicit-Write Adapters
 
