@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-021-v0-3-0-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-021-v0-3-0-release-prep
   default_branch: main
 status:
-  phase: merge-lane-planning
-  pret_a_coder: idle
+  phase: v0.3.0-release-prep
+  pret_a_coder: validated-local
   blocker_summary:
-    - No active task after PR-019 live read-only merge-plan checks.
+    - No blockers for PR-021 after local validation.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -26,6 +26,7 @@ release_policy:
   release_gate: every-pr-to-main
   first_tag_status: published
   latest_release_tag: v0.2.0
+  next_release_tag: v0.3.0
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -60,9 +61,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: ready-to-open
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-021-v0-3-0-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned

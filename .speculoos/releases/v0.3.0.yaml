@@ -1,0 +1,24 @@
+tag: v0.3.0
+status: release-prep-review-ready
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - merge-plan dry-run command
+  - normalized review evidence model
+  - live read-only GitHub PR state checks through broker
+out_of_scope:
+  - PyPI publication
+  - public repository switch
+  - user_api auth setup
+  - live merge execution
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - PYTHONPATH=src python3 -m speculoos merge-plan --live-check ...
+  - python3 -m compileall -q src tests
+  - git diff --check
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v030
+evidence:
+  - release prep validation passed locally on branch speculoos/pr-021-v0-3-0-release-prep
+  - wheel built at /tmp/speculoos-wheelhouse-v030/speculoos-0.3.0-py3-none-any.whl
