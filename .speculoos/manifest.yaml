@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-027-v0-4-0-release-prep
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-027-v0-4-0-release-prep
+  working_branch: null
   default_branch: main
 status:
-  phase: release-prep
-  pret_a_coder: satisfied-local
+  phase: release-published
+  pret_a_coder: idle
   blocker_summary:
-    - Preparing v0.4.0 release metadata; no package-index publication.
+    - No active task after v0.4.0 publication.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -25,7 +25,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.3.0
+  latest_release_tag: v0.4.0
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -60,11 +60,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
-    number: 27
-    url: https://github.com/fr-meyer/speculoos/pull/27
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-027-v0-4-0-release-prep
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned

@@ -1,6 +1,6 @@
 id: pr-027-v0-4-0-release-prep
 title: Prepare v0.4.0 release
-status: in_review
+status: merged
 branch: speculoos/pr-027-v0-4-0-release-prep
 base_branch: dev
 scope:
@@ -22,6 +22,7 @@ acceptance:
   - wheel builds with version 0.4.0
 evidence:
   - PR opened at https://github.com/fr-meyer/speculoos/pull/27.
+  - PR #27 merged into dev at 82f3be50c0662da6fc1a096ecc79b778af92db1f.
   - speculoos --version reports 0.4.0
   - 40 unit tests passed
   - python3 -m compileall src tests passed
