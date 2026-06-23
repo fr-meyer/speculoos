@@ -1,0 +1,32 @@
+id: pr-027-v0-4-0-release-prep
+title: Prepare v0.4.0 release
+status: in_review
+branch: speculoos/pr-027-v0-4-0-release-prep
+base_branch: dev
+scope:
+  - update package version to 0.4.0
+  - update release notes for PR #24 through PR #26
+  - add v0.4.0 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - package-index publication
+  - public repository switch
+  - user_api auth/device-flow setup
+  - live user-authenticated merge execution
+acceptance:
+  - speculoos --version reports 0.4.0
+  - release notes describe user_api design/status and loop parity
+  - local validation passes
+  - wheel builds with version 0.4.0
+evidence:
+  - PR opened at https://github.com/fr-meyer/speculoos/pull/27.
+  - speculoos --version reports 0.4.0
+  - 40 unit tests passed
+  - python3 -m compileall src tests passed
+  - git diff --check passed
+  - YAML parse passed
+  - wheel built at /tmp/speculoos-wheelhouse-v040/speculoos-0.4.0-py3-none-any.whl
+notes:
+  - This is release preparation only; release promotion and publication happen in separate steps.

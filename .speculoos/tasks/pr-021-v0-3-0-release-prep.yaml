@@ -1,6 +1,6 @@
 id: pr-021-v0-3-0-release-prep
 title: Prepare v0.3.0 release
-status: review-ready
+status: merged
 branch: speculoos/pr-021-v0-3-0-release-prep
 base_branch: dev
 scope:
@@ -28,3 +28,4 @@ evidence:
   - speculoos --version reports 0.3.0
   - wheel built at /tmp/speculoos-wheelhouse-v030/speculoos-0.3.0-py3-none-any.whl
   - speculoos validate passed with no blockers
+  - PR #21 merged into dev at 70b549c560cb63b2444d955e31a4735ca09f4ef8

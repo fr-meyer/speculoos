@@ -1,0 +1,24 @@
+id: pr-026-loop-command-parity
+title: Record dry-run loop command parity
+status: merged
+branch: speculoos/pr-026-loop-command-parity
+base_branch: dev
+scope:
+  - document current scripts/speculoos-loop command parity in the CLI
+  - add focused tests for close and release-plan successful dry-run paths
+  - verify the remaining loop commands are already ported as read-only or dry-run commands
+non_goals:
+  - adding write-capable automation
+  - creating branches, issues, PRs, tags, releases, Vibe tasks, or Project items from the CLI
+  - auth/device-flow setup
+  - live merge execution
+  - changing package version
+acceptance:
+  - docs list current read-only and dry-run loop command parity
+  - tests cover successful close and release-plan dry-run planner paths
+  - local validation passes
+notes:
+  - PR opened at https://github.com/fr-meyer/speculoos/pull/26.
+  - PR #26 merged into dev at 792b2f22803f7b3b2a12863a1d0ec303d803c8bf.
+  - This step closes the outline item for porting remaining dry-run loop commands.
+  - The remaining work is write-capable user_api/auth/release machinery behind fresh approval gates, not another dry-run port.

@@ -3,6 +3,8 @@
 This document maps the current OpenClaw helper surface to the planned Speculoos
 CLI surface.
 
+Detailed parity status is tracked in `docs/loop-command-parity.md`.
+
 ## First Port
 
 | Current helper | CLI command | Mode |
@@ -24,6 +26,7 @@ CLI surface.
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
+| user_api auth lane status | `speculoos auth status --actor user_api --json` | read-only auth/broker shape report; no credential lookup, device flow, token minting, or merge |
 
 ## Later Explicit-Write Adapters
 
@@ -44,12 +47,15 @@ The future merge command should be designed around:
 
 ```bash
 speculoos merge-plan --pr 123 --expected-head-sha <sha> --actor user_api
+speculoos auth status --actor user_api --json
 speculoos merge-execute --approved-plan <plan-id>
 ```
 
 `merge-plan` now exists as a no-write command that validates the PR number,
 expected head SHA, selected merge actor profile, normalized review evidence, and
-optionally live PR state through the broker. `merge-execute` remains a future
-write adapter. The design requirement is stable: exact PR/head SHA checks first,
-explicit approval second, private host-side authorization third, and sanitized
-evidence after execution.
+optionally live PR state through the broker. `auth status` now exists as a
+no-write command that reports which generic actor profile and future broker
+shape would be used, without inspecting private host config or credentials.
+`merge-execute` remains a future write adapter. The design requirement is
+stable: exact PR/head SHA checks first, explicit approval second, private
+host-side authorization third, and sanitized evidence after execution.

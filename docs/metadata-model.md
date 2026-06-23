@@ -103,6 +103,18 @@ sources are surfaced as evidence or warnings, but do not block by themselves.
 source in memory for the current dry-run report without writing live API results
 back to the repository.
 
+Target repositories that want to use `merge-plan --live-check` should commit
+both `.speculoos/actors.json` and `.speculoos/review-evidence.json`. Dogfood on
+a real non-Speculoos PR showed that missing files correctly block merge
+planning, but the error is only useful if the target repo knows these files are
+part of the contract.
+
+GitHub checks evidence should normalize modern check runs, not only legacy
+commit statuses. A PR can have successful GitHub Actions check runs while the
+combined status API still reports no successful status contexts. In that case,
+the broker and Speculoos should treat required successful check runs as the
+primary readiness signal.
+
 ## Run Artifacts
 
 Private run artifacts should live outside the repo, for example under

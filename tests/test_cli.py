@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.3.0")
+        self.assertEqual(__version__, "0.4.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -53,11 +53,36 @@ class CliTests(unittest.TestCase):
             "debrief",
             "release-plan",
             "actors",
+            "auth",
             "merge-plan",
             "review-evidence",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
+
+    def test_auth_status_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "auth",
+                "status",
+                "--actor",
+                "user_api",
+                "--role",
+                "merge_actor",
+                "--broker-command",
+                "/home/node/.openclaw/bin/mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "auth")
+        self.assertEqual(args.auth_action, "status")
+        self.assertEqual(args.actor, "user_api")
+        self.assertEqual(args.role, "merge_actor")
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.json)
 
     def test_merge_plan_arguments_are_registered(self) -> None:
         parser = build_parser()
