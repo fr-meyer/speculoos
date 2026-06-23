@@ -1,0 +1,34 @@
+# Review Policy
+
+Speculoos review evidence can come from several sources, but no external
+reviewer owns merge authority.
+
+## Current Defaults
+
+- Codex/OpenClaw remains the supervising implementation and review lane.
+- Pullfrog may auto-review useful PRs while it remains available and
+  cost-appropriate.
+- Manual Pullfrog reruns should be deliberate, not automatic.
+- CodeRabbit may remain a comparison signal when available, but it is not a
+  required gate.
+- Self-managed PR reviewer work remains deferred until cost, privacy, control,
+  or accounting concerns justify it.
+
+## Review Evidence
+
+Review evidence should record:
+
+- reviewer or tool name;
+- review status;
+- relevant run URL or PR review URL;
+- high-level finding summary;
+- local validation commands and results;
+- any fix-forward commits or follow-up tasks.
+
+## Boundaries
+
+- Do not open artificial PRs just to exercise reviewers.
+- Do not enable billing or paid reviewer paths without explicit approval.
+- Do not allow reviewer bots to merge or publish.
+- Do not give reviewer tools broad secrets or write access unless a later task
+  explicitly designs and approves that path.

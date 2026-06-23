@@ -1,0 +1,29 @@
+id: pr-004-preflight-validate
+title: Port preflight and validate commands
+status: done
+branch: speculoos/pr-004-preflight-validate
+base_branch: dev
+scope:
+  - add speculoos preflight command
+  - add speculoos ready alias
+  - add speculoos validate command
+  - run custom validation commands
+  - scan changed files for private data patterns
+  - check commit identity against .speculoos manifest metadata
+  - add unit tests for readiness and validation behavior
+out_of_scope:
+  - write-capable start, close, or surface-sync commands
+  - live GitHub or Vibe writes
+  - user_api auth setup
+  - release publication
+acceptance:
+  - speculoos preflight reports blockers for missing gates
+  - speculoos preflight passes when required gates are supplied
+  - speculoos validate runs custom commands
+  - speculoos validate runs private-data and commit identity checks
+  - tests cover passing and blocked validation cases
+  - local validation passes
+evidence:
+  - PR #5 merged into dev at ec7ab2865922fd1b7c5e31db6dcc45627aa4f4d3
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgwjHBM set to Done
+  - tests and live CLI smoke checks passed on merged dev
