@@ -16,7 +16,20 @@ reviewer owns merge authority.
 
 ## Review Evidence
 
-Review evidence should record:
+Review evidence is normalized in `.speculoos/review-evidence.json` so merge
+planning can produce a clear ready or blocked result before any write command is
+considered.
+
+Required merge-ready sources are:
+
+- `local_validation`
+- `github_checks`
+
+Optional sources are:
+
+- `pullfrog`
+
+Evidence entries should record:
 
 - reviewer or tool name;
 - review status;
@@ -24,6 +37,10 @@ Review evidence should record:
 - high-level finding summary;
 - local validation commands and results;
 - any fix-forward commits or follow-up tasks.
+
+`pullfrog` evidence is useful when available, but it does not own merge
+authority and should not block a PR by itself unless a future task deliberately
+changes the repository policy.
 
 ## Boundaries
 

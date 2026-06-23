@@ -1,6 +1,6 @@
 id: pr-017-merge-plan-dry-run
 title: Add merge-plan dry-run command
-status: review-ready
+status: merged
 branch: speculoos/pr-017-merge-plan-dry-run
 base_branch: dev
 scope:
@@ -29,3 +29,4 @@ evidence:
   - Ruby YAML parse passed for manifest and task metadata
   - speculoos merge-plan smoke command passed with no blockers and no credential lookup
   - speculoos validate passed with no blockers
+  - PR #17 merged into dev at dce636051e8cdf848abd69f3b131ab0c18eabbff

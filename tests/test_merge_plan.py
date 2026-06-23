@@ -40,10 +40,41 @@ class MergePlanTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
+        self.write_review_evidence(repo)
         (repo / "README.md").write_text("# Test\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "-m", "initial")
         return repo
+
+    def write_review_evidence(self, repo: Path, github_status: str = "passed") -> None:
+        (repo / ".speculoos/review-evidence.json").write_text(
+            json.dumps(
+                {
+                    "requirements": {
+                        "required_sources": ["local_validation", "github_checks"],
+                        "optional_sources": ["pullfrog"],
+                    },
+                    "sources": {
+                        "local_validation": {
+                            "kind": "local_validation",
+                            "status": "passed",
+                            "summary": "unit tests passed",
+                        },
+                        "github_checks": {
+                            "kind": "github_checks",
+                            "status": github_status,
+                            "summary": "checks passed",
+                        },
+                        "pullfrog": {
+                            "kind": "pullfrog",
+                            "status": "optional",
+                            "summary": "optional review",
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
 
     def args(self, repo: Path, **overrides: object) -> argparse.Namespace:
         values = {
@@ -74,6 +105,7 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["command"], "merge-plan")
         self.assertEqual(report["facts"]["merge_actor"], "user_api")
         self.assertEqual(report["facts"]["auth_setup"], "not-performed")
+        self.assertEqual(report["facts"]["review_evidence"], "ready")
         self.assertIn("no credential lookup", " ".join(report["warnings"]))
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
         self.assertIn("planned_actions", report)
@@ -93,6 +125,22 @@ class MergePlanTests(unittest.TestCase):
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), pr=None))
         self.assertEqual(exit_code, 1)
         self.assertIn("merge-plan needs --pr", report["blockers"])
+
+    def test_blocks_missing_review_evidence_file(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/review-evidence.json").unlink()
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["review_evidence"], "blocked")
+        self.assertIn("missing .speculoos/review-evidence.json", report["blockers"])
+
+    def test_blocks_pending_required_review_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, github_status="pending-live-read")
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["review_evidence"], "blocked")
+        self.assertIn("required review evidence source github_checks", " ".join(report["blockers"]))
 
     def test_blocks_unsupported_merge_actor(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor="pullfrog_optional"))

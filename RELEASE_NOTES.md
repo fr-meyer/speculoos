@@ -4,6 +4,8 @@
 
 - `speculoos merge-plan` dry-run command for PR number, expected head SHA, and
   merge actor profile checks before any future merge execution path.
+- `.speculoos/review-evidence.json` plus `speculoos review-evidence` for
+  normalized local validation, GitHub checks, and optional Pullfrog evidence.
 
 ## v0.2.0
 
