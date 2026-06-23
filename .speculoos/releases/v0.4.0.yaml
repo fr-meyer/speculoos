@@ -1,5 +1,5 @@
 tag: v0.4.0
-status: planned
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
@@ -24,3 +24,9 @@ evidence:
   - 40 unit tests passed
   - wheel built at /tmp/speculoos-wheelhouse-v040/speculoos-0.4.0-py3-none-any.whl
   - wheel sha256 fc79e46807df0a820a02430ec57dc8d2ac485ef66bd148d1c26159afb0bf85c7
+  - release prep PR #27 merged into dev at 82f3be50c0662da6fc1a096ecc79b778af92db1f
+  - live merge-plan passed on release PR #28 before merge
+  - release PR #28 merged into main at 566b6eff0cc24ade1249f57df49a86cbe3f459ab
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.4.0
+  - annotated tag object 8245d6ade0717b56e6d3d22e029afba478f3e58e
+  - tag target 566b6eff0cc24ade1249f57df49a86cbe3f459ab

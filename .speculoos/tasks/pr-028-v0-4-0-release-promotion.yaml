@@ -1,0 +1,19 @@
+id: pr-028-v0-4-0-release-promotion
+title: Promote v0.4.0 to main
+status: merged
+branch: dev
+base_branch: main
+pull_request: https://github.com/fr-meyer/speculoos/pull/28
+scope:
+  - promote dev to main for v0.4.0
+  - dogfood merge-plan --live-check on release PR before merge
+non_goals:
+  - package-index publication
+  - public repository switch
+  - user_api auth/device-flow setup
+  - live user-authenticated merge execution
+evidence:
+  - release PR #28 opened at https://github.com/fr-meyer/speculoos/pull/28
+  - merge-plan --live-check passed on PR #28 with exact head 82f3be50c0662da6fc1a096ecc79b778af92db1f
+  - PR #28 merged into main at 566b6eff0cc24ade1249f57df49a86cbe3f459ab
+  - GitHub Release v0.4.0 published at https://github.com/fr-meyer/speculoos/releases/tag/v0.4.0
