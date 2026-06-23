@@ -10,6 +10,7 @@ from .actors import actors_command
 from .merge_plan import merge_plan_command
 from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 from .preflight import preflight_command
+from .review_evidence import review_evidence_command
 from .status import status_command
 from .validation import validate_command
 
@@ -153,6 +154,13 @@ def build_parser() -> argparse.ArgumentParser:
     merge_plan_parser.add_argument("--merge-method", choices=("merge", "squash", "rebase"), default="merge")
     merge_plan_parser.add_argument("--dry-run", action="store_true")
     merge_plan_parser.add_argument("--json", action="store_true")
+
+    review_evidence_parser = subparsers.add_parser(
+        "review-evidence",
+        help="Report normalized local review evidence readiness.",
+    )
+    add_common_repo_options(review_evidence_parser)
+    review_evidence_parser.add_argument("--json", action="store_true")
     return parser
 
 
@@ -196,5 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return actors_command(args)
     if args.command == "merge-plan":
         return merge_plan_command(args)
+    if args.command == "review-evidence":
+        return review_evidence_command(args)
     parser.print_help()
     return 0

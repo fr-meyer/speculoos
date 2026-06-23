@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1",
+  "requirements": {
+    "required_sources": ["local_validation", "github_checks"],
+    "optional_sources": ["pullfrog"]
+  },
+  "sources": {
+    "local_validation": {
+      "kind": "local_validation",
+      "status": "passed",
+      "summary": "Speculoos validate and unit tests pass before PR merge.",
+      "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
+      "updated_at": "per-pr"
+    },
+    "github_checks": {
+      "kind": "github_checks",
+      "status": "pending-live-read",
+      "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
+      "evidence_ref": "future:mergeguez-read-only-pr-state",
+      "updated_at": "pending-pr-019"
+    },
+    "pullfrog": {
+      "kind": "pullfrog",
+      "status": "optional",
+      "summary": "Pullfrog evidence may be recorded when useful and available.",
+      "evidence_ref": ".github/workflows/pullfrog.yml",
+      "updated_at": "optional"
+    }
+  }
+}
