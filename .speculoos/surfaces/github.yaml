@@ -14,16 +14,20 @@ project:
     status: linked
     command: mergeguez project-link-repo speculoos 4 --with-project-token --json
   pr_item:
-    status: In Progress
+    status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 pull_request:
-  status: open
+  status: merged
   number: 1
   url: https://github.com/fr-meyer/speculoos/pull/1
   task: pr-001-cli-charter
   base_branch: dev
   head_branch: speculoos/pr-001-cli-charter
+  head_sha: b1f1039ab563c665add0115e16790f21200e33bf
+  merge_commit: ee0d88eccb52555f7778bcc0395ac2df1a523c54
+  merged_by: mergeguez_explicit_override
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
