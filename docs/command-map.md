@@ -21,6 +21,7 @@ CLI surface.
 | `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | dry-run planner ported |
 | actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
+| user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 
 ## Later Explicit-Write Adapters
 
@@ -44,6 +45,8 @@ speculoos merge-plan --pr 123 --expected-head-sha <sha> --actor user_api
 speculoos merge-execute --approved-plan <plan-id>
 ```
 
-Both names are placeholders until the implementation PR. The design requirement
-is stable: exact PR/head SHA checks first, explicit approval second, private
-host-side authorization third, and sanitized evidence after execution.
+`merge-plan` now exists as a no-write command that validates the PR number,
+expected head SHA, and selected merge actor profile. `merge-execute` remains a
+future write adapter. The design requirement is stable: exact PR/head SHA checks
+first, explicit approval second, private host-side authorization third, and
+sanitized evidence after execution.
