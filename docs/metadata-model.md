@@ -10,6 +10,7 @@ Committed metadata belongs under `.speculoos/`:
 - `.speculoos/goal.md`
 - `.speculoos/manifest.yaml`
 - `.speculoos/tasks/<task-id>.yaml`
+- `.speculoos/actors.json`
 - `.speculoos/surfaces/github.yaml`
 - `.speculoos/surfaces/vibe-kanban.yaml`
 - `.speculoos/releases/<tag>.yaml`
@@ -23,6 +24,8 @@ Committed metadata may include:
 - expected public actor login for audit evidence;
 - validation commands and non-secret results;
 - release evidence.
+- sanitized merge evidence, such as PR number, expected head SHA, merge commit
+  SHA, and GitHub `merged_by.login`.
 
 Committed metadata must not include:
 
@@ -32,6 +35,7 @@ Committed metadata must not include:
 - private runtime logs;
 - local Vibe SQLite paths;
 - raw executor logs unless explicitly sanitized by a task.
+- raw merge API request or response dumps that could contain credentials.
 
 ## Private Local Config
 
@@ -48,6 +52,24 @@ actors:
 For a concrete workspace, `user_api` maps privately to the approving GitHub
 account. The mapping itself stays outside the reusable repo unless only a public
 expected actor login is needed for audit evidence.
+
+## Actor Profiles
+
+Committed actor profiles live in `.speculoos/actors.json`. This file is
+non-secret and records generic profile names, supported roles, default role
+selection, attribution expectations, and where credentials would live.
+
+The default merge role is:
+
+```json
+{
+  "merge_actor": "user_api"
+}
+```
+
+`user_api` may be selected by the CLI before the private credential lane exists.
+That selection is policy evidence only. Live execution still requires private
+host config, exact PR/head SHA checks, and explicit approval.
 
 ## Run Artifacts
 

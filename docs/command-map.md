@@ -15,11 +15,12 @@ CLI surface.
 
 | Current helper | CLI command | Mode |
 | --- | --- | --- |
-| `scripts/speculoos-loop start` | `speculoos start --dry-run` | no writes |
-| `scripts/speculoos-loop surface-sync` | `speculoos surface-sync --dry-run` | no writes |
-| `scripts/speculoos-loop close` | `speculoos close --dry-run` | no writes |
-| `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | no writes |
-| `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | no writes |
+| `scripts/speculoos-loop start` | `speculoos start --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop surface-sync` | `speculoos surface-sync --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop close` | `speculoos close --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | dry-run planner ported |
+| actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 
 ## Later Explicit-Write Adapters
 
@@ -33,3 +34,16 @@ Future write-capable commands must follow this pattern:
 5. Verify live state and record evidence.
 
 Do not make write adapters the default behavior of the first CLI release.
+
+## Planned user_api Merge Lane
+
+The future merge command should be designed around:
+
+```bash
+speculoos merge-plan --pr 123 --expected-head-sha <sha> --actor user_api
+speculoos merge-execute --approved-plan <plan-id>
+```
+
+Both names are placeholders until the implementation PR. The design requirement
+is stable: exact PR/head SHA checks first, explicit approval second, private
+host-side authorization third, and sanitized evidence after execution.

@@ -1,0 +1,30 @@
+id: pr-010-v0-2-0-release-prep
+title: Prepare v0.2.0 release
+status: in-progress
+branch: speculoos/pr-010-v0-2-0-release-prep
+base_branch: dev
+scope:
+  - set package version to 0.2.0
+  - finalize v0.2.0 release notes heading
+  - add v0.2.0 release metadata
+  - validate package and CLI before release promotion
+out_of_scope:
+  - PyPI publication
+  - public repository switch
+  - user_api auth setup
+acceptance:
+  - version metadata reports 0.2.0
+  - release notes contain broker-compatible v0.2.0 heading
+  - release metadata records the release scope
+  - wheel build succeeds
+  - local validation passes
+evidence:
+  - 21 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - PYTHONPATH=src python3 -m speculoos --version reports speculoos 0.2.0
+  - PYTHONPATH=src python3 -m speculoos actors select --repo . --role merge_actor --json passed
+  - python3 -m compileall -q src tests passed
+  - git diff --check passed
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v020 passed
+  - python3 -m json.tool .speculoos/actors.json passed
+  - Ruby YAML parse passed for manifest, release metadata, and task metadata
+  - PYTHONPATH=src python3 -m speculoos validate --repo . --task pr-010-v0-2-0-release-prep ... --json passed

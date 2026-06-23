@@ -21,6 +21,7 @@ Initial scope:
 python -m unittest discover -s tests
 PYTHONPATH=src python -m speculoos --version
 PYTHONPATH=src python -m speculoos --help
+PYTHONPATH=src python -m speculoos actors select --role merge_actor --json
 ```
 
 The first package milestone is a pre-release skeleton. The first stable release

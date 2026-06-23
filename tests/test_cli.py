@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.1.0")
+        self.assertEqual(__version__, "0.2.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -43,6 +43,12 @@ class CliTests(unittest.TestCase):
         args = parser.parse_args(["validate", "--validation", "python3 --version"])
         self.assertEqual(args.command, "validate")
         self.assertEqual(args.validations, ["python3 --version"])
+
+    def test_planner_subcommands_are_registered(self) -> None:
+        parser = build_parser()
+        for command in ("start", "surface-sync", "close", "debrief", "release-plan", "actors"):
+            args = parser.parse_args([command])
+            self.assertEqual(args.command, command)
 
 
 if __name__ == "__main__":

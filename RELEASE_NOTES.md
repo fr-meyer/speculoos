@@ -1,3 +1,17 @@
+## v0.2.0
+
+Second Speculoos CLI milestone: dry-run workflow planners, actor profile
+selection, and a design-only `user_api` merge lane contract.
+
+## Added
+
+- Dry-run planner command surface for `start`, `surface-sync`, `close`,
+  `debrief`, and `release-plan`.
+- Non-secret actor profile defaults and `speculoos actors list/show/select`.
+- Design-only user_api merge lane contract with exact PR/head SHA checks,
+  explicit approval, private-host credential boundary, and `merged_by`
+  verification.
+
 ## v0.1.0
 
 First installable Speculoos CLI milestone.

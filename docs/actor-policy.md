@@ -11,6 +11,20 @@ Speculoos separates workflow roles from concrete credentials.
 - `release_actor`: publishes tags and releases.
 - `review_actor`: provides review evidence.
 
+## Committed Profiles
+
+Selectable, non-secret actor profiles are recorded in
+`.speculoos/actors.json`. The CLI can inspect them with:
+
+```bash
+speculoos actors list --json
+speculoos actors show --profile user_api --json
+speculoos actors select --role merge_actor --json
+```
+
+These commands are reports only. They do not create credentials, change GitHub
+settings, or perform a merge.
+
 ## Default Commit Policy
 
 For current Franck-owned repositories, branch commits should use:
@@ -45,6 +59,10 @@ The default merge flow should be:
 4. Merge through `user_api`.
 5. Verify that GitHub records the expected user as the merge actor.
 6. Record evidence in `.speculoos` metadata.
+
+The detailed lane contract is `docs/user-api-merge-lane.md`. Until that lane is
+implemented, selecting `user_api` is policy evidence only and does not create
+credentials or perform a live merge.
 
 ## Explicit Overrides
 

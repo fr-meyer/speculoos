@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-005-v0-1-0-release-prep
+canonical_task: pr-010-v0-2-0-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: pr-005-v0-1-0-release-prep
+  phase: pr-010-v0-2-0-release-prep
   pret_a_coder: satisfied-local
   blocker_summary:
-    - v0.1.0 release prep records first usable CLI milestone.
+    - PR-010 prepares v0.2.0 release metadata and version.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -24,7 +24,9 @@ release_policy:
   integration_branch: dev
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
-  first_tag_status: not-started
+  first_tag_status: published
+  latest_release_tag: v0.1.0
+  next_release_tag: v0.2.0
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -61,7 +63,7 @@ surfaces:
     enabled: true
     status: planned
     base_branch: dev
-    head_branch: speculoos/pr-005-v0-1-0-release-prep
+    head_branch: speculoos/pr-010-v0-2-0-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -72,6 +74,10 @@ lanes:
     enabled: true
     role: implementation-and-review
     contract: .speculoos/lane-contracts/codex-review.md
+  user_api_merge:
+    enabled: planned
+    role: merge-execution-after-explicit-approval
+    contract: .speculoos/lane-contracts/user-api-merge.md
   cursor_worker:
     enabled: false
     role: not-used-for-charter
