@@ -16,8 +16,8 @@
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
-      "evidence_ref": "future:mergeguez-read-only-pr-state",
-      "updated_at": "pending-pr-019"
+      "evidence_ref": "broker:mergeguez pr-state --json",
+      "updated_at": "pr-019"
     },
     "pullfrog": {
       "kind": "pullfrog",

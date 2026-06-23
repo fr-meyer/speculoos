@@ -23,6 +23,7 @@ CLI surface.
 | actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
+| live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
 
 ## Later Explicit-Write Adapters
 
@@ -47,7 +48,8 @@ speculoos merge-execute --approved-plan <plan-id>
 ```
 
 `merge-plan` now exists as a no-write command that validates the PR number,
-expected head SHA, selected merge actor profile, and normalized review evidence.
-`merge-execute` remains a future write adapter. The design requirement is
-stable: exact PR/head SHA checks first, explicit approval second, private
-host-side authorization third, and sanitized evidence after execution.
+expected head SHA, selected merge actor profile, normalized review evidence, and
+optionally live PR state through the broker. `merge-execute` remains a future
+write adapter. The design requirement is stable: exact PR/head SHA checks first,
+explicit approval second, private host-side authorization third, and sanitized
+evidence after execution.

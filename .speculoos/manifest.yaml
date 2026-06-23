@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-018-review-evidence-model
+canonical_task: pr-019-live-pr-state-check
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-018-review-evidence-model
+  working_branch: speculoos/pr-019-live-pr-state-check
   default_branch: main
 status:
   phase: merge-lane-planning
   pret_a_coder: validated-local
   blocker_summary:
-    - No blockers for PR-018 after local validation.
+    - No blockers for PR-019 after local validation.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -62,7 +62,7 @@ surfaces:
     enabled: true
     status: ready-to-open
     base_branch: dev
-    head_branch: speculoos/pr-018-review-evidence-model
+    head_branch: speculoos/pr-019-live-pr-state-check
     default_branch: main
   vibe_kanban:
     enabled: planned

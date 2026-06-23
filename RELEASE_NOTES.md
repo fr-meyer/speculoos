@@ -6,6 +6,8 @@
   merge actor profile checks before any future merge execution path.
 - `.speculoos/review-evidence.json` plus `speculoos review-evidence` for
   normalized local validation, GitHub checks, and optional Pullfrog evidence.
+- `speculoos merge-plan --live-check` for read-only GitHub PR state, head SHA,
+  mergeability, and check readiness through the broker.
 
 ## v0.2.0
 

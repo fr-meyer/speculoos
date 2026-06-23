@@ -1,6 +1,6 @@
 id: pr-018-review-evidence-model
 title: Add review evidence model
-status: review-ready
+status: merged
 branch: speculoos/pr-018-review-evidence-model
 base_branch: dev
 scope:
@@ -28,3 +28,4 @@ evidence:
   - speculoos review-evidence expected-block check passed for pending-live-read GitHub checks
   - speculoos merge-plan expected-block check passed for pending review evidence
   - speculoos validate passed with no blockers
+  - PR #18 merged into dev at d85673ac6a277f8208e13521e3615ee6518994f6

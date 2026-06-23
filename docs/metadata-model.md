@@ -98,6 +98,11 @@ Required sources must use a passing status such as `passed`, `success`, or
 `approved` before merge planning can report review evidence as ready. Optional
 sources are surfaced as evidence or warnings, but do not block by themselves.
 
+`github_checks` may remain committed as `pending-live-read`. During
+`merge-plan --live-check`, a successful broker PR-state read can satisfy that
+source in memory for the current dry-run report without writing live API results
+back to the repository.
+
 ## Run Artifacts
 
 Private run artifacts should live outside the repo, for example under

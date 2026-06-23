@@ -37,7 +37,10 @@ def _source_summary(key: str, source: dict[str, Any], required: bool) -> dict[st
     }
 
 
-def collect_review_evidence(repo: str | Path = ".") -> dict[str, Any]:
+def collect_review_evidence(
+    repo: str | Path = ".",
+    status_overrides: dict[str, str] | None = None,
+) -> dict[str, Any]:
     root = Path(repo)
     path = root / REVIEW_EVIDENCE_FILE
     facts: dict[str, str] = {"review_evidence_file": REVIEW_EVIDENCE_FILE}
@@ -110,8 +113,11 @@ def collect_review_evidence(repo: str | Path = ".") -> dict[str, Any]:
                 checks.append(_check(f"review_evidence:{name}", "warning", detail))
             continue
 
-        status = str(source.get("status", "missing")).strip().lower()
-        summary = _source_summary(name, source, required)
+        source_for_summary = dict(source)
+        if status_overrides and name in status_overrides:
+            source_for_summary["status"] = status_overrides[name]
+        status = str(source_for_summary.get("status", "missing")).strip().lower()
+        summary = _source_summary(name, source_for_summary, required)
         summaries.append(summary)
         if required and status not in READY_STATUSES:
             blockers.append(f"required review evidence source {name} is {status}")
