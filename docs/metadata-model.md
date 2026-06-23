@@ -24,6 +24,8 @@ Committed metadata may include:
 - expected public actor login for audit evidence;
 - validation commands and non-secret results;
 - release evidence.
+- sanitized merge evidence, such as PR number, expected head SHA, merge commit
+  SHA, and GitHub `merged_by.login`.
 
 Committed metadata must not include:
 
@@ -33,6 +35,7 @@ Committed metadata must not include:
 - private runtime logs;
 - local Vibe SQLite paths;
 - raw executor logs unless explicitly sanitized by a task.
+- raw merge API request or response dumps that could contain credentials.
 
 ## Private Local Config
 

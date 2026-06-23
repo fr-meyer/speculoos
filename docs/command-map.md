@@ -34,3 +34,16 @@ Future write-capable commands must follow this pattern:
 5. Verify live state and record evidence.
 
 Do not make write adapters the default behavior of the first CLI release.
+
+## Planned user_api Merge Lane
+
+The future merge command should be designed around:
+
+```bash
+speculoos merge-plan --pr 123 --expected-head-sha <sha> --actor user_api
+speculoos merge-execute --approved-plan <plan-id>
+```
+
+Both names are placeholders until the implementation PR. The design requirement
+is stable: exact PR/head SHA checks first, explicit approval second, private
+host-side authorization third, and sanitized evidence after execution.

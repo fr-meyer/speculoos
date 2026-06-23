@@ -60,6 +60,10 @@ The default merge flow should be:
 5. Verify that GitHub records the expected user as the merge actor.
 6. Record evidence in `.speculoos` metadata.
 
+The detailed lane contract is `docs/user-api-merge-lane.md`. Until that lane is
+implemented, selecting `user_api` is policy evidence only and does not create
+credentials or perform a live merge.
+
 ## Explicit Overrides
 
 - `human_web`: Franck merges in GitHub UI, then Speculoos verifies evidence.

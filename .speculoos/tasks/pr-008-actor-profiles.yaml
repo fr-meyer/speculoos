@@ -1,6 +1,6 @@
 id: pr-008-actor-profiles
 title: Add selectable actor profiles
-status: in-progress
+status: merged
 branch: speculoos/pr-008-actor-profiles
 base_branch: dev
 scope:
@@ -25,3 +25,4 @@ evidence:
   - git diff --check passed
   - Ruby YAML parse passed for manifest and task metadata
   - PYTHONPATH=src python3 -m speculoos actors select --repo . --role merge_actor --json passed
+  - PR #11 merged into dev at 354dd1f6b0cce23a6450fbba64eadcc4b139119a
