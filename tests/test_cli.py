@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.2.0")
+        self.assertEqual(__version__, "0.3.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -46,9 +46,44 @@ class CliTests(unittest.TestCase):
 
     def test_planner_subcommands_are_registered(self) -> None:
         parser = build_parser()
-        for command in ("start", "surface-sync", "close", "debrief", "release-plan", "actors"):
+        for command in (
+            "start",
+            "surface-sync",
+            "close",
+            "debrief",
+            "release-plan",
+            "actors",
+            "merge-plan",
+            "review-evidence",
+        ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
+
+    def test_merge_plan_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "merge-plan",
+                "--pr",
+                "17",
+                "--expected-head-sha",
+                "a" * 40,
+                "--actor",
+                "user_api",
+                "--live-check",
+                "--broker-command",
+                "/home/node/.openclaw/bin/mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+            ]
+        )
+        self.assertEqual(args.command, "merge-plan")
+        self.assertEqual(args.pr, "17")
+        self.assertEqual(args.actor, "user_api")
+        self.assertTrue(args.live_check)
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_with_project_token)
 
 
 if __name__ == "__main__":

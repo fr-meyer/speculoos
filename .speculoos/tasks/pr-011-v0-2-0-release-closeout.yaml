@@ -1,0 +1,24 @@
+id: pr-011-v0-2-0-release-closeout
+title: Record v0.2.0 release publication
+status: merged
+branch: speculoos/pr-011-v0-2-0-release-closeout
+base_branch: dev
+scope:
+  - record v0.2.0 GitHub Release URL
+  - record main release merge SHA
+  - record annotated tag object SHA
+  - update manifest latest release tag
+out_of_scope:
+  - package code changes
+  - PyPI publication
+  - public repository switch
+  - user_api auth setup
+acceptance:
+  - v0.2.0 release metadata is marked published
+  - manifest latest_release_tag is v0.2.0
+  - local validation passes
+evidence:
+  - PYTHONPATH=src python3 -m speculoos validate --repo . --task pr-011-v0-2-0-release-closeout ... --json passed
+  - Ruby YAML parse passed for manifest, release metadata, and task metadata
+  - git diff --check passed
+  - PR #15 merged into dev at 8423f78c6aacdb8a9ef2aee4ef9276f6b1bc5419

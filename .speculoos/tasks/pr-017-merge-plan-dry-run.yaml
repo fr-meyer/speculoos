@@ -1,0 +1,32 @@
+id: pr-017-merge-plan-dry-run
+title: Add merge-plan dry-run command
+status: merged
+branch: speculoos/pr-017-merge-plan-dry-run
+base_branch: dev
+scope:
+  - add speculoos merge-plan dry-run command
+  - require PR number and expected head SHA checks
+  - resolve and verify configured merge_actor profile
+  - report no-write planned merge sequence
+out_of_scope:
+  - GitHub App user access token setup
+  - device-flow implementation
+  - live GitHub PR state reads
+  - live merge execution
+  - review evidence normalization
+acceptance:
+  - speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api emits a no-write plan
+  - missing PR number blocks before planning succeeds
+  - missing or invalid expected head SHA blocks before planning succeeds
+  - missing, unknown, or unsupported merge actor blocks before planning succeeds
+  - no credential setup or lookup is performed
+  - local validation passes
+evidence:
+  - 27 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - python3 -m compileall -q src tests passed
+  - git diff --check passed
+  - python3 -m json.tool .speculoos/actors.json passed
+  - Ruby YAML parse passed for manifest and task metadata
+  - speculoos merge-plan smoke command passed with no blockers and no credential lookup
+  - speculoos validate passed with no blockers
+  - PR #17 merged into dev at dce636051e8cdf848abd69f3b131ab0c18eabbff

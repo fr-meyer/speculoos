@@ -1,0 +1,169 @@
+"""Dry-run merge planning."""
+
+from __future__ import annotations
+
+import re
+from argparse import Namespace
+from pathlib import Path
+from typing import Any
+
+from .actors import ACTORS_FILE, load_actor_profiles
+from .github_pr_state import collect_github_pr_state
+from .reporting import emit_report
+from .review_evidence import collect_review_evidence
+from .status import collect_status
+
+MERGE_ACTOR_ROLE = "merge_actor"
+SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+
+
+def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
+    return {"name": name, "status": status, "detail": detail}
+
+
+def _blank(value: object) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _pr_number(value: object) -> tuple[str | None, str | None]:
+    if _blank(value):
+        return None, "merge-plan needs --pr"
+    text = str(value).strip().removeprefix("#")
+    if not text.isdigit() or int(text) <= 0:
+        return None, "invalid --pr: expected a positive integer"
+    return text, None
+
+
+def _head_sha(value: object) -> tuple[str | None, str | None]:
+    if _blank(value):
+        return None, "merge-plan needs --expected-head-sha"
+    text = str(value).strip()
+    if not SHA_RE.fullmatch(text):
+        return None, "invalid --expected-head-sha: expected a 40-character hex commit SHA"
+    return text.lower(), None
+
+
+def collect_merge_plan(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    warnings = list(status["warnings"])
+    blockers = list(status["blockers"])
+    checks: list[dict[str, str]] = []
+
+    pr_number, pr_error = _pr_number(args.pr)
+    expected_head_sha, sha_error = _head_sha(args.expected_head_sha)
+    if pr_error:
+        blockers.append(pr_error)
+        checks.append(_check("pr_number", "blocked", pr_error))
+    else:
+        checks.append(_check("pr_number", "passed", f"PR #{pr_number}"))
+    if sha_error:
+        blockers.append(sha_error)
+        checks.append(_check("expected_head_sha", "blocked", sha_error))
+    else:
+        checks.append(_check("expected_head_sha", "passed", expected_head_sha or ""))
+
+    data, actors_error = load_actor_profiles(repo)
+    if actors_error:
+        blockers.append(actors_error)
+        checks.append(_check("actor_profiles_file", "blocked", actors_error))
+        data = {"defaults": {}, "profiles": {}}
+    else:
+        checks.append(_check("actor_profiles_file", "passed", ACTORS_FILE))
+
+    defaults = data["defaults"]
+    profiles = data["profiles"]
+    actor_source = "argument" if not _blank(args.actor) else "defaults.merge_actor"
+    actor_name = str(args.actor).strip() if not _blank(args.actor) else str(defaults.get(MERGE_ACTOR_ROLE, "")).strip()
+    selected_profile: dict[str, Any] = {}
+
+    if not actor_name:
+        message = "merge-plan needs --actor or defaults.merge_actor"
+        blockers.append(message)
+        checks.append(_check("merge_actor_profile", "blocked", message))
+    elif actor_name not in profiles:
+        message = f"unknown merge actor profile: {actor_name}"
+        blockers.append(message)
+        checks.append(_check("merge_actor_profile", "blocked", message))
+    else:
+        profile = profiles[actor_name]
+        selected_profile = profile if isinstance(profile, dict) else {}
+        roles = selected_profile.get("roles", [])
+        if MERGE_ACTOR_ROLE not in roles:
+            message = f"profile {actor_name} does not support {MERGE_ACTOR_ROLE}"
+            blockers.append(message)
+            checks.append(_check("merge_actor_profile", "blocked", message))
+        else:
+            checks.append(_check("merge_actor_profile", "passed", actor_name))
+            if selected_profile.get("credential_location") == "private_host_config":
+                warnings.append("live execution requires private host config; no credential lookup was performed")
+
+    expected_base = args.expected_base or args.base
+    live_state = collect_github_pr_state(args, pr_number, expected_head_sha, expected_base)
+    blockers.extend(live_state["blockers"])
+    warnings.extend(live_state["warnings"])
+    checks.extend(live_state["checks"])
+
+    evidence = collect_review_evidence(repo, status_overrides=live_state["review_evidence_overrides"])
+    blockers.extend(evidence["blockers"])
+    warnings.extend(evidence["warnings"])
+    checks.extend(evidence["checks"])
+
+    facts.update(
+        {
+            "pr_number": pr_number or "unknown",
+            "expected_base_branch": expected_base,
+            "expected_head_branch": args.expected_head_branch or "not-supplied",
+            "expected_head_sha": expected_head_sha or "unknown",
+            "merge_actor": actor_name or "unknown",
+            "merge_actor_source": actor_source,
+            "merge_method": args.merge_method,
+            "review_evidence": evidence["facts"]["review_evidence_status"],
+            "review_evidence_required_count": evidence["facts"]["review_evidence_required_count"],
+            "review_evidence_optional_count": evidence["facts"]["review_evidence_optional_count"],
+            "auth_setup": "not-performed",
+            "dry_run": "true",
+        }
+    )
+    facts.update(live_state["facts"])
+
+    planned_actions = [
+        "read live PR state through the approved broker path",
+        "verify PR number, base branch, head branch when supplied, and exact head SHA",
+        "verify normalized Pullfrog, checks, and local validation evidence",
+        f"ask for explicit approval naming PR #{pr_number or 'unknown'} and the expected head SHA",
+        "resolve private actor credentials only after a future auth setup is approved",
+        f"execute the GitHub merge API with method {args.merge_method} in a future write command",
+        "verify GitHub reports the expected merge actor and record sanitized evidence",
+    ]
+
+    report = {
+        "command": "merge-plan",
+        "repo": status["repo"],
+        "repo_slug": args.repo_slug,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks
+        + [
+            _check("auth_boundary", "passed", "no credential setup or lookup performed"),
+            _check("write_boundary", "passed", "no merge or metadata writes performed"),
+            _check("dry_run_boundary", "passed", "no writes performed"),
+        ],
+        "actor_profile": {
+            "name": actor_name or None,
+            "details": selected_profile,
+        },
+        "review_evidence": evidence["sources"],
+        "live_pr_state": live_state["state"],
+        "planned_actions": planned_actions,
+    }
+    return report
+
+
+def merge_plan_command(args: Namespace) -> int:
+    report = collect_merge_plan(args)
+    emit_report(report, args.json)
+    return 1 if report["blockers"] else 0

@@ -7,8 +7,10 @@ from collections.abc import Sequence
 
 from . import __version__
 from .actors import actors_command
+from .merge_plan import merge_plan_command
 from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 from .preflight import preflight_command
+from .review_evidence import review_evidence_command
 from .status import status_command
 from .validation import validate_command
 
@@ -141,6 +143,32 @@ def build_parser() -> argparse.ArgumentParser:
     actors_parser.add_argument("--profile", help="Actor profile name, such as user_api.")
     actors_parser.add_argument("--dry-run", action="store_true")
     actors_parser.add_argument("--json", action="store_true")
+
+    merge_plan_parser = subparsers.add_parser("merge-plan", help="Plan a PR merge without writing.")
+    add_common_repo_options(merge_plan_parser)
+    merge_plan_parser.add_argument("--pr", help="GitHub pull request number.")
+    merge_plan_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    merge_plan_parser.add_argument("--actor", help="Merge actor profile. Defaults to defaults.merge_actor.")
+    merge_plan_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    merge_plan_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    merge_plan_parser.add_argument("--merge-method", choices=("merge", "squash", "rebase"), default="merge")
+    merge_plan_parser.add_argument("--live-check", action="store_true", help="Read live PR state through the broker.")
+    merge_plan_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads.")
+    merge_plan_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    merge_plan_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    merge_plan_parser.add_argument("--dry-run", action="store_true")
+    merge_plan_parser.add_argument("--json", action="store_true")
+
+    review_evidence_parser = subparsers.add_parser(
+        "review-evidence",
+        help="Report normalized local review evidence readiness.",
+    )
+    add_common_repo_options(review_evidence_parser)
+    review_evidence_parser.add_argument("--json", action="store_true")
     return parser
 
 
@@ -182,5 +210,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return release_plan_command(args)
     if args.command == "actors":
         return actors_command(args)
+    if args.command == "merge-plan":
+        return merge_plan_command(args)
+    if args.command == "review-evidence":
+        return review_evidence_command(args)
     parser.print_help()
     return 0

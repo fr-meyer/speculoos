@@ -11,6 +11,7 @@ Committed metadata belongs under `.speculoos/`:
 - `.speculoos/manifest.yaml`
 - `.speculoos/tasks/<task-id>.yaml`
 - `.speculoos/actors.json`
+- `.speculoos/review-evidence.json`
 - `.speculoos/surfaces/github.yaml`
 - `.speculoos/surfaces/vibe-kanban.yaml`
 - `.speculoos/releases/<tag>.yaml`
@@ -23,6 +24,8 @@ Committed metadata may include:
 - public issue, PR, Project, release, and Vibe IDs;
 - expected public actor login for audit evidence;
 - validation commands and non-secret results;
+- normalized review evidence source names, statuses, summaries, and public
+  references;
 - release evidence.
 - sanitized merge evidence, such as PR number, expected head SHA, merge commit
   SHA, and GitHub `merged_by.login`.
@@ -70,6 +73,35 @@ The default merge role is:
 `user_api` may be selected by the CLI before the private credential lane exists.
 That selection is policy evidence only. Live execution still requires private
 host config, exact PR/head SHA checks, and explicit approval.
+
+## Review Evidence
+
+Committed review evidence lives in `.speculoos/review-evidence.json`. The file
+normalizes local validation, GitHub checks, and optional review services such as
+Pullfrog into a small source list:
+
+```json
+{
+  "requirements": {
+    "required_sources": ["local_validation", "github_checks"],
+    "optional_sources": ["pullfrog"]
+  },
+  "sources": {
+    "local_validation": {"status": "passed"},
+    "github_checks": {"status": "pending-live-read"},
+    "pullfrog": {"status": "optional"}
+  }
+}
+```
+
+Required sources must use a passing status such as `passed`, `success`, or
+`approved` before merge planning can report review evidence as ready. Optional
+sources are surfaced as evidence or warnings, but do not block by themselves.
+
+`github_checks` may remain committed as `pending-live-read`. During
+`merge-plan --live-check`, a successful broker PR-state read can satisfy that
+source in memory for the current dry-run report without writing live API results
+back to the repository.
 
 ## Run Artifacts
 

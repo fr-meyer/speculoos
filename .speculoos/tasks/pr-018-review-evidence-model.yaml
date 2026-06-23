@@ -1,0 +1,31 @@
+id: pr-018-review-evidence-model
+title: Add review evidence model
+status: merged
+branch: speculoos/pr-018-review-evidence-model
+base_branch: dev
+scope:
+  - add committed .speculoos review evidence model
+  - normalize local validation, GitHub checks, and Pullfrog evidence sources
+  - add read-only speculoos review-evidence command
+  - teach merge-plan to report review evidence ready or blocked
+out_of_scope:
+  - live GitHub PR state reads
+  - live GitHub check API calls
+  - user_api auth setup
+  - live merge execution
+acceptance:
+  - required review evidence sources block when missing or not passed
+  - optional Pullfrog evidence warns without blocking merge planning
+  - merge-plan includes normalized review evidence status
+  - repository metadata records pending live GitHub checks as a blocker until PR-019
+  - local validation passes
+evidence:
+  - 32 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - python3 -m compileall -q src tests passed
+  - git diff --check passed
+  - python3 -m json.tool .speculoos/review-evidence.json passed
+  - Ruby YAML parse passed for manifest and task metadata
+  - speculoos review-evidence expected-block check passed for pending-live-read GitHub checks
+  - speculoos merge-plan expected-block check passed for pending review evidence
+  - speculoos validate passed with no blockers
+  - PR #18 merged into dev at d85673ac6a277f8208e13521e3615ee6518994f6
