@@ -1,9 +1,9 @@
 id: pr-031-read-only-pullfrog-evidence
 title: Read-only Pullfrog evidence
 branch: speculoos/pr-031-read-only-pullfrog-evidence
-status: in_progress
+status: in_review
 base_branch: dev
-pull_request: null
+pull_request: https://github.com/fr-meyer/speculoos/pull/31
 summary: >
   Teach live merge planning to consume sanitized Pullfrog evidence from broker
   PR-state payloads and Pullfrog-named GitHub review/check/status surfaces.
@@ -18,6 +18,10 @@ validation:
   - python3 -m compileall src tests
   - git diff --check
   - ruby -e 'require "yaml"; Dir[".speculoos/**/*.yaml"].each { |path| YAML.load_file(path) }'
+evidence:
+  - PR #31 opened against dev
+  - local validation passed before publication
+  - Mergeguez pr-state now exposes sanitized reviews and reviewers.pullfrog evidence
 boundaries:
   - read-only GitHub PR-state payload consumption only
   - no Pullfrog workflow dispatch or reviewer rerun
