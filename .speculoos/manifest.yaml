@@ -60,7 +60,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: not-yet-created
+    status: open
+    number: 24
+    url: https://github.com/fr-meyer/speculoos/pull/24
     base_branch: dev
     head_branch: speculoos/pr-024-user-api-merge-lane-design
     default_branch: main

@@ -1,6 +1,6 @@
 id: pr-024-user-api-merge-lane-design
 title: Refine user_api merge-lane design
-status: in_progress
+status: in_review
 branch: speculoos/pr-024-user-api-merge-lane-design
 base_branch: dev
 scope:
@@ -27,6 +27,7 @@ evidence:
   - review-evidence correctly blocked because the target repo lacked .speculoos/review-evidence.json.
   - merge-plan --live-check correctly verified PR number, base, head branch, head SHA, and mergeability.
   - merge-plan --live-check blocked on missing target actor profiles, missing target review evidence, and GitHub check readiness normalization.
+  - PR opened at https://github.com/fr-meyer/speculoos/pull/24.
 notes:
   - This PR is design-only.
   - Future user_api auth/device-flow setup still needs fresh explicit approval.
