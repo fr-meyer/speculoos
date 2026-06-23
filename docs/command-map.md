@@ -3,6 +3,8 @@
 This document maps the current OpenClaw helper surface to the planned Speculoos
 CLI surface.
 
+Detailed parity status is tracked in `docs/loop-command-parity.md`.
+
 ## First Port
 
 | Current helper | CLI command | Mode |
