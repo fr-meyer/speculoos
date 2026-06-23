@@ -1,6 +1,6 @@
 id: pr-035-auth-status-broker-probe
 title: Add read-only user_api broker status probe
-status: in_review
+status: merged
 branch: speculoos/pr-035-auth-status-broker-probe
 base_branch: dev
 pull_request: https://github.com/fr-meyer/speculoos/pull/35
@@ -28,6 +28,8 @@ evidence:
   - dogfood found and fixed stale Pullfrog review detection for post-review commits
   - broker pr-state now exposes Pullfrog review commit_id for head matching
   - portable docs/tests and manifest metadata no longer introduce absolute local broker paths
+  - required Pullfrog review passed on final head a640cc57ecfcdd4a55e505eb4474bfa85daa95d4
+  - PR #35 merged into dev at ef8a99331f16e3fce991731a39df3387ca05c464
 boundaries:
   - read-only broker user-token-status probe only
   - no user-auth-start
