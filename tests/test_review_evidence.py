@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from speculoos.review_evidence import review_evidence_command
 
@@ -73,14 +74,68 @@ class ReviewEvidenceTests(unittest.TestCase):
         git(repo, "commit", "-m", "initial")
         return repo
 
-    def args(self, repo: Path) -> argparse.Namespace:
-        return argparse.Namespace(repo=str(repo), base="dev", repo_slug=None, json=True)
+    def args(self, repo: Path, **overrides: object) -> argparse.Namespace:
+        values = {
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "json": True,
+            "pr": "33",
+            "expected_head_sha": "a" * 40,
+            "expected_base": None,
+            "expected_head_branch": "speculoos/pr-033-live-review-evidence",
+            "live_check": False,
+            "broker_command": "mergeguez",
+            "broker_repo": "speculoos",
+            "broker_with_project_token": False,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
 
-    def run_review_evidence(self, repo: Path) -> tuple[int, dict[str, object]]:
+    def run_review_evidence(
+        self,
+        repo: Path,
+        **overrides: object,
+    ) -> tuple[int, dict[str, object]]:
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
-            exit_code = review_evidence_command(self.args(repo))
+            exit_code = review_evidence_command(self.args(repo, **overrides))
         return exit_code, json.loads(stdout.getvalue())
+
+    def broker_payload(
+        self,
+        head_sha: str = "a" * 40,
+        pullfrog_status: str | None = None,
+        include_pullfrog_reviewer: bool = False,
+    ) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "repo": "fr-meyer/speculoos",
+            "number": 33,
+            "html_url": "https://github.com/fr-meyer/speculoos/pull/33",
+            "state": "open",
+            "draft": False,
+            "mergeable": True,
+            "mergeable_state": "clean",
+            "base": {"ref": "dev", "sha": "b" * 40, "repo": "fr-meyer/speculoos"},
+            "head": {
+                "ref": "speculoos/pr-033-live-review-evidence",
+                "sha": head_sha,
+                "repo": "fr-meyer/speculoos",
+            },
+            "checks": {"ready": True, "combined_status": {"state": "success"}, "check_runs": [], "errors": []},
+            "read_only": True,
+            "token_permission_mode": "project_scoped_token_read_only_calls",
+        }
+        if include_pullfrog_reviewer:
+            payload["reviewers"] = {
+                "pullfrog": {
+                    "status": pullfrog_status or "approved",
+                    "summary": "Pullfrog completed with no findings.",
+                    "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
+                    "updated_at": "2026-06-23T12:00:00Z",
+                }
+            }
+        return payload
 
     def test_reports_ready_when_required_sources_pass(self) -> None:
         exit_code, report = self.run_review_evidence(self.make_repo())
@@ -142,6 +197,41 @@ class ReviewEvidenceTests(unittest.TestCase):
         exit_code, report = self.run_review_evidence(self.make_repo(pullfrog_policy="sometimes"))
         self.assertEqual(exit_code, 1)
         self.assertIn("reviewer policy pullfrog must be one of", " ".join(report["blockers"]))
+
+    def test_live_check_satisfies_required_pullfrog(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            pullfrog_policy="required",
+            pullfrog_status="pending-live-read",
+        )
+        payload = self.broker_payload(include_pullfrog_reviewer=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pr_state"], "read")
+        self.assertEqual(report["facts"]["live_pullfrog_status"], "approved")
+        self.assertEqual(report["facts"]["review_evidence_status"], "ready")
+
+    def test_live_check_blocks_missing_required_pullfrog(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            pullfrog_policy="required",
+            pullfrog_status="pending-live-read",
+        )
+        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["live_pullfrog_status"], "missing")
+        self.assertIn("required review evidence source pullfrog is missing", " ".join(report["blockers"]))
+
+    def test_live_check_blocks_head_sha_mismatch(self) -> None:
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            return_value=(self.broker_payload(head_sha="b" * 40), None),
+        ):
+            exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("live PR head SHA mismatch", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":

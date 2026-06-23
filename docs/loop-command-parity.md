@@ -16,7 +16,7 @@ dry-run command surface needed for the current bootstrap phase.
 | Debrief planner | `speculoos debrief --dry-run` | dry-run |
 | Release planner | `speculoos release-plan --dry-run` | dry-run |
 | Actor selection | `speculoos actors select` | read-only |
-| Review evidence | `speculoos review-evidence` | read-only |
+| Review evidence | `speculoos review-evidence` | read-only, optional live PR check |
 | Merge planning | `speculoos merge-plan` | dry-run |
 | Auth lane status | `speculoos auth status` | read-only |
 
@@ -26,8 +26,8 @@ These commands do not create branches, issues, PRs, project items, Vibe tasks,
 tags, releases, credentials, or merges. External writes still go through the
 host-side Mergeguez broker and require explicit approval.
 
-`merge-plan --live-check` is the only command in this group that calls a broker,
-and it uses a read-only PR-state path. `auth status` reports the future broker
+`review-evidence --live-check` and `merge-plan --live-check` can call the broker,
+and both use a read-only PR-state path. `auth status` reports the future broker
 shape but does not call the broker or inspect private host configuration.
 
 ## Remaining Work

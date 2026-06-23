@@ -110,6 +110,35 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)
 
+    def test_review_evidence_live_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "review-evidence",
+                "--pr",
+                "33",
+                "--expected-head-sha",
+                "a" * 40,
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-033-live-review-evidence",
+                "--live-check",
+                "--broker-command",
+                "/home/node/.openclaw/bin/mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+            ]
+        )
+        self.assertEqual(args.command, "review-evidence")
+        self.assertEqual(args.pr, "33")
+        self.assertEqual(args.expected_base, "dev")
+        self.assertEqual(args.expected_head_branch, "speculoos/pr-033-live-review-evidence")
+        self.assertTrue(args.live_check)
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_with_project_token)
+
 
 if __name__ == "__main__":
     unittest.main()
