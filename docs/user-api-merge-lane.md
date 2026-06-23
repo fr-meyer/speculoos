@@ -139,6 +139,7 @@ minimum, it needs:
 - an actor profile that supports `merge_actor`;
 - local validation evidence;
 - GitHub checks evidence from committed review metadata or the live check read;
+- reviewer evidence required by repo or task policy;
 - a read-only broker result proving the PR state was read without writes.
 
 Current dry-run command:
@@ -155,7 +156,7 @@ checks ready, but it does not write those live results back to metadata.
 
 1. Re-read live PR state immediately before merge.
 2. Verify PR number, base branch, head branch, and head SHA.
-3. Verify validation/check evidence required by the repo policy.
+3. Verify validation/check/reviewer evidence required by the repo policy.
 4. Verify the selected actor profile supports `merge_actor`.
 5. Ask for explicit approval naming the PR number and head SHA.
 6. Resolve the `user_api` credential through private host config only.

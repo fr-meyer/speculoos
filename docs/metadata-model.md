@@ -84,7 +84,13 @@ Pullfrog into a small source list:
 {
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["pullfrog"]
+    "optional_sources": [],
+    "reviewers": {
+      "pullfrog": {
+        "policy": "optional",
+        "allow_skipped": false
+      }
+    }
   },
   "sources": {
     "local_validation": {"status": "passed"},
@@ -97,6 +103,16 @@ Pullfrog into a small source list:
 Required sources must use a passing status such as `passed`, `success`, or
 `approved` before merge planning can report review evidence as ready. Optional
 sources are surfaced as evidence or warnings, but do not block by themselves.
+
+Reviewer policies are explicit:
+
+- `required`: the reviewer evidence source becomes required.
+- `optional`: the reviewer evidence source is useful, but non-blocking.
+- `disabled`: the reviewer evidence source is ignored, even when missing.
+
+Required reviewer evidence does not treat `skipped` as ready unless the task
+explicitly sets `allow_skipped: true`. Missing, pending, skipped, unavailable,
+or failed required reviewer evidence must block merge planning.
 
 `github_checks` may remain committed as `pending-live-read`. During
 `merge-plan --live-check`, a successful broker PR-state read can satisfy that

@@ -11,8 +11,10 @@ from .reporting import emit_report
 from .status import collect_status
 
 REVIEW_EVIDENCE_FILE = ".speculoos/review-evidence.json"
-READY_STATUSES = {"approved", "not_required", "passed", "skipped", "success"}
+READY_STATUSES = {"approved", "passed", "success"}
 FAILED_STATUSES = {"blocked", "error", "failed", "failure"}
+WAITING_STATUSES = {"missing", "pending", "pending-live-read", "skipped", "unavailable"}
+REVIEWER_POLICIES = {"required", "optional", "disabled"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -25,16 +27,46 @@ def _string_list(value: object) -> list[str]:
     return [str(item).strip() for item in value if str(item).strip()]
 
 
-def _source_summary(key: str, source: dict[str, Any], required: bool) -> dict[str, Any]:
+def _source_summary(key: str, source: dict[str, Any], required: bool, policy: str) -> dict[str, Any]:
     return {
         "name": key,
         "kind": str(source.get("kind", key)),
         "required": required,
+        "policy": policy,
         "status": str(source.get("status", "missing")),
         "summary": str(source.get("summary", "")),
         "evidence_ref": str(source.get("evidence_ref", "")),
         "updated_at": str(source.get("updated_at", "")),
     }
+
+
+def _reviewer_policies(requirements: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[str], list[str]]:
+    reviewers = requirements.get("reviewers", {})
+    warnings: list[str] = []
+    blockers: list[str] = []
+    policies: dict[str, dict[str, Any]] = {}
+
+    if not isinstance(reviewers, dict):
+        return policies, ["review evidence reviewers should be an object"], blockers
+
+    for name, config in reviewers.items():
+        key = str(name).strip()
+        if not key:
+            warnings.append("reviewer policy with empty name ignored")
+            continue
+        allow_skipped = False
+        if isinstance(config, str):
+            policy = config.strip().lower()
+        elif isinstance(config, dict):
+            policy = str(config.get("policy", config.get("mode", ""))).strip().lower()
+            allow_skipped = bool(config.get("allow_skipped", False))
+        else:
+            policy = ""
+        if policy not in REVIEWER_POLICIES:
+            blockers.append(f"reviewer policy {key} must be one of: disabled, optional, required")
+            continue
+        policies[key] = {"policy": policy, "allow_skipped": allow_skipped}
+    return policies, warnings, blockers
 
 
 def collect_review_evidence(
@@ -91,16 +123,42 @@ def collect_review_evidence(
         warnings.append("review evidence requirements should be an object")
     required_sources = _string_list(requirements.get("required_sources"))
     optional_sources = _string_list(requirements.get("optional_sources"))
+    reviewer_policies, policy_warnings, policy_blockers = _reviewer_policies(requirements)
+    warnings.extend(policy_warnings)
+    blockers.extend(policy_blockers)
+
+    disabled_reviewers = {
+        name for name, config in reviewer_policies.items() if config.get("policy") == "disabled"
+    }
+    for name, config in reviewer_policies.items():
+        policy = str(config.get("policy"))
+        if policy == "required" and name not in required_sources:
+            required_sources.append(name)
+        elif policy == "optional" and name not in optional_sources:
+            optional_sources.append(name)
+
     sources = data.get("sources", {})
     if not isinstance(sources, dict):
         sources = {}
         blockers.append("review evidence sources must be an object")
 
     required_set = set(required_sources)
-    optional_set = set(optional_sources)
-    source_names = list(dict.fromkeys(required_sources + optional_sources + sorted(sources.keys())))
+    disabled_set = set(disabled_reviewers)
+    source_names = list(dict.fromkeys(required_sources + optional_sources + sorted(disabled_set) + sorted(sources.keys())))
 
     for name in source_names:
+        policy = reviewer_policies.get(name, {}).get("policy")
+        if not isinstance(policy, str):
+            policy = "required" if name in required_set else "optional"
+        if policy == "disabled":
+            source = sources.get(name)
+            source_for_summary = dict(source) if isinstance(source, dict) else {"kind": name}
+            source_for_summary["status"] = "disabled"
+            source_for_summary.setdefault("summary", f"{name} review gate is disabled")
+            summaries.append(_source_summary(name, source_for_summary, False, policy))
+            checks.append(_check(f"review_evidence:{name}", "passed", "disabled"))
+            continue
+
         source = sources.get(name)
         required = name in required_set
         if not isinstance(source, dict):
@@ -117,12 +175,16 @@ def collect_review_evidence(
         if status_overrides and name in status_overrides:
             source_for_summary["status"] = status_overrides[name]
         status = str(source_for_summary.get("status", "missing")).strip().lower()
-        summary = _source_summary(name, source_for_summary, required)
+        allow_skipped = bool(reviewer_policies.get(name, {}).get("allow_skipped", False))
+        summary = _source_summary(name, source_for_summary, required, policy)
         summaries.append(summary)
-        if required and status not in READY_STATUSES:
+        if required and status == "skipped" and allow_skipped:
+            checks.append(_check(f"review_evidence:{name}", "passed", summary["summary"] or status))
+            warnings.append(f"required review evidence source {name} was explicitly allowed to skip")
+        elif required and status not in READY_STATUSES:
             blockers.append(f"required review evidence source {name} is {status}")
             checks.append(_check(f"review_evidence:{name}", "blocked", summary["summary"] or status))
-        elif status in FAILED_STATUSES:
+        elif status in FAILED_STATUSES or status in WAITING_STATUSES:
             warnings.append(f"optional review evidence source {name} is {status}")
             checks.append(_check(f"review_evidence:{name}", "warning", summary["summary"] or status))
         elif required:
@@ -137,9 +199,12 @@ def collect_review_evidence(
             "review_evidence_status": "blocked" if blockers else "ready",
             "review_evidence_required_count": str(len(required_sources)),
             "review_evidence_optional_count": str(len(optional_sources)),
+            "review_evidence_disabled_count": str(len(disabled_set)),
             "review_evidence_source_count": str(len(summaries)),
         }
     )
+    for name, config in sorted(reviewer_policies.items()):
+        facts[f"reviewer_policy_{name}"] = str(config.get("policy"))
     return {
         "status": "blocked" if blockers else "ready",
         "facts": facts,

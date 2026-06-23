@@ -17,7 +17,14 @@ def git(repo: Path, *args: str) -> None:
 
 
 class ReviewEvidenceTests(unittest.TestCase):
-    def make_repo(self, github_status: str = "passed", include_pullfrog: bool = True) -> Path:
+    def make_repo(
+        self,
+        github_status: str = "passed",
+        include_pullfrog: bool = True,
+        pullfrog_policy: str = "optional",
+        pullfrog_status: str = "optional",
+        allow_skipped: bool = False,
+    ) -> Path:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         repo = Path(temp.name)
@@ -40,15 +47,21 @@ class ReviewEvidenceTests(unittest.TestCase):
         if include_pullfrog:
             sources["pullfrog"] = {
                 "kind": "pullfrog",
-                "status": "optional",
-                "summary": "optional review",
+                "status": pullfrog_status,
+                "summary": "Pullfrog review",
             }
         (repo / ".speculoos/review-evidence.json").write_text(
             json.dumps(
                 {
                     "requirements": {
                         "required_sources": ["local_validation", "github_checks"],
-                        "optional_sources": ["pullfrog"],
+                        "optional_sources": [],
+                        "reviewers": {
+                            "pullfrog": {
+                                "policy": pullfrog_policy,
+                                "allow_skipped": allow_skipped,
+                            }
+                        },
                     },
                     "sources": sources,
                 }
@@ -75,6 +88,7 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(report["command"], "review-evidence")
         self.assertEqual(report["status"], "ready")
         self.assertEqual(report["facts"]["review_evidence_status"], "ready")
+        self.assertEqual(report["facts"]["reviewer_policy_pullfrog"], "optional")
 
     def test_blocks_when_required_source_is_pending(self) -> None:
         exit_code, report = self.run_review_evidence(self.make_repo(github_status="pending-live-read"))
@@ -87,6 +101,47 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "ready")
         self.assertIn("optional review evidence source not recorded: pullfrog", report["warnings"])
+
+    def test_required_pullfrog_passes_when_approved(self) -> None:
+        exit_code, report = self.run_review_evidence(
+            self.make_repo(pullfrog_policy="required", pullfrog_status="approved")
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["reviewer_policy_pullfrog"], "required")
+
+    def test_required_pullfrog_blocks_when_pending(self) -> None:
+        exit_code, report = self.run_review_evidence(
+            self.make_repo(pullfrog_policy="required", pullfrog_status="pending")
+        )
+        self.assertEqual(exit_code, 1)
+        self.assertIn("required review evidence source pullfrog is pending", report["blockers"])
+
+    def test_required_pullfrog_blocks_when_skipped_by_default(self) -> None:
+        exit_code, report = self.run_review_evidence(
+            self.make_repo(pullfrog_policy="required", pullfrog_status="skipped")
+        )
+        self.assertEqual(exit_code, 1)
+        self.assertIn("required review evidence source pullfrog is skipped", report["blockers"])
+
+    def test_required_pullfrog_can_explicitly_allow_skipped(self) -> None:
+        exit_code, report = self.run_review_evidence(
+            self.make_repo(pullfrog_policy="required", pullfrog_status="skipped", allow_skipped=True)
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertIn("required review evidence source pullfrog was explicitly allowed to skip", report["warnings"])
+
+    def test_disabled_pullfrog_ignores_missing_source(self) -> None:
+        exit_code, report = self.run_review_evidence(
+            self.make_repo(include_pullfrog=False, pullfrog_policy="disabled")
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["facts"]["reviewer_policy_pullfrog"], "disabled")
+
+    def test_invalid_reviewer_policy_blocks(self) -> None:
+        exit_code, report = self.run_review_evidence(self.make_repo(pullfrog_policy="sometimes"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("reviewer policy pullfrog must be one of", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":
