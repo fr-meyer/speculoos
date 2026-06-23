@@ -1,0 +1,43 @@
+# Loop Command Parity
+
+Speculoos CLI has ported the local `scripts/speculoos-loop` read-only and
+dry-run command surface needed for the current bootstrap phase.
+
+## Ported Commands
+
+| Workflow step | CLI command | Current mode |
+| --- | --- | --- |
+| Status | `speculoos status` | read-only |
+| Preflight / PRêt-à-Coder | `speculoos preflight` / `speculoos ready` | read-only |
+| Validation | `speculoos validate` | local validation and safety scans |
+| Start planner | `speculoos start --dry-run` | dry-run |
+| Surface sync planner | `speculoos surface-sync --dry-run` | dry-run |
+| Close planner | `speculoos close --dry-run` | dry-run |
+| Debrief planner | `speculoos debrief --dry-run` | dry-run |
+| Release planner | `speculoos release-plan --dry-run` | dry-run |
+| Actor selection | `speculoos actors select` | read-only |
+| Review evidence | `speculoos review-evidence` | read-only |
+| Merge planning | `speculoos merge-plan` | dry-run |
+| Auth lane status | `speculoos auth status` | read-only |
+
+## Current Boundary
+
+These commands do not create branches, issues, PRs, project items, Vibe tasks,
+tags, releases, credentials, or merges. External writes still go through the
+host-side Mergeguez broker and require explicit approval.
+
+`merge-plan --live-check` is the only command in this group that calls a broker,
+and it uses a read-only PR-state path. `auth status` reports the future broker
+shape but does not call the broker or inspect private host configuration.
+
+## Remaining Work
+
+The remaining product work is not another dry-run helper port. It is deliberate
+write-capable machinery behind fresh approval gates:
+
+- host-side `user_api` auth setup and status verification;
+- live user-authenticated merge execution;
+- optional package-index publishing;
+- public-readiness scan and repository visibility switch.
+
+Do not implement those as a background continuation of this parity step.

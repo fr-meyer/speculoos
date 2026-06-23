@@ -90,6 +90,12 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertIn("close needs --pr", report["blockers"])
 
+    def test_close_plans_without_writes(self) -> None:
+        exit_code, report = self.run_planner(close_command, self.base_args(self.make_repo()))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "close")
+        self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+
     def test_debrief_plans_without_writes(self) -> None:
         exit_code, report = self.run_planner(debrief_command, self.base_args(self.make_repo()))
         self.assertEqual(exit_code, 0)
@@ -101,3 +107,9 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(report["command"], "release-plan")
         self.assertEqual(exit_code, 1)
         self.assertIn("release-plan needs --release-tag", report["blockers"])
+
+    def test_release_plan_plans_without_writes(self) -> None:
+        exit_code, report = self.run_planner(release_plan_command, self.base_args(self.make_repo()))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "release-plan")
+        self.assertEqual(report["facts"]["release_tag"], "v0.2.0")

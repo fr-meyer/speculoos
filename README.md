@@ -15,6 +15,9 @@ Initial scope:
 - review and merge evidence recording;
 - actor profiles for commit, PR, merge, release, and review actions.
 
+The current dry-run/read-only helper parity is summarized in
+`docs/loop-command-parity.md`.
+
 ## Development
 
 ```bash

@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-025-auth-status-plumbing
+canonical_task: pr-026-loop-command-parity
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-025-auth-status-plumbing
+  working_branch: speculoos/pr-026-loop-command-parity
   default_branch: main
 status:
-  phase: implementation
+  phase: parity-audit
   pret_a_coder: satisfied-local
   blocker_summary:
-    - Read-only auth/status plumbing; no auth setup or live merge execution.
+    - Dry-run loop command parity audit; no new write automation.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -61,10 +61,10 @@ surfaces:
   github_pull_request:
     enabled: true
     status: open
-    number: 25
-    url: https://github.com/fr-meyer/speculoos/pull/25
+    number: 26
+    url: https://github.com/fr-meyer/speculoos/pull/26
     base_branch: dev
-    head_branch: speculoos/pr-025-auth-status-plumbing
+    head_branch: speculoos/pr-026-loop-command-parity
     default_branch: main
   vibe_kanban:
     enabled: planned
