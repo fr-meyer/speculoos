@@ -1,6 +1,6 @@
 id: pr-010-v0-2-0-release-prep
 title: Prepare v0.2.0 release
-status: in-progress
+status: merged
 branch: speculoos/pr-010-v0-2-0-release-prep
 base_branch: dev
 scope:
@@ -28,3 +28,6 @@ evidence:
   - python3 -m json.tool .speculoos/actors.json passed
   - Ruby YAML parse passed for manifest, release metadata, and task metadata
   - PYTHONPATH=src python3 -m speculoos validate --repo . --task pr-010-v0-2-0-release-prep ... --json passed
+  - PR #13 merged into dev at 3fb5f02a3dbff5e84f6dd484d4cc1031e00100d9
+  - release PR #14 merged into main at 078659e954d26d2ff94679f5f8b72a2f2c251d07
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.2.0

@@ -1,5 +1,5 @@
 tag: v0.2.0
-status: release-prep
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
@@ -21,3 +21,8 @@ validation:
 evidence:
   - release prep validation passed locally on branch speculoos/pr-010-v0-2-0-release-prep
   - wheel built at /tmp/speculoos-wheelhouse-v020/speculoos-0.2.0-py3-none-any.whl
+  - release prep PR #13 merged into dev at 3fb5f02a3dbff5e84f6dd484d4cc1031e00100d9
+  - release PR #14 merged into main at 078659e954d26d2ff94679f5f8b72a2f2c251d07
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.2.0
+  - annotated tag object a452141024cfccb7147955e57dba89230bfb88b7
+  - tag target 078659e954d26d2ff94679f5f8b72a2f2c251d07

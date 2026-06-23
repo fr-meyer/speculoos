@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-010-v0-2-0-release-prep
+canonical_task: pr-011-v0-2-0-release-closeout
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: pr-010-v0-2-0-release-prep
+  phase: pr-011-v0-2-0-release-closeout
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-010 prepares v0.2.0 release metadata and version.
+    - PR-011 records v0.2.0 release publication evidence.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -25,8 +25,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.1.0
-  next_release_tag: v0.2.0
+  latest_release_tag: v0.2.0
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -63,7 +62,7 @@ surfaces:
     enabled: true
     status: planned
     base_branch: dev
-    head_branch: speculoos/pr-010-v0-2-0-release-prep
+    head_branch: speculoos/pr-011-v0-2-0-release-closeout
     default_branch: main
   vibe_kanban:
     enabled: planned
