@@ -154,6 +154,8 @@ checks ready, but it does not write those live results back to metadata.
 Live Pullfrog evidence is handled the same way: broker-read review/check/status
 facts can satisfy `pullfrog` in memory for the current merge plan, while repo
 metadata remains stable.
+When Pullfrog is required, `merge-plan` must use `--live-check`; committed
+review metadata alone is not enough.
 
 ## Execution Sequence
 

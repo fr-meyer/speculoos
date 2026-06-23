@@ -67,6 +67,10 @@ If no Pullfrog evidence is found, the live status is `missing`. That is only a
 warning for `optional` Pullfrog, but it blocks when the repo or task policy says
 Pullfrog is `required`.
 
+Required Pullfrog is a live gate. Committed metadata alone must not satisfy it,
+because reviewer state can become stale after new commits. `merge-plan` must be
+run with `--live-check` when Pullfrog is required.
+
 ## Boundaries
 
 - Do not open artificial PRs just to exercise reviewers.

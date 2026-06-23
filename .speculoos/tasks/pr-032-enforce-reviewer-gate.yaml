@@ -1,0 +1,29 @@
+id: pr-032-enforce-reviewer-gate
+title: Enforce required reviewer evidence in merge-plan
+branch: speculoos/pr-032-enforce-reviewer-gate
+status: in_review
+base_branch: dev
+pull_request: https://github.com/fr-meyer/speculoos/pull/32
+summary: >
+  Make merge-plan fail closed when Pullfrog is required unless live PR-state
+  evidence proves the reviewer result is present and clean.
+acceptance:
+  - required Pullfrog cannot be satisfied by committed metadata alone
+  - merge-plan blocks without --live-check when Pullfrog is required
+  - live approved Pullfrog evidence can satisfy the required reviewer gate
+  - missing, pending, skipped, unavailable, or failed live Pullfrog evidence blocks through review evidence
+  - no Pullfrog trigger, auth setup, or live merge execution is added
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - python3 -m compileall src tests
+  - git diff --check
+  - ruby -e 'require "yaml"; Dir[".speculoos/**/*.yaml"].each { |path| YAML.load_file(path) }'
+evidence:
+  - PR #32 opened against dev
+  - local validation passed before publication
+  - required Pullfrog tests cover stale committed approval, live approval, and missing live evidence
+boundaries:
+  - read-only live PR-state checks only
+  - no Pullfrog workflow dispatch or reviewer rerun
+  - no user_api auth setup or token lookup
+  - no live merge execution

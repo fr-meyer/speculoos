@@ -214,6 +214,14 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["review_evidence"], "blocked")
         self.assertIn("required review evidence source pullfrog", " ".join(report["blockers"]))
 
+    def test_required_pullfrog_needs_live_check_even_when_committed_approved(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, pullfrog_policy="required", pullfrog_status="approved")
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("required reviewer evidence needs --live-check: pullfrog", report["blockers"])
+        self.assertEqual(report["facts"]["required_reviewers"], "pullfrog")
+
     def test_live_check_satisfies_pending_github_check_evidence(self) -> None:
         repo = self.make_repo()
         self.write_review_evidence(repo, github_status="pending-live-read")
@@ -237,6 +245,7 @@ class MergePlanTests(unittest.TestCase):
             )
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["facts"]["live_pullfrog_status"], "approved")
+        self.assertEqual(report["facts"]["required_reviewers"], "pullfrog")
         pullfrog_sources = [source for source in report["review_evidence"] if source["name"] == "pullfrog"]
         self.assertEqual(pullfrog_sources[0]["status"], "approved")
 
