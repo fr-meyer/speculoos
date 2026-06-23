@@ -1,6 +1,6 @@
 id: pr-026-loop-command-parity
 title: Record dry-run loop command parity
-status: in_progress
+status: in_review
 branch: speculoos/pr-026-loop-command-parity
 base_branch: dev
 scope:
@@ -18,5 +18,6 @@ acceptance:
   - tests cover successful close and release-plan dry-run planner paths
   - local validation passes
 notes:
+  - PR opened at https://github.com/fr-meyer/speculoos/pull/26.
   - This step closes the outline item for porting remaining dry-run loop commands.
   - The remaining work is write-capable user_api/auth/release machinery behind fresh approval gates, not another dry-run port.
