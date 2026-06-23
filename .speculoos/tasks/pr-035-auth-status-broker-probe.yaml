@@ -27,6 +27,7 @@ evidence:
   - Pullfrog reviewed head 3d78626 with no new issues before metadata commit
   - dogfood found and fixed stale Pullfrog review detection for post-review commits
   - broker pr-state now exposes Pullfrog review commit_id for head matching
+  - portable docs/tests and manifest metadata no longer introduce absolute local broker paths
 boundaries:
   - read-only broker user-token-status probe only
   - no user-auth-start

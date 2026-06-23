@@ -5,7 +5,6 @@ canonical_task: pr-035-auth-status-broker-probe
 repository:
   upstream: null
   fork: fr-meyer/speculoos
-  local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
   working_branch: null
   default_branch: main
