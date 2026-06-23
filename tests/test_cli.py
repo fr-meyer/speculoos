@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.3.0")
+        self.assertEqual(__version__, "0.4.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()

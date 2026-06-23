@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-026-loop-command-parity
+canonical_task: pr-027-v0-4-0-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-026-loop-command-parity
+  working_branch: speculoos/pr-027-v0-4-0-release-prep
   default_branch: main
 status:
-  phase: parity-audit
+  phase: release-prep
   pret_a_coder: satisfied-local
   blocker_summary:
-    - Dry-run loop command parity audit; no new write automation.
+    - Preparing v0.4.0 release metadata; no package-index publication.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -61,10 +61,10 @@ surfaces:
   github_pull_request:
     enabled: true
     status: open
-    number: 26
-    url: https://github.com/fr-meyer/speculoos/pull/26
+    number: 27
+    url: https://github.com/fr-meyer/speculoos/pull/27
     base_branch: dev
-    head_branch: speculoos/pr-026-loop-command-parity
+    head_branch: speculoos/pr-027-v0-4-0-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned

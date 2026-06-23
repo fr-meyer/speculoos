@@ -1,6 +1,6 @@
 id: pr-025-auth-status-plumbing
 title: Add read-only auth status plumbing
-status: in_review
+status: merged
 branch: speculoos/pr-025-auth-status-plumbing
 base_branch: dev
 scope:
@@ -23,6 +23,7 @@ acceptance:
   - local validation passes
 notes:
   - PR opened at https://github.com/fr-meyer/speculoos/pull/25.
+  - PR #25 merged into dev at 515d54a6c7384ff3c723d1328e3b04a9dd893d16.
   - This PR intentionally stops before auth setup.
   - Future user_api auth/device-flow setup still needs fresh explicit approval.
   - Future live user-authenticated merge execution still needs fresh explicit approval for the exact PR and head SHA.
