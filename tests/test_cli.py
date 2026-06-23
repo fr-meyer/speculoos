@@ -70,11 +70,20 @@ class CliTests(unittest.TestCase):
                 "a" * 40,
                 "--actor",
                 "user_api",
+                "--live-check",
+                "--broker-command",
+                "/home/node/.openclaw/bin/mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
             ]
         )
         self.assertEqual(args.command, "merge-plan")
         self.assertEqual(args.pr, "17")
         self.assertEqual(args.actor, "user_api")
+        self.assertTrue(args.live_check)
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_with_project_token)
 
 
 if __name__ == "__main__":

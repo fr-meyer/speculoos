@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from speculoos.merge_plan import merge_plan_command
 
@@ -87,6 +88,10 @@ class MergePlanTests(unittest.TestCase):
             "expected_base": None,
             "expected_head_branch": "speculoos/pr-017-merge-plan-dry-run",
             "merge_method": "merge",
+            "live_check": False,
+            "broker_command": "mergeguez",
+            "broker_repo": "speculoos",
+            "broker_with_project_token": False,
             "dry_run": True,
             "json": True,
         }
@@ -98,6 +103,26 @@ class MergePlanTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout):
             exit_code = merge_plan_command(args)
         return exit_code, json.loads(stdout.getvalue())
+
+    def broker_payload(self, head_sha: str = "a" * 40) -> dict[str, object]:
+        return {
+            "repo": "fr-meyer/speculoos",
+            "number": 17,
+            "html_url": "https://github.com/fr-meyer/speculoos/pull/17",
+            "state": "open",
+            "draft": False,
+            "mergeable": True,
+            "mergeable_state": "clean",
+            "base": {"ref": "dev", "sha": "b" * 40, "repo": "fr-meyer/speculoos"},
+            "head": {
+                "ref": "speculoos/pr-017-merge-plan-dry-run",
+                "sha": head_sha,
+                "repo": "fr-meyer/speculoos",
+            },
+            "checks": {"ready": True, "combined_status": {"state": "success"}, "check_runs": [], "errors": []},
+            "read_only": True,
+            "token_permission_mode": "project_scoped_token_read_only_calls",
+        }
 
     def test_plans_merge_without_writes(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo()))
@@ -141,6 +166,27 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["facts"]["review_evidence"], "blocked")
         self.assertIn("required review evidence source github_checks", " ".join(report["blockers"]))
+
+    def test_live_check_satisfies_pending_github_check_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, github_status="pending-live-read")
+        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+            exit_code, report = self.run_merge_plan(
+                self.args(repo, live_check=True, broker_with_project_token=True)
+            )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pr_state"], "read")
+        self.assertEqual(report["facts"]["live_pr_checks"], "ready")
+        self.assertEqual(report["facts"]["review_evidence"], "ready")
+
+    def test_live_check_blocks_head_sha_mismatch(self) -> None:
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            return_value=(self.broker_payload(head_sha="b" * 40), None),
+        ):
+            exit_code, report = self.run_merge_plan(self.args(self.make_repo(), live_check=True))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("live PR head SHA mismatch", " ".join(report["blockers"]))
 
     def test_blocks_unsupported_merge_actor(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor="pullfrog_optional"))

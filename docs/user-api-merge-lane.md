@@ -13,8 +13,9 @@ specific PR, branch, and head SHA.
 
 `speculoos merge-plan` exists as a dry-run planner. It checks the requested PR
 number, expected head SHA, merge actor profile, and normalized local review
-evidence, then reports the future merge sequence without reading live PR state or
-writing anything.
+evidence. With `--live-check`, it also reads live PR state through the broker and
+verifies open state, base branch, head branch, head SHA, mergeability, and checks
+without writing anything.
 
 No credential setup, device flow, token minting, or live merge implementation is
 included yet.
@@ -59,9 +60,9 @@ Current dry-run command:
 speculoos merge-plan --pr 123 --expected-head-sha <40-char-sha> --actor user_api
 ```
 
-The current command reads `.speculoos/review-evidence.json` and intentionally
-reports live PR state as not collected yet. Live PR state and GitHub check
-verification are planned follow-up slices before any write adapter exists.
+The current command reads `.speculoos/review-evidence.json`. A live check can
+satisfy `github_checks` for the current dry-run plan when the broker reports
+checks ready, but it does not write those live results back to metadata.
 
 ## Execution Sequence
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .actors import ACTORS_FILE, load_actor_profiles
+from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
 from .status import collect_status
@@ -98,12 +99,17 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             if selected_profile.get("credential_location") == "private_host_config":
                 warnings.append("live execution requires private host config; no credential lookup was performed")
 
-    evidence = collect_review_evidence(repo)
+    expected_base = args.expected_base or args.base
+    live_state = collect_github_pr_state(args, pr_number, expected_head_sha, expected_base)
+    blockers.extend(live_state["blockers"])
+    warnings.extend(live_state["warnings"])
+    checks.extend(live_state["checks"])
+
+    evidence = collect_review_evidence(repo, status_overrides=live_state["review_evidence_overrides"])
     blockers.extend(evidence["blockers"])
     warnings.extend(evidence["warnings"])
     checks.extend(evidence["checks"])
 
-    expected_base = args.expected_base or args.base
     facts.update(
         {
             "pr_number": pr_number or "unknown",
@@ -116,11 +122,11 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "review_evidence": evidence["facts"]["review_evidence_status"],
             "review_evidence_required_count": evidence["facts"]["review_evidence_required_count"],
             "review_evidence_optional_count": evidence["facts"]["review_evidence_optional_count"],
-            "live_pr_state": "not-read-yet",
             "auth_setup": "not-performed",
             "dry_run": "true",
         }
     )
+    facts.update(live_state["facts"])
 
     planned_actions = [
         "read live PR state through the approved broker path",
@@ -151,6 +157,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "details": selected_profile,
         },
         "review_evidence": evidence["sources"],
+        "live_pr_state": live_state["state"],
         "planned_actions": planned_actions,
     }
     return report
