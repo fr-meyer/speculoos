@@ -84,7 +84,7 @@ speculoos review-evidence \
   --expected-head-sha <40-char-sha> \
   --expected-base dev \
   --expected-head-branch speculoos/pr-033-live-review-evidence \
-  --broker-command /home/node/.openclaw/bin/mergeguez \
+  --broker-command mergeguez \
   --broker-repo speculoos \
   --broker-with-project-token \
   --live-check

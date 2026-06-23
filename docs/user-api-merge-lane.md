@@ -54,7 +54,7 @@ An explicit read-only broker probe can ask the host broker whether the generic
 ```bash
 speculoos auth status \
   --actor user_api \
-  --broker-command /home/node/.openclaw/bin/mergeguez \
+  --broker-command mergeguez \
   --broker-status-check \
   --json
 ```
