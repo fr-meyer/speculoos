@@ -7,7 +7,7 @@ CLI surface.
 
 | Current helper | CLI command | Mode |
 | --- | --- | --- |
-| `scripts/speculoos-loop status` | `speculoos status` | read-only |
+| `scripts/speculoos-loop status` | `speculoos status` | read-only; basic local repo status ported |
 | `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only |
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks |
 

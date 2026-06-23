@@ -1,0 +1,24 @@
+id: pr-003-status-command
+title: Port basic status command
+status: in-progress
+branch: speculoos/pr-003-status-command
+base_branch: dev
+scope:
+  - add speculoos status command
+  - report repo root, branch, head, upstream, ahead/behind, and worktree facts
+  - report base branch presence
+  - report key .speculoos file presence
+  - support text and JSON output
+  - add fixture-style tests with temporary Git repos
+out_of_scope:
+  - GitHub API open PR/issue checks
+  - Vibe live health checks
+  - surface-sync behavior
+  - preflight or validate behavior
+acceptance:
+  - speculoos status --json returns structured status
+  - speculoos status works from a Git repository
+  - tests cover clean repo and JSON output behavior
+  - local validation passes
+evidence:
+  - pending

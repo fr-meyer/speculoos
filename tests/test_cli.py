@@ -25,6 +25,13 @@ class CliTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertIn("usage: speculoos", stdout.getvalue())
 
+    def test_status_subcommand_is_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["status", "--repo", ".", "--json"])
+        self.assertEqual(args.command, "status")
+        self.assertEqual(args.repo, ".")
+        self.assertTrue(args.json)
+
 
 if __name__ == "__main__":
     unittest.main()
