@@ -1,6 +1,6 @@
 id: pr-001-cli-charter
 title: CLI charter and repo decision
-status: review-ready
+status: done
 branch: speculoos/pr-001-cli-charter
 base_branch: dev
 scope:
@@ -31,3 +31,7 @@ evidence:
   - PR #1 opened at https://github.com/fr-meyer/speculoos/pull/1
   - Project item PVTI_lAHOAZY4Cs4BbaXvzgwiuQA set to In Progress
   - local validation passed for diff check, YAML parse, private-data scan, and commit identity
+  - PR #1 merged into dev at ee0d88eccb52555f7778bcc0395ac2df1a523c54
+  - approved explicit Mergeguez override used for this bootstrap merge
+  - branch speculoos/pr-001-cli-charter deleted after merge
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgwiuQA set to Done
