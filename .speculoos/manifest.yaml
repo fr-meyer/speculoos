@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-002-package-skeleton
+canonical_task: pr-003-status-command
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: pr-002-package-skeleton
+  phase: pr-003-status-command
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-002 adds Python package skeleton, Pullfrog workflow, and release policy.
+    - PR-003 ports basic local status behavior into the Python CLI.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -61,7 +61,7 @@ surfaces:
     enabled: true
     status: planned
     base_branch: dev
-    head_branch: speculoos/pr-002-package-skeleton
+    head_branch: speculoos/pr-003-status-command
     default_branch: main
   vibe_kanban:
     enabled: planned
