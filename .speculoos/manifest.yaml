@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-001-cli-charter
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: bootstrap
-  pret_a_coder: pending-charter
+  phase: pr-001-cli-charter
+  pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-001 charter and repo decision is the first planned task.
+    - PR-001 records charter, command map, metadata model, actor policy, and review policy.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -52,12 +52,14 @@ surfaces:
     status: not-created
     file: .speculoos/surfaces/github.yaml
   github_project:
-    enabled: planned
-    status: not-created
+    enabled: true
+    status: created-repository-linked
+    number: 4
+    url: https://github.com/users/fr-meyer/projects/4
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: no-active-pr
+    status: planned
     base_branch: dev
     default_branch: main
   vibe_kanban:

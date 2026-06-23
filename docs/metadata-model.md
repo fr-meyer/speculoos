@@ -1,0 +1,58 @@
+# Metadata Model
+
+Speculoos uses committed repo-local metadata for durable workflow state and
+private local config for credentials and host-specific routing.
+
+## Committed Metadata
+
+Committed metadata belongs under `.speculoos/`:
+
+- `.speculoos/goal.md`
+- `.speculoos/manifest.yaml`
+- `.speculoos/tasks/<task-id>.yaml`
+- `.speculoos/surfaces/github.yaml`
+- `.speculoos/surfaces/vibe-kanban.yaml`
+- `.speculoos/releases/<tag>.yaml`
+- `.speculoos/lane-contracts/*.md`
+
+Committed metadata may include:
+
+- repository slug and branch model;
+- task IDs, titles, scope, acceptance criteria, and status;
+- public issue, PR, Project, release, and Vibe IDs;
+- expected public actor login for audit evidence;
+- validation commands and non-secret results;
+- release evidence.
+
+Committed metadata must not include:
+
+- tokens, private keys, refresh tokens, device codes, or SecretRefs;
+- auth profile names that reveal credential routing;
+- host-only file paths;
+- private runtime logs;
+- local Vibe SQLite paths;
+- raw executor logs unless explicitly sanitized by a task.
+
+## Private Local Config
+
+Private local config resolves generic actor names and adapters:
+
+```yaml
+actors:
+  user_api:
+    provider: github
+    login: <github-login>
+    auth: github_app_user_access_token
+```
+
+For a concrete workspace, `user_api` maps privately to the approving GitHub
+account. The mapping itself stays outside the reusable repo unless only a public
+expected actor login is needed for audit evidence.
+
+## Run Artifacts
+
+Private run artifacts should live outside the repo, for example under
+OpenClaw-managed `tmp/speculoos/runs/<repo>/<run-id>/`.
+
+If a future task needs committed evidence, add a narrow sanitized artifact
+format first.

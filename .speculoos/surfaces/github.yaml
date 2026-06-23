@@ -1,15 +1,25 @@
 surface: github
-status: local-bootstrap
+status: repo-created
 repository: fr-meyer/speculoos
 url: https://github.com/fr-meyer/speculoos
 default_branch: main
 integration_branch: dev
 write_path: mergeguez-for-bootstrap-user-api-for-future-merges
 project:
-  status: planned
+  status: active-repository-linked
+  number: 4
   title: Speculoos
+  url: https://github.com/users/fr-meyer/projects/4
+  repository_link:
+    status: linked
+    command: mergeguez project-link-repo speculoos 4 --with-project-token --json
+pull_request:
+  status: planned
+  task: pr-001-cli-charter
+  base_branch: dev
+  head_branch: speculoos/pr-001-cli-charter
 notes:
   - Container gh is intentionally not the GitHub write path.
-  - Repo bootstrap should use the constrained Mergeguez broker.
-  - Default future merge actor is generic user_api, privately mapped to fr-meyer.
+  - Repo bootstrap used the constrained Mergeguez broker.
+  - Default future merge actor is generic user_api, privately mapped outside the repository.
   - Mergeguez bot/app merge is an explicit override, not the default.
