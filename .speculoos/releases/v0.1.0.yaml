@@ -22,4 +22,5 @@ validation:
   - python3 -m compileall -q src tests
   - git diff --check
 evidence:
-  - pending release prep PR
+  - release prep PR #6 merged into dev at 22de0152ef83aec0a7d5d40ad0a81991dd728bdf
+  - first release dry-run caught heading mismatch; RELEASE_NOTES.md now uses broker-compatible heading
