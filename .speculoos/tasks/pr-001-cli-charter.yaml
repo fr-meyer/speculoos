@@ -1,0 +1,33 @@
+id: pr-001-cli-charter
+title: CLI charter and repo decision
+status: review-ready
+branch: speculoos/pr-001-cli-charter
+base_branch: dev
+scope:
+  - record project charter
+  - record first command map
+  - record repo-local metadata model
+  - record actor and merge policy
+  - record review policy
+out_of_scope:
+  - package skeleton
+  - porting helper commands
+  - GitHub user access token setup
+  - live user_api merge implementation
+  - release publication
+  - Pullfrog installation
+acceptance:
+  - docs/project-charter.md records purpose, branch model, non-goals, and PR-001 acceptance
+  - docs/command-map.md maps current helper commands to future CLI commands
+  - docs/metadata-model.md separates committed metadata from private local config
+  - docs/actor-policy.md records merge_actor user_api as the default
+  - docs/review-policy.md records Pullfrog and self-managed reviewer boundaries
+  - .speculoos/manifest.yaml points at this task
+  - local validation passes
+evidence:
+  - private repo bootstrapped at https://github.com/fr-meyer/speculoos
+  - default branch is main; integration branch is dev
+  - GitHub Project #4 linked at https://github.com/users/fr-meyer/projects/4
+  - PR #1 opened at https://github.com/fr-meyer/speculoos/pull/1
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgwiuQA set to In Progress
+  - local validation passed for diff check, YAML parse, private-data scan, and commit identity

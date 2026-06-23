@@ -1,0 +1,35 @@
+# Command Map
+
+This document maps the current OpenClaw helper surface to the planned Speculoos
+CLI surface.
+
+## First Port
+
+| Current helper | CLI command | Mode |
+| --- | --- | --- |
+| `scripts/speculoos-loop status` | `speculoos status` | read-only |
+| `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only |
+| `scripts/speculoos-loop validate` | `speculoos validate` | local checks |
+
+## Dry-Run Planners
+
+| Current helper | CLI command | Mode |
+| --- | --- | --- |
+| `scripts/speculoos-loop start` | `speculoos start --dry-run` | no writes |
+| `scripts/speculoos-loop surface-sync` | `speculoos surface-sync --dry-run` | no writes |
+| `scripts/speculoos-loop close` | `speculoos close --dry-run` | no writes |
+| `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | no writes |
+| `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | no writes |
+
+## Later Explicit-Write Adapters
+
+Future write-capable commands must follow this pattern:
+
+1. Read repo metadata and live surface state.
+2. Produce a dry-run plan with exact target IDs, branch names, and expected
+   SHAs.
+3. Require explicit approval.
+4. Execute through a configured actor profile.
+5. Verify live state and record evidence.
+
+Do not make write adapters the default behavior of the first CLI release.
