@@ -1,5 +1,5 @@
 tag: v0.1.0
-status: release-prep
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
@@ -24,3 +24,6 @@ validation:
 evidence:
   - release prep PR #6 merged into dev at 22de0152ef83aec0a7d5d40ad0a81991dd728bdf
   - first release dry-run caught heading mismatch; RELEASE_NOTES.md now uses broker-compatible heading
+  - release PR #9 merged into main at 3a110e3d39440ea636d9c410e95da3d8f7a36523
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.1.0
+  - annotated tag object 6a5748cdb0d37679d3bd1ef5f19b8a25cc6e7a38
