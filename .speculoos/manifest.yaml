@@ -1,0 +1,81 @@
+schema_version: 0.1
+project: Speculoos
+workflow: speculoos-v1
+canonical_task: null
+repository:
+  upstream: null
+  fork: fr-meyer/speculoos
+  local_path: /home/node/.openclaw/repos/speculoos
+  base_branch: dev
+  working_branch: null
+  default_branch: main
+status:
+  phase: bootstrap
+  pret_a_coder: pending-charter
+  blocker_summary:
+    - PR-001 charter and repo decision is the first planned task.
+publication_policy:
+  repository_visibility: private-during-bootstrap
+  intended_public_visibility: public-after-red-list-scan
+  license: MIT
+release_policy:
+  branch_model: feature-branch-to-dev
+  stable_branch: main
+  integration_branch: dev
+  tag_policy: semver-annotated-tags
+  release_gate: every-pr-to-main
+  first_tag_status: not-started
+actor_policy:
+  commit_actor: human_approved_agent_assisted
+  merge_actor: user_api
+  merge_actor_private_binding: host-local-only
+  merge_actor_fallback: human_web
+  bot_merge_actor: mergeguez_explicit_override_only
+commit_identity:
+  default_mode: human_approved_agent_assisted
+  public_email_policy: github_noreply_only
+  scan_commits: branch_since_base
+  human_author:
+    name: Franck MEYER
+    email: 26621962+fr-meyer@users.noreply.github.com
+  co_authored_by:
+    required: true
+    name: mergeguez[bot]
+    email: 285669409+mergeguez[bot]@users.noreply.github.com
+    source: github_bot_user_api
+surfaces:
+  manifest:
+    enabled: true
+    authority: canonical
+  github_issue:
+    enabled: planned
+    status: not-created
+    file: .speculoos/surfaces/github.yaml
+  github_project:
+    enabled: planned
+    status: not-created
+    file: .speculoos/surfaces/github.yaml
+  github_pull_request:
+    enabled: true
+    status: no-active-pr
+    base_branch: dev
+    default_branch: main
+  vibe_kanban:
+    enabled: planned
+    status: not-created
+    file: .speculoos/surfaces/vibe-kanban.yaml
+lanes:
+  codex_review:
+    enabled: true
+    role: implementation-and-review
+    contract: .speculoos/lane-contracts/codex-review.md
+  cursor_worker:
+    enabled: false
+    role: not-used-for-charter
+    contract: .speculoos/lane-contracts/cursor-worker.md
+gates:
+  before_publish:
+    - human-approval
+    - tests-pass
+    - private-data-check-pass
+    - actor-policy-recorded
