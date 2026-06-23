@@ -15,6 +15,17 @@ Initial scope:
 - review and merge evidence recording;
 - actor profiles for commit, PR, merge, release, and review actions.
 
+## Development
+
+```bash
+python -m unittest discover -s tests
+PYTHONPATH=src python -m speculoos --version
+PYTHONPATH=src python -m speculoos --help
+```
+
+The first package milestone is a pre-release skeleton. The first stable release
+waits until the CLI has useful `status`, `preflight`, and `validate` commands.
+
 Non-goals for the first version:
 
 - unattended merges or releases;
