@@ -1,9 +1,9 @@
 id: pr-030-reviewer-gate-policy
 title: Reviewer gate policy model
 branch: speculoos/pr-030-reviewer-gate-policy
-status: in_progress
+status: in_review
 base_branch: dev
-pull_request: null
+pull_request: https://github.com/fr-meyer/speculoos/pull/30
 summary: >
   Add an explicit review policy model for Pullfrog so repositories and tasks can
   choose required, optional, or disabled reviewer evidence before merge planning.
@@ -18,6 +18,9 @@ validation:
   - python3 -m compileall src tests
   - git diff --check
   - ruby -e 'require "yaml"; Dir[".speculoos/**/*.yaml"].each { |path| YAML.load_file(path) }'
+evidence:
+  - PR #30 opened against dev
+  - local validation passed before publication
 boundaries:
   - no Pullfrog triggering or live Pullfrog API reads
   - no user_api auth setup or token lookup
