@@ -1,0 +1,26 @@
+tag: v0.4.0
+status: planned
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - user_api merge-lane design refinement
+  - read-only auth status command
+  - dry-run loop command parity documentation and tests
+out_of_scope:
+  - PyPI publication
+  - public repository switch
+  - user_api auth setup
+  - live merge execution
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - python3 -m compileall src tests
+  - git diff --check
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v040
+evidence:
+  - release prep validation passed locally on branch speculoos/pr-027-v0-4-0-release-prep
+  - speculoos --version reports 0.4.0
+  - 40 unit tests passed
+  - wheel built at /tmp/speculoos-wheelhouse-v040/speculoos-0.4.0-py3-none-any.whl
+  - wheel sha256 fc79e46807df0a820a02430ec57dc8d2ac485ef66bd148d1c26159afb0bf85c7
