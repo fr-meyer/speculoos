@@ -59,8 +59,11 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: open
+    number: 1
+    url: https://github.com/fr-meyer/speculoos/pull/1
     base_branch: dev
+    head_branch: speculoos/pr-001-cli-charter
     default_branch: main
   vibe_kanban:
     enabled: planned

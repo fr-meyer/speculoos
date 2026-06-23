@@ -1,6 +1,6 @@
 id: pr-001-cli-charter
 title: CLI charter and repo decision
-status: in-progress
+status: review-ready
 branch: speculoos/pr-001-cli-charter
 base_branch: dev
 scope:
@@ -25,4 +25,9 @@ acceptance:
   - .speculoos/manifest.yaml points at this task
   - local validation passes
 evidence:
-  - pending
+  - private repo bootstrapped at https://github.com/fr-meyer/speculoos
+  - default branch is main; integration branch is dev
+  - GitHub Project #4 linked at https://github.com/users/fr-meyer/projects/4
+  - PR #1 opened at https://github.com/fr-meyer/speculoos/pull/1
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgwiuQA set to In Progress
+  - local validation passed for diff check, YAML parse, private-data scan, and commit identity

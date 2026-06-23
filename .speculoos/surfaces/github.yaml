@@ -13,8 +13,14 @@ project:
   repository_link:
     status: linked
     command: mergeguez project-link-repo speculoos 4 --with-project-token --json
+  pr_item:
+    status: In Progress
+    item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
+    content_url: https://github.com/fr-meyer/speculoos/pull/1
 pull_request:
-  status: planned
+  status: open
+  number: 1
+  url: https://github.com/fr-meyer/speculoos/pull/1
   task: pr-001-cli-charter
   base_branch: dev
   head_branch: speculoos/pr-001-cli-charter
