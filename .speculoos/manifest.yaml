@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-019-live-pr-state-check
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   local_path: /home/node/.openclaw/repos/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-019-live-pr-state-check
+  working_branch: null
   default_branch: main
 status:
   phase: merge-lane-planning
-  pret_a_coder: validated-local
+  pret_a_coder: idle
   blocker_summary:
-    - No blockers for PR-019 after local validation.
+    - No active task after PR-019 live read-only merge-plan checks.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -60,9 +60,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: ready-to-open
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-019-live-pr-state-check
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned

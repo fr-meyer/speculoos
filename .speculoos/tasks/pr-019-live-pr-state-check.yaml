@@ -1,6 +1,6 @@
 id: pr-019-live-pr-state-check
 title: Add live read-only GitHub PR state check
-status: review-ready
+status: merged
 branch: speculoos/pr-019-live-pr-state-check
 base_branch: dev
 scope:
@@ -27,4 +27,6 @@ evidence:
   - python3 -m json.tool .speculoos/review-evidence.json passed
   - Ruby YAML parse passed for manifest and task metadata
   - live broker smoke against PR #18 read base/head/head SHA/checks and blocked because PR #18 is closed
+  - live merge-plan against open PR #19 passed PR/head/base/mergeability/check readiness with no blockers
   - speculoos validate passed with no blockers
+  - PR #19 merged into dev at 95392fbdda48d895f1874f40159fa8da020463e2
