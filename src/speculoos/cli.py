@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from . import __version__
 from .actors import actors_command
+from .auth_status import auth_command
 from .merge_plan import merge_plan_command
 from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 from .preflight import preflight_command
@@ -144,6 +145,15 @@ def build_parser() -> argparse.ArgumentParser:
     actors_parser.add_argument("--dry-run", action="store_true")
     actors_parser.add_argument("--json", action="store_true")
 
+    auth_parser = subparsers.add_parser("auth", help="Inspect auth lane status without credential lookup.")
+    add_common_repo_options(auth_parser)
+    auth_parser.add_argument("auth_action", nargs="?", choices=("status",), default="status")
+    auth_parser.add_argument("--role", default="merge_actor", help="Actor role to inspect. Defaults to merge_actor.")
+    auth_parser.add_argument("--actor", help="Actor profile name. Defaults from .speculoos/actors.json.")
+    auth_parser.add_argument("--broker-command", default="mergeguez", help="Future broker command shape to report.")
+    auth_parser.add_argument("--broker-repo", help="Future broker repository alias shape to report.")
+    auth_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     merge_plan_parser = subparsers.add_parser("merge-plan", help="Plan a PR merge without writing.")
     add_common_repo_options(merge_plan_parser)
     merge_plan_parser.add_argument("--pr", help="GitHub pull request number.")
@@ -210,6 +220,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return release_plan_command(args)
     if args.command == "actors":
         return actors_command(args)
+    if args.command == "auth":
+        return auth_command(args)
     if args.command == "merge-plan":
         return merge_plan_command(args)
     if args.command == "review-evidence":

@@ -1,0 +1,27 @@
+id: pr-025-auth-status-plumbing
+title: Add read-only auth status plumbing
+status: in_progress
+branch: speculoos/pr-025-auth-status-plumbing
+base_branch: dev
+scope:
+  - add speculoos auth status
+  - report selected user_api actor profile and future broker shape
+  - report no credential lookup, no device flow, no token minting, and no merge execution
+  - add unit tests and command documentation
+non_goals:
+  - creating GitHub App user access tokens
+  - adding device-flow setup
+  - reading private auth config
+  - calling the broker for auth state
+  - executing a live merge
+  - changing package version
+acceptance:
+  - auth status selects defaults.merge_actor when no actor is passed
+  - auth status can show explicit user_api actor and broker shape
+  - auth status blocks when actor profiles are missing
+  - output is sanitized and does not include secret values or private paths
+  - local validation passes
+notes:
+  - This PR intentionally stops before auth setup.
+  - Future user_api auth/device-flow setup still needs fresh explicit approval.
+  - Future live user-authenticated merge execution still needs fresh explicit approval for the exact PR and head SHA.

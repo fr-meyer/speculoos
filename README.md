@@ -22,6 +22,7 @@ python -m unittest discover -s tests
 PYTHONPATH=src python -m speculoos --version
 PYTHONPATH=src python -m speculoos --help
 PYTHONPATH=src python -m speculoos actors select --role merge_actor --json
+PYTHONPATH=src python -m speculoos auth status --actor user_api --json
 ```
 
 The first package milestone is a pre-release skeleton. The first stable release
@@ -31,5 +32,6 @@ Non-goals for the first version:
 
 - unattended merges or releases;
 - hidden credentials in repository files;
+- auth/device-flow setup without fresh approval;
 - required dependence on any one project manager or IDE;
 - broad non-dry-run write automation.
