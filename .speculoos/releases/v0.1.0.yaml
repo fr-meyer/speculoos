@@ -1,0 +1,25 @@
+tag: v0.1.0
+status: release-prep
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - package skeleton
+  - status command
+  - preflight command
+  - validate command
+  - Pullfrog workflow
+out_of_scope:
+  - PyPI publication
+  - public repository switch
+  - user_api auth setup
+  - write-capable workflow planners
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - PYTHONPATH=src python3 -m speculoos preflight ...
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - python3 -m compileall -q src tests
+  - git diff --check
+evidence:
+  - pending release prep PR

@@ -1,6 +1,6 @@
 id: pr-004-preflight-validate
 title: Port preflight and validate commands
-status: in-progress
+status: done
 branch: speculoos/pr-004-preflight-validate
 base_branch: dev
 scope:
@@ -24,4 +24,6 @@ acceptance:
   - tests cover passing and blocked validation cases
   - local validation passes
 evidence:
-  - pending
+  - PR #5 merged into dev at ec7ab2865922fd1b7c5e31db6dcc45627aa4f4d3
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgwjHBM set to Done
+  - tests and live CLI smoke checks passed on merged dev
