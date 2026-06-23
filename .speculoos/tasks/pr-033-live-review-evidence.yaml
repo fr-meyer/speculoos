@@ -1,9 +1,10 @@
 id: pr-033-live-review-evidence
 title: Add live review-evidence PR check
 branch: speculoos/pr-033-live-review-evidence
-status: in_review
+status: merged
 base_branch: dev
 pull_request: https://github.com/fr-meyer/speculoos/pull/33
+merge_commit: 4b212c6ca10afb81bf1cb884b1cca008b64c057c
 summary: >
   Extend review-evidence with the same read-only live PR-state and Pullfrog
   evidence reader used by merge-plan, then dogfood the required Pullfrog gate
@@ -26,6 +27,9 @@ evidence:
   - local validation passed before publication
   - Pullfrog reviewed head 4c67b5f with no new issues
   - dogfood found and fixed clean COMMENTED review normalization for "No new issues found"
+  - Pullfrog reviewed final head 8fc72cc with no new issues
+  - merge-plan --live-check passed with Pullfrog required before merge
+  - merged into dev at 4b212c6ca10afb81bf1cb884b1cca008b64c057c
 boundaries:
   - read-only live PR-state checks only
   - no Pullfrog workflow dispatch or reviewer rerun

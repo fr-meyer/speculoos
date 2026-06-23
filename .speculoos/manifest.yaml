@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-033-live-review-evidence
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,11 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: reviewer-gate-dogfood
-  pret_a_coder: in-progress
+  phase: idle
+  pret_a_coder: idle
   blocker_summary:
-    - PR #33 requires live Pullfrog evidence before merge.
+    - No active task after reviewer-gate dogfood.
+    - Pullfrog is required for future PR merge planning.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -65,9 +66,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-033-live-review-evidence
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned

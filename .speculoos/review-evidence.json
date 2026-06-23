@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos validate, unit tests, compileall, diff check, and YAML parse passed for PR #33 after the Pullfrog clean-comment regression fix.",
+      "summary": "Speculoos validate and unit tests pass before PR merge.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-033-pullfrog-phrase-fix"
+      "updated_at": "per-pr"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -28,9 +28,9 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
-      "summary": "Pullfrog is required for the live reviewer-gate dogfood task.",
+      "summary": "Pullfrog is required before merge planning can report review evidence as ready.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "pr-033"
+      "updated_at": "required"
     }
   }
 }
