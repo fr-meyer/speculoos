@@ -1,0 +1,23 @@
+id: pr-020-idle-after-live-pr-state-check
+title: Mark Speculoos idle after live PR state check
+status: self-closing
+branch: speculoos/pr-020-idle-after-live-pr-state-check
+base_branch: dev
+scope:
+  - clear active task from manifest
+  - mark PR-019 live PR state check as merged
+  - record idle phase after merge-plan live-check milestone
+out_of_scope:
+  - package code changes
+  - user_api auth setup
+  - live merge execution
+acceptance:
+  - manifest canonical_task is null
+  - manifest PR head_branch is null
+  - PR-019 task metadata records merge evidence
+  - local validation passes
+evidence:
+  - git diff --check passed
+  - Ruby YAML parse passed for manifest and PR-019/PR-020 task metadata
+  - speculoos status passed with no blockers
+  - speculoos validate passed with no blockers
