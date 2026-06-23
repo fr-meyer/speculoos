@@ -8,8 +8,8 @@ CLI surface.
 | Current helper | CLI command | Mode |
 | --- | --- | --- |
 | `scripts/speculoos-loop status` | `speculoos status` | read-only; basic local repo status ported |
-| `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only |
-| `scripts/speculoos-loop validate` | `speculoos validate` | local checks |
+| `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates ported |
+| `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
 
 ## Dry-Run Planners
 

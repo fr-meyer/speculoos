@@ -32,6 +32,18 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.repo, ".")
         self.assertTrue(args.json)
 
+    def test_preflight_alias_is_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["ready", "--task", "pr-004-example"])
+        self.assertEqual(args.command, "ready")
+        self.assertEqual(args.task, "pr-004-example")
+
+    def test_validate_subcommand_is_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["validate", "--validation", "python3 --version"])
+        self.assertEqual(args.command, "validate")
+        self.assertEqual(args.validations, ["python3 --version"])
+
 
 if __name__ == "__main__":
     unittest.main()
