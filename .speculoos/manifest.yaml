@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-011-v0-2-0-release-closeout
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: pr-011-v0-2-0-release-closeout
-  pret_a_coder: satisfied-local
+  phase: release-published
+  pret_a_coder: idle
   blocker_summary:
-    - PR-011 records v0.2.0 release publication evidence.
+    - No active task after v0.2.0 publication.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -60,9 +60,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-011-v0-2-0-release-closeout
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned
