@@ -1,0 +1,36 @@
+id: pr-035-auth-status-broker-probe
+title: Add read-only user_api broker status probe
+status: in_review
+branch: speculoos/pr-035-auth-status-broker-probe
+base_branch: dev
+pull_request: https://github.com/fr-meyer/speculoos/pull/35
+summary: >
+  Refine `speculoos auth status` with an explicit read-only broker
+  `user-token-status` probe that reports sanitized `user_api` availability
+  without setup, refresh, token minting, or merge execution.
+acceptance:
+  - auth status keeps the default no-broker-call behavior
+  - --broker-status-check calls broker user-token-status only
+  - broker response is sanitized and omits token values, host paths, and raw payloads
+  - expired-but-refreshable status is reported without refreshing tokens
+  - no device flow, token minting, token refresh, auth setup, or live merge execution is added
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - python3 -m compileall src tests
+  - git diff --check
+  - ruby -e 'require "yaml"; Dir[".speculoos/**/*.yaml"].each { |path| YAML.load_file(path) }'
+evidence:
+  - PR #35 opened against dev
+  - local validation passed before publication
+  - read-only broker status smoke reported user_api as expired_refresh_available
+  - smoke output omitted token values, host paths, device codes, and auth headers
+  - Pullfrog reviewed head 3d78626 with no new issues before metadata commit
+  - dogfood found and fixed stale Pullfrog review detection for post-review commits
+  - broker pr-state now exposes Pullfrog review commit_id for head matching
+  - portable docs/tests and manifest metadata no longer introduce absolute local broker paths
+boundaries:
+  - read-only broker user-token-status probe only
+  - no user-auth-start
+  - no user-auth-poll
+  - no user-token-refresh
+  - no live merge execution

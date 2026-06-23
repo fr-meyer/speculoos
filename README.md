@@ -26,6 +26,7 @@ PYTHONPATH=src python -m speculoos --version
 PYTHONPATH=src python -m speculoos --help
 PYTHONPATH=src python -m speculoos actors select --role merge_actor --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --json
+PYTHONPATH=src python -m speculoos auth status --actor user_api --broker-status-check --json
 ```
 
 The first package milestone is a pre-release skeleton. The first stable release

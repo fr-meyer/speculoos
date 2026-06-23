@@ -71,9 +71,10 @@ class CliTests(unittest.TestCase):
                 "--role",
                 "merge_actor",
                 "--broker-command",
-                "/home/node/.openclaw/bin/mergeguez",
+                "mergeguez",
                 "--broker-repo",
                 "speculoos",
+                "--broker-status-check",
                 "--json",
             ]
         )
@@ -82,6 +83,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.actor, "user_api")
         self.assertEqual(args.role, "merge_actor")
         self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_status_check)
         self.assertTrue(args.json)
 
     def test_merge_plan_arguments_are_registered(self) -> None:
@@ -97,7 +99,7 @@ class CliTests(unittest.TestCase):
                 "user_api",
                 "--live-check",
                 "--broker-command",
-                "/home/node/.openclaw/bin/mergeguez",
+                "mergeguez",
                 "--broker-repo",
                 "speculoos",
                 "--broker-with-project-token",
@@ -125,7 +127,7 @@ class CliTests(unittest.TestCase):
                 "speculoos/pr-033-live-review-evidence",
                 "--live-check",
                 "--broker-command",
-                "/home/node/.openclaw/bin/mergeguez",
+                "mergeguez",
                 "--broker-repo",
                 "speculoos",
                 "--broker-with-project-token",

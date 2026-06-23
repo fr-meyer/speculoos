@@ -67,6 +67,10 @@ If no Pullfrog evidence is found, the live status is `missing`. That is only a
 warning for `optional` Pullfrog, but it blocks when the repo or task policy says
 Pullfrog is `required`.
 
+Required Pullfrog evidence must match the current PR head. A clean Pullfrog
+review on an older commit is `stale`, and stale required reviewer evidence must
+block just like missing or pending evidence.
+
 Required Pullfrog is a live gate. Committed metadata alone must not satisfy it,
 because reviewer state can become stale after new commits. `merge-plan` must be
 run with `--live-check` when Pullfrog is required.
@@ -80,7 +84,7 @@ speculoos review-evidence \
   --expected-head-sha <40-char-sha> \
   --expected-base dev \
   --expected-head-branch speculoos/pr-033-live-review-evidence \
-  --broker-command /home/node/.openclaw/bin/mergeguez \
+  --broker-command mergeguez \
   --broker-repo speculoos \
   --broker-with-project-token \
   --live-check

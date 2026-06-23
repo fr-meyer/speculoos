@@ -123,6 +123,7 @@ class MergePlanTests(unittest.TestCase):
         include_pullfrog_reviewer: bool = False,
         include_pullfrog_check: bool = False,
         include_pullfrog_comment_review: bool = False,
+        pullfrog_review_commit_sha: str | None = None,
     ) -> dict[str, object]:
         check_runs: list[dict[str, object]] = []
         if include_pullfrog_check:
@@ -171,6 +172,7 @@ class MergePlanTests(unittest.TestCase):
                         "html_url": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
                         "submitted_at": "2026-06-23T11:00:00Z",
                         "user_login": "pullfrog[bot]",
+                        "commit_id": pullfrog_review_commit_sha or head_sha,
                     }
                 ]
             }
@@ -294,6 +296,21 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["facts"]["live_pullfrog_status"], "missing")
         self.assertIn("required review evidence source pullfrog is missing", " ".join(report["blockers"]))
+
+    def test_required_pullfrog_blocks_when_live_review_is_stale(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, pullfrog_policy="required", pullfrog_status="pending")
+        payload = self.broker_payload(
+            include_pullfrog_comment_review=True,
+            pullfrog_review_commit_sha="b" * 40,
+        )
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_merge_plan(
+                self.args(repo, live_check=True, broker_with_project_token=True)
+            )
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["live_pullfrog_status"], "stale")
+        self.assertIn("required review evidence source pullfrog is stale", " ".join(report["blockers"]))
 
     def test_live_check_blocks_head_sha_mismatch(self) -> None:
         with patch(
