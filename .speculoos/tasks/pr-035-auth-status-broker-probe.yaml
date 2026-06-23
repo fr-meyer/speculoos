@@ -1,9 +1,9 @@
 id: pr-035-auth-status-broker-probe
 title: Add read-only user_api broker status probe
-status: in_progress
+status: in_review
 branch: speculoos/pr-035-auth-status-broker-probe
 base_branch: dev
-pull_request: planned
+pull_request: https://github.com/fr-meyer/speculoos/pull/35
 summary: >
   Refine `speculoos auth status` with an explicit read-only broker
   `user-token-status` probe that reports sanitized `user_api` availability
@@ -20,6 +20,7 @@ validation:
   - git diff --check
   - ruby -e 'require "yaml"; Dir[".speculoos/**/*.yaml"].each { |path| YAML.load_file(path) }'
 evidence:
+  - PR #35 opened against dev
   - local validation passed before publication
   - read-only broker status smoke reported user_api as expired_refresh_available
   - smoke output omitted token values, host paths, device codes, and auth headers
