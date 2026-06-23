@@ -1,0 +1,25 @@
+id: pr-005-v0-1-0-release-prep
+title: Prepare v0.1.0 release
+status: in-progress
+branch: speculoos/pr-005-v0-1-0-release-prep
+base_branch: dev
+scope:
+  - bump package version to 0.1.0
+  - add release notes
+  - record release metadata
+  - close out merged PR-002 through PR-004 task evidence
+out_of_scope:
+  - merge dev to main
+  - create tag
+  - publish GitHub Release
+  - publish to PyPI
+  - public repository switch
+  - user_api auth setup
+acceptance:
+  - speculoos --version reports 0.1.0
+  - RELEASE_NOTES.md documents v0.1.0
+  - .speculoos/releases/v0.1.0.yaml exists
+  - merged task metadata is closed out
+  - local validation passes
+evidence:
+  - pending

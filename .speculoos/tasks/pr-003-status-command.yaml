@@ -1,6 +1,6 @@
 id: pr-003-status-command
 title: Port basic status command
-status: in-progress
+status: done
 branch: speculoos/pr-003-status-command
 base_branch: dev
 scope:
@@ -21,4 +21,5 @@ acceptance:
   - tests cover clean repo and JSON output behavior
   - local validation passes
 evidence:
-  - pending
+  - PR #4 merged into dev at 670fcc585b18add2a68be854bbfe54034893b6f2
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgwjFVA set to Done

@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-004-preflight-validate
+canonical_task: pr-005-v0-1-0-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: pr-004-preflight-validate
+  phase: pr-005-v0-1-0-release-prep
   pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-004 ports preflight and validate behavior into the Python CLI.
+    - v0.1.0 release prep records first usable CLI milestone.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -61,7 +61,7 @@ surfaces:
     enabled: true
     status: planned
     base_branch: dev
-    head_branch: speculoos/pr-004-preflight-validate
+    head_branch: speculoos/pr-005-v0-1-0-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned
