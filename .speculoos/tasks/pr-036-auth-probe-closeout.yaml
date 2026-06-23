@@ -1,0 +1,25 @@
+id: pr-036-auth-probe-closeout
+title: Close auth probe metadata
+status: self-closing
+branch: speculoos/pr-036-auth-probe-closeout
+base_branch: dev
+scope:
+  - mark PR-035 auth status broker probe as merged
+  - return manifest canonical task and PR surface to idle
+  - record the user_api lane as blocked by explicit auth setup approval
+  - keep Pullfrog required for future merge planning
+out_of_scope:
+  - user_api device flow
+  - user token refresh or minting
+  - live user-authenticated merge execution
+  - release or package publication
+acceptance:
+  - manifest canonical_task is null
+  - manifest pret_a_coder is blocked by explicit approval
+  - PR-035 task metadata records merge and Pullfrog evidence
+  - review policy still marks Pullfrog required
+  - local validation passes
+evidence:
+  - PR #35 merged into dev at ef8a99331f16e3fce991731a39df3387ca05c464
+  - Pullfrog required gate passed on final PR #35 head a640cc57ecfcdd4a55e505eb4474bfa85daa95d4
+  - no user_api device flow, token refresh, token minting, or live merge execution was performed

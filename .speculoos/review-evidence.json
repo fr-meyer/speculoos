@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos validate, unit tests, compileall, diff check, YAML parse, auth status broker-probe smoke, and stale Pullfrog review tests passed for PR #35.",
+      "summary": "Speculoos closeout validation, unit tests, compileall, diff check, and YAML parse passed for PR #36.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-035-stale-review-fix"
+      "updated_at": "pr-036-auth-probe-closeout"
     },
     "github_checks": {
       "kind": "github_checks",

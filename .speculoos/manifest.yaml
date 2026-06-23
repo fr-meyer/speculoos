@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-035-auth-status-broker-probe
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -9,11 +9,11 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: user-api-auth-status-refinement
-  pret_a_coder: in-progress
+  phase: awaiting-user-api-auth-setup-approval
+  pret_a_coder: blocked-by-explicit-approval
   blocker_summary:
-    - PR #35 keeps auth work read-only.
-    - No user_api device flow, refresh, token minting, or merge execution.
+    - Read-only auth status broker probe is merged.
+    - Fresh explicit approval is required before any user_api device flow, token refresh, token minting, or live merge execution.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -65,9 +65,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-035-auth-status-broker-probe
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned
