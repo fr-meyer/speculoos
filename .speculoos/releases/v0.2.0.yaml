@@ -1,0 +1,23 @@
+tag: v0.2.0
+status: release-prep
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - dry-run planner commands
+  - actor profile selection
+  - design-only user_api merge lane contract
+out_of_scope:
+  - PyPI publication
+  - public repository switch
+  - user_api auth setup
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - PYTHONPATH=src python3 -m speculoos actors select --repo . --role merge_actor --json
+  - python3 -m compileall -q src tests
+  - git diff --check
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v020
+evidence:
+  - release prep validation passed locally on branch speculoos/pr-010-v0-2-0-release-prep
+  - wheel built at /tmp/speculoos-wheelhouse-v020/speculoos-0.2.0-py3-none-any.whl

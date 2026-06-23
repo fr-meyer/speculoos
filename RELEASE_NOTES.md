@@ -1,6 +1,7 @@
-## v0.2.0 - Planned
+## v0.2.0
 
-Planned dry-run workflow planner milestone.
+Second Speculoos CLI milestone: dry-run workflow planners, actor profile
+selection, and a design-only `user_api` merge lane contract.
 
 ## Added
 
