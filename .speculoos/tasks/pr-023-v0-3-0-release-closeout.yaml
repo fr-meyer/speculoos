@@ -1,0 +1,24 @@
+id: pr-023-v0-3-0-release-closeout
+title: Close v0.3.0 release metadata
+status: self-closing
+branch: speculoos/pr-023-v0-3-0-release-closeout
+base_branch: dev
+scope:
+  - mark v0.3.0 release metadata as published
+  - record PR-021 and PR-022 merge evidence
+  - clear active release task from manifest
+out_of_scope:
+  - package code changes
+  - package-index publication
+  - public repository switch
+  - user_api auth setup
+acceptance:
+  - release metadata records tag object, target commit, and release URL
+  - manifest latest release tag is v0.3.0
+  - manifest canonical_task is null
+  - local validation passes
+evidence:
+  - git diff --check passed
+  - Ruby YAML parse passed for manifest, release metadata, and task metadata
+  - speculoos status passed with no blockers
+  - speculoos validate passed with no blockers

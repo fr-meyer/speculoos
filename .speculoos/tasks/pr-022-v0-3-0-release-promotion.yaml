@@ -1,0 +1,22 @@
+id: pr-022-v0-3-0-release-promotion
+title: Promote v0.3.0 to main
+status: merged
+branch: dev
+base_branch: main
+scope:
+  - promote v0.3.0 release prep from dev to main
+  - dogfood merge-plan --live-check on the release PR
+  - keep package-index publication out of scope
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - user_api auth setup
+  - live user_api merge execution
+acceptance:
+  - release PR targets main from dev
+  - live merge-plan verifies exact PR/base/head/head SHA/checks before merge
+  - release PR merges to main
+evidence:
+  - PR #22 opened as release promotion to main
+  - live merge-plan passed on PR #22 with expected head SHA 70b549c560cb63b2444d955e31a4735ca09f4ef8
+  - PR #22 merged into main at e10fc226639d28957fee4967fdb1b7e6370270f4
