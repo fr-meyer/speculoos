@@ -1,3 +1,10 @@
+## v0.3.0 - Unreleased
+
+## Added
+
+- `speculoos merge-plan` dry-run command for PR number, expected head SHA, and
+  merge actor profile checks before any future merge execution path.
+
 ## v0.2.0
 
 Second Speculoos CLI milestone: dry-run workflow planners, actor profile
