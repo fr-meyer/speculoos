@@ -46,7 +46,7 @@ class CliTests(unittest.TestCase):
 
     def test_planner_subcommands_are_registered(self) -> None:
         parser = build_parser()
-        for command in ("start", "surface-sync", "close", "debrief", "release-plan"):
+        for command in ("start", "surface-sync", "close", "debrief", "release-plan", "actors"):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
 

@@ -11,6 +11,20 @@ Speculoos separates workflow roles from concrete credentials.
 - `release_actor`: publishes tags and releases.
 - `review_actor`: provides review evidence.
 
+## Committed Profiles
+
+Selectable, non-secret actor profiles are recorded in
+`.speculoos/actors.json`. The CLI can inspect them with:
+
+```bash
+speculoos actors list --json
+speculoos actors show --profile user_api --json
+speculoos actors select --role merge_actor --json
+```
+
+These commands are reports only. They do not create credentials, change GitHub
+settings, or perform a merge.
+
 ## Default Commit Policy
 
 For current Franck-owned repositories, branch commits should use:

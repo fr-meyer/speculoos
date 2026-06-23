@@ -6,6 +6,7 @@ Planned dry-run workflow planner milestone.
 
 - Dry-run planner command surface for `start`, `surface-sync`, `close`,
   `debrief`, and `release-plan`.
+- Non-secret actor profile defaults and `speculoos actors list/show/select`.
 
 ## v0.1.0
 
