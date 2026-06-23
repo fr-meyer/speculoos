@@ -54,6 +54,19 @@ evidence unless the task explicitly allows a skipped result.
 The default for `allow_skipped` should be `false`. A skipped required reviewer
 is not the same as a clean review.
 
+Live PR reads may satisfy reviewer evidence without committing transient API
+results back into the repo. For Pullfrog, Speculoos accepts sanitized evidence
+from the broker in this order:
+
+- `reviewers.pullfrog` from the broker PR-state payload;
+- Pullfrog-named check runs;
+- Pullfrog-named commit status contexts;
+- Pullfrog PR review summaries exposed by the broker.
+
+If no Pullfrog evidence is found, the live status is `missing`. That is only a
+warning for `optional` Pullfrog, but it blocks when the repo or task policy says
+Pullfrog is `required`.
+
 ## Boundaries
 
 - Do not open artificial PRs just to exercise reviewers.

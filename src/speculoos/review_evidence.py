@@ -173,7 +173,11 @@ def collect_review_evidence(
 
         source_for_summary = dict(source)
         if status_overrides and name in status_overrides:
-            source_for_summary["status"] = status_overrides[name]
+            override = status_overrides[name]
+            if isinstance(override, dict):
+                source_for_summary.update(override)
+            else:
+                source_for_summary["status"] = override
         status = str(source_for_summary.get("status", "missing")).strip().lower()
         allow_skipped = bool(reviewer_policies.get(name, {}).get("allow_skipped", False))
         summary = _source_summary(name, source_for_summary, required, policy)

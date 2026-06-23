@@ -119,6 +119,11 @@ or failed required reviewer evidence must block merge planning.
 source in memory for the current dry-run report without writing live API results
 back to the repository.
 
+Reviewer evidence may be satisfied the same way. A live PR read can override
+`pullfrog` for the current report when the broker returns sanitized Pullfrog
+evidence under `reviewers.pullfrog`, or when Pullfrog-named check/status/review
+surfaces are present in the PR-state payload. The override is in-memory only.
+
 Target repositories that want to use `merge-plan --live-check` should commit
 both `.speculoos/actors.json` and `.speculoos/review-evidence.json`. Dogfood on
 a real non-Speculoos PR showed that missing files correctly block merge
