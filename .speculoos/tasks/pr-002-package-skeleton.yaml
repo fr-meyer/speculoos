@@ -1,0 +1,29 @@
+id: pr-002-package-skeleton
+title: Python package skeleton and Pullfrog workflow
+status: in-progress
+branch: speculoos/pr-002-package-skeleton
+base_branch: dev
+scope:
+  - add pyproject metadata
+  - add src/speculoos package
+  - add console entrypoint
+  - add basic CLI help and version behavior
+  - add unit tests for skeleton CLI behavior
+  - add Pullfrog workflow
+  - document release policy
+out_of_scope:
+  - porting status command behavior
+  - porting preflight or validate behavior
+  - publishing package artifacts
+  - creating tags or GitHub Releases
+  - user_api auth setup
+acceptance:
+  - pyproject.toml defines a Python package and speculoos console script
+  - python -m speculoos --version works
+  - python -m speculoos --help works
+  - tests cover version/help skeleton behavior
+  - .github/workflows/pullfrog.yml is present
+  - docs/release-policy.md records SemVer and release branch policy
+  - local validation passes
+evidence:
+  - pending

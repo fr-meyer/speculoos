@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-002-package-skeleton
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -10,10 +10,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: awaiting-next-task
-  pret_a_coder: no-active-task
+  phase: pr-002-package-skeleton
+  pret_a_coder: satisfied-local
   blocker_summary:
-    - PR-001 merged; next planned task is PR-002 package skeleton.
+    - PR-002 adds Python package skeleton, Pullfrog workflow, and release policy.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -59,12 +59,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: merged
-    number: 1
-    url: https://github.com/fr-meyer/speculoos/pull/1
+    status: planned
     base_branch: dev
-    head_branch: speculoos/pr-001-cli-charter
-    merge_commit: ee0d88eccb52555f7778bcc0395ac2df1a523c54
+    head_branch: speculoos/pr-002-package-skeleton
     default_branch: main
   vibe_kanban:
     enabled: planned

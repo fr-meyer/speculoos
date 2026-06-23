@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import unittest
+
+from speculoos import __version__
+from speculoos.cli import build_parser, main
+
+
+class CliTests(unittest.TestCase):
+    def test_version_metadata(self) -> None:
+        self.assertEqual(__version__, "0.1.0a0")
+
+    def test_help_includes_program_name(self) -> None:
+        parser = build_parser()
+        help_text = parser.format_help()
+        self.assertIn("speculoos", help_text)
+        self.assertIn("Spec-driven", help_text)
+
+    def test_main_prints_help_by_default(self) -> None:
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main([])
+        self.assertEqual(exit_code, 0)
+        self.assertIn("usage: speculoos", stdout.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
