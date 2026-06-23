@@ -1,0 +1,27 @@
+id: pr-009-user-api-merge-lane-design
+title: Design user_api merge lane
+status: in-progress
+branch: speculoos/pr-009-user-api-merge-lane-design
+base_branch: dev
+scope:
+  - document user_api merge lane inputs and checks
+  - document dry-run report requirements
+  - document execution and verification sequence
+  - add committed lane contract
+out_of_scope:
+  - GitHub App user access token setup
+  - device-flow implementation
+  - live merge execution through user_api
+  - public repository switch
+acceptance:
+  - lane requires exact PR number and head SHA
+  - lane requires explicit approval before merge
+  - lane keeps credentials and private host config out of repo files
+  - lane verifies GitHub merged_by evidence
+  - local validation passes
+evidence:
+  - 21 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - python3 -m compileall -q src tests passed
+  - git diff --check passed
+  - python3 -m json.tool .speculoos/actors.json passed
+  - Ruby YAML parse passed for manifest and task metadata

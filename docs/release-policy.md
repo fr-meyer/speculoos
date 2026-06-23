@@ -26,8 +26,8 @@ Speculoos uses Semantic Versioning, even before `1.0`.
 Planned early milestones:
 
 - `v0.1.0`: first installable CLI with `status`, `preflight`, and `validate`.
-- `v0.2.0`: dry-run workflow planners.
-- `v0.3.0`: actor profiles and review evidence model.
+- `v0.2.0`: dry-run workflow planners and actor profile selection.
+- `v0.3.0`: user_api merge dry-run lane and review evidence model.
 - `v1.0.0`: self-dogfooding release after repeated use on Speculoos and at
   least two other repositories.
 
