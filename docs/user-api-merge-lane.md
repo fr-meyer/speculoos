@@ -38,6 +38,16 @@ The intended split is:
 - future merge execution: separate fresh approval gate for the exact PR, base,
   head branch, head SHA, and merge method.
 
+Current status command:
+
+```bash
+speculoos auth status --actor user_api --json
+```
+
+The command reports committed actor profile metadata, selected role, future
+broker command shape, and no-write/no-auth boundaries. It does not inspect
+private host config.
+
 The lane must remain useful when the selected target repository is not
 Speculoos itself. A dogfood run against a real Model a la Carte PR showed three
 portable prerequisites that target repositories must satisfy before a
