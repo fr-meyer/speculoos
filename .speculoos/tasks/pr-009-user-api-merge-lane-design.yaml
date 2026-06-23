@@ -1,6 +1,6 @@
 id: pr-009-user-api-merge-lane-design
 title: Design user_api merge lane
-status: in-progress
+status: merged
 branch: speculoos/pr-009-user-api-merge-lane-design
 base_branch: dev
 scope:
@@ -25,3 +25,4 @@ evidence:
   - git diff --check passed
   - python3 -m json.tool .speculoos/actors.json passed
   - Ruby YAML parse passed for manifest and task metadata
+  - PR #12 merged into dev at 64f380f5e540b01f76be653bb416f4a6a5472f0e
