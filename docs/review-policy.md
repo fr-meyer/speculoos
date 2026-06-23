@@ -25,9 +25,17 @@ Required merge-ready sources are:
 - `local_validation`
 - `github_checks`
 
-Optional sources are:
+Reviewer sources have explicit policy modes:
 
-- `pullfrog`
+- `required`: block merge planning until the reviewer result is completed and
+  clean.
+- `optional`: record reviewer evidence when present, but do not block if it is
+  missing or pending.
+- `disabled`: do not expect this reviewer for the repo or task.
+
+Current bootstrap policy:
+
+- `pullfrog`: `optional`
 
 Evidence entries should record:
 
@@ -39,8 +47,12 @@ Evidence entries should record:
 - any fix-forward commits or follow-up tasks.
 
 `pullfrog` evidence is useful when available, but it does not own merge
-authority and should not block a PR by itself unless a future task deliberately
-changes the repository policy.
+authority. When a repo or task sets `pullfrog` to `required`, merge planning
+must block on pending, missing, unavailable, failed, or skipped Pullfrog
+evidence unless the task explicitly allows a skipped result.
+
+The default for `allow_skipped` should be `false`. A skipped required reviewer
+is not the same as a clean review.
 
 ## Boundaries
 

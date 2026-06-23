@@ -26,6 +26,11 @@ release_policy:
   release_gate: every-pr-to-main
   first_tag_status: published
   latest_release_tag: v0.4.0
+review_policy:
+  pullfrog:
+    policy: optional
+    allow_skipped: false
+    evidence_source: .speculoos/review-evidence.json
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -86,4 +91,5 @@ gates:
     - human-approval
     - tests-pass
     - private-data-check-pass
+    - review-policy-recorded
     - actor-policy-recorded

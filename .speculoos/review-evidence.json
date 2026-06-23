@@ -2,7 +2,13 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["pullfrog"]
+    "optional_sources": [],
+    "reviewers": {
+      "pullfrog": {
+        "policy": "optional",
+        "allow_skipped": false
+      }
+    }
   },
   "sources": {
     "local_validation": {
@@ -22,7 +28,7 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "optional",
-      "summary": "Pullfrog evidence may be recorded when useful and available.",
+      "summary": "Pullfrog evidence is optional until a task marks the reviewer required.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
       "updated_at": "optional"
     }

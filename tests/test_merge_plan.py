@@ -47,13 +47,25 @@ class MergePlanTests(unittest.TestCase):
         git(repo, "commit", "-m", "initial")
         return repo
 
-    def write_review_evidence(self, repo: Path, github_status: str = "passed") -> None:
+    def write_review_evidence(
+        self,
+        repo: Path,
+        github_status: str = "passed",
+        pullfrog_policy: str = "optional",
+        pullfrog_status: str = "optional",
+    ) -> None:
         (repo / ".speculoos/review-evidence.json").write_text(
             json.dumps(
                 {
                     "requirements": {
                         "required_sources": ["local_validation", "github_checks"],
-                        "optional_sources": ["pullfrog"],
+                        "optional_sources": [],
+                        "reviewers": {
+                            "pullfrog": {
+                                "policy": pullfrog_policy,
+                                "allow_skipped": False,
+                            }
+                        },
                     },
                     "sources": {
                         "local_validation": {
@@ -68,8 +80,8 @@ class MergePlanTests(unittest.TestCase):
                         },
                         "pullfrog": {
                             "kind": "pullfrog",
-                            "status": "optional",
-                            "summary": "optional review",
+                            "status": pullfrog_status,
+                            "summary": "Pullfrog review",
                         },
                     },
                 }
@@ -166,6 +178,14 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["facts"]["review_evidence"], "blocked")
         self.assertIn("required review evidence source github_checks", " ".join(report["blockers"]))
+
+    def test_blocks_pending_required_pullfrog_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, pullfrog_policy="required", pullfrog_status="pending")
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["review_evidence"], "blocked")
+        self.assertIn("required review evidence source pullfrog", " ".join(report["blockers"]))
 
     def test_live_check_satisfies_pending_github_check_evidence(self) -> None:
         repo = self.make_repo()
