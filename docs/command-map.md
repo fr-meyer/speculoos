@@ -15,11 +15,11 @@ CLI surface.
 
 | Current helper | CLI command | Mode |
 | --- | --- | --- |
-| `scripts/speculoos-loop start` | `speculoos start --dry-run` | no writes |
-| `scripts/speculoos-loop surface-sync` | `speculoos surface-sync --dry-run` | no writes |
-| `scripts/speculoos-loop close` | `speculoos close --dry-run` | no writes |
-| `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | no writes |
-| `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | no writes |
+| `scripts/speculoos-loop start` | `speculoos start --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop surface-sync` | `speculoos surface-sync --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop close` | `speculoos close --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | dry-run planner ported |
+| `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | dry-run planner ported |
 
 ## Later Explicit-Write Adapters
 

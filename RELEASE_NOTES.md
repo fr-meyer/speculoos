@@ -1,3 +1,12 @@
+## v0.2.0 - Planned
+
+Planned dry-run workflow planner milestone.
+
+## Added
+
+- Dry-run planner command surface for `start`, `surface-sync`, `close`,
+  `debrief`, and `release-plan`.
+
 ## v0.1.0
 
 First installable Speculoos CLI milestone.

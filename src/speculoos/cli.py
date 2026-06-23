@@ -6,6 +6,7 @@ import argparse
 from collections.abc import Sequence
 
 from . import __version__
+from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 from .preflight import preflight_command
 from .status import status_command
 from .validation import validate_command
@@ -74,6 +75,63 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--task", help="Task id.")
     validate_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
     validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    start_parser = subparsers.add_parser("start", help="Plan a task start without writing.")
+    add_common_repo_options(start_parser)
+    start_parser.add_argument("--task")
+    start_parser.add_argument("--branch")
+    start_parser.add_argument("--title")
+    start_parser.add_argument("--summary")
+    start_parser.add_argument("--acceptance", action="append", default=[])
+    start_parser.add_argument("--write-path", "--allowed-path", action="append", default=[], dest="write_paths")
+    start_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    start_parser.add_argument("--executor")
+    start_parser.add_argument("--branch-plan")
+    start_parser.add_argument("--private-data-scan")
+    start_parser.add_argument("--publish-authority")
+    start_parser.add_argument("--dry-run", action="store_true")
+    start_parser.add_argument("--json", action="store_true")
+
+    surface_parser = subparsers.add_parser("surface-sync", help="Plan surface consistency checks without writing.")
+    add_common_repo_options(surface_parser)
+    surface_parser.add_argument("--task")
+    surface_parser.add_argument("--issue")
+    surface_parser.add_argument("--pr")
+    surface_parser.add_argument("--project-item")
+    surface_parser.add_argument("--vibe-task")
+    surface_parser.add_argument("--dry-run", action="store_true")
+    surface_parser.add_argument("--json", action="store_true")
+
+    close_parser = subparsers.add_parser("close", help="Plan post-merge closure without writing.")
+    add_common_repo_options(close_parser)
+    close_parser.add_argument("--task")
+    close_parser.add_argument("--issue")
+    close_parser.add_argument("--pr")
+    close_parser.add_argument("--project-item")
+    close_parser.add_argument("--vibe-task")
+    close_parser.add_argument("--dry-run", action="store_true")
+    close_parser.add_argument("--json", action="store_true")
+
+    debrief_parser = subparsers.add_parser("debrief", help="Plan a post-loop debrief without writing.")
+    add_common_repo_options(debrief_parser)
+    debrief_parser.add_argument("--task")
+    debrief_parser.add_argument("--issue")
+    debrief_parser.add_argument("--pr")
+    debrief_parser.add_argument("--project-item")
+    debrief_parser.add_argument("--vibe-task")
+    debrief_parser.add_argument("--dry-run", action="store_true")
+    debrief_parser.add_argument("--json", action="store_true")
+
+    release_parser = subparsers.add_parser("release-plan", help="Plan a release promotion without writing.")
+    add_common_repo_options(release_parser)
+    release_parser.add_argument("--release-tag")
+    release_parser.add_argument("--release-source-branch", default="dev")
+    release_parser.add_argument("--release-target-branch", default="main")
+    release_parser.add_argument("--previous-tag")
+    release_parser.add_argument("--version-policy", default="SemVer")
+    release_parser.add_argument("--release-notes-source", default="RELEASE_NOTES.md")
+    release_parser.add_argument("--dry-run", action="store_true")
+    release_parser.add_argument("--json", action="store_true")
     return parser
 
 
@@ -103,5 +161,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return preflight_command(args)
     if args.command == "validate":
         return validate_command(args)
+    if args.command == "start":
+        return start_command(args)
+    if args.command == "surface-sync":
+        return surface_sync_command(args)
+    if args.command == "close":
+        return close_command(args)
+    if args.command == "debrief":
+        return debrief_command(args)
+    if args.command == "release-plan":
+        return release_plan_command(args)
     parser.print_help()
     return 0
