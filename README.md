@@ -18,6 +18,19 @@ Initial scope:
 The current dry-run/read-only helper parity is summarized in
 `docs/loop-command-parity.md`.
 
+## Install
+
+The current release is distributed as a GitHub Release and can be installed from
+the repository tag with `pipx`:
+
+```bash
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.2"
+speculoos --version
+```
+
+Speculoos is not published to PyPI yet. See `docs/install.md` for the current
+distribution decision and the package-index deferral policy.
+
 ## Development
 
 ```bash

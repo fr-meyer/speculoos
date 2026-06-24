@@ -1,0 +1,31 @@
+id: pr-049-package-install-docs
+title: Package install docs
+status: local-implementation
+branch: speculoos/pr-049-packaging-install-docs
+base_branch: dev
+github:
+  issue: 49
+  pull_request: 50
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqgDY
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrEGE
+  project_status: In Progress
+scope:
+  - document the first install path for released Speculoos CLI tags
+  - recommend pipx from the GitHub release tag
+  - explicitly defer PyPI/package-index publication
+non_goals:
+  - publish to PyPI
+  - add package-index credentials
+  - change the release workflow
+acceptance:
+  - README points to the install path
+  - docs/install.md documents pipx install and verification commands
+  - package-index publication remains behind a future explicit approval
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - python3 -m compileall src tests
+  - PYTHONPATH=src python3 -m speculoos --version
+  - git diff --check
+evidence:
+  - PR #50 opened at https://github.com/fr-meyer/speculoos/pull/50
+  - PR #50 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrEGE

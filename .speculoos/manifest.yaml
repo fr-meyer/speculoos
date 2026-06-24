@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-049-package-install-docs
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -9,9 +9,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
-  blocker_summary: []
+  phase: package-install-docs
+  pret_a_coder: in_progress
+  blocker_summary:
+    - Issue #49 records the package distribution decision; current direction is GitHub Release plus pipx from a Git tag, not PyPI.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -53,7 +54,7 @@ surfaces:
     authority: canonical
   github_issue:
     enabled: planned
-    status: none-active
+    status: issue-active
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -63,9 +64,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: not-opened
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-049-packaging-install-docs
     default_branch: main
   vibe_kanban:
     enabled: planned
