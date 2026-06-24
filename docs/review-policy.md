@@ -33,9 +33,9 @@ Reviewer sources have explicit policy modes:
   missing or pending.
 - `disabled`: do not expect this reviewer for the repo or task.
 
-Current bootstrap policy:
+Current Speculoos repository policy:
 
-- `pullfrog`: `optional`
+- `pullfrog`: `required`
 
 Evidence entries should record:
 

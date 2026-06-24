@@ -79,9 +79,16 @@ def _pullfrog_evidence_from_reviews(payload: dict[str, Any], head_sha: str = "")
     if isinstance(reviewers, dict):
         pullfrog = reviewers.get("pullfrog")
         if isinstance(pullfrog, dict):
+            status = _safe_text(pullfrog.get("status")) or "missing"
+            review_commit = _safe_text(pullfrog.get("commit_id")).lower()
+            current_head = _safe_text(head_sha).lower()
+            summary = _safe_text(pullfrog.get("summary")) or "Pullfrog evidence read through broker PR state."
+            if status in {"approved", "passed", "success"} and current_head and review_commit and review_commit != current_head:
+                status = "stale"
+                summary = "Pullfrog broker summary does not match the current PR head."
             return {
-                "status": _safe_text(pullfrog.get("status")) or "missing",
-                "summary": _safe_text(pullfrog.get("summary")) or "Pullfrog evidence read through broker PR state.",
+                "status": status,
+                "summary": summary,
                 "evidence_ref": _safe_text(pullfrog.get("evidence_ref")) or _safe_text(pullfrog.get("html_url")),
                 "updated_at": _safe_text(pullfrog.get("updated_at")),
             }

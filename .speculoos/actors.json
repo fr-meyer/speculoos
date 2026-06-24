@@ -21,17 +21,18 @@
     "user_api": {
       "kind": "github_app_user_access_token",
       "roles": ["merge_actor"],
-      "status": "planned_private_host_config",
+      "status": "available_private_host_config",
       "credential_location": "private_host_config",
       "requires_explicit_approval": true,
       "secrets_in_repo": false,
       "attribution": "approving GitHub user recorded by GitHub as merge actor",
-      "live_execution_status": "design_only_no_auth_setup",
+      "live_execution_status": "broker_user_merge_available",
       "required_live_checks": [
         "exact_pr_number",
         "exact_base_branch",
         "exact_head_branch",
         "exact_head_sha",
+        "required_pullfrog_and_checks",
         "explicit_approval",
         "merged_by_verification"
       ]
