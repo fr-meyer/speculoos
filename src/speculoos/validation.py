@@ -10,6 +10,7 @@ from typing import Any
 
 from .reporting import emit_report
 from .status import collect_status
+from .surfaces import broker_available, default_broker_command, load_github_surface, needs_project_sync
 
 SECRET_RE = re.compile(
     r"BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY|"
@@ -165,6 +166,20 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
         facts["task"] = args.task
     else:
         warnings.append("missing --task; validation will run repo-level checks only")
+
+    github_surface = load_github_surface(repo)
+    github_metadata = github_surface.get("metadata", {})
+    broker_command = default_broker_command()
+    if github_surface.get("exists") and needs_project_sync(github_metadata) and broker_available(broker_command):
+        task_detail = github_metadata.get("current_task_id") or args.task or "current task"
+        content = github_metadata.get("issue") or github_metadata.get("pull_request") or "issue/PR"
+        warnings.append(
+            f"GitHub Project item appears unsynced for {task_detail} ({content}); "
+            f"run speculoos surface-sync --sync-github-project --broker-command {broker_command}"
+        )
+        checks.append(_check("github_project_sync_lint", "warning", "broker available"))
+    elif github_surface.get("exists"):
+        checks.append(_check("github_project_sync_lint", "passed", "no actionable pending ProjectV2 sync"))
 
     if not args.validations:
         blockers.append("no --validation commands supplied")

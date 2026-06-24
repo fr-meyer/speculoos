@@ -15,6 +15,7 @@ from .preflight import preflight_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
 from .status import status_command
+from .surfaces import default_broker_command
 from .validation import validate_command
 
 
@@ -98,13 +99,26 @@ def build_parser() -> argparse.ArgumentParser:
     start_parser.add_argument("--dry-run", action="store_true")
     start_parser.add_argument("--json", action="store_true")
 
-    surface_parser = subparsers.add_parser("surface-sync", help="Plan surface consistency checks without writing.")
+    surface_parser = subparsers.add_parser("surface-sync", help="Plan or sync surface consistency checks.")
     add_common_repo_options(surface_parser)
     surface_parser.add_argument("--task")
     surface_parser.add_argument("--issue")
     surface_parser.add_argument("--pr")
     surface_parser.add_argument("--project-item")
     surface_parser.add_argument("--vibe-task")
+    surface_parser.add_argument("--github-project-number", help="GitHub ProjectV2 number. Defaults from surfaces/github.yaml.")
+    surface_parser.add_argument("--github-project-status", help="Status to set when adding the ProjectV2 item.")
+    surface_parser.add_argument(
+        "--sync-github-project",
+        action="store_true",
+        help="Add recorded/supplied issue or PR to the GitHub Project through the host-side broker.",
+    )
+    surface_parser.add_argument(
+        "--broker-command",
+        default=default_broker_command(),
+        help="Broker command for ProjectV2 sync. Defaults to the OpenClaw host-side wrapper when present.",
+    )
+    surface_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     surface_parser.add_argument("--dry-run", action="store_true")
     surface_parser.add_argument("--json", action="store_true")
 
