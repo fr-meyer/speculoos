@@ -57,6 +57,7 @@ class CliTests(unittest.TestCase):
             "merge-plan",
             "merge-execute",
             "review-evidence",
+            "review-trigger",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
@@ -112,6 +113,37 @@ class CliTests(unittest.TestCase):
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)
+
+    def test_review_trigger_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "review-trigger",
+                "--reviewer",
+                "pullfrog",
+                "--method",
+                "dispatch",
+                "--pr",
+                "41",
+                "--expected-head-sha",
+                "a" * 40,
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-041-review-trigger-command",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--confirm-trigger",
+            ]
+        )
+        self.assertEqual(args.command, "review-trigger")
+        self.assertEqual(args.reviewer, "pullfrog")
+        self.assertEqual(args.method, "dispatch")
+        self.assertEqual(args.pr, "41")
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.confirm_trigger)
 
     def test_merge_execute_arguments_are_registered(self) -> None:
         parser = build_parser()

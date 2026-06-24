@@ -1,0 +1,22 @@
+id: pr-041-review-trigger-command
+title: Add guarded Pullfrog review trigger command
+branch: speculoos/pr-041-review-trigger-command
+status: in_progress
+base: dev
+summary:
+  - add native `speculoos review-trigger --reviewer pullfrog`
+  - verify exact live PR state before triggering Pullfrog
+  - keep review trigger writes behind explicit `--confirm-trigger`
+acceptance:
+  - command dry-runs without writing
+  - command blocks without `--confirm-trigger` for live trigger
+  - command refuses to retrigger current Pullfrog evidence unless forced
+  - command calls the narrow broker Pullfrog dispatch/comment path only after exact PR/base/head/SHA checks
+validation:
+  - python3 -m unittest discover -s tests -v
+  - python3 -m compileall src tests
+  - python3 -m json.tool .speculoos/review-evidence.json
+  - python3 - <<'PY' YAML metadata parse check
+  - git diff --check
+notes:
+  - This packages the newly fixed GitHub App permission route behind a Speculoos CLI command.
