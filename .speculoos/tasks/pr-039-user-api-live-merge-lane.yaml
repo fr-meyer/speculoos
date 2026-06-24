@@ -1,6 +1,6 @@
 id: pr-039-user-api-live-merge-lane
 title: Implement user_api live merge execution
-status: in-progress
+status: merged
 branch: speculoos/pr-039-user-api-live-merge-lane
 base_branch: dev
 scope:
@@ -29,5 +29,6 @@ evidence:
   - python3 -m compileall -q src tests passed
   - YAML parse passed
   - git diff --check passed
+  - merged through PR #39 into dev
 notes:
   - v0.5.0 was released before this feature branch so the release only packages reviewer-gate/auth-probe work.

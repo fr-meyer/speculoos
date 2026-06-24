@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-039-user-api-live-merge-lane
+canonical_task: pr-042-v0-5-1-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-039-user-api-live-merge-lane
+  working_branch: speculoos/pr-042-v0-5-1-release-prep
   default_branch: main
 status:
-  phase: user-api-merge-implementation
+  phase: release-prep
   pret_a_coder: in-progress
   blocker_summary:
-    - Implementing broker-backed user_api merge execution after v0.5.0 release publication.
-    - Dogfood must use a metadata-only PR before this lane becomes the future release/promote default.
+    - Packaging live user_api merge execution and native Pullfrog review-trigger work for v0.5.1.
+    - Promotion to main and GitHub Release still require the release PR gate.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
