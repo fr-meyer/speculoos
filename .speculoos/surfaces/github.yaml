@@ -18,10 +18,12 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
-  issue: null
-  pull_request: null
-  project_item: null
+  id: pr-049-package-install-docs
+  issue: 49
+  pull_request: 50
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrEGE
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqgDY
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrEGE
 pull_request:
   status: merged
   number: 1
@@ -44,3 +46,5 @@ notes:
   - 2026-06-24 PR #47 promoted v0.5.2 to main and was linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqZ7o.
   - 2026-06-24 PR #48 closes v0.5.2 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqbXE.
   - 2026-06-24 v0.5.2 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.2.
+  - 2026-06-24 Issue #49 records the packaging decision: GitHub Release plus pipx install from Git tag for now; no PyPI/package-index publication without a later explicit approval and secret-safe credential path.
+  - 2026-06-24 PR #50 documents the package install path and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrEGE.
