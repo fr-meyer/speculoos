@@ -1,19 +1,17 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-046-v0-5-2-release-prep
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-046-v0-5-2-release-prep
+  working_branch: null
   default_branch: main
 status:
-  phase: release-prep
-  pret_a_coder: in-progress
-  blocker_summary:
-    - Packaging brokered ProjectV2 sync ergonomics for v0.5.2.
-    - Promotion to main and GitHub Release still require the release PR gate.
+  phase: idle
+  pret_a_coder: idle
+  blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -25,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.1
+  latest_release_tag: v0.5.2
 review_policy:
   pullfrog:
     policy: required
@@ -55,7 +53,7 @@ surfaces:
     authority: canonical
   github_issue:
     enabled: planned
-    status: not-created
+    status: none-active
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true

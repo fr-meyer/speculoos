@@ -1,8 +1,15 @@
 tag: v0.5.2
-status: preparing
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
+prep_pr: 46
+promotion_pr: 47
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.2
+tag_object_sha: 6fc4f9edbf743ca0276fa5f558451f65f5f1e382
+tag_target_sha: 1e89c2e1566b44bf70770f57ca35ba8bbb16b487
+main_merge_sha: 1e89c2e1566b44bf70770f57ca35ba8bbb16b487
+dev_sha: 208610d8e41c9dd0e8ebcaf6237719bd451220ee
 scope:
   - brokered GitHub ProjectV2 sync through surface-sync
   - ProjectV2 sync lint during validate
@@ -19,6 +26,11 @@ validation:
   - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v052
 evidence:
   - release prep branch created from dev after PR #45
+  - PR #46 merged to dev with merge commit 208610d8e41c9dd0e8ebcaf6237719bd451220ee
+  - PR #47 merged dev to main with merge commit 1e89c2e1566b44bf70770f57ca35ba8bbb16b487
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.2
+  - annotated tag object 6fc4f9edbf743ca0276fa5f558451f65f5f1e382
+  - tag target 1e89c2e1566b44bf70770f57ca35ba8bbb16b487
   - speculoos --version reports 0.5.2
   - wheel built at /tmp/speculoos-wheelhouse-v052/speculoos-0.5.2-py3-none-any.whl
   - wheel sha256 a81f39b8e932446722f61f9100f4388850f6ae6861a5f2300a4839a3557388d8
