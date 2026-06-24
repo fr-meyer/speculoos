@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-037-v0-5-0-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-037-v0-5-0-release-prep
   default_branch: main
 status:
-  phase: awaiting-user-api-auth-setup-approval
-  pret_a_coder: blocked-by-explicit-approval
+  phase: release-prep
+  pret_a_coder: in-progress
   blocker_summary:
-    - Read-only auth status broker probe is merged.
-    - Fresh explicit approval is required before any user_api device flow, token refresh, token minting, or live merge execution.
+    - Preparing v0.5.0 release metadata for the already-merged reviewer-gate and auth-probe work.
+    - No live user_api merge execution is included in this release-prep task.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
