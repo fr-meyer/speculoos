@@ -1,0 +1,25 @@
+id: pr-040-user-api-dogfood-metadata
+title: Dogfood user_api merge lane on metadata-only PR
+status: merged
+branch: speculoos/pr-040-user-api-dogfood-metadata
+base_branch: dev
+scope:
+  - add a metadata-only task record for the user_api merge lane dogfood
+  - prove exact PR/base/head/SHA approval stop conditions
+  - prove GitHub records merged_by.login as fr-meyer when the user_api lane merges
+non_goals:
+  - application code changes
+  - package version changes
+  - release promotion
+  - device-flow setup
+acceptance:
+  - PR contains metadata-only changes
+  - live checks and required reviewer gates are read before merge
+  - merge-execute blocks without exact approval
+  - merge-execute merges only when approval text exactly matches current head SHA
+  - sanitized evidence records merged_by.login as fr-meyer
+evidence:
+  - created after v0.5.0 release publication
+  - PR #40 merged through user_api with merged_by.login fr-meyer
+notes:
+  - This task intentionally stays tiny so it can dogfood actor attribution with low blast radius.

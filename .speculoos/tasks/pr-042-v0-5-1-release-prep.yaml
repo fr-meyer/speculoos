@@ -1,0 +1,32 @@
+id: pr-042-v0-5-1-release-prep
+title: Prepare v0.5.1 release
+status: in-progress
+branch: speculoos/pr-042-v0-5-1-release-prep
+base_branch: dev
+scope:
+  - update package version to 0.5.1
+  - update release notes for PR #39 through PR #41
+  - add v0.5.1 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - package-index publication
+  - public repository switch
+acceptance:
+  - speculoos --version reports 0.5.1
+  - release notes describe live user_api merge execution and review-trigger
+  - local validation passes
+  - wheel builds with version 0.5.1
+evidence:
+  - branch created from dev at 7f4e5ce
+  - speculoos --version reports 0.5.1
+  - 74 unit tests passed
+  - python3 -m compileall src tests passed
+  - YAML parse passed
+  - git diff --check passed
+  - speculoos validate passed
+  - wheel built at /tmp/speculoos-wheelhouse-v051/speculoos-0.5.1-py3-none-any.whl
+  - wheel sha256 257b93c2575aea9039103b9c92a2e0e3f54f29744484743965e81b24437cff9d
+notes:
+  - This packages the user_api live merge lane, its metadata-only dogfood, and the native Pullfrog review trigger command.

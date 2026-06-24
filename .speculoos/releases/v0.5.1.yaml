@@ -1,0 +1,28 @@
+tag: v0.5.1
+status: preparing
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - live user_api merge execution with exact approval and merged_by verification
+  - metadata-only user_api actor-attribution dogfood
+  - native Pullfrog review-trigger command
+out_of_scope:
+  - package-index publication
+  - public repository switch
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - python3 -m compileall src tests
+  - git diff --check
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v051
+evidence:
+  - release prep branch created from dev after PR #41
+  - speculoos --version reports 0.5.1
+  - 74 unit tests passed
+  - python3 -m compileall src tests passed
+  - YAML parse passed
+  - git diff --check passed
+  - speculoos validate passed
+  - wheel built at /tmp/speculoos-wheelhouse-v051/speculoos-0.5.1-py3-none-any.whl
+  - wheel sha256 257b93c2575aea9039103b9c92a2e0e3f54f29744484743965e81b24437cff9d

@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.0")
+        self.assertEqual(__version__, "0.5.1")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -55,7 +55,9 @@ class CliTests(unittest.TestCase):
             "actors",
             "auth",
             "merge-plan",
+            "merge-execute",
             "review-evidence",
+            "review-trigger",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
@@ -111,6 +113,86 @@ class CliTests(unittest.TestCase):
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)
+
+    def test_review_trigger_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "review-trigger",
+                "--reviewer",
+                "pullfrog",
+                "--method",
+                "dispatch",
+                "--pr",
+                "41",
+                "--expected-head-sha",
+                "a" * 40,
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-041-review-trigger-command",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--confirm-trigger",
+            ]
+        )
+        self.assertEqual(args.command, "review-trigger")
+        self.assertEqual(args.reviewer, "pullfrog")
+        self.assertEqual(args.method, "dispatch")
+        self.assertEqual(args.pr, "41")
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.confirm_trigger)
+
+    def test_merge_execute_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "merge-execute",
+                "--pr",
+                "39",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-039-user-api-live-merge-lane",
+                "--expected-head-sha",
+                "a" * 40,
+                "--approval",
+                "approve user_api merge PR #39 base dev head speculoos/pr-039-user-api-live-merge-lane "
+                + "sha "
+                + "a" * 40
+                + " as fr-meyer",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--evidence-file",
+                "tmp/merge-evidence/pr-039.json",
+            ]
+        )
+        self.assertEqual(args.command, "merge-execute")
+        self.assertEqual(args.pr, "39")
+        self.assertEqual(args.expected_base, "dev")
+        self.assertEqual(args.expected_user_login, "fr-meyer")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertEqual(args.evidence_file, "tmp/merge-evidence/pr-039.json")
+
+    def test_merge_alias_is_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "merge",
+                "--pr",
+                "39",
+                "--expected-head-branch",
+                "speculoos/pr-039-user-api-live-merge-lane",
+                "--expected-head-sha",
+                "a" * 40,
+            ]
+        )
+        self.assertIn(args.command, {"merge", "merge-execute"})
 
     def test_review_evidence_live_arguments_are_registered(self) -> None:
         parser = build_parser()

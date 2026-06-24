@@ -1,0 +1,34 @@
+id: pr-039-user-api-live-merge-lane
+title: Implement user_api live merge execution
+status: merged
+branch: speculoos/pr-039-user-api-live-merge-lane
+base_branch: dev
+scope:
+  - add merge-execute command for the GitHub App user-token merge path
+  - re-run live merge-plan gates before any write
+  - require exact approval text naming PR, base, head branch, head SHA, and user login
+  - call Mergeguez user-merge-pr or user-merge-release-pr with exact expected state
+  - verify merged_by.login from sanitized broker result
+  - write optional sanitized evidence JSON
+  - document user_api live merge lane status and release promotion mode
+non_goals:
+  - device-flow setup
+  - printing or storing token material
+  - bypassing required Pullfrog in the live lane
+  - replacing the host-side broker permission boundary
+acceptance:
+  - merge-execute blocks without exact approval text
+  - merge-execute reuses live merge-plan Pullfrog and checks gates
+  - merge-execute verifies merged_by.login equals fr-meyer
+  - release promotion mode uses user-merge-release-pr with exact base/head/SHA
+  - focused and full unit tests pass
+  - metadata-only dogfood PR proves actor attribution and stop conditions
+evidence:
+  - focused merge-execute and CLI tests passed
+  - 68 unit tests passed
+  - python3 -m compileall -q src tests passed
+  - YAML parse passed
+  - git diff --check passed
+  - merged through PR #39 into dev
+notes:
+  - v0.5.0 was released before this feature branch so the release only packages reviewer-gate/auth-probe work.

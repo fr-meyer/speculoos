@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos closeout validation, unit tests, compileall, diff check, and YAML parse passed for PR #36.",
+      "summary": "Speculoos user_api live merge validation: 68 unit tests, compileall, diff check, and YAML parse passed for PR #39.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-036-auth-probe-closeout"
+      "updated_at": "pr-039-user-api-live-merge-lane"
     },
     "github_checks": {
       "kind": "github_checks",
