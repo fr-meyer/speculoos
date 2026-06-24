@@ -10,7 +10,7 @@ from typing import Any
 from .preflight import collect_preflight
 from .reporting import emit_report
 from .status import collect_status
-from .surfaces import add_project_content, broker_repo_alias, load_github_surface, needs_project_sync
+from .surfaces import add_project_content, broker_repo_alias, load_github_surface, needs_project_sync, update_issue
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -179,18 +179,87 @@ def close_command(args: Namespace) -> int:
     blockers = list(status["blockers"])
     warnings = list(status["warnings"])
     checks: list[dict[str, str]] = []
+    root = Path(status["repo"])
+    github_surface = load_github_surface(root)
+    github_metadata = dict(github_surface.get("metadata", {}))
+    issue = str(args.issue or github_metadata.get("issue") or "").strip()
+    project_item = str(args.project_item or github_metadata.get("project_item") or "").strip()
+    broker_repo = broker_repo_alias(root, args.repo_slug, getattr(args, "broker_repo", None))
+    broker_command = getattr(args, "broker_command", None) or "mergeguez"
     if not args.task:
         blockers.append("close needs --task")
     if not args.pr:
         blockers.append("close needs --pr")
     planned = [
         f"verify PR {args.pr or 'unknown'} is merged",
-        f"close issue {args.issue or 'unknown'} if present",
-        f"move Project item {args.project_item or 'unknown'} to Done if present",
+        f"close issue {issue or 'unknown'} if present",
+        f"move Project item {project_item or 'unknown'} to Done if present",
         f"move Vibe task {args.vibe_task or 'unknown'} to done if present",
         "update .speculoos manifest/task metadata",
     ]
     checks.append(_check("close_plan", "blocked" if blockers else "planned", f"PR {args.pr or 'unknown'}"))
+
+    if getattr(args, "sync_github_issue", False):
+        facts["dry_run"] = "false"
+        facts["broker_command"] = broker_command
+        facts["broker_repo"] = broker_repo
+        facts["github_issue"] = issue or "none"
+        state = str(getattr(args, "github_issue_state", None) or "closed").strip()
+        state_reason = str(getattr(args, "github_issue_state_reason", None) or "").strip() or None
+        if not issue:
+            blockers.append("close --sync-github-issue needs --issue or recorded current_task issue")
+            checks.append(_check("github_issue", "blocked", "missing"))
+        else:
+            checks.append(_check("github_issue", "passed", issue))
+        if getattr(args, "dry_run", False):
+            checks.append(_check("github_issue_update", "planned", "dry-run"))
+        elif not blockers:
+            result, error = update_issue(
+                broker_command=broker_command,
+                broker_repo=broker_repo,
+                issue_number=issue,
+                state=state,
+                state_reason=state_reason,
+            )
+            if error:
+                blockers.append(error)
+                checks.append(_check("github_issue_update", "blocked", error))
+            else:
+                checks.append(_check("github_issue_update", "passed", str(result.get("html_url", ""))))
+                report = {
+                    "command": "close",
+                    "repo": status["repo"],
+                    "repo_slug": args.repo_slug,
+                    "task": args.task,
+                    "status": "blocked" if blockers else "synced",
+                    "facts": facts,
+                    "warnings": warnings,
+                    "blockers": blockers,
+                    "checks": checks
+                    + [_check("credential_boundary", "passed", "used host-side broker; no tokens in CLI output")],
+                    "planned_actions": planned,
+                    "sync_results": [{"kind": "issue", **result}],
+                }
+                emit_report(report, args.json)
+                return 1 if report["blockers"] else 0
+
+        report = {
+            "command": "close",
+            "repo": status["repo"],
+            "repo_slug": args.repo_slug,
+            "task": args.task,
+            "status": "blocked" if blockers else "ok",
+            "facts": facts,
+            "warnings": warnings,
+            "blockers": blockers,
+            "checks": checks
+            + [_check("credential_boundary", "passed", "used host-side broker when not dry-run")],
+            "planned_actions": planned,
+            "sync_results": [],
+        }
+        emit_report(report, args.json)
+        return 1 if report["blockers"] else 0
+
     report = _plan_report("close", args, facts, checks, blockers, warnings, planned)
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0

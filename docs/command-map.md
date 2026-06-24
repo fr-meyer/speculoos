@@ -28,6 +28,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | guarded live Pullfrog trigger through broker |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
 | user_api auth lane status | `speculoos auth status --actor user_api --json` | read-only auth/broker shape report; no credential lookup, device flow, token minting, or merge |
+| issue closeout | `speculoos close --sync-github-issue --issue <n>` | guarded live issue update through Mergeguez `issue-update` |
 
 ## Later Explicit-Write Adapters
 
@@ -41,6 +42,23 @@ Future write-capable commands must follow this pattern:
 5. Verify live state and record evidence.
 
 Do not make write adapters the default behavior of the first CLI release.
+
+## Brokered Issue Closeout
+
+`speculoos close` remains a dry-run planner by default. When explicitly called
+with `--sync-github-issue`, it can close or reopen the recorded issue through
+the configured host-side broker:
+
+```bash
+speculoos close --task pr-051-example --pr 52 --issue 51 \
+  --sync-github-issue \
+  --broker-command /home/node/.openclaw/bin/mergeguez \
+  --broker-repo speculoos \
+  --json
+```
+
+This path calls `mergeguez issue-update`; it does not use container `gh`, copied
+GitHub config, or a GitHub connector.
 
 ## Planned user_api Merge Lane
 

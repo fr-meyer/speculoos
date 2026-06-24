@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-049-package-install-docs
+canonical_task: pr-051-broker-issue-close
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -9,10 +9,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: package-install-docs
+  phase: brokered-issue-closeout
   pret_a_coder: in_progress
   blocker_summary:
-    - Issue #49 records the package distribution decision; current direction is GitHub Release plus pipx from a Git tag, not PyPI.
+    - Issue #51 tracks the narrow brokered issue-update closeout path for Speculoos close.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -66,7 +66,7 @@ surfaces:
     enabled: true
     status: not-opened
     base_branch: dev
-    head_branch: speculoos/pr-049-packaging-install-docs
+    head_branch: speculoos/pr-051-broker-issue-close
     default_branch: main
   vibe_kanban:
     enabled: planned

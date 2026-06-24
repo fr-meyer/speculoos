@@ -122,13 +122,30 @@ def build_parser() -> argparse.ArgumentParser:
     surface_parser.add_argument("--dry-run", action="store_true")
     surface_parser.add_argument("--json", action="store_true")
 
-    close_parser = subparsers.add_parser("close", help="Plan post-merge closure without writing.")
+    close_parser = subparsers.add_parser("close", help="Plan post-merge closure or brokered issue closeout.")
     add_common_repo_options(close_parser)
     close_parser.add_argument("--task")
     close_parser.add_argument("--issue")
     close_parser.add_argument("--pr")
     close_parser.add_argument("--project-item")
     close_parser.add_argument("--vibe-task")
+    close_parser.add_argument(
+        "--sync-github-issue",
+        action="store_true",
+        help="Close/update the recorded issue through the host-side broker.",
+    )
+    close_parser.add_argument("--github-issue-state", default="closed", choices=("open", "closed"))
+    close_parser.add_argument(
+        "--github-issue-state-reason",
+        default="completed",
+        help="State reason passed to the broker when closing an issue.",
+    )
+    close_parser.add_argument(
+        "--broker-command",
+        default=default_broker_command(),
+        help="Broker command for issue closeout. Defaults to the OpenClaw host-side wrapper when present.",
+    )
+    close_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     close_parser.add_argument("--dry-run", action="store_true")
     close_parser.add_argument("--json", action="store_true")
 
