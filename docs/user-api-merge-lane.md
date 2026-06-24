@@ -11,16 +11,19 @@ specific PR, branch, and head SHA.
 
 ## Status
 
-`speculoos merge-plan` exists as a dry-run planner. It checks the requested PR
+`speculoos merge-plan` is the read-only planner. It checks the requested PR
 number, expected head SHA, merge actor profile, and normalized local review
 evidence. With `--live-check`, it also reads live PR state through the broker and
 verifies open state, base branch, head branch, head SHA, mergeability, and checks
 without writing anything.
 
-No credential setup, device flow, token minting, or live merge implementation is
-included yet.
+`speculoos merge-execute` is the live user merge command. It re-runs the same
+live gates, requires exact approval text for the PR/base/head/SHA/user tuple,
+calls the host broker's GitHub App user-token merge path, verifies
+`merged_by.login`, and emits or writes sanitized evidence.
 
-Future auth/device-flow work needs fresh explicit approval before it starts.
+Credential setup and device flow remain outside this command. They still need a
+separate fresh approval gate before any setup starts.
 
 ## Design Checkpoint
 
@@ -31,12 +34,12 @@ lookup, token minting, or merge write.
 The intended split is:
 
 - `merge-plan`: read-only readiness report and exact approval prompt.
-- future `auth status`: read-only report of whether a private host-side
+- `auth status`: read-only report of whether a private host-side
   `user_api` route appears configured, without printing paths or secrets.
 - future auth setup: separate fresh approval gate before any device flow or
   user access token setup.
-- future merge execution: separate fresh approval gate for the exact PR, base,
-  head branch, head SHA, and merge method.
+- `merge-execute`: separate fresh approval gate for the exact PR, base, head
+  branch, head SHA, expected GitHub user login, and merge method.
 
 Current status command:
 
@@ -181,6 +184,24 @@ review metadata alone is not enough.
 The live Pullfrog review must also match the current PR head. If a clean review
 belongs to an older head SHA, the evidence is `stale` and merge planning must
 block until Pullfrog reviews the current head.
+
+Current execution command:
+
+```bash
+speculoos merge-execute \
+  --pr 123 \
+  --expected-base dev \
+  --expected-head-branch feature/example \
+  --expected-head-sha <40-char-sha> \
+  --approval "approve user_api merge PR #123 base dev head feature/example sha <40-char-sha> as fr-meyer" \
+  --broker-command mergeguez \
+  --broker-repo speculoos \
+  --broker-with-project-token \
+  --json
+```
+
+For release promotion PRs, add `--release-pr` and use the exact release base and
+integration head, for example `--expected-base main --expected-head-branch dev`.
 
 ## Execution Sequence
 
