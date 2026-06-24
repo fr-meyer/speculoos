@@ -1,0 +1,30 @@
+id: pr-046-v0-5-2-release-prep
+title: Prepare v0.5.2 release
+status: in-progress
+branch: speculoos/pr-046-v0-5-2-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 46
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqW9k
+  project_status: In Progress
+scope:
+  - update package version to 0.5.2
+  - update release notes for PR #45
+  - add v0.5.2 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - package-index publication
+  - public repository switch
+  - container GitHub CLI authentication
+acceptance:
+  - speculoos --version reports 0.5.2
+  - release notes describe brokered ProjectV2 sync and validation lint
+  - local validation passes
+  - wheel builds with version 0.5.2
+evidence:
+  - branch created from dev at ceac792
+  - speculoos --version reports 0.5.2
+  - wheel built at /tmp/speculoos-wheelhouse-v052/speculoos-0.5.2-py3-none-any.whl
+  - wheel sha256 a81f39b8e932446722f61f9100f4388850f6ae6861a5f2300a4839a3557388d8
