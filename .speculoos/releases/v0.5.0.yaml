@@ -1,0 +1,30 @@
+tag: v0.5.0
+status: preparing
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - required Pullfrog reviewer-gate policy and enforcement
+  - live read-only Pullfrog evidence normalization
+  - live review-evidence PR checks
+  - read-only user_api broker status probe
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - live user-authenticated merge execution
+  - device-flow setup
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - python3 -m compileall src tests
+  - git diff --check
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v050
+evidence:
+  - release prep branch created from dev after PR #36
+  - speculoos --version reports 0.5.0
+  - 62 unit tests passed
+  - python3 -m compileall -q src tests passed
+  - YAML parse passed
+  - git diff --check passed
+  - wheel built at /tmp/speculoos-wheelhouse-v050/speculoos-0.5.0-py3-none-any.whl
+  - wheel sha256 15a6fc62f5a2c60a06c9fe3b6ee2c529b191315df153bb4348375a5dc95dbe17

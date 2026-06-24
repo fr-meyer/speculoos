@@ -1,0 +1,33 @@
+id: pr-037-v0-5-0-release-prep
+title: Prepare v0.5.0 release
+status: in-progress
+branch: speculoos/pr-037-v0-5-0-release-prep
+base_branch: dev
+scope:
+  - update package version to 0.5.0
+  - update release notes for PR #30 through PR #36
+  - add v0.5.0 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - package-index publication
+  - public repository switch
+  - live user-authenticated merge execution
+  - device-flow setup
+acceptance:
+  - speculoos --version reports 0.5.0
+  - release notes describe reviewer-gate and auth-probe work
+  - local validation passes
+  - wheel builds with version 0.5.0
+evidence:
+  - branch created from dev at cadc5bc
+  - speculoos --version reports 0.5.0
+  - 62 unit tests passed
+  - python3 -m compileall -q src tests passed
+  - YAML parse passed
+  - git diff --check passed
+  - wheel built at /tmp/speculoos-wheelhouse-v050/speculoos-0.5.0-py3-none-any.whl
+  - wheel sha256 15a6fc62f5a2c60a06c9fe3b6ee2c529b191315df153bb4348375a5dc95dbe17
+notes:
+  - This releases the already-merged reviewer-gate/auth-probe train only; user_api live merge implementation follows separately.
