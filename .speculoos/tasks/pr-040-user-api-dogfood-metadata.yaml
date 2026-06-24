@@ -1,6 +1,6 @@
 id: pr-040-user-api-dogfood-metadata
 title: Dogfood user_api merge lane on metadata-only PR
-status: in-progress
+status: merged
 branch: speculoos/pr-040-user-api-dogfood-metadata
 base_branch: dev
 scope:
@@ -20,5 +20,6 @@ acceptance:
   - sanitized evidence records merged_by.login as fr-meyer
 evidence:
   - created after v0.5.0 release publication
+  - PR #40 merged through user_api with merged_by.login fr-meyer
 notes:
   - This task intentionally stays tiny so it can dogfood actor attribution with low blast radius.

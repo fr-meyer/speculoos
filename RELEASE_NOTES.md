@@ -1,3 +1,30 @@
+## v0.5.1
+
+## Added
+
+- Added live `user_api` merge execution through `speculoos merge-execute`,
+  including exact PR/base/head/SHA approval text, current-head Pullfrog and
+  check gates, host-broker user-token merge execution, sanitized evidence, and
+  `merged_by.login` verification.
+- Added `speculoos review-trigger --reviewer pullfrog`, a guarded native
+  command that re-reads live PR state before triggering Pullfrog through the
+  narrow broker dispatch/comment paths.
+- Added metadata for the low-risk `user_api` dogfood PR proving GitHub
+  attribution to `fr-meyer`.
+
+## Fixed
+
+- Sanitized live merge evidence so token material is never reported.
+- Kept Pullfrog retriggers behind exact PR/base/head/SHA checks and explicit
+  `--confirm-trigger`.
+
+## Boundaries
+
+- No package-index publishing.
+- No public repository switch.
+- No token values, auth headers, device codes, or private host paths in repo
+  files or CLI output.
+
 ## v0.5.0
 
 ## Added

@@ -1,7 +1,7 @@
 id: pr-041-review-trigger-command
 title: Add guarded Pullfrog review trigger command
 branch: speculoos/pr-041-review-trigger-command
-status: in_progress
+status: merged
 base: dev
 summary:
   - add native `speculoos review-trigger --reviewer pullfrog`
@@ -20,3 +20,4 @@ validation:
   - git diff --check
 notes:
   - This packages the newly fixed GitHub App permission route behind a Speculoos CLI command.
+  - PR #41 merged through user_api with merged_by.login fr-meyer.
