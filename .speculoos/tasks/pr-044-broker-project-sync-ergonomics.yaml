@@ -1,0 +1,29 @@
+id: pr-044-broker-project-sync-ergonomics
+title: Brokered ProjectV2 sync ergonomics
+status: local-implementation
+github:
+  issue: 44
+  pull_request: 45
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqL20
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqSok
+  project_status: In Progress
+scope:
+  - keep container GitHub auth boundary explicit
+  - make source-side Mergeguez config failures point to the OpenClaw broker wrapper
+  - add Speculoos-native ProjectV2 issue/PR sync through the host-side broker
+  - warn during validation when ProjectV2 sync is pending and the broker wrapper exists
+  - document that container gh should remain unauthenticated by default
+out_of_scope:
+  - copying GitHub credentials into Docker
+  - authenticating gh inside the container
+  - broad GitHub write APIs outside allowlisted broker commands
+  - autonomous ProjectV2 writes without an explicit sync flag
+acceptance:
+  - running the source Mergeguez script in Docker with missing host config emits the broker-wrapper hint
+  - speculoos surface-sync can add a recorded issue or PR to a GitHub Project through Mergeguez
+  - speculoos validate warns when issue/PR metadata has no Project item and the broker wrapper is available
+  - docs name the host-side broker route and forbid copying host GitHub config into the container
+validation:
+  - python3 -m unittest discover -s tests
+  - python3 -m compileall src tests
+  - git diff --check

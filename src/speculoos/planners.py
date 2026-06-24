@@ -10,6 +10,7 @@ from typing import Any
 from .preflight import collect_preflight
 from .reporting import emit_report
 from .status import collect_status
+from .surfaces import add_project_content, broker_repo_alias, load_github_surface, needs_project_sync
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -65,6 +66,8 @@ def surface_sync_command(args: Namespace) -> int:
     warnings = list(status["warnings"])
     checks: list[dict[str, str]] = []
     root = Path(status["repo"])
+    github_surface = load_github_surface(root)
+    github_metadata = dict(github_surface.get("metadata", {}))
     for relative in (
         ".speculoos/manifest.yaml",
         ".speculoos/surfaces/github.yaml",
@@ -83,6 +86,88 @@ def surface_sync_command(args: Namespace) -> int:
         value = getattr(args, key, None)
         if value:
             facts[f"surface.{key}"] = str(value)
+
+    issue_arg = str(args.issue or "").strip()
+    pr_arg = str(args.pr or "").strip()
+    issue = issue_arg or ("" if pr_arg else str(github_metadata.get("issue") or "").strip())
+    pr = pr_arg or ("" if issue_arg else str(github_metadata.get("pull_request") or "").strip())
+    project_item = str(args.project_item or github_metadata.get("project_item") or "").strip()
+    project_number = str(
+        getattr(args, "github_project_number", None) or github_metadata.get("project_number") or ""
+    ).strip()
+    broker_repo = broker_repo_alias(root, args.repo_slug, getattr(args, "broker_repo", None))
+    broker_command = getattr(args, "broker_command", None) or "mergeguez"
+    sync_results: list[dict[str, Any]] = []
+
+    if github_metadata:
+        facts["github_surface.project_number"] = project_number or "unknown"
+        facts["github_surface.issue"] = issue or "none"
+        facts["github_surface.pull_request"] = pr or "none"
+        facts["github_surface.project_item"] = project_item or "none"
+
+    if getattr(args, "sync_github_project", False):
+        facts["dry_run"] = "false"
+        facts["broker_command"] = broker_command
+        facts["broker_repo"] = broker_repo
+        if not project_number:
+            blockers.append("surface-sync --sync-github-project needs a ProjectV2 number")
+            checks.append(_check("github_project_number", "blocked", "missing"))
+        else:
+            checks.append(_check("github_project_number", "passed", project_number))
+        if project_item and not args.issue and not args.pr:
+            checks.append(_check("github_project_sync", "passed", f"already recorded as {project_item}"))
+        elif issue:
+            result, error = add_project_content(
+                broker_command=broker_command,
+                broker_repo=broker_repo,
+                content_kind="issue",
+                project_number=project_number,
+                content_number=issue,
+                status=getattr(args, "github_project_status", None),
+            )
+            if error:
+                blockers.append(error)
+                checks.append(_check("github_project_issue_sync", "blocked", error))
+            else:
+                sync_results.append({"kind": "issue", **result})
+                checks.append(_check("github_project_issue_sync", "passed", str(result.get("item_id", ""))))
+        elif pr:
+            result, error = add_project_content(
+                broker_command=broker_command,
+                broker_repo=broker_repo,
+                content_kind="pr",
+                project_number=project_number,
+                content_number=pr,
+                status=getattr(args, "github_project_status", None),
+            )
+            if error:
+                blockers.append(error)
+                checks.append(_check("github_project_pr_sync", "blocked", error))
+            else:
+                sync_results.append({"kind": "pr", **result})
+                checks.append(_check("github_project_pr_sync", "passed", str(result.get("item_id", ""))))
+        else:
+            blockers.append("surface-sync --sync-github-project needs --issue, --pr, or recorded current_task content")
+            checks.append(_check("github_project_content", "blocked", "missing issue/pr"))
+
+        report = {
+            "command": "surface-sync",
+            "repo": status["repo"],
+            "repo_slug": args.repo_slug,
+            "task": args.task,
+            "status": "blocked" if blockers else "synced",
+            "facts": facts,
+            "warnings": warnings,
+            "blockers": blockers,
+            "checks": checks + [_check("credential_boundary", "passed", "used host-side broker; no tokens in CLI output")],
+            "planned_actions": planned,
+            "sync_results": sync_results,
+        }
+        emit_report(report, args.json)
+        return 1 if report["blockers"] else 0
+
+    if needs_project_sync(github_metadata):
+        warnings.append("GitHub Project item appears unsynced; rerun with --sync-github-project")
     report = _plan_report("surface-sync", args, facts, checks, blockers, warnings, planned)
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0

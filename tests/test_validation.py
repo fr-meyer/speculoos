@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from speculoos.validation import collect_validate
 
@@ -74,3 +75,31 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["custom_validation_1"], "failed")
+
+    def test_validate_warns_when_project_sync_pending_and_broker_exists(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/surfaces").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            "\n".join(
+                [
+                    "project_v2:",
+                    "  number: 3",
+                    "current_task:",
+                    "  id: pr-042-example",
+                    "  issue: 85",
+                    "  pull_request: null",
+                    "  project_item: null",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        with (
+            mock.patch("speculoos.validation.broker_available", return_value=True),
+            mock.patch("speculoos.validation.default_broker_command", return_value="/home/node/.openclaw/bin/mergeguez"),
+        ):
+            report = collect_validate(self.args(repo, ["python3 --version"]))
+        self.assertEqual(report["status"], "ok")
+        self.assertTrue(any("GitHub Project item appears unsynced" in warning for warning in report["warnings"]))
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["github_project_sync_lint"], "warning")

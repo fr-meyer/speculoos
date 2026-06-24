@@ -1,3 +1,29 @@
+## v0.5.2
+
+## Added
+
+- Added explicit brokered GitHub ProjectV2 sync through
+  `speculoos surface-sync --sync-github-project`, including issue/PR content
+  selection, host-side Mergeguez broker routing, sanitized Project item
+  results, and no token output.
+- Added `github_project_sync_lint` during `speculoos validate` so missing
+  ProjectV2 item metadata is visible when a broker sync path is available.
+
+## Fixed
+
+- Kept explicit `--pr` ProjectV2 sync from falling back to a recorded issue
+  when both are present in local surface metadata.
+- Preserved compatibility with older `project:` surface metadata blocks as well
+  as newer `project_v2:` blocks.
+
+## Boundaries
+
+- Container `gh` remains unauthenticated by default.
+- No host GitHub config, project token, auth header, or token value is copied
+  into Docker or printed in CLI output.
+- ProjectV2 writes require the explicit `--sync-github-project` flag and route
+  through the allowlisted host-side Mergeguez broker.
+
 ## v0.5.1
 
 ## Added
