@@ -1,3 +1,34 @@
+## v0.5.0
+
+## Added
+
+- Added explicit Pullfrog reviewer-gate policy support with `required`,
+  `optional`, and `disabled` modes.
+- Added read-only live Pullfrog evidence normalization from broker PR-state
+  payloads, including PR reviews, check runs, and commit statuses.
+- Enforced required Pullfrog evidence in `merge-plan`: required Pullfrog now
+  needs `--live-check`, must match the current PR head, and blocks on missing,
+  pending, skipped, stale, unavailable, or failed evidence.
+- Added `review-evidence --live-check` so the same live PR-state and Pullfrog
+  evidence reader can be inspected outside merge planning.
+- Added the read-only `user_api` broker status probe for sanitized GitHub App
+  user-token availability reporting.
+
+## Fixed
+
+- Treat clean Pullfrog `COMMENTED` reviews such as "No new issues found" as
+  approved evidence.
+- Require clean Pullfrog evidence to belong to the current PR head SHA.
+- Keep broker examples portable by avoiding host-local paths in committed docs.
+
+## Boundaries
+
+- No live user-authenticated merge execution.
+- No token values, device codes, auth headers, or private host paths in repo
+  files or CLI output.
+- No package-index publishing.
+- No public repository switch.
+
 ## v0.4.0
 
 ## Added

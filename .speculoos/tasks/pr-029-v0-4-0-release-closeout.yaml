@@ -1,0 +1,25 @@
+id: pr-029-v0-4-0-release-closeout
+title: Close v0.4.0 release metadata
+status: self-closing
+branch: speculoos/pr-029-v0-4-0-release-closeout
+base_branch: dev
+scope:
+  - mark v0.4.0 as published
+  - record release PR, tag, and GitHub Release evidence
+  - set latest_release_tag to v0.4.0
+  - return Speculoos metadata to idle after merge
+non_goals:
+  - package-index publication
+  - public repository switch
+  - user_api auth/device-flow setup
+  - live user-authenticated merge execution
+acceptance:
+  - release metadata records GitHub Release URL
+  - release metadata records tag object and target
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - local validation passes
+evidence:
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.4.0
+  - annotated tag object 8245d6ade0717b56e6d3d22e029afba478f3e58e
+  - tag target 566b6eff0cc24ade1249f57df49a86cbe3f459ab

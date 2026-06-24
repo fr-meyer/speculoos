@@ -84,7 +84,13 @@ Pullfrog into a small source list:
 {
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["pullfrog"]
+    "optional_sources": [],
+    "reviewers": {
+      "pullfrog": {
+        "policy": "optional",
+        "allow_skipped": false
+      }
+    }
   },
   "sources": {
     "local_validation": {"status": "passed"},
@@ -98,10 +104,29 @@ Required sources must use a passing status such as `passed`, `success`, or
 `approved` before merge planning can report review evidence as ready. Optional
 sources are surfaced as evidence or warnings, but do not block by themselves.
 
+Reviewer policies are explicit:
+
+- `required`: the reviewer evidence source becomes required.
+- `optional`: the reviewer evidence source is useful, but non-blocking.
+- `disabled`: the reviewer evidence source is ignored, even when missing.
+
+Required reviewer evidence does not treat `skipped` as ready unless the task
+explicitly sets `allow_skipped: true`. Missing, pending, skipped, unavailable,
+or failed required reviewer evidence must block merge planning.
+
 `github_checks` may remain committed as `pending-live-read`. During
 `merge-plan --live-check`, a successful broker PR-state read can satisfy that
 source in memory for the current dry-run report without writing live API results
 back to the repository.
+
+`review-evidence --live-check` uses the same live PR-state reader for a narrower
+readiness report. Use it before merge planning when a task needs to wait for a
+reviewer result such as Pullfrog without producing a merge plan yet.
+
+Reviewer evidence may be satisfied the same way. A live PR read can override
+`pullfrog` for the current report when the broker returns sanitized Pullfrog
+evidence under `reviewers.pullfrog`, or when Pullfrog-named check/status/review
+surfaces are present in the PR-state payload. The override is in-memory only.
 
 Target repositories that want to use `merge-plan --live-check` should commit
 both `.speculoos/actors.json` and `.speculoos/review-evidence.json`. Dogfood on

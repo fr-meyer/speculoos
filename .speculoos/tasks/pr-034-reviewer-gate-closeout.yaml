@@ -1,0 +1,24 @@
+id: pr-034-reviewer-gate-closeout
+title: Close reviewer-gate dogfood metadata
+status: self-closing
+branch: speculoos/pr-034-reviewer-gate-closeout
+base_branch: dev
+scope:
+  - mark PR-033 live review-evidence task as merged
+  - return manifest canonical task and PR surface to idle
+  - keep Pullfrog required for future merge planning
+  - preserve the Pullfrog clean-comment regression evidence
+out_of_scope:
+  - Pullfrog trigger changes
+  - user_api auth setup
+  - live user-authenticated merge execution
+  - package or release publication
+acceptance:
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - PR-033 task metadata records merge evidence
+  - review policy still marks Pullfrog required
+  - local validation passes
+evidence:
+  - PR #33 merged into dev at 4b212c6ca10afb81bf1cb884b1cca008b64c057c
+  - Pullfrog required gate passed on final PR #33 head 8fc72cc3d0a2929ad8eab2a8c96cf20a788b6590

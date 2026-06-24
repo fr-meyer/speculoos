@@ -152,6 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
     auth_parser.add_argument("--actor", help="Actor profile name. Defaults from .speculoos/actors.json.")
     auth_parser.add_argument("--broker-command", default="mergeguez", help="Future broker command shape to report.")
     auth_parser.add_argument("--broker-repo", help="Future broker repository alias shape to report.")
+    auth_parser.add_argument(
+        "--broker-status-check",
+        action="store_true",
+        help="Call broker user-token-status read-only and report sanitized user_api availability.",
+    )
     auth_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     merge_plan_parser = subparsers.add_parser("merge-plan", help="Plan a PR merge without writing.")
@@ -178,6 +183,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Report normalized local review evidence readiness.",
     )
     add_common_repo_options(review_evidence_parser)
+    review_evidence_parser.add_argument("--pr", help="GitHub pull request number.")
+    review_evidence_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    review_evidence_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    review_evidence_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    review_evidence_parser.add_argument("--live-check", action="store_true", help="Read live PR state through the broker.")
+    review_evidence_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads.")
+    review_evidence_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    review_evidence_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
     review_evidence_parser.add_argument("--json", action="store_true")
     return parser
 

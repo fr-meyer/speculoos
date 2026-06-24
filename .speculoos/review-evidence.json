@@ -2,15 +2,21 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["pullfrog"]
+    "optional_sources": [],
+    "reviewers": {
+      "pullfrog": {
+        "policy": "required",
+        "allow_skipped": false
+      }
+    }
   },
   "sources": {
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos validate and unit tests pass before PR merge.",
+      "summary": "Speculoos closeout validation, unit tests, compileall, diff check, and YAML parse passed for PR #36.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "per-pr"
+      "updated_at": "pr-036-auth-probe-closeout"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -21,10 +27,10 @@
     },
     "pullfrog": {
       "kind": "pullfrog",
-      "status": "optional",
-      "summary": "Pullfrog evidence may be recorded when useful and available.",
+      "status": "pending-live-read",
+      "summary": "Pullfrog is required before merge planning can report review evidence as ready.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "optional"
+      "updated_at": "required"
     }
   }
 }

@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from speculoos.auth_status import auth_command
 
@@ -60,6 +61,7 @@ class AuthStatusTests(unittest.TestCase):
             "actor": None,
             "broker_command": "mergeguez",
             "broker_repo": None,
+            "broker_status_check": False,
             "json": True,
         }
         values.update(overrides)
@@ -90,6 +92,54 @@ class AuthStatusTests(unittest.TestCase):
         self.assertEqual(report["facts"]["broker_command"], "/bridge/mergeguez")
         self.assertEqual(report["facts"]["broker_repo"], "speculoos")
         self.assertEqual(report["facts"]["broker_probe"], "not-performed")
+
+    def test_broker_status_check_reports_available_without_paths(self) -> None:
+        broker_payload = {
+            "token_cache": "/private/host/path/mergeguez-user-token.json",
+            "authorized": True,
+            "login": "octocat",
+            "user_id": 1,
+            "token_type": "bearer",
+            "seconds_remaining": 3600,
+            "refresh_seconds_remaining": 7200,
+        }
+        with patch("speculoos.auth_status._broker_user_token_status", return_value=(broker_payload, None)) as probe:
+            exit_code, report = self.run_auth(
+                self.args(self.make_repo(), actor="user_api", broker_status_check=True)
+            )
+        self.assertEqual(exit_code, 0)
+        probe.assert_called_once()
+        self.assertEqual(report["facts"]["broker_probe"], "performed")
+        self.assertEqual(report["facts"]["broker_user_api_availability"], "available")
+        self.assertEqual(report["facts"]["broker_user_api_login"], "octocat")
+        self.assertNotIn("token_cache", report["broker_status"])
+
+    def test_broker_status_check_reports_expired_refresh_available(self) -> None:
+        broker_payload = {
+            "authorized": True,
+            "login": "octocat",
+            "seconds_remaining": -10,
+            "refresh_seconds_remaining": 7200,
+        }
+        with patch("speculoos.auth_status._broker_user_token_status", return_value=(broker_payload, None)):
+            exit_code, report = self.run_auth(
+                self.args(self.make_repo(), actor="user_api", broker_status_check=True)
+            )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["broker_user_api_availability"], "expired_refresh_available")
+        self.assertIn("refresh window", " ".join(report["warnings"]))
+        self.assertIn("requires a separate explicit approval", " ".join(report["warnings"]))
+
+    def test_broker_status_check_blocks_on_broker_error(self) -> None:
+        with patch(
+            "speculoos.auth_status._broker_user_token_status",
+            return_value=(None, "broker user-token-status failed: not authorized"),
+        ):
+            exit_code, report = self.run_auth(
+                self.args(self.make_repo(), actor="user_api", broker_status_check=True)
+            )
+        self.assertEqual(exit_code, 1)
+        self.assertIn("broker user-token-status failed", " ".join(report["blockers"]))
 
     def test_blocks_missing_actor_profiles(self) -> None:
         exit_code, report = self.run_auth(self.args(self.make_repo(with_actors=False)))

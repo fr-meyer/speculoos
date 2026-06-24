@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
 from argparse import Namespace
 from pathlib import Path
 from typing import Any
@@ -32,6 +34,65 @@ def _sanitized_profile(profile: dict[str, Any]) -> dict[str, Any]:
         "required_live_checks",
     }
     return {key: value for key, value in profile.items() if key in allowed}
+
+
+def _safe_int(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _broker_user_token_status(args: Namespace) -> tuple[dict[str, Any] | None, str | None]:
+    command = [args.broker_command, "user-token-status", "--json"]
+    try:
+        result = subprocess.run(command, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    except OSError as exc:
+        return None, f"broker user-token-status failed to start: {exc}"
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        return None, f"broker user-token-status failed: {detail[:500]}"
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        return None, f"broker user-token-status returned invalid JSON: {exc}"
+    if not isinstance(payload, dict):
+        return None, "broker user-token-status JSON must be an object"
+    return payload, None
+
+
+def _broker_availability(payload: dict[str, Any]) -> str:
+    if payload.get("authorized") is not True:
+        return "not_configured"
+    seconds_remaining = _safe_int(payload.get("seconds_remaining"))
+    refresh_seconds_remaining = _safe_int(payload.get("refresh_seconds_remaining"))
+    if seconds_remaining is not None and seconds_remaining > 0:
+        return "available"
+    if refresh_seconds_remaining is not None and refresh_seconds_remaining > 0:
+        return "expired_refresh_available"
+    return "expired"
+
+
+def _sanitized_broker_status(payload: dict[str, Any]) -> dict[str, Any]:
+    allowed = {
+        "authorized",
+        "login",
+        "user_id",
+        "token_type",
+        "expires_at",
+        "seconds_remaining",
+        "refresh_token_expires_at",
+        "refresh_seconds_remaining",
+    }
+    return {key: value for key, value in payload.items() if key in allowed}
 
 
 def collect_auth_status(args: Namespace) -> dict[str, Any]:
@@ -71,6 +132,7 @@ def collect_auth_status(args: Namespace) -> dict[str, Any]:
             "broker_command": args.broker_command,
             "broker_repo": args.broker_repo or "not-supplied",
             "broker_probe": "not-performed",
+            "broker_status_check": "not-requested",
         }
     )
 
@@ -104,8 +166,12 @@ def collect_auth_status(args: Namespace) -> dict[str, Any]:
             checks.append(_check("auth_actor_profile", "passed", actor_name))
 
         if selected_profile.get("credential_location") == "private_host_config":
-            facts["auth_availability"] = "private-host-config-not-checked"
-            warnings.append("private host config was not inspected")
+            if getattr(args, "broker_status_check", False):
+                facts["auth_availability"] = "broker-status-requested"
+                warnings.append("private host config is inspected only by broker user-token-status")
+            else:
+                facts["auth_availability"] = "private-host-config-not-checked"
+                warnings.append("private host config was not inspected")
             warnings.append("fresh approval is required before auth setup, device flow, token minting, or live merge")
         else:
             facts["auth_availability"] = str(selected_profile.get("status", "unknown"))
@@ -114,11 +180,53 @@ def collect_auth_status(args: Namespace) -> dict[str, Any]:
         [
             _check("credential_lookup_boundary", "passed", "no credential lookup performed"),
             _check("device_flow_boundary", "passed", "no device flow performed"),
-            _check("token_boundary", "passed", "no token minted or read"),
+            _check("token_boundary", "passed", "no token value minted, refreshed, read, or printed"),
             _check("merge_boundary", "passed", "no merge execution performed"),
-            _check("broker_boundary", "passed", "broker status shape reported without calling broker"),
+            _check(
+                "broker_boundary",
+                "passed",
+                (
+                    "broker user-token-status only"
+                    if getattr(args, "broker_status_check", False)
+                    else "broker status shape reported without calling broker"
+                ),
+            ),
         ]
     )
+
+    broker_status: dict[str, Any] = {}
+    if getattr(args, "broker_status_check", False):
+        payload, broker_error = _broker_user_token_status(args)
+        facts["broker_status_check"] = "requested"
+        if broker_error:
+            blockers.append(broker_error)
+            checks.append(_check("broker_user_token_status", "blocked", broker_error))
+        else:
+            broker_status = _sanitized_broker_status(payload or {})
+            availability = _broker_availability(payload or {})
+            facts.update(
+                {
+                    "broker_probe": "performed",
+                    "auth_availability": availability,
+                    "broker_user_api_availability": availability,
+                    "broker_user_api_login": str(broker_status.get("login") or "unknown"),
+                    "broker_user_api_token_seconds_remaining": str(
+                        broker_status.get("seconds_remaining", "unknown")
+                    ),
+                    "broker_user_api_refresh_seconds_remaining": str(
+                        broker_status.get("refresh_seconds_remaining", "unknown")
+                    ),
+                }
+            )
+            checks.append(_check("broker_user_token_status", "passed", availability))
+            checks.append(_check("broker_status_sanitization", "passed", "secret values and host paths omitted"))
+            if availability == "expired_refresh_available":
+                warnings.append("broker reports expired user_api access token with refresh window available")
+                warnings.append("token refresh still requires a separate explicit approval gate")
+            elif availability == "expired":
+                warnings.append("broker reports expired user_api token and no refresh availability")
+            elif availability == "not_configured":
+                warnings.append("broker reports user_api token is not configured")
 
     return {
         "command": "auth",
@@ -135,6 +243,7 @@ def collect_auth_status(args: Namespace) -> dict[str, Any]:
             "actor": actor_name or None,
             "profile": _sanitized_profile(selected_profile),
         },
+        "broker_status": broker_status,
     }
 
 

@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.4.0")
+        self.assertEqual(__version__, "0.5.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -71,9 +71,10 @@ class CliTests(unittest.TestCase):
                 "--role",
                 "merge_actor",
                 "--broker-command",
-                "/home/node/.openclaw/bin/mergeguez",
+                "mergeguez",
                 "--broker-repo",
                 "speculoos",
+                "--broker-status-check",
                 "--json",
             ]
         )
@@ -82,6 +83,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.actor, "user_api")
         self.assertEqual(args.role, "merge_actor")
         self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_status_check)
         self.assertTrue(args.json)
 
     def test_merge_plan_arguments_are_registered(self) -> None:
@@ -97,7 +99,7 @@ class CliTests(unittest.TestCase):
                 "user_api",
                 "--live-check",
                 "--broker-command",
-                "/home/node/.openclaw/bin/mergeguez",
+                "mergeguez",
                 "--broker-repo",
                 "speculoos",
                 "--broker-with-project-token",
@@ -106,6 +108,35 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "merge-plan")
         self.assertEqual(args.pr, "17")
         self.assertEqual(args.actor, "user_api")
+        self.assertTrue(args.live_check)
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_with_project_token)
+
+    def test_review_evidence_live_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "review-evidence",
+                "--pr",
+                "33",
+                "--expected-head-sha",
+                "a" * 40,
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-033-live-review-evidence",
+                "--live-check",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+            ]
+        )
+        self.assertEqual(args.command, "review-evidence")
+        self.assertEqual(args.pr, "33")
+        self.assertEqual(args.expected_base, "dev")
+        self.assertEqual(args.expected_head_branch, "speculoos/pr-033-live-review-evidence")
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)

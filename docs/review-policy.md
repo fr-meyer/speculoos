@@ -25,9 +25,17 @@ Required merge-ready sources are:
 - `local_validation`
 - `github_checks`
 
-Optional sources are:
+Reviewer sources have explicit policy modes:
 
-- `pullfrog`
+- `required`: block merge planning until the reviewer result is completed and
+  clean.
+- `optional`: record reviewer evidence when present, but do not block if it is
+  missing or pending.
+- `disabled`: do not expect this reviewer for the repo or task.
+
+Current bootstrap policy:
+
+- `pullfrog`: `optional`
 
 Evidence entries should record:
 
@@ -39,8 +47,52 @@ Evidence entries should record:
 - any fix-forward commits or follow-up tasks.
 
 `pullfrog` evidence is useful when available, but it does not own merge
-authority and should not block a PR by itself unless a future task deliberately
-changes the repository policy.
+authority. When a repo or task sets `pullfrog` to `required`, merge planning
+must block on pending, missing, unavailable, failed, or skipped Pullfrog
+evidence unless the task explicitly allows a skipped result.
+
+The default for `allow_skipped` should be `false`. A skipped required reviewer
+is not the same as a clean review.
+
+Live PR reads may satisfy reviewer evidence without committing transient API
+results back into the repo. For Pullfrog, Speculoos accepts sanitized evidence
+from the broker in this order:
+
+- `reviewers.pullfrog` from the broker PR-state payload;
+- Pullfrog-named check runs;
+- Pullfrog-named commit status contexts;
+- Pullfrog PR review summaries exposed by the broker.
+
+If no Pullfrog evidence is found, the live status is `missing`. That is only a
+warning for `optional` Pullfrog, but it blocks when the repo or task policy says
+Pullfrog is `required`.
+
+Required Pullfrog evidence must match the current PR head. A clean Pullfrog
+review on an older commit is `stale`, and stale required reviewer evidence must
+block just like missing or pending evidence.
+
+Required Pullfrog is a live gate. Committed metadata alone must not satisfy it,
+because reviewer state can become stale after new commits. `merge-plan` must be
+run with `--live-check` when Pullfrog is required.
+
+`review-evidence` can also perform the same read-only live check when the goal
+is to inspect reviewer readiness before planning a merge:
+
+```bash
+speculoos review-evidence \
+  --pr 33 \
+  --expected-head-sha <40-char-sha> \
+  --expected-base dev \
+  --expected-head-branch speculoos/pr-033-live-review-evidence \
+  --broker-command mergeguez \
+  --broker-repo speculoos \
+  --broker-with-project-token \
+  --live-check
+```
+
+This command reads PR state through the broker and overrides transient
+`github_checks` and `pullfrog` evidence in memory only. It does not trigger
+Pullfrog, write metadata, approve, or merge.
 
 ## Boundaries
 

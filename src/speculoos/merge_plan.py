@@ -15,6 +15,7 @@ from .status import collect_status
 
 MERGE_ACTOR_ROLE = "merge_actor"
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+REQUIRED_REVIEWER_NAMES = {"pullfrog"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -41,6 +42,16 @@ def _head_sha(value: object) -> tuple[str | None, str | None]:
     if not SHA_RE.fullmatch(text):
         return None, "invalid --expected-head-sha: expected a 40-character hex commit SHA"
     return text.lower(), None
+
+
+def _required_reviewers(evidence_sources: list[dict[str, Any]]) -> list[str]:
+    reviewers: list[str] = []
+    for source in evidence_sources:
+        name = str(source.get("name", "")).strip()
+        policy = str(source.get("policy", "")).strip().lower()
+        if name in REQUIRED_REVIEWER_NAMES and policy == "required":
+            reviewers.append(name)
+    return reviewers
 
 
 def collect_merge_plan(args: Namespace) -> dict[str, Any]:
@@ -106,6 +117,13 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     checks.extend(live_state["checks"])
 
     evidence = collect_review_evidence(repo, status_overrides=live_state["review_evidence_overrides"])
+    required_reviewers = _required_reviewers(evidence["sources"])
+    if required_reviewers and not args.live_check:
+        reviewers = ", ".join(required_reviewers)
+        blockers.append(f"required reviewer evidence needs --live-check: {reviewers}")
+        checks.append(_check("required_reviewer_live_check", "blocked", reviewers))
+    elif required_reviewers:
+        checks.append(_check("required_reviewer_live_check", "passed", ", ".join(required_reviewers)))
     blockers.extend(evidence["blockers"])
     warnings.extend(evidence["warnings"])
     checks.extend(evidence["checks"])
@@ -122,6 +140,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "review_evidence": evidence["facts"]["review_evidence_status"],
             "review_evidence_required_count": evidence["facts"]["review_evidence_required_count"],
             "review_evidence_optional_count": evidence["facts"]["review_evidence_optional_count"],
+            "required_reviewers": ",".join(required_reviewers) if required_reviewers else "none",
             "auth_setup": "not-performed",
             "dry_run": "true",
         }

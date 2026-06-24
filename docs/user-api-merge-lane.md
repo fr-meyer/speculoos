@@ -48,6 +48,28 @@ The command reports committed actor profile metadata, selected role, future
 broker command shape, and no-write/no-auth boundaries. It does not inspect
 private host config.
 
+An explicit read-only broker probe can ask the host broker whether the generic
+`user_api` lane currently appears available:
+
+```bash
+speculoos auth status \
+  --actor user_api \
+  --broker-command mergeguez \
+  --broker-status-check \
+  --json
+```
+
+This calls broker `user-token-status --json` only. The CLI sanitizes the result
+and omits token values, host paths, auth headers, device codes, private profile
+names, and raw broker payloads. It may report coarse states such as
+`available`, `expired_refresh_available`, `expired`, or `not_configured`, plus
+the public GitHub login when the broker exposes one.
+
+The broker status probe does not refresh tokens. It does not start device flow,
+mint access tokens, inspect repository secrets, approve a PR, or merge anything.
+If it reports `expired_refresh_available`, a refresh still needs a separate
+explicit approval gate before any token operation happens.
+
 The lane must remain useful when the selected target repository is not
 Speculoos itself. A dogfood run against a real Model a la Carte PR showed three
 portable prerequisites that target repositories must satisfy before a
@@ -139,6 +161,7 @@ minimum, it needs:
 - an actor profile that supports `merge_actor`;
 - local validation evidence;
 - GitHub checks evidence from committed review metadata or the live check read;
+- reviewer evidence required by repo or task policy;
 - a read-only broker result proving the PR state was read without writes.
 
 Current dry-run command:
@@ -150,12 +173,20 @@ speculoos merge-plan --pr 123 --expected-head-sha <40-char-sha> --actor user_api
 The current command reads `.speculoos/review-evidence.json`. A live check can
 satisfy `github_checks` for the current dry-run plan when the broker reports
 checks ready, but it does not write those live results back to metadata.
+Live Pullfrog evidence is handled the same way: broker-read review/check/status
+facts can satisfy `pullfrog` in memory for the current merge plan, while repo
+metadata remains stable.
+When Pullfrog is required, `merge-plan` must use `--live-check`; committed
+review metadata alone is not enough.
+The live Pullfrog review must also match the current PR head. If a clean review
+belongs to an older head SHA, the evidence is `stale` and merge planning must
+block until Pullfrog reviews the current head.
 
 ## Execution Sequence
 
 1. Re-read live PR state immediately before merge.
 2. Verify PR number, base branch, head branch, and head SHA.
-3. Verify validation/check evidence required by the repo policy.
+3. Verify validation/check/reviewer evidence required by the repo policy.
 4. Verify the selected actor profile supports `merge_actor`.
 5. Ask for explicit approval naming the PR number and head SHA.
 6. Resolve the `user_api` credential through private host config only.
