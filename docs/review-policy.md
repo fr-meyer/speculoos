@@ -94,6 +94,23 @@ This command reads PR state through the broker and overrides transient
 `github_checks` and `pullfrog` evidence in memory only. It does not trigger
 Pullfrog, write metadata, approve, or merge.
 
+When Pullfrog is missing or stale on the current PR head, use the guarded
+trigger command instead of calling the broker directly:
+
+```bash
+speculoos review-trigger \
+  --reviewer pullfrog \
+  --pr 41 \
+  --expected-base dev \
+  --expected-head-branch speculoos/pr-041-review-trigger-command \
+  --expected-head-sha <sha> \
+  --confirm-trigger
+```
+
+`review-trigger` rereads live PR state first, verifies the exact PR/base/head
+branch/head SHA, refuses to retrigger when Pullfrog is already current unless
+`--force` is supplied, and defaults to the Pullfrog workflow-dispatch path.
+
 ## Boundaries
 
 - Do not open artificial PRs just to exercise reviewers.
