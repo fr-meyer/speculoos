@@ -27,7 +27,12 @@ PYTHONPATH=src python -m speculoos --help
 PYTHONPATH=src python -m speculoos actors select --role merge_actor --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --broker-status-check --json
+PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 ```
+
+In OpenClaw, ProjectV2 and other privileged GitHub operations should go through
+the host-side Mergeguez broker. Keep container `gh` unauthenticated unless a
+separate, time-limited exception is explicitly approved.
 
 The first package milestone is a pre-release skeleton. The first stable release
 waits until the CLI has useful `status`, `preflight`, and `validate` commands.

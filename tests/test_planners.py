@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from speculoos.planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 
@@ -83,6 +84,136 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["command"], "surface-sync")
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+
+    def test_surface_sync_warns_when_project_item_missing(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            "\n".join(
+                [
+                    "project_v2:",
+                    "  number: 3",
+                    "current_task:",
+                    "  id: pr-042-example",
+                    "  issue: 85",
+                    "  pull_request: null",
+                    "  project_item: null",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        exit_code, report = self.run_planner(surface_sync_command, self.base_args(repo))
+        self.assertEqual(exit_code, 0)
+        self.assertTrue(any("GitHub Project item appears unsynced" in warning for warning in report["warnings"]))
+
+    def test_surface_sync_reads_legacy_project_block(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            "\n".join(
+                [
+                    "project:",
+                    "  number: 4",
+                    "current_task:",
+                    "  id: pr-044-example",
+                    "  issue: 44",
+                    "  pull_request: null",
+                    "  project_item: PVTI_example",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        exit_code, report = self.run_planner(surface_sync_command, self.base_args(repo))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["github_surface.project_number"], "4")
+
+    def test_surface_sync_can_add_issue_to_project_through_broker(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            "\n".join(
+                [
+                    "project_v2:",
+                    "  number: 3",
+                    "current_task:",
+                    "  id: pr-042-example",
+                    "  issue: 85",
+                    "  pull_request: null",
+                    "  project_item: null",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        args = self.base_args(
+            repo,
+            issue=None,
+            project_item=None,
+            sync_github_project=True,
+            github_project_number=None,
+            github_project_status="In Progress",
+            broker_command="/home/node/.openclaw/bin/mergeguez",
+            broker_repo="ratelette",
+        )
+        with mock.patch("speculoos.planners.add_project_content") as add:
+            add.return_value = (
+                {
+                    "project_number": 3,
+                    "item_id": "PVTI_example",
+                    "content_url": "https://github.com/fr-meyer/ratelette/issues/85",
+                    "status": "In Progress",
+                },
+                None,
+            )
+            exit_code, report = self.run_planner(surface_sync_command, args)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "synced")
+        self.assertEqual(report["sync_results"][0]["item_id"], "PVTI_example")
+        add.assert_called_once()
+
+    def test_surface_sync_explicit_pr_overrides_recorded_issue(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            "\n".join(
+                [
+                    "project_v2:",
+                    "  number: 4",
+                    "current_task:",
+                    "  id: pr-044-example",
+                    "  issue: 44",
+                    "  pull_request: null",
+                    "  project_item: PVTI_issue",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        args = self.base_args(
+            repo,
+            issue=None,
+            pr="45",
+            project_item=None,
+            sync_github_project=True,
+            github_project_number=None,
+            github_project_status="In Progress",
+            broker_command="/home/node/.openclaw/bin/mergeguez",
+            broker_repo="speculoos",
+        )
+        with mock.patch("speculoos.planners.add_project_content") as add:
+            add.return_value = (
+                {
+                    "project_number": 4,
+                    "item_id": "PVTI_pr",
+                    "content_url": "https://github.com/fr-meyer/speculoos/pull/45",
+                    "status": "In Progress",
+                },
+                None,
+            )
+            exit_code, report = self.run_planner(surface_sync_command, args)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["sync_results"][0]["kind"], "pr")
+        self.assertEqual(report["sync_results"][0]["item_id"], "PVTI_pr")
+        self.assertEqual(add.call_args.kwargs["content_kind"], "pr")
+        self.assertEqual(add.call_args.kwargs["content_number"], "45")
 
     def test_close_blocks_without_pr(self) -> None:
         exit_code, report = self.run_planner(close_command, self.base_args(self.make_repo(), pr=None))
