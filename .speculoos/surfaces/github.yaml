@@ -18,10 +18,10 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-044-broker-project-sync-ergonomics
-  issue: 44
-  pull_request: 45
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqSok
+  id: pr-046-v0-5-2-release-prep
+  issue: null
+  pull_request: 46
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwqW9k
 pull_request:
   status: merged
   number: 1
@@ -40,3 +40,4 @@ notes:
   - Mergeguez bot/app merge is an explicit override, not the default.
   - 2026-06-24 PR-044 issue #44 tracks brokered ProjectV2 sync ergonomics and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqL20 with Status In Progress.
   - 2026-06-24 PR #45 is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqSok with Status In Progress.
+  - 2026-06-24 PR #46 prepares v0.5.2 and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqW9k with Status In Progress.

@@ -1,19 +1,19 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-044-broker-project-sync-ergonomics
+canonical_task: pr-046-v0-5-2-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-044-broker-project-sync-ergonomics
+  working_branch: speculoos/pr-046-v0-5-2-release-prep
   default_branch: main
 status:
-  phase: broker-project-sync-hardening
+  phase: release-prep
   pret_a_coder: in-progress
   blocker_summary:
-    - Add secure ergonomics for ProjectV2 sync through the host-side Mergeguez broker.
-    - Keep container gh unauthenticated and prevent host credential leakage into Docker.
+    - Packaging brokered ProjectV2 sync ergonomics for v0.5.2.
+    - Promotion to main and GitHub Release still require the release PR gate.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
