@@ -13,6 +13,7 @@ dry-run command surface needed for the current bootstrap phase.
 | Start planner | `speculoos start --dry-run` | dry-run |
 | Surface sync planner | `speculoos surface-sync --dry-run` | dry-run |
 | Close planner | `speculoos close --dry-run` | dry-run |
+| Brokered issue close | `speculoos close --sync-github-issue` | guarded live issue update through Mergeguez |
 | Debrief planner | `speculoos debrief --dry-run` | dry-run |
 | Release planner | `speculoos release-plan --dry-run` | dry-run |
 | Actor selection | `speculoos actors select` | read-only |
@@ -23,12 +24,14 @@ dry-run command surface needed for the current bootstrap phase.
 ## Current Boundary
 
 These commands do not create branches, issues, PRs, project items, Vibe tasks,
-tags, releases, credentials, or merges. External writes still go through the
-host-side Mergeguez broker and require explicit approval.
+tags, releases, credentials, or merges by default. External writes still go
+through the host-side Mergeguez broker and require explicit approval.
 
 `review-evidence --live-check` and `merge-plan --live-check` can call the broker,
 and both use a read-only PR-state path. `auth status` reports the future broker
 shape but does not call the broker or inspect private host configuration.
+`close --sync-github-issue` is the narrow write exception: it calls brokered
+`issue-update` only when the flag is present.
 
 ## Remaining Work
 

@@ -117,3 +117,40 @@ def add_project_content(
 
     allowed = {"project_number", "project_title", "item_id", "content_url", "content_title", "status", "already_present"}
     return {key: payload.get(key) for key in allowed if key in payload}, None
+
+
+def update_issue(
+    *,
+    broker_command: str,
+    broker_repo: str,
+    issue_number: str,
+    state: str,
+    state_reason: str | None,
+) -> tuple[dict[str, Any], str | None]:
+    command = [
+        broker_command,
+        "issue-update",
+        broker_repo,
+        issue_number,
+        "--state",
+        state,
+    ]
+    if state_reason:
+        command.extend(["--state-reason", state_reason])
+    command.append("--json")
+    try:
+        result = subprocess.run(command, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    except OSError as exc:
+        return {}, f"broker issue update failed to start: {exc}"
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        return {}, f"broker issue update failed: {detail[:500]}"
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        return {}, f"broker issue update returned invalid JSON: {exc}"
+    if not isinstance(payload, dict):
+        return {}, "broker issue update JSON must be an object"
+
+    allowed = {"number", "title", "state", "html_url", "updated_at"}
+    return {key: payload.get(key) for key in allowed if key in payload}, None

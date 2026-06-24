@@ -55,6 +55,11 @@ class PlannerTests(unittest.TestCase):
             "pr": "2",
             "project_item": "item",
             "vibe_task": "task",
+            "sync_github_issue": False,
+            "github_issue_state": "closed",
+            "github_issue_state_reason": "completed",
+            "broker_command": "/home/node/.openclaw/bin/mergeguez",
+            "broker_repo": "test",
             "release_tag": "v0.2.0",
             "release_source_branch": "dev",
             "release_target_branch": "main",
@@ -226,6 +231,73 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["command"], "close")
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+
+    def test_close_can_update_issue_through_broker(self) -> None:
+        args = self.base_args(
+            self.make_repo(),
+            sync_github_issue=True,
+            issue="51",
+            broker_repo="speculoos",
+            dry_run=False,
+        )
+        with mock.patch("speculoos.planners.update_issue") as update:
+            update.return_value = (
+                {
+                    "number": 51,
+                    "title": "Example",
+                    "state": "closed",
+                    "html_url": "https://github.com/fr-meyer/speculoos/issues/51",
+                },
+                None,
+            )
+            exit_code, report = self.run_planner(close_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "synced")
+        self.assertEqual(report["sync_results"][0]["kind"], "issue")
+        update.assert_called_once_with(
+            broker_command="/home/node/.openclaw/bin/mergeguez",
+            broker_repo="speculoos",
+            issue_number="51",
+            state="closed",
+            state_reason="completed",
+        )
+
+    def test_close_sync_blocks_without_issue(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            "\n".join(
+                [
+                    "project:",
+                    "  number: 4",
+                    "current_task:",
+                    "  id: pr-051-example",
+                    "  issue: null",
+                    "  pull_request: 52",
+                    "  project_item: PVTI_example",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        args = self.base_args(repo, sync_github_issue=True, issue=None)
+
+        with mock.patch("speculoos.planners.update_issue") as update:
+            exit_code, report = self.run_planner(close_command, args)
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("close --sync-github-issue needs --issue", report["blockers"][0])
+        update.assert_not_called()
+
+    def test_close_sync_dry_run_does_not_update_issue(self) -> None:
+        args = self.base_args(self.make_repo(), sync_github_issue=True, issue="51", dry_run=True)
+
+        with mock.patch("speculoos.planners.update_issue") as update:
+            exit_code, report = self.run_planner(close_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn("github_issue_update", {check["name"] for check in report["checks"]})
+        update.assert_not_called()
 
     def test_debrief_plans_without_writes(self) -> None:
         exit_code, report = self.run_planner(debrief_command, self.base_args(self.make_repo()))
