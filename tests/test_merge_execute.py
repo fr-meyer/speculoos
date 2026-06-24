@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from speculoos.merge_execute import merge_execute_command
+from speculoos.merge_execute import _sanitized_merge_result, merge_execute_command
 
 
 def git(repo: Path, *args: str) -> None:
@@ -181,6 +181,17 @@ class MergeExecuteTests(unittest.TestCase):
         evidence = json.loads(evidence_file.read_text(encoding="utf-8"))
         self.assertEqual(evidence["status"], "merged")
         self.assertEqual(evidence["merge_result"]["merged_by"]["login"], "fr-meyer")
+
+    def test_sanitized_merge_result_overwrites_token_material(self) -> None:
+        result = _sanitized_merge_result(
+            {
+                "merged": True,
+                "merged_by": {"login": "fr-meyer", "extra": "ignored"},
+                "token_material": "unexpected broker value",
+            }
+        )
+        self.assertEqual(result["token_material"], "not_reported")
+        self.assertEqual(result["merged_by"], {"login": "fr-meyer"})
 
 
 if __name__ == "__main__":

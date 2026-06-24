@@ -52,10 +52,11 @@ def _sanitized_merge_result(payload: dict[str, Any]) -> dict[str, Any]:
         "actor_verification",
         "token_material",
     }
-    result = {key: payload.get(key) for key in allowed if key in payload}
+    result = {key: payload.get(key) for key in allowed if key in payload and key != "token_material"}
     merged_by = result.get("merged_by")
     if isinstance(merged_by, dict):
         result["merged_by"] = {"login": merged_by.get("login")}
+    result["token_material"] = "not_reported"
     return result
 
 
@@ -92,7 +93,7 @@ def _run_user_merge(
             "user-merge-pr",
             repo,
             pr_number,
-            "--base",
+            "--expected-base",
             expected_base,
             "--expected-head-branch",
             expected_head_branch,
