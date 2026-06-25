@@ -2,7 +2,7 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": [],
+    "optional_sources": ["ponytail"],
     "reviewers": {
       "pullfrog": {
         "policy": "required",
@@ -31,6 +31,13 @@
       "summary": "Pullfrog is required before merge planning can report review evidence as ready.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
       "updated_at": "required"
+    },
+    "ponytail": {
+      "kind": "ponytail",
+      "status": "advisory",
+      "summary": "Optional warn-only simplicity lane. Run speculoos simplicity-check to inspect native Ponytail review output or the built-in fallback.",
+      "evidence_ref": "speculoos simplicity-check",
+      "updated_at": "pr-059-ponytail-simplicity-review-lane"
     }
   }
 }

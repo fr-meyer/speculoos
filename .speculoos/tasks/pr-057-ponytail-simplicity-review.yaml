@@ -1,14 +1,18 @@
 id: pr-057-ponytail-simplicity-review
 title: Ponytail-backed simplicity review lane
-status: planned
-branch: speculoos/pr-057-ponytail-simplicity-review-plan
+status: local-implementation
+branch: speculoos/pr-059-ponytail-simplicity-review-lane
 base_branch: dev
 github:
   issue: 57
-  pull_request: 58
+  pull_request: null
   issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzE_E
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzGC4
+  pull_request_project_item: null
   project_status: In Progress
+planning:
+  pull_request: 58
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzGC4
+  merge_commit: 9f74c3bdfb239cfb008b958c810b68ffebcaeb6d
 scope:
   - treat Ponytail as the preferred native anti-overengineering lane when installed
   - define a Speculoos review evidence source named ponytail
@@ -23,19 +27,24 @@ non_goals:
   - vendored Ponytail code or hard package dependency in the first pass
 acceptance:
   - issue #57 is linked to Project #4
-  - task metadata captures Ponytail references and optional-lane shape
-  - implementation scope is bounded enough for a later implementation pass
+  - review evidence can include optional source ponytail without blocking merges
+  - speculoos simplicity-check parses saved Ponytail review output
+  - speculoos simplicity-check falls back to a built-in advisory diff scan when native Ponytail output is absent
+  - docs describe the warn-only Ponytail lane and native/fallback boundary
   - local validation passes
 validation:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v
   - python3 -m compileall src tests
   - PYTHONPATH=src python3 -m speculoos --version
+  - PYTHONPATH=src python3 -m speculoos simplicity-check --repo . --base dev --json
   - git diff --check
 evidence:
   - issue #57 opened at https://github.com/fr-meyer/speculoos/issues/57
   - issue #57 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzE_E
   - PR #58 opened at https://github.com/fr-meyer/speculoos/pull/58
   - PR #58 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzGC4
+  - PR #58 merged to dev with merge commit 9f74c3bdfb239cfb008b958c810b68ffebcaeb6d
   - Ponytail repo reference https://github.com/DietrichGebert/ponytail
+  - Ponytail inspected at upstream commit a945778b4a73b0b78c3c781a594b62cd3a324637
   - Ponytail agent portability reference https://github.com/DietrichGebert/ponytail/blob/main/docs/agent-portability.md
   - Ponytail review skill reference https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-review/SKILL.md
