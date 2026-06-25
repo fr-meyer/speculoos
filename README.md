@@ -45,6 +45,7 @@ PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponyta
 PYTHONPATH=src python -m speculoos plancha-status --repo . --json
 PYTHONPATH=src python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 PYTHONPATH=src python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
+PYTHONPATH=src python -m speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ```
 
 In OpenClaw, ProjectV2 and other privileged GitHub operations should go through
@@ -76,3 +77,9 @@ timeout, captures stdout/stderr plus structured run evidence, and checks changed
 files against the allowed path list. A successful worker run is still evidence,
 not acceptance; validation, review, PR publication, and merge remain separate
 gates.
+
+`closeout-evidence` is the local post-merge aggregation step. It reads existing
+merge evidence and bounded executor run evidence, records changed paths,
+validations, reviewer state, Project status, and branch cleanup facts, and can
+write a local JSON closeout artifact. It performs no remote reads, no Project
+writes, and no merge/publish action.

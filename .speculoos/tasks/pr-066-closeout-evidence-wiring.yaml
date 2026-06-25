@@ -1,0 +1,43 @@
+id: pr-066-closeout-evidence-wiring
+title: Closeout evidence wiring
+status: in_progress
+branch: speculoos/pr-066-closeout-evidence-wiring
+base_branch: dev
+github:
+  issue: null
+  pull_request: 66
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2w70
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2w70
+  project_status: In Progress
+scope:
+  - add a closeout-evidence command that aggregates local post-merge evidence
+  - require merge result, bounded executor run evidence, changed paths, validation summaries, reviewer state, Project item status, and branch cleanup evidence
+  - write optional local JSON evidence without performing remote reads or writes
+  - dogfood the command on the already-merged PR #65 bounded executor lane
+non_goals:
+  - merging or publishing PRs
+  - querying GitHub directly from the container
+  - moving Project items
+  - Vibe writes
+  - accepting worker output as acceptance without validation/review
+acceptance:
+  - closeout-evidence is registered as a CLI command
+  - missing merge/run/review/validation/project/cleanup inputs block closeout
+  - successful closeout reports PR number, merge commit, reviewer state, changed paths, validations, Project Done state, and branch cleanup facts
+  - bounded executor evidence blocks if the worker retained merge or publish authority
+  - README documents the closeout evidence boundary
+  - local validation and PR #65 dogfood pass
+validation:
+  - PYTHONPATH=src python3 -m unittest tests.test_cli tests.test_closeout_evidence -q
+  - PYTHONPATH=src python3 -m speculoos closeout-evidence --repo . --task pr-065-bounded-executor-run --pr 65 --merge-commit e2606921ec6b1924210408fe4507a90019b1046f --merge-evidence tmp/speculoos/merges/pr-065-bounded-executor-run/merge.json --run-evidence tmp/speculoos/runs/pr-065-bounded-executor-run-post-merge/run.json --changed-path .speculoos/manifest.yaml --changed-path .speculoos/review-evidence.json --changed-path .speculoos/surfaces/github.yaml --changed-path .speculoos/tasks/pr-065-bounded-executor-run.yaml --changed-path README.md --changed-path src/speculoos/cli.py --changed-path src/speculoos/executors.py --changed-path tests/test_cli.py --changed-path tests/test_executors.py --validation 'PYTHONPATH=src python3 -m unittest discover -s tests -q: passed 105 tests' --validation 'git diff --check: passed' --validation 'post-merge cockpit-run smoke: passed' --project-item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y --project-status Done --local-branch-deleted --remote-branch-deleted --output tmp/speculoos/closeout/pr-065-bounded-executor-run.json --json
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - git diff --check origin/dev...HEAD
+evidence:
+  - PR #66 opened at https://github.com/fr-meyer/speculoos/pull/66
+  - PR #66 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 with Status In Progress
+  - PR #65 merged to dev with merge commit e2606921ec6b1924210408fe4507a90019b1046f and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y moved to Done
+  - PR #65 merge evidence is local at tmp/speculoos/merges/pr-065-bounded-executor-run/merge.json
+  - PR #65 post-merge cockpit-run evidence is local at tmp/speculoos/runs/pr-065-bounded-executor-run-post-merge/run.json
+  - PR #65 closeout-evidence dogfood passed and wrote ignored local evidence at tmp/speculoos/closeout/pr-065-bounded-executor-run.json
+  - focused CLI/closeout tests, py_compile, full 112-test unittest discovery, and git diff --check passed before PR publication
