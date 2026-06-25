@@ -64,7 +64,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: not-opened
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-053-v0-5-3-release-prep
     default_branch: main

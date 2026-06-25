@@ -5,9 +5,9 @@ branch: speculoos/pr-053-v0-5-3-release-prep
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 53
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
   project_status: In Progress
 scope:
   - update package version to 0.5.3

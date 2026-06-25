@@ -20,10 +20,10 @@ project:
 current_task:
   id: pr-053-v0-5-3-release-prep
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 53
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
 pull_request:
   status: merged
   number: 1
@@ -51,3 +51,4 @@ notes:
   - 2026-06-24 Issue #51 tracks brokered issue closeout through Mergeguez issue-update and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrG1E.
   - 2026-06-24 PR #52 adds brokered issue closeout and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrJgM.
   - 2026-06-24 PR-053 prepares v0.5.3 after brokered issue closeout landed cleanly.
+  - 2026-06-25 PR #53 prepares v0.5.3 and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx4IA.
