@@ -1,0 +1,39 @@
+id: pr-063-local-vibe-plancha-closeout
+title: Close local Vibe Plancha metadata
+status: self-closing
+branch: speculoos/pr-063-local-vibe-plancha-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 63
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0zRM
+  project_status: In Progress
+scope:
+  - record PR #61 and PR #62 merge evidence
+  - mark the local Vibe/Plancha status command task done
+  - return manifest and GitHub current task metadata to idle
+  - preserve local-self-hosted Vibe/Plancha boundary notes
+non_goals:
+  - Vibe cloud/org OAuth setup
+  - Vibe task/project writes
+  - cockpit/executor implementation
+  - public repository switch or package-index publication
+acceptance:
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - GitHub surface current_task is null
+  - PR #61 and PR #62 Project items are recorded as Done
+  - local validation passes
+validation:
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - PYTHONPATH=src python3 -m speculoos plancha-status --repo . --json
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - git diff --check origin/dev...HEAD
+evidence:
+  - PR #63 opened at https://github.com/fr-meyer/speculoos/pull/63
+  - PR #63 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0zRM with Status In Progress
+  - PR #62 merged to dev with merge commit 70334193f8e7e0096730355d61596b420ef6a08d
+  - PR #62 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI moved to Done
+  - PR #61 merged to dev with merge commit 172c25f758badd8656b17daac6d239d55a2c4c8e
+  - PR #61 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0N_w moved to Done

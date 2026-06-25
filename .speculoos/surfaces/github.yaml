@@ -18,12 +18,12 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-062-local-vibe-plancha-status
+  id: null
   issue: null
-  pull_request: 62
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0UqI
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0UqI
+  pull_request_project_item: null
 pull_request:
   status: merged
   number: 1
@@ -62,3 +62,6 @@ notes:
   - 2026-06-25 PR #59 merged to dev with merge commit 2a0eee089e724e016e3012ec88b90a354a1d1245; issue #57 and PR #59 Project #4 items are Done.
   - 2026-06-25 PR #60 closes Ponytail lane metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzwOw.
   - 2026-06-25 PR #62 adds the local self-hosted Vibe/Plancha read-only status command and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI.
+  - 2026-06-25 PR #62 merged to dev with merge commit 70334193f8e7e0096730355d61596b420ef6a08d and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI moved to Done.
+  - 2026-06-25 PR #61 records the portable local Vibe/Plancha metadata boundary, merged to dev with merge commit 172c25f758badd8656b17daac6d239d55a2c4c8e, and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0N_w moved to Done.
+  - 2026-06-25 PR #63 closes local Vibe/Plancha metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0zRM.
