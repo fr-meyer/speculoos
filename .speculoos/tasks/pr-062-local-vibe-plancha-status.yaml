@@ -1,7 +1,7 @@
 id: pr-062-local-vibe-plancha-status
 title: Local Vibe Plancha status command
-status: in_review
-branch: speculoos/pr-062-local-vibe-plancha-status
+status: done
+branch: null
 base_branch: dev
 github:
   issue: null
@@ -9,6 +9,13 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0UqI
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0UqI
+  project_status: Done
+  merge_commit: 70334193f8e7e0096730355d61596b420ef6a08d
+boundary:
+  pull_request: 61
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0N_w
+  project_status: Done
+  merge_commit: 172c25f758badd8656b17daac6d239d55a2c4c8e
 scope:
   - inspect local self-hosted Vibe HTTP behavior without assuming cloud/org OAuth
   - inspect local Vibe SQLite task/workspace/session/executor state read-only
@@ -38,6 +45,10 @@ validation:
 evidence:
   - PR #62 opened at https://github.com/fr-meyer/speculoos/pull/62
   - PR #62 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI with Status In Progress
+  - PR #62 merged to dev with merge commit 70334193f8e7e0096730355d61596b420ef6a08d
+  - PR #62 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI moved to Done
+  - PR #61 merged to dev with merge commit 172c25f758badd8656b17daac6d239d55a2c4c8e
+  - PR #61 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0N_w moved to Done
   - local discovery found the self-hosted Vibe service healthy as a browser SPA surface
   - local discovery found the /api path currently behaves like SPA/html fallback, not a stable JSON API contract
   - local discovery found the useful local Plancha state in Vibe SQLite tables for projects, repos, tasks, workspaces, sessions, execution processes, pull requests, and merges
