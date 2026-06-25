@@ -20,6 +20,7 @@ dry-run command surface needed for the current bootstrap phase.
 | Review evidence | `speculoos review-evidence` | read-only, optional live PR check |
 | Merge planning | `speculoos merge-plan` | dry-run |
 | Auth lane status | `speculoos auth status` | read-only |
+| Local Plancha status | `speculoos plancha-status` | read-only local Vibe service/SQLite status |
 
 ## Current Boundary
 
@@ -32,6 +33,11 @@ and both use a read-only PR-state path. `auth status` reports the future broker
 shape but does not call the broker or inspect private host configuration.
 `close --sync-github-issue` is the narrow write exception: it calls brokered
 `issue-update` only when the flag is present.
+
+`plancha-status` is also read-only. It may probe the local self-hosted Vibe HTTP
+surface and opens the local Vibe SQLite store with SQLite URI `mode=ro`. It does
+not create or update Vibe projects, tasks, workspaces, sessions, GitHub issues,
+PRs, or repo metadata.
 
 ## Remaining Work
 
