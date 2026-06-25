@@ -1,0 +1,29 @@
+id: pr-053-v0-5-3-release-prep
+title: Prepare v0.5.3 release
+status: in-progress
+branch: speculoos/pr-053-v0-5-3-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 53
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
+  project_status: In Progress
+scope:
+  - update package version to 0.5.3
+  - update release notes for PR #50 and PR #52
+  - add v0.5.3 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - package-index publication
+  - public repository switch
+  - container GitHub CLI authentication
+acceptance:
+  - speculoos --version reports 0.5.3
+  - release notes describe GitHub tag install docs and brokered issue closeout
+  - local validation passes
+  - wheel builds with version 0.5.3
+evidence:
+  - branch created from dev at 8b701a2
+notes:
+  - This packages the v0.5.2 dogfood follow-up install docs and native brokered issue closeout.

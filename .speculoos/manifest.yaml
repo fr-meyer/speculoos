@@ -1,7 +1,7 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-051-broker-issue-close
+canonical_task: pr-053-v0-5-3-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
@@ -9,10 +9,10 @@ repository:
   working_branch: null
   default_branch: main
 status:
-  phase: brokered-issue-closeout
+  phase: release-prep
   pret_a_coder: in_progress
   blocker_summary:
-    - Issue #51 tracks the narrow brokered issue-update closeout path for Speculoos close.
+    - Prepare v0.5.3 after brokered issue closeout landed cleanly.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -54,7 +54,7 @@ surfaces:
     authority: canonical
   github_issue:
     enabled: planned
-    status: issue-active
+    status: none-for-release-prep
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -64,9 +64,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: not-opened
+    status: open
     base_branch: dev
-    head_branch: speculoos/pr-051-broker-issue-close
+    head_branch: speculoos/pr-053-v0-5-3-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned
