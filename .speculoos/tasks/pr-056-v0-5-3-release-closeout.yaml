@@ -5,10 +5,10 @@ branch: speculoos/pr-056-v0-5-3-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 56
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: planned
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx-9M
+  project_status: In Progress
 scope:
   - mark v0.5.3 as published
   - record release PR, fix PR, tag, and GitHub Release evidence
@@ -25,6 +25,8 @@ acceptance:
   - manifest pret_a_coder is idle
   - local validation passes
 evidence:
+  - PR #56 opened at https://github.com/fr-meyer/speculoos/pull/56
+  - PR #56 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx-9M
   - PR #53 merged to dev with merge commit 3d2101cc1f36d40285010fdf25a628651d474f6f
   - PR #55 merged to dev with merge commit cfba367b9b3c81c1790b4bfa088d57d6d82f2a7c
   - PR #54 promoted dev to main with merge commit b4e38e3ca024fc07b591ef1b863c9dd94443305e
