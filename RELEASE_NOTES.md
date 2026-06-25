@@ -1,3 +1,28 @@
+## v0.5.3
+
+## Added
+
+- Added brokered issue closeout through `speculoos close
+  --sync-github-issue`, routing issue state updates through the allowlisted
+  host-side Mergeguez `issue-update` path.
+- Documented the current GitHub Release / `pipx install
+  git+https://github.com/fr-meyer/speculoos.git@v0.5.3` install path while
+  keeping package-index publication deferred.
+
+## Fixed
+
+- Let closeout flows close or reopen their GitHub issue without requiring
+  container `gh` authentication or a separate GitHub connector.
+- Kept issue closeout dry-run by default unless `--sync-github-issue` is
+  explicitly supplied.
+
+## Boundaries
+
+- No package-index publishing.
+- No public repository switch.
+- No host GitHub config, project token, auth header, or token value is copied
+  into Docker or printed in CLI output.
+
 ## v0.5.2
 
 ## Added

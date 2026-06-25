@@ -18,12 +18,12 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-051-broker-issue-close
-  issue: 51
-  pull_request: 52
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrJgM
-  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrG1E
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrJgM
+  id: pr-053-v0-5-3-release-prep
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
 pull_request:
   status: merged
   number: 1
@@ -50,3 +50,4 @@ notes:
   - 2026-06-24 PR #50 documents the package install path and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrEGE.
   - 2026-06-24 Issue #51 tracks brokered issue closeout through Mergeguez issue-update and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrG1E.
   - 2026-06-24 PR #52 adds brokered issue closeout and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrJgM.
+  - 2026-06-24 PR-053 prepares v0.5.3 after brokered issue closeout landed cleanly.
