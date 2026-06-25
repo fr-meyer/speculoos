@@ -200,7 +200,7 @@ def close_command(args: Namespace) -> int:
     checks.append(_check("close_plan", "blocked" if blockers else "planned", f"PR {args.pr or 'unknown'}"))
 
     if getattr(args, "sync_github_issue", False):
-        facts["dry_run"] = "false"
+        facts["dry_run"] = "true" if getattr(args, "dry_run", False) else "false"
         facts["broker_command"] = broker_command
         facts["broker_repo"] = broker_repo
         facts["github_issue"] = issue or "none"
@@ -243,6 +243,11 @@ def close_command(args: Namespace) -> int:
                 emit_report(report, args.json)
                 return 1 if report["blockers"] else 0
 
+        credential_detail = (
+            "dry-run; host-side broker not called"
+            if getattr(args, "dry_run", False)
+            else "used host-side broker when not dry-run"
+        )
         report = {
             "command": "close",
             "repo": status["repo"],
@@ -252,8 +257,7 @@ def close_command(args: Namespace) -> int:
             "facts": facts,
             "warnings": warnings,
             "blockers": blockers,
-            "checks": checks
-            + [_check("credential_boundary", "passed", "used host-side broker when not dry-run")],
+            "checks": checks + [_check("credential_boundary", "passed", credential_detail)],
             "planned_actions": planned,
             "sync_results": [],
         }

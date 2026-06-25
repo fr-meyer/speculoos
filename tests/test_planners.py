@@ -254,6 +254,7 @@ class PlannerTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "synced")
+        self.assertEqual(report["facts"]["dry_run"], "false")
         self.assertEqual(report["sync_results"][0]["kind"], "issue")
         update.assert_called_once_with(
             broker_command="/home/node/.openclaw/bin/mergeguez",
@@ -296,7 +297,10 @@ class PlannerTests(unittest.TestCase):
             exit_code, report = self.run_planner(close_command, args)
 
         self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["dry_run"], "true")
         self.assertIn("github_issue_update", {check["name"] for check in report["checks"]})
+        credential_check = next(check for check in report["checks"] if check["name"] == "credential_boundary")
+        self.assertEqual(credential_check["detail"], "dry-run; host-side broker not called")
         update.assert_not_called()
 
     def test_debrief_plans_without_writes(self) -> None:

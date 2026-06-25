@@ -15,6 +15,8 @@
   container `gh` authentication or a separate GitHub connector.
 - Kept issue closeout dry-run by default unless `--sync-github-issue` is
   explicitly supplied.
+- Kept `close --sync-github-issue --dry-run` report facts and credential
+  boundary checks consistent with the actual no-write path.
 
 ## Boundaries
 
