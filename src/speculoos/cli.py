@@ -11,7 +11,14 @@ from .auth_status import auth_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
 from .plancha_status import DEFAULT_SERVICE_URL, plancha_status_command
-from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
+from .planners import (
+    close_command,
+    cockpit_plan_command,
+    debrief_command,
+    release_plan_command,
+    start_command,
+    surface_sync_command,
+)
 from .preflight import preflight_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
@@ -100,6 +107,30 @@ def build_parser() -> argparse.ArgumentParser:
     start_parser.add_argument("--publish-authority")
     start_parser.add_argument("--dry-run", action="store_true")
     start_parser.add_argument("--json", action="store_true")
+
+    cockpit_parser = subparsers.add_parser("cockpit-plan", help="Plan a bounded cockpit/executor run without writing.")
+    add_common_repo_options(cockpit_parser)
+    cockpit_parser.add_argument("--task")
+    cockpit_parser.add_argument("--branch")
+    cockpit_parser.add_argument("--title")
+    cockpit_parser.add_argument("--executor")
+    cockpit_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Path the future executor may modify. Repeat for multiple paths.",
+    )
+    cockpit_parser.add_argument("--evidence-dir", "--evidence-folder", help="Private evidence directory for executor output.")
+    cockpit_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    cockpit_parser.add_argument("--timeout-seconds", help="Hard timeout for the future bounded worker run.")
+    cockpit_parser.add_argument(
+        "--merge-approval",
+        help="Required merge approval policy. Current cockpit lane expects strict-user-api.",
+    )
+    cockpit_parser.add_argument("--dry-run", action="store_true")
+    cockpit_parser.add_argument("--json", action="store_true")
 
     surface_parser = subparsers.add_parser("surface-sync", help="Plan or sync surface consistency checks.")
     add_common_repo_options(surface_parser)
@@ -353,6 +384,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return validate_command(args)
     if args.command == "start":
         return start_command(args)
+    if args.command == "cockpit-plan":
+        return cockpit_plan_command(args)
     if args.command == "surface-sync":
         return surface_sync_command(args)
     if args.command == "close":

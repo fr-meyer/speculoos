@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos local Vibe/Plancha closeout validation: status, plancha-status, 94 unit tests, and diff check passed for PR-063.",
+      "summary": "Speculoos cockpit/executor dry-run boundary validation: focused CLI/planner tests, cockpit-plan dogfood, full unit tests, and diff check passed for PR-064.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-063-local-vibe-plancha-closeout"
+      "updated_at": "pr-064-cockpit-executor-dry-run"
     },
     "github_checks": {
       "kind": "github_checks",

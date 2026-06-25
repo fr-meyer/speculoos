@@ -17,6 +17,26 @@ def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
     return {"name": name, "status": status, "detail": detail}
 
 
+def _missing(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, list):
+        return len(value) == 0
+    return False
+
+
+def _positive_int(value: object) -> int | None:
+    try:
+        parsed = int(str(value))
+    except (TypeError, ValueError):
+        return None
+    if parsed <= 0:
+        return None
+    return parsed
+
+
 def _plan_report(
     command: str,
     args: Namespace,
@@ -55,6 +75,105 @@ def start_command(args: Namespace) -> int:
         "run configured validation commands",
     ]
     report = _plan_report("start", args, facts, checks, blockers, warnings, planned)
+    emit_report(report, args.json)
+    return 1 if report["blockers"] else 0
+
+
+def cockpit_plan_command(args: Namespace) -> int:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    facts = dict(status["facts"])
+    blockers = list(status["blockers"])
+    warnings = list(status["warnings"])
+    checks: list[dict[str, str]] = []
+
+    task = str(args.task or "unknown").strip()
+    branch = str(args.branch or (f"speculoos/{task}" if task != "unknown" else "unknown")).strip()
+    timeout = _positive_int(getattr(args, "timeout_seconds", None))
+    allowed_paths = list(getattr(args, "allowed_paths", None) or [])
+    validations = list(getattr(args, "validations", None) or [])
+    evidence_dir = str(getattr(args, "evidence_dir", "") or "").strip()
+    merge_approval = str(getattr(args, "merge_approval", "") or "").strip()
+
+    facts.update(
+        {
+            "task": task,
+            "planned_branch": branch,
+            "executor": str(args.executor or "unknown"),
+            "allowed_path_count": str(len(allowed_paths)),
+            "validation_count": str(len(validations)),
+            "evidence_dir": evidence_dir or "missing",
+            "merge_approval": merge_approval or "missing",
+            "timeout_seconds": str(timeout or "missing"),
+            "worker_execution": "not-performed",
+            "worker_authority": "evidence-only",
+        }
+    )
+
+    required = {
+        "task": args.task,
+        "title": getattr(args, "title", None),
+        "executor": args.executor,
+        "allowed_path": allowed_paths,
+        "evidence_dir": evidence_dir,
+        "validation": validations,
+        "merge_approval": merge_approval,
+    }
+    for name, value in required.items():
+        if _missing(value):
+            blockers.append(f"missing --{name.replace('_', '-')}")
+
+    if timeout is None:
+        blockers.append("missing positive --timeout-seconds")
+
+    repo_root = Path(status["repo"])
+    if facts.get("worktree") == "dirty":
+        blockers.append("worktree must be clean before cockpit planning")
+    if task != "unknown" and (repo_root / ".speculoos" / "tasks" / f"{task}.yaml").exists():
+        warnings.append(f"task metadata already exists: .speculoos/tasks/{task}.yaml")
+
+    if merge_approval and merge_approval != "strict-user-api":
+        blockers.append("--merge-approval must be strict-user-api for this lane")
+
+    checks.extend(
+        [
+            _check("task_boundary", "blocked" if _missing(args.task) else "passed", task),
+            _check("executor_selected", "blocked" if _missing(args.executor) else "passed", facts["executor"]),
+            _check("allowed_paths", "blocked" if not allowed_paths else "passed", str(len(allowed_paths))),
+            _check("evidence_dir", "blocked" if not evidence_dir else "passed", evidence_dir or "missing"),
+            _check("validation_plan", "blocked" if not validations else "passed", str(len(validations))),
+            _check("timeout_limit", "blocked" if timeout is None else "passed", str(timeout or "missing")),
+            _check(
+                "merge_approval_gate",
+                "passed" if merge_approval == "strict-user-api" else "blocked",
+                merge_approval or "missing",
+            ),
+            _check("executor_authority", "passed", "worker output is evidence, not truth"),
+            _check("execution_boundary", "passed", "no worker execution performed"),
+        ]
+    )
+
+    planned = [
+        f"start task {task}",
+        f"create or reuse branch {branch}",
+        f"select executor {args.executor or 'unknown'} with timeout {timeout or 'missing'} seconds",
+        "restrict worker changes to the allowed path list",
+        f"store executor evidence under {evidence_dir or 'missing'}",
+        "run configured validations before publication",
+        "publish PR only after local validation and evidence review",
+        "require exact strict user_api merge approval before merge",
+        "close out task, Project item, and repo-local metadata after merge",
+    ]
+    report = _plan_report("cockpit-plan", args, facts, checks, blockers, warnings, planned)
+    report["executor_contract"] = {
+        "executor": args.executor or "unknown",
+        "allowed_paths": allowed_paths,
+        "evidence_dir": evidence_dir or None,
+        "timeout_seconds": timeout,
+        "validations": validations,
+        "worker_may_merge": False,
+        "worker_may_publish": False,
+        "worker_output_role": "evidence",
+    }
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0
 

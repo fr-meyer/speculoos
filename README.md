@@ -43,6 +43,7 @@ PYTHONPATH=src python -m speculoos auth status --actor user_api --broker-status-
 PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
 PYTHONPATH=src python -m speculoos plancha-status --repo . --json
+PYTHONPATH=src python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 ```
 
 In OpenClaw, ProjectV2 and other privileged GitHub operations should go through
@@ -59,3 +60,11 @@ Non-goals for the first version:
 - auth/device-flow setup without fresh approval;
 - required dependence on any one project manager or IDE;
 - broad non-dry-run write automation.
+
+## Cockpit / Executor Boundary
+
+`cockpit-plan` is the dry-run boundary for the cockpit/executor lane. It does
+not run a worker. It checks that a future bounded executor run has a task,
+executor choice, allowed path list, private evidence directory, validation
+commands, timeout, and strict `user_api` merge approval policy. Worker output is
+planned as evidence only; workers cannot publish or merge.

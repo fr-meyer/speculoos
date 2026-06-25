@@ -10,7 +10,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from speculoos.planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
+from speculoos.planners import (
+    close_command,
+    cockpit_plan_command,
+    debrief_command,
+    release_plan_command,
+    start_command,
+    surface_sync_command,
+)
 
 
 def git(repo: Path, *args: str) -> None:
@@ -48,6 +55,10 @@ class PlannerTests(unittest.TestCase):
             "write_paths": ["src/"],
             "validations": ["python3 --version"],
             "executor": "codex-only",
+            "allowed_paths": ["src/"],
+            "evidence_dir": "tmp/speculoos/runs/pr-007-example",
+            "timeout_seconds": "1800",
+            "merge_approval": "strict-user-api",
             "branch_plan": "feature branch",
             "private_data_scan": "required",
             "publish_authority": "approved",
@@ -83,6 +94,33 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["command"], "start")
         self.assertIn("planned_actions", report)
+
+    def test_cockpit_plan_plans_without_writes(self) -> None:
+        exit_code, report = self.run_planner(cockpit_plan_command, self.base_args(self.make_repo()))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "cockpit-plan")
+        self.assertEqual(report["facts"]["worker_execution"], "not-performed")
+        self.assertFalse(report["executor_contract"]["worker_may_merge"])
+        self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+
+    def test_cockpit_plan_blocks_when_boundaries_are_missing(self) -> None:
+        args = self.base_args(
+            self.make_repo(),
+            executor=None,
+            allowed_paths=[],
+            evidence_dir=None,
+            validations=[],
+            timeout_seconds=None,
+            merge_approval=None,
+        )
+        exit_code, report = self.run_planner(cockpit_plan_command, args)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("missing --executor", report["blockers"])
+        self.assertIn("missing --allowed-path", report["blockers"])
+        self.assertIn("missing --evidence-dir", report["blockers"])
+        self.assertIn("missing --validation", report["blockers"])
+        self.assertIn("missing positive --timeout-seconds", report["blockers"])
+        self.assertIn("missing --merge-approval", report["blockers"])
 
     def test_surface_sync_plans_without_writes(self) -> None:
         exit_code, report = self.run_planner(surface_sync_command, self.base_args(self.make_repo()))
