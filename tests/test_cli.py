@@ -49,6 +49,7 @@ class CliTests(unittest.TestCase):
         for command in (
             "start",
             "cockpit-plan",
+            "cockpit-run",
             "surface-sync",
             "close",
             "debrief",
@@ -123,6 +124,35 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-064")
         self.assertEqual(args.timeout_seconds, "1800")
         self.assertEqual(args.merge_approval, "strict-user-api")
+
+    def test_cockpit_run_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "cockpit-run",
+                "--repo",
+                ".",
+                "--task",
+                "pr-065-bounded-executor-run",
+                "--executor",
+                "local-command",
+                "--command",
+                "python3 -m unittest discover -s tests -q",
+                "--allowed-path",
+                "src/speculoos/executors.py",
+                "--evidence-dir",
+                "tmp/speculoos/runs/pr-065",
+                "--timeout-seconds",
+                "1800",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "cockpit-run")
+        self.assertEqual(args.worker_command, "python3 -m unittest discover -s tests -q")
+        self.assertEqual(args.executor, "local-command")
+        self.assertEqual(args.allowed_paths, ["src/speculoos/executors.py"])
+        self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-065")
+        self.assertEqual(args.timeout_seconds, "1800")
 
     def test_auth_status_arguments_are_registered(self) -> None:
         parser = build_parser()
