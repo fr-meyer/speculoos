@@ -34,10 +34,10 @@
     },
     "ponytail": {
       "kind": "ponytail",
-      "status": "advisory",
-      "summary": "Optional warn-only simplicity lane. Run speculoos simplicity-check to inspect native Ponytail review output or the built-in fallback.",
+      "status": "unavailable",
+      "summary": "Native Ponytail review evidence missing; install/run Ponytail to populate this source.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-059-ponytail-simplicity-review-lane"
+      "updated_at": "pr-059-ponytail-simplicity-review-lane-native-required"
     }
   }
 }

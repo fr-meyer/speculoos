@@ -79,8 +79,9 @@ run with `--live-check` when Pullfrog is required.
 ## Ponytail Simplicity Evidence
 
 `ponytail` is a separate optional evidence source for over-engineering review.
-It complements Pullfrog and normal review; it does not replace correctness,
-security, accessibility, or CI checks.
+It requires native Ponytail output when the lane is used. It complements
+Pullfrog and normal review; it does not replace correctness, security,
+accessibility, or CI checks.
 
 The preferred native path is to run Ponytail in the active agent host and save
 the `/ponytail-review` output. Speculoos can inspect that saved text:
@@ -93,19 +94,18 @@ speculoos simplicity-check \
   --json
 ```
 
-If no native Ponytail output is supplied, Speculoos uses a conservative built-in
-fallback scan over the Git diff:
+If no native Ponytail output is supplied, Speculoos reports the source as
+unavailable:
 
 ```bash
 speculoos simplicity-check --repo . --base dev --json
 ```
 
-The fallback only reports obvious complexity signals such as newly added
-abstract/interface layers, generic factory/provider/adapter indirection, a few
-native-platform dependency traps, or very large single-file additions. Its
-result is advisory. A `ponytail` source with status `advisory` can warn in
-`review-evidence` and `merge-plan`, but it must not block merge planning while
-the lane remains optional.
+The summary is `Native Ponytail review evidence missing; install/run Ponytail
+to populate this source.` While the lane remains optional, `unavailable` only
+warns in `review-evidence` and `merge-plan`; it must not block merge planning.
+If a later task promotes Ponytail to a required gate, unavailable native
+Ponytail evidence should block.
 
 `review-evidence` can also perform the same read-only live check when the goal
 is to inspect reviewer readiness before planning a merge:

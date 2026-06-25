@@ -172,21 +172,21 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(report["status"], "ready")
         self.assertIn("optional review evidence source not recorded: pullfrog", report["warnings"])
 
-    def test_optional_advisory_source_warns_without_blocking(self) -> None:
+    def test_optional_unavailable_source_warns_without_blocking(self) -> None:
         repo = self.make_repo(include_pullfrog=False)
         path = repo / ".speculoos/review-evidence.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         data["requirements"]["optional_sources"].append("ponytail")
         data["sources"]["ponytail"] = {
             "kind": "ponytail",
-            "status": "advisory",
-            "summary": "Built-in simplicity fallback found 1 advisory finding",
+            "status": "unavailable",
+            "summary": "Native Ponytail review evidence missing; install/run Ponytail to populate this source.",
         }
         path.write_text(json.dumps(data), encoding="utf-8")
         exit_code, report = self.run_review_evidence(repo)
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "ready")
-        self.assertIn("optional review evidence source ponytail is advisory", report["warnings"])
+        self.assertIn("optional review evidence source ponytail is unavailable", report["warnings"])
 
     def test_required_pullfrog_passes_when_approved(self) -> None:
         exit_code, report = self.run_review_evidence(

@@ -63,23 +63,26 @@ class SimplicityCheckTests(unittest.TestCase):
         self.assertEqual(source["finding_count"], 0)
         self.assertEqual(source["summary"], "Lean already. Ship.")
 
-    def test_fallback_reports_advisory_without_blocking(self) -> None:
+    def test_missing_native_review_is_unavailable_without_blocking(self) -> None:
         repo = self.make_repo()
-        (repo / "feature.py").write_text(
-            "from abc import ABC, abstractmethod\n\n"
-            "class WidgetFactory(ABC):\n"
-            "    @abstractmethod\n"
-            "    def build(self):\n"
-            "        raise NotImplementedError\n",
-            encoding="utf-8",
-        )
         exit_code, report = self.run_simplicity_check(repo)
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "ok")
-        self.assertEqual(report["facts"]["ponytail_source"], "fallback")
-        self.assertEqual(report["source"]["status"], "advisory")
-        self.assertGreaterEqual(len(report["findings"]), 1)
-        self.assertIn("native Ponytail review not supplied", " ".join(report["warnings"]))
+        self.assertEqual(report["facts"]["ponytail_source"], "native-review-missing")
+        self.assertEqual(report["source"]["status"], "unavailable")
+        self.assertEqual(report["findings"], [])
+        self.assertIn("Native Ponytail review evidence missing", " ".join(report["warnings"]))
+
+    def test_missing_requested_review_file_is_unavailable_without_blocking(self) -> None:
+        repo = self.make_repo()
+        exit_code, report = self.run_simplicity_check(
+            repo,
+            ponytail_review_file=".speculoos/missing-ponytail-review.md",
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["ponytail_source"], "native-review-file-missing")
+        self.assertEqual(report["source"]["status"], "unavailable")
+        self.assertEqual(report["source"]["evidence_ref"], ".speculoos/missing-ponytail-review.md")
 
     def test_native_review_file_is_used_when_supplied(self) -> None:
         repo = self.make_repo()

@@ -16,7 +16,7 @@ planning:
 scope:
   - treat Ponytail as the preferred native anti-overengineering lane when installed
   - define a Speculoos review evidence source named ponytail
-  - add a built-in fallback simplicity gate for environments without Ponytail
+  - report native Ponytail evidence as unavailable when no saved Ponytail review is supplied
   - keep the lane advisory and warn-only for the first dogfood pass
   - dogfood the lane on the next real Model a la Carte or Speculoos task
 non_goals:
@@ -25,12 +25,13 @@ non_goals:
   - autonomous merge or publish behavior
   - replacement of Pullfrog
   - vendored Ponytail code or hard package dependency in the first pass
+  - a built-in substitute for Ponytail review
 acceptance:
   - issue #57 is linked to Project #4
   - review evidence can include optional source ponytail without blocking merges
   - speculoos simplicity-check parses saved Ponytail review output
-  - speculoos simplicity-check falls back to a built-in advisory diff scan when native Ponytail output is absent
-  - docs describe the warn-only Ponytail lane and native/fallback boundary
+  - speculoos simplicity-check reports ponytail unavailable when native Ponytail output is absent
+  - docs describe the warn-only Ponytail lane and native Ponytail requirement
   - local validation passes
 validation:
   - PYTHONPATH=src python3 -m unittest discover -s tests -v
@@ -46,6 +47,7 @@ evidence:
   - PR #58 merged to dev with merge commit 9f74c3bdfb239cfb008b958c810b68ffebcaeb6d
   - PR #59 opened at https://github.com/fr-meyer/speculoos/pull/59
   - PR #59 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzRTE
+  - PR #59 revised to remove the built-in fallback scan and require native Ponytail evidence when using the Ponytail lane
   - Ponytail repo reference https://github.com/DietrichGebert/ponytail
   - Ponytail inspected at upstream commit a945778b4a73b0b78c3c781a594b62cd3a324637
   - Ponytail agent portability reference https://github.com/DietrichGebert/ponytail/blob/main/docs/agent-portability.md

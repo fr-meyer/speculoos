@@ -289,7 +289,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_repo_options(simplicity_parser)
     simplicity_parser.add_argument(
         "--ponytail-review-file",
-        help="Path to saved /ponytail-review output. Defaults to the built-in fallback scan.",
+        help="Path to saved /ponytail-review output. Omit to report native Ponytail evidence as unavailable.",
     )
     simplicity_parser.add_argument("--json", action="store_true")
     return parser
