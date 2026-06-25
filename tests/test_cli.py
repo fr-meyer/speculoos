@@ -48,6 +48,7 @@ class CliTests(unittest.TestCase):
         parser = build_parser()
         for command in (
             "start",
+            "cockpit-plan",
             "surface-sync",
             "close",
             "debrief",
@@ -89,6 +90,39 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.project_name, "Speculoos")
         self.assertTrue(args.no_service_probe)
         self.assertTrue(args.json)
+
+    def test_cockpit_plan_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "cockpit-plan",
+                "--repo",
+                ".",
+                "--task",
+                "pr-064-cockpit-executor-dry-run",
+                "--title",
+                "Cockpit executor dry-run boundary",
+                "--executor",
+                "codex",
+                "--allowed-path",
+                "src/speculoos/planners.py",
+                "--evidence-dir",
+                "tmp/speculoos/runs/pr-064",
+                "--validation",
+                "python3 -m unittest discover -s tests -q",
+                "--timeout-seconds",
+                "1800",
+                "--merge-approval",
+                "strict-user-api",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "cockpit-plan")
+        self.assertEqual(args.executor, "codex")
+        self.assertEqual(args.allowed_paths, ["src/speculoos/planners.py"])
+        self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-064")
+        self.assertEqual(args.timeout_seconds, "1800")
+        self.assertEqual(args.merge_approval, "strict-user-api")
 
     def test_auth_status_arguments_are_registered(self) -> None:
         parser = build_parser()
