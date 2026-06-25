@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-064-cockpit-executor-dry-run
+canonical_task: pr-065-bounded-executor-run
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-064-cockpit-executor-dry-run
+  working_branch: speculoos/pr-065-bounded-executor-run
   default_branch: main
 status:
   phase: in_review
@@ -65,7 +65,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-064-cockpit-executor-dry-run
+    head_branch: speculoos/pr-065-bounded-executor-run
     default_branch: main
   vibe_kanban:
     enabled: planned

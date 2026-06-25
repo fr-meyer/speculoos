@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos cockpit/executor dry-run boundary validation: focused CLI/planner tests, cockpit-plan dogfood, full unit tests, and diff check passed for PR-064.",
+      "summary": "Speculoos bounded executor run validation: focused CLI/executor tests, cockpit-run dogfood, py_compile, diff check, Pullfrog OSError fix, path-normalization hardening, and invalid allowlist rejection passed for PR-065.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-064-cockpit-executor-dry-run"
+      "updated_at": "pr-065-bounded-executor-run"
     },
     "github_checks": {
       "kind": "github_checks",

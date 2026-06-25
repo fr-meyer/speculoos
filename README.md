@@ -44,6 +44,7 @@ PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-gith
 PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
 PYTHONPATH=src python -m speculoos plancha-status --repo . --json
 PYTHONPATH=src python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
+PYTHONPATH=src python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
 ```
 
 In OpenClaw, ProjectV2 and other privileged GitHub operations should go through
@@ -68,3 +69,10 @@ not run a worker. It checks that a future bounded executor run has a task,
 executor choice, allowed path list, private evidence directory, validation
 commands, timeout, and strict `user_api` merge approval policy. Worker output is
 planned as evidence only; workers cannot publish or merge.
+
+`cockpit-run` is the first bounded executor adapter. The initial adapter is
+`local-command`: it runs one explicit command without shell expansion, enforces a
+timeout, captures stdout/stderr plus structured run evidence, and checks changed
+files against the allowed path list. A successful worker run is still evidence,
+not acceptance; validation, review, PR publication, and merge remain separate
+gates.

@@ -18,12 +18,12 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-064-cockpit-executor-dry-run
+  id: pr-065-bounded-executor-run
   issue: null
-  pull_request: 64
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2GlU
+  pull_request: 65
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2GlU
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y
 pull_request:
   status: merged
   number: 1
@@ -66,3 +66,5 @@ notes:
   - 2026-06-25 PR #61 records the portable local Vibe/Plancha metadata boundary, merged to dev with merge commit 172c25f758badd8656b17daac6d239d55a2c4c8e, and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0N_w moved to Done.
   - 2026-06-25 PR #63 closes local Vibe/Plancha metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0zRM.
   - 2026-06-25 PR #64 adds the cockpit/executor dry-run boundary planner and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2GlU.
+  - 2026-06-26 PR #64 merged to dev with merge commit 71881d1b83f82b31f4dadf743a74c76fd4402645 and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2GlU moved to Done.
+  - 2026-06-26 PR #65 adds the first bounded executor run adapter and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y.
