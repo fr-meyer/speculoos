@@ -1,19 +1,18 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-046-v0-5-2-release-prep
+canonical_task: pr-053-v0-5-3-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-046-v0-5-2-release-prep
+  working_branch: null
   default_branch: main
 status:
   phase: release-prep
-  pret_a_coder: in-progress
+  pret_a_coder: in_progress
   blocker_summary:
-    - Packaging brokered ProjectV2 sync ergonomics for v0.5.2.
-    - Promotion to main and GitHub Release still require the release PR gate.
+    - Prepare v0.5.3 after brokered issue closeout landed cleanly.
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -25,7 +24,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.1
+  latest_release_tag: v0.5.2
 review_policy:
   pullfrog:
     policy: required
@@ -55,7 +54,7 @@ surfaces:
     authority: canonical
   github_issue:
     enabled: planned
-    status: not-created
+    status: none-for-release-prep
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -65,9 +64,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: open
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-053-v0-5-3-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned

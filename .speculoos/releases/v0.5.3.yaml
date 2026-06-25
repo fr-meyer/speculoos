@@ -1,0 +1,21 @@
+tag: v0.5.3
+status: preparing
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+scope:
+  - GitHub Release / pipx install documentation
+  - brokered GitHub issue closeout through speculoos close
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - container GitHub CLI authentication
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - python3 -m compileall src tests
+  - git diff --check
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v053
+evidence:
+  - release prep branch created from dev after PR #52
+  - speculoos --version reports 0.5.3

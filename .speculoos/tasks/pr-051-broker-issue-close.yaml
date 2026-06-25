@@ -1,0 +1,32 @@
+id: pr-051-broker-issue-close
+title: Brokered issue closeout
+status: local-implementation
+branch: speculoos/pr-051-broker-issue-close
+base_branch: dev
+github:
+  issue: 51
+  pull_request: 52
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrG1E
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwrJgM
+  project_status: In Progress
+scope:
+  - add explicit brokered GitHub issue close/update support to speculoos close
+  - route issue closeout through Mergeguez issue-update
+  - keep close dry-run-only unless --sync-github-issue is present
+non_goals:
+  - broad issue editing automation
+  - unattended closeout
+  - container gh authentication
+acceptance:
+  - speculoos close can close a supplied or recorded issue through the broker
+  - dry-run close does not call the broker
+  - missing issue metadata fails closed
+  - docs describe the brokered issue close path
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - python3 -m compileall src tests
+  - PYTHONPATH=src python3 -m speculoos close --help
+  - git diff --check
+evidence:
+  - PR #52 opened at https://github.com/fr-meyer/speculoos/pull/52
+  - PR #52 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrJgM
