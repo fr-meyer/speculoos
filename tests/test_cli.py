@@ -59,9 +59,36 @@ class CliTests(unittest.TestCase):
             "review-evidence",
             "review-trigger",
             "simplicity-check",
+            "plancha-status",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
+
+    def test_plancha_status_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "plancha-status",
+                "--repo",
+                ".",
+                "--db",
+                "/tmp/vibe.sqlite",
+                "--repo-path",
+                "/tmp/repo",
+                "--project-name",
+                "Speculoos",
+                "--service-url",
+                "http://127.0.0.1:40141",
+                "--no-service-probe",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "plancha-status")
+        self.assertEqual(args.db, "/tmp/vibe.sqlite")
+        self.assertEqual(args.repo_path, "/tmp/repo")
+        self.assertEqual(args.project_name, "Speculoos")
+        self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.json)
 
     def test_auth_status_arguments_are_registered(self) -> None:
         parser = build_parser()

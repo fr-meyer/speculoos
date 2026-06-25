@@ -147,3 +147,32 @@ OpenClaw-managed `tmp/speculoos/runs/<repo>/<run-id>/`.
 
 If a future task needs committed evidence, add a narrow sanitized artifact
 format first.
+
+## Local Plancha / Vibe Surface
+
+The local Vibe Kanban surface is a private Plancha/cockpit surface, not a
+committed source of truth. Committed `.speculoos` metadata may record that the
+project uses a local self-hosted Vibe surface and may record public or
+non-secret surface IDs when a task deliberately creates them.
+
+Committed metadata must not copy local Vibe SQLite paths, host ports, container
+addresses, signing keys, browser/session data, task descriptions from the local
+database, or raw executor logs. `speculoos plancha-status` may print those local
+runtime facts for the current private operator, but they should remain command
+output or private run evidence unless a later task defines a sanitized artifact
+format.
+
+The current stable read mapping is:
+
+- Plancha project: Vibe `projects`.
+- Repository: Vibe `repos` joined through `project_repos`.
+- Task/status: Vibe `tasks.status`.
+- Worktree: Vibe `workspaces`.
+- Session: Vibe `sessions`.
+- Executor run: Vibe `execution_processes`.
+- Evidence: Vibe execution logs/repo states plus pull request and merge rows.
+
+The local HTTP surface is treated as a browser app unless a stable documented
+JSON API is explicitly introduced. Cloud/org Vibe APIs and OAuth are out of
+scope for the local self-hosted strategy unless a later approval changes that
+boundary.

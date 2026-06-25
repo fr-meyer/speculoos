@@ -10,6 +10,7 @@ from .actors import actors_command
 from .auth_status import auth_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
+from .plancha_status import DEFAULT_SERVICE_URL, plancha_status_command
 from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
 from .preflight import preflight_command
 from .review_evidence import review_evidence_command
@@ -292,6 +293,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to saved /ponytail-review output. Omit to report native Ponytail evidence as unavailable.",
     )
     simplicity_parser.add_argument("--json", action="store_true")
+
+    plancha_parser = subparsers.add_parser(
+        "plancha-status",
+        help="Report read-only local Vibe/Plancha surface status.",
+    )
+    add_common_repo_options(plancha_parser)
+    plancha_parser.add_argument(
+        "--db",
+        help="Path to the local Vibe SQLite database. Defaults to ~/.local/share/vibe-kanban/db.v2.sqlite.",
+    )
+    plancha_parser.add_argument(
+        "--repo-path",
+        help="Repository path to match against Vibe repos.path. Defaults to the current repo root.",
+    )
+    plancha_parser.add_argument(
+        "--project-name",
+        help="Exact local Vibe project name to inspect when repo path mapping is not available.",
+    )
+    plancha_parser.add_argument(
+        "--service-url",
+        default=DEFAULT_SERVICE_URL,
+        help=f"Local Vibe service URL to probe. Defaults to {DEFAULT_SERVICE_URL}.",
+    )
+    plancha_parser.add_argument(
+        "--no-service-probe",
+        action="store_true",
+        help="Skip local HTTP probing and read only the SQLite state.",
+    )
+    plancha_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     return parser
 
 
@@ -345,5 +375,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return review_trigger_command(args)
     if args.command == "simplicity-check":
         return simplicity_check_command(args)
+    if args.command == "plancha-status":
+        return plancha_status_command(args)
     parser.print_help()
     return 0

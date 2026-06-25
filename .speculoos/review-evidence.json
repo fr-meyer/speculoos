@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos user_api live merge validation: 68 unit tests, compileall, diff check, and YAML parse passed for PR #39.",
+      "summary": "Speculoos local Vibe/Plancha status validation: 94 unit tests, compileall, plancha-status local run, and diff check passed for PR-062.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-039-user-api-live-merge-lane"
+      "updated_at": "pr-062-local-vibe-plancha-status"
     },
     "github_checks": {
       "kind": "github_checks",
