@@ -58,6 +58,7 @@ class CliTests(unittest.TestCase):
             "merge-execute",
             "review-evidence",
             "review-trigger",
+            "simplicity-check",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
@@ -222,6 +223,24 @@ class CliTests(unittest.TestCase):
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)
+
+    def test_simplicity_check_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "simplicity-check",
+                "--repo",
+                ".",
+                "--base",
+                "dev",
+                "--ponytail-review-file",
+                ".speculoos/ponytail-review.md",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "simplicity-check")
+        self.assertEqual(args.ponytail_review_file, ".speculoos/ponytail-review.md")
+        self.assertTrue(args.json)
 
 
 if __name__ == "__main__":

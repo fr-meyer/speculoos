@@ -14,6 +14,7 @@ from .planners import close_command, debrief_command, release_plan_command, star
 from .preflight import preflight_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
+from .simplicity import simplicity_check_command
 from .status import status_command
 from .surfaces import default_broker_command
 from .validation import validate_command
@@ -280,6 +281,17 @@ def build_parser() -> argparse.ArgumentParser:
     review_trigger_parser.add_argument("--confirm-trigger", action="store_true", help="Perform the live reviewer trigger.")
     review_trigger_parser.add_argument("--dry-run", action="store_true")
     review_trigger_parser.add_argument("--json", action="store_true")
+
+    simplicity_parser = subparsers.add_parser(
+        "simplicity-check",
+        help="Report optional Ponytail-style over-engineering evidence.",
+    )
+    add_common_repo_options(simplicity_parser)
+    simplicity_parser.add_argument(
+        "--ponytail-review-file",
+        help="Path to saved /ponytail-review output. Omit to report native Ponytail evidence as unavailable.",
+    )
+    simplicity_parser.add_argument("--json", action="store_true")
     return parser
 
 
@@ -331,5 +343,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return review_evidence_command(args)
     if args.command == "review-trigger":
         return review_trigger_command(args)
+    if args.command == "simplicity-check":
+        return simplicity_check_command(args)
     parser.print_help()
     return 0

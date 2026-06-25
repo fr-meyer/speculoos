@@ -41,6 +41,7 @@ PYTHONPATH=src python -m speculoos actors select --role merge_actor --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --broker-status-check --json
 PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
+PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
 ```
 
 In OpenClaw, ProjectV2 and other privileged GitHub operations should go through
