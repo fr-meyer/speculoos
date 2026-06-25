@@ -1,0 +1,39 @@
+id: pr-057-ponytail-simplicity-review
+title: Ponytail-backed simplicity review lane
+status: planned
+branch: speculoos/pr-057-ponytail-simplicity-review-plan
+base_branch: dev
+github:
+  issue: 57
+  pull_request: null
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzE_E
+  pull_request_project_item: null
+  project_status: Todo
+scope:
+  - treat Ponytail as the preferred native anti-overengineering lane when installed
+  - define a Speculoos review evidence source named ponytail
+  - add a built-in fallback simplicity gate for environments without Ponytail
+  - keep the lane advisory and warn-only for the first dogfood pass
+  - dogfood the lane on the next real Model a la Carte or Speculoos task
+non_goals:
+  - PyPI/package-index publication
+  - public repository switch
+  - autonomous merge or publish behavior
+  - replacement of Pullfrog
+  - vendored Ponytail code or hard package dependency in the first pass
+acceptance:
+  - issue #57 is linked to Project #4
+  - task metadata captures Ponytail references and optional-lane shape
+  - implementation scope is bounded enough for a later implementation pass
+  - local validation passes
+validation:
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - python3 -m compileall src tests
+  - PYTHONPATH=src python3 -m speculoos --version
+  - git diff --check
+evidence:
+  - issue #57 opened at https://github.com/fr-meyer/speculoos/issues/57
+  - issue #57 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzE_E
+  - Ponytail repo reference https://github.com/DietrichGebert/ponytail
+  - Ponytail agent portability reference https://github.com/DietrichGebert/ponytail/blob/main/docs/agent-portability.md
+  - Ponytail review skill reference https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-review/SKILL.md
