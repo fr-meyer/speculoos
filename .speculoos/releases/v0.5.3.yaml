@@ -1,8 +1,15 @@
 tag: v0.5.3
-status: preparing
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
+prep_pr: 53
+promotion_pr: 54
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3
+tag_object_sha: eaa69020d82c761517fc0f81b5701fe167158133
+tag_target_sha: b4e38e3ca024fc07b591ef1b863c9dd94443305e
+main_merge_sha: b4e38e3ca024fc07b591ef1b863c9dd94443305e
+dev_sha: cfba367b9b3c81c1790b4bfa088d57d6d82f2a7c
 scope:
   - GitHub Release / pipx install documentation
   - brokered GitHub issue closeout through speculoos close
@@ -18,4 +25,12 @@ validation:
   - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v053
 evidence:
   - release prep branch created from dev after PR #52
+  - PR #53 merged to dev with merge commit 3d2101cc1f36d40285010fdf25a628651d474f6f
+  - PR #55 merged the release-gate fix to dev with merge commit cfba367b9b3c81c1790b4bfa088d57d6d82f2a7c
+  - PR #54 promoted dev to main with merge commit b4e38e3ca024fc07b591ef1b863c9dd94443305e
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3
+  - annotated tag object eaa69020d82c761517fc0f81b5701fe167158133
+  - tag target b4e38e3ca024fc07b591ef1b863c9dd94443305e
   - speculoos --version reports 0.5.3
+  - wheel built at /tmp/speculoos-wheelhouse-v053/speculoos-0.5.3-py3-none-any.whl
+  - wheel sha256 bda43751c5f618a15bf10c6cb14f4656ce3458e561a4e50e467adf0eb94f52b7

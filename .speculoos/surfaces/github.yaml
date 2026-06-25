@@ -18,12 +18,12 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-053-v0-5-3-release-prep
+  id: null
   issue: null
-  pull_request: 53
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
+  pull_request_project_item: null
 pull_request:
   status: merged
   number: 1
@@ -52,3 +52,6 @@ notes:
   - 2026-06-24 PR #52 adds brokered issue closeout and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrJgM.
   - 2026-06-24 PR-053 prepares v0.5.3 after brokered issue closeout landed cleanly.
   - 2026-06-25 PR #53 prepares v0.5.3 and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx4IA.
+  - 2026-06-25 PR #54 promoted v0.5.3 to main and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx6h0.
+  - 2026-06-25 PR #55 fixed close --sync-github-issue dry-run report facts and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx8PM.
+  - 2026-06-25 v0.5.3 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3.
