@@ -1,18 +1,22 @@
 id: pr-057-ponytail-simplicity-review
 title: Ponytail-backed simplicity review lane
-status: local-implementation
-branch: speculoos/pr-059-ponytail-simplicity-review-lane
+status: done
+branch: null
 base_branch: dev
 github:
   issue: 57
   pull_request: 59
   issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzE_E
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzRTE
-  project_status: In Progress
+  project_status: Done
+  merge_commit: 2a0eee089e724e016e3012ec88b90a354a1d1245
 planning:
   pull_request: 58
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzGC4
   merge_commit: 9f74c3bdfb239cfb008b958c810b68ffebcaeb6d
+closeout:
+  pull_request: 60
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwzwOw
 scope:
   - treat Ponytail as the preferred native anti-overengineering lane when installed
   - define a Speculoos review evidence source named ponytail
@@ -48,6 +52,10 @@ evidence:
   - PR #59 opened at https://github.com/fr-meyer/speculoos/pull/59
   - PR #59 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzRTE
   - PR #59 revised to remove the built-in fallback scan and require native Ponytail evidence when using the Ponytail lane
+  - PR #59 merged to dev with merge commit 2a0eee089e724e016e3012ec88b90a354a1d1245
+  - issue #57 closed as completed and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzE_E moved to Done
+  - PR #59 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzRTE moved to Done
+  - PR #60 opened to close Ponytail lane metadata and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzwOw
   - Ponytail repo reference https://github.com/DietrichGebert/ponytail
   - Ponytail inspected at upstream commit a945778b4a73b0b78c3c781a594b62cd3a324637
   - Ponytail agent portability reference https://github.com/DietrichGebert/ponytail/blob/main/docs/agent-portability.md
