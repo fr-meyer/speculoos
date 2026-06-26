@@ -172,6 +172,7 @@ class CliTests(unittest.TestCase):
                 "tmp/speculoos/merges/pr-065/merge.json",
                 "--run-evidence",
                 "tmp/speculoos/runs/pr-065/run.json",
+                "--metadata-only",
                 "--changed-path",
                 "src/speculoos/closeout_evidence.py",
                 "--validation",
@@ -191,6 +192,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.pr, "65")
         self.assertEqual(args.merge_commit, "a" * 40)
         self.assertEqual(args.run_evidence, ["tmp/speculoos/runs/pr-065/run.json"])
+        self.assertTrue(args.metadata_only)
         self.assertEqual(args.changed_paths, ["src/speculoos/closeout_evidence.py"])
         self.assertEqual(args.project_status, "Done")
         self.assertTrue(args.local_branch_deleted)

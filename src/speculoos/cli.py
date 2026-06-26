@@ -364,6 +364,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to cockpit-run evidence JSON. Repeat for multiple runs.",
     )
     closeout_evidence_parser.add_argument(
+        "--metadata-only",
+        action="store_true",
+        help="Allow closeout without run evidence for metadata-only PRs.",
+    )
+    closeout_evidence_parser.add_argument(
         "--changed-path",
         action="append",
         default=[],

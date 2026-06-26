@@ -166,12 +166,16 @@ def closeout_evidence_command(args: Namespace) -> int:
     explicit_changed_paths = [
         _safe_text(item) for item in getattr(args, "changed_paths", []) if _safe_text(item)
     ]
+    metadata_only = bool(getattr(args, "metadata_only", False))
+    run_files = [_safe_text(item) for item in getattr(args, "run_evidence", []) if _safe_text(item)]
 
     facts.update(
         {
             "task": task or "missing",
             "pr_number": pr_number or "missing",
             "merge_commit": merge_commit or "missing",
+            "metadata_only": str(metadata_only).lower(),
+            "run_evidence_count": str(len(run_files)),
             "validation_count": str(len(validations)),
             "changed_path_count": str(len(explicit_changed_paths)),
             "project_item": _safe_text(getattr(args, "project_item", None)) or "missing",
@@ -186,11 +190,12 @@ def closeout_evidence_command(args: Namespace) -> int:
         "pr": pr_number,
         "merge-commit": merge_commit,
         "merge-evidence": getattr(args, "merge_evidence", None),
-        "run-evidence": getattr(args, "run_evidence", None),
         "validation": validations,
         "project-item": getattr(args, "project_item", None),
         "project-status": getattr(args, "project_status", None),
     }
+    if not metadata_only:
+        required["run-evidence"] = run_files
     for name, value in required.items():
         if value is None or value == "" or value == []:
             blockers.append(f"missing --{name}")
@@ -268,7 +273,6 @@ def closeout_evidence_command(args: Namespace) -> int:
         )
 
     run_summaries: list[dict[str, Any]] = []
-    run_files = [_safe_text(item) for item in getattr(args, "run_evidence", []) if _safe_text(item)]
     for path_text in run_files:
         payload, error = _load_json(_repo_path(repo, path_text))
         if error:
@@ -280,6 +284,8 @@ def closeout_evidence_command(args: Namespace) -> int:
         run_summaries.append(summary)
         checks.extend(run_checks)
         blockers.extend(run_blockers)
+    if metadata_only and not run_files:
+        checks.append(_check("metadata_only_closeout", "passed", "run evidence not required"))
 
     review_status = _safe_text(getattr(args, "review_status", None)) or review_data.get("status", "")
     review_ref = _safe_text(getattr(args, "review_evidence_ref", None)) or review_data.get("evidence_ref", "")
@@ -311,6 +317,7 @@ def closeout_evidence_command(args: Namespace) -> int:
 
     closeout = {
         "task": task,
+        "metadata_only": metadata_only,
         "pull_request": {
             "number": pr_number,
             "merge_commit": merge_commit,
