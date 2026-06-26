@@ -1,6 +1,6 @@
 id: pr-066-closeout-evidence-wiring
 title: Closeout evidence wiring
-status: in_progress
+status: merged
 branch: speculoos/pr-066-closeout-evidence-wiring
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2w70
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2w70
-  project_status: In Progress
+  project_status: Done
 scope:
   - add a closeout-evidence command that aggregates local post-merge evidence
   - require merge result, bounded executor run evidence, changed paths, validation summaries, reviewer state, Project item status, and branch cleanup evidence
@@ -36,6 +36,13 @@ validation:
 evidence:
   - PR #66 opened at https://github.com/fr-meyer/speculoos/pull/66
   - PR #66 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 with Status In Progress
+  - PR #66 merged to dev with merge commit a4ed58c9a361f4ebf006130b8dafa5e79053320f
+  - PR #66 merged_by.login verified as fr-meyer through user_api merge evidence
+  - PR #66 remote branch deleted by the merge broker and local branch/ref cleanup completed
+  - PR #66 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 moved to Done
+  - PR #66 merge evidence is local at tmp/speculoos/merges/pr-066-closeout-evidence-wiring/merge.json
+  - PR #66 post-merge cockpit-run evidence is local at tmp/speculoos/runs/pr-066-closeout-evidence-post-merge/run.json
+  - PR #66 closeout-evidence passed and wrote ignored local evidence at tmp/speculoos/closeout/pr-066-closeout-evidence-wiring.json
   - PR #65 merged to dev with merge commit e2606921ec6b1924210408fe4507a90019b1046f and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y moved to Done
   - PR #65 merge evidence is local at tmp/speculoos/merges/pr-065-bounded-executor-run/merge.json
   - PR #65 post-merge cockpit-run evidence is local at tmp/speculoos/runs/pr-065-bounded-executor-run-post-merge/run.json
