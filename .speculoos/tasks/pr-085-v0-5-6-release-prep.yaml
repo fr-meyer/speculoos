@@ -1,0 +1,50 @@
+id: pr-085-v0-5-6-release-prep
+title: Prepare v0.5.6 release
+status: in-progress
+branch: speculoos/pr-085-v0-5-6-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - update package version to 0.5.6
+  - update install docs to point at v0.5.6
+  - update release notes for post-v0.5.5 work through PR #84
+  - add v0.5.6 release metadata
+  - update version assertion coverage
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - implementing the hosted @mergeguez PR-comment listener
+  - re-enabling Pullfrog or CodeRabbit
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - generalized non-PR write automation
+acceptance:
+  - speculoos --version reports 0.5.6
+  - release notes describe v0.5.5 closeout, third-party reviewer retirement, the @mergeguez review protocol, mergeguez_review evidence consumption, and PR #84 dogfood
+  - local validation passes
+  - wheel builds with version 0.5.6
+  - review evidence is satisfied by exact-head self-managed reviewer artifact, with mergeguez_review optional/missing until the hosted listener exists
+  - release publication remains gated behind a separate dev-to-main promotion PR and live-publish confirmation
+evidence:
+  - branch created from dev at 3a0b29e633e4e35e6e9c8243d7eded22c889b7f0
+  - active Pullfrog and CodeRabbit dependency remains retired
+  - hosted @mergeguez review listener remains app-side follow-up work
+  - speculoos --version reports 0.5.6
+  - broad .speculoos YAML/JSON parse passed
+  - py_compile passed for src/tests Python files
+  - full unittest discovery passed with 134 tests
+  - git diff --check passed
+  - speculoos validate passed with version, metadata parse, compile, tests, diff check, wheel build, private-data scan, and commit identity checks
+  - wheel built at /tmp/speculoos-wheelhouse-v056/speculoos-0.5.6-py3-none-any.whl
+  - primary wheel sha256 144dd569d26dcdcb7d37c323769b268cab5fe85b7f20934667a51cc80ab74523
+  - validation wheel built at /tmp/speculoos-wheelhouse-v056-validate/speculoos-0.5.6-py3-none-any.whl
+notes:
+  - This packages the already-merged post-v0.5.5 dev train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.

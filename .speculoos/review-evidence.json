@@ -23,9 +23,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-084 validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-084-mergeguez-review-dogfood-metadata.yaml",
-      "updated_at": "pr-084-mergeguez-review-dogfood-metadata"
+      "summary": "Speculoos PR-085 validation must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-085-v0-5-6-release-prep.yaml",
+      "updated_at": "pr-085-v0-5-6-release-prep"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -37,23 +37,23 @@
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-084 head.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-084-mergeguez-review-dogfood-metadata/self-managed-review.json",
-      "updated_at": "pr-084-mergeguez-review-dogfood-metadata"
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-085 head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-085-v0-5-6-release-prep/self-managed-review.json",
+      "updated_at": "pr-085-v0-5-6-release-prep"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is accepted by the required reviewer group when present; missing evidence falls back to self_managed during dogfood.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-084-mergeguez-review-dogfood-metadata"
+      "updated_at": "pr-085-v0-5-6-release-prep"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this dogfood metadata branch.",
+      "summary": "Native Ponytail review evidence is optional for this release-prep branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-084-mergeguez-review-dogfood-metadata"
+      "updated_at": "pr-085-v0-5-6-release-prep"
     }
   }
 }

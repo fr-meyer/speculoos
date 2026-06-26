@@ -1,3 +1,37 @@
+## v0.5.6
+
+## Added
+
+- Added the first-party `@mergeguez review` PR-command protocol for future
+  review-only app-bot evidence.
+- Added `mergeguez_review` evidence consumption from broker reviewer summaries,
+  PR reviews, check runs, and commit statuses.
+
+## Changed
+
+- Removed active Pullfrog and CodeRabbit dependencies from Speculoos policy and
+  active workflows; historical evidence parsing remains for old records.
+- Made the required PR-review group accept exact-head `mergeguez_review` when
+  present while preserving exact-head `self_managed` as the fallback until the
+  hosted listener is dogfooded end to end.
+
+## Fixed
+
+- Closed the v0.5.5 release metadata loop before this train.
+- Dogfooded the Mergeguez review fallback policy on PR #84 before cutting this
+  release.
+
+## Boundaries
+
+- The hosted `@mergeguez review` PR-comment listener remains app-side follow-up
+  work; this release ships the Speculoos-side protocol and evidence consumer.
+- No active Pullfrog or CodeRabbit dependency; no billing was enabled.
+- No public repository switch.
+- No package-index publication.
+- No generalized non-PR write automation or worker-owned merge/publish
+  authority.
+- No Vibe cloud/org API migration or new credential route.
+
 ## v0.5.5
 
 ## Added
