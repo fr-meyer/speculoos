@@ -24,9 +24,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "PR-072 local validation passed: focused self-review/review-evidence/merge-plan/CLI tests, full 125-test suite, py_compile, metadata parse, wrapped validate, and git diff --check.",
+      "summary": "Speculoos PR-072 metadata closeout validation: status, py_compile, diff checks, metadata parse, and full tests passed for the metadata-only branch.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-072-self-managed-reviewer-fallback"
+      "updated_at": "pr-072-closeout-metadata"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -38,23 +38,23 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "unavailable",
-      "summary": "Hosted Pullfrog is optional for PR-072 because free runs are exhausted; use only if already available without enabling billing.",
+      "summary": "Hosted Pullfrog is optional for the PR-072 metadata closeout because free runs are exhausted; use only if already available without enabling billing.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "pr-072-self-managed-reviewer-fallback"
+      "updated_at": "pr-072-closeout-metadata"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the final PR head.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-072-self-managed-reviewer-fallback/self-managed-review.json",
-      "updated_at": "pr-072-self-managed-reviewer-fallback"
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the final metadata closeout PR head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-072-closeout-metadata/self-managed-review.json",
+      "updated_at": "pr-072-closeout-metadata"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this self-managed reviewer fallback branch.",
+      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-072-self-managed-reviewer-fallback"
+      "updated_at": "pr-072-closeout-metadata"
     }
   }
 }

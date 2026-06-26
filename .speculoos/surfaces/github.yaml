@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-072-self-managed-reviewer-fallback
+  id: null
   issue: null
-  pull_request: 72
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ
+  pull_request_project_item: null
 pull_request:
-  status: open
+  status: merged
   number: 72
   url: https://github.com/fr-meyer/speculoos/pull/72
   task: pr-072-self-managed-reviewer-fallback
   base_branch: dev
   head_branch: speculoos/pr-072-self-managed-reviewer-fallback
-  head_sha: 71825ffef7ea60f4ebc6efc8d0f2b8adea55e5d7
-  merge_commit: null
-  merged_by: null
-  branch_deleted: null
+  head_sha: 1193b2fa005a78d37a9c26900b3e7f1e87996276
+  merge_commit: 4fce568deb1064d2f530985cfed29fb7ab46ebf5
+  merged_by: fr-meyer
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -86,3 +86,5 @@ notes:
   - 2026-06-26 PR #71 merged to dev with merge commit db129776b3e6d49f23104e5f3d8038a8d71c4b37; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5dJo moved to Done.
   - 2026-06-26 PR-072 starts the self-managed reviewer fallback after Pullfrog free runs were exhausted; hosted Pullfrog remains optional unless already available without billing.
   - 2026-06-26 PR #72 opened from speculoos/pr-072-self-managed-reviewer-fallback and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ with Status In Progress.
+  - 2026-06-26 PR #72 merged to dev with merge commit 4fce568deb1064d2f530985cfed29fb7ab46ebf5; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ moved to Done.
+  - 2026-06-26 PR #72 closeout-evidence passed locally at tmp/speculoos/closeout/pr-072-self-managed-reviewer-fallback.json; metadata closeout branch speculoos/pr-072-closeout-metadata returns the manifest and GitHub current task surface to idle.
