@@ -1,8 +1,15 @@
 tag: v0.5.4
-status: preparing
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
+prep_pr: 68
+promotion_pr: 69
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.4
+tag_object_sha: 14e3176bac51ba47b908d8c428f5842b74750bc5
+tag_target_sha: c94bff42d9cdd213448e54a05fdf89f2154c3e57
+main_merge_sha: c94bff42d9cdd213448e54a05fdf89f2154c3e57
+dev_sha: efa1b1f8dabaa7d6da2340b2b38718f931d5bb32
 scope:
   - optional native Ponytail simplicity-review evidence
   - local self-hosted Vibe / Plancha status reporting
@@ -37,3 +44,8 @@ evidence:
   - wheel sha256 b218cddd9b41b4a357420310c39e92bd11eba33a5c18c3e4887a8d79591f6391
   - PR #68 opened at https://github.com/fr-meyer/speculoos/pull/68
   - PR #68 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ with Status In Progress
+  - PR #68 merged to dev with merge commit efa1b1f8dabaa7d6da2340b2b38718f931d5bb32
+  - PR #69 promoted dev to main with merge commit c94bff42d9cdd213448e54a05fdf89f2154c3e57
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.4
+  - annotated tag object 14e3176bac51ba47b908d8c428f5842b74750bc5
+  - tag target c94bff42d9cdd213448e54a05fdf89f2154c3e57
