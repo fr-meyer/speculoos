@@ -1,6 +1,6 @@
 id: pr-072-self-managed-reviewer-fallback
 title: Add self-managed reviewer fallback evidence
-status: in-progress
+status: merged
 branch: speculoos/pr-072-self-managed-reviewer-fallback
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ
-  project_status: In Progress
+  project_status: Done
 scope:
   - add a self-managed reviewer artifact validator
   - let review-evidence and merge-plan consume ignored self-review artifacts
@@ -39,3 +39,10 @@ evidence:
   - git diff --check passed
   - PR #72 opened at https://github.com/fr-meyer/speculoos/pull/72
   - PR #72 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ with Status In Progress
+  - PR #72 merged to dev with merge commit 4fce568deb1064d2f530985cfed29fb7ab46ebf5
+  - PR #72 merged_by.login verified as fr-meyer through user_api merge evidence
+  - PR #72 remote branch deleted by the merge broker and local branch cleanup completed
+  - PR #72 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ moved to Done
+  - PR #72 merge evidence is local at tmp/speculoos/merges/pr-072-self-managed-reviewer-fallback/merge.json
+  - PR #72 metadata-only closeout evidence passed and wrote ignored local evidence at tmp/speculoos/closeout/pr-072-self-managed-reviewer-fallback.json
+  - Post-merge Speculoos status, py_compile, git diff --check, and full unittest discovery passed on dev at 4fce568deb1064d2f530985cfed29fb7ab46ebf5
