@@ -1,0 +1,43 @@
+id: pr-080-v0-5-5-release-closeout
+title: Close v0.5.5 release metadata
+status: self-closing
+branch: speculoos/pr-080-v0-5-5-release-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 80
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7lmo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7lmo
+  project_status: In Progress
+scope:
+  - mark v0.5.5 as published
+  - record release prep PR, promotion PR, tag, and GitHub Release evidence
+  - set latest_release_tag to v0.5.5
+  - return Speculoos metadata to idle after merge
+non_goals:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - new credential routes
+acceptance:
+  - release metadata records GitHub Release URL
+  - release metadata records tag object and target
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - local validation passes
+evidence:
+  - PR #78 merged to dev with merge commit dd81ce11642faeb3922668442451a9db7d531f7e
+  - PR #79 promoted dev to main with merge commit b8ea283e612fdc27f004b2e36a78c1424e2c1a62
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.5
+  - annotated tag object 01c1efedaf354fe7b460d3952211ae5e7d22450f
+  - tag target b8ea283e612fdc27f004b2e36a78c1424e2c1a62
+  - live publish confirmation recorded after broker dry-run
+  - YAML/JSON metadata parse passed
+  - speculoos status passed with no blockers
+  - python3 py_compile for src/tests passed
+  - 127 unit tests passed
+  - speculoos validate passed
+  - git diff --check passed
+  - PR #80 opened at https://github.com/fr-meyer/speculoos/pull/80
+  - PR #80 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo with Status In Progress
