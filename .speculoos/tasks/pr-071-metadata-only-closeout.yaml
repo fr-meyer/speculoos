@@ -1,0 +1,35 @@
+id: pr-071-metadata-only-closeout
+title: Allow metadata-only closeout evidence without run artifacts
+status: in-progress
+branch: speculoos/pr-071-metadata-only-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: planned
+scope:
+  - add an explicit metadata-only closeout mode for closeout-evidence
+  - keep run evidence required for normal closeouts
+  - record metadata-only closeouts clearly in JSON output
+  - document the intended command shape
+non_goals:
+  - skipping validation, review, Project Done, merge evidence, or branch cleanup gates
+  - inferring metadata-only mode from missing run evidence
+  - changing merge-execute, cockpit-run, or release publication behavior
+acceptance:
+  - closeout-evidence without run evidence still blocks by default
+  - closeout-evidence with --metadata-only succeeds without --run-evidence when all other gates pass
+  - metadata-only output records that no executor run evidence was expected
+  - CLI parser and README mention the new flag
+  - focused and full tests pass
+evidence:
+  - cockpit-plan passed for this bounded task
+  - focused closeout/CLI tests passed with 26 tests
+  - py_compile passed for closeout_evidence, cli, and focused tests
+  - YAML/JSON metadata parse passed
+  - full unittest discovery passed with 114 tests
+  - git diff --check origin/dev...HEAD passed
+  - cockpit-run correctly refused to run from a dirty worktree before commit; rerun after commit for clean executor evidence

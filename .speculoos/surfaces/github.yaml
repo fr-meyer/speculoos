@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-071-metadata-only-closeout
   issue: null
   pull_request: null
   project_item: null
   issue_project_item: null
   pull_request_project_item: null
 pull_request:
-  status: merged
-  number: 69
-  url: https://github.com/fr-meyer/speculoos/pull/69
-  task: pr-069-v0-5-4-release-promotion
-  base_branch: main
-  head_branch: dev
-  head_sha: efa1b1f8dabaa7d6da2340b2b38718f931d5bb32
-  merge_commit: c94bff42d9cdd213448e54a05fdf89f2154c3e57
-  merged_by: fr-meyer
-  branch_deleted: false
+  status: planned
+  number: null
+  url: null
+  task: pr-071-metadata-only-closeout
+  base_branch: dev
+  head_branch: speculoos/pr-071-metadata-only-closeout
+  head_sha: null
+  merge_commit: null
+  merged_by: null
+  branch_deleted: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -80,3 +80,5 @@ notes:
   - 2026-06-26 PR #69 promoted v0.5.4 to main with merge commit c94bff42d9cdd213448e54a05fdf89f2154c3e57 and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5NMY moved to Done.
   - 2026-06-26 v0.5.4 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.4 with annotated tag object 14e3176bac51ba47b908d8c428f5842b74750bc5 targeting c94bff42d9cdd213448e54a05fdf89f2154c3e57.
   - 2026-06-26 PR #70 closes v0.5.4 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 with Status In Progress.
+  - 2026-06-26 PR #70 merged to dev with merge commit bddea69e7ccd0996344ea850cc80bf9ae6f3e6c2; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 moved to Done; local dev is clean at bddea69.
+  - 2026-06-26 PR-071 improves closeout-evidence ergonomics by allowing explicit metadata-only closeouts without fake cockpit-run evidence.
