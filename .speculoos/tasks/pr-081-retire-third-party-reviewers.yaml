@@ -1,6 +1,6 @@
 id: pr-081-retire-third-party-reviewers
 title: Retire active third-party reviewer dependencies
-status: in-progress
+status: merged
 branch: speculoos/pr-081-retire-third-party-reviewers
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
-  project_status: In Progress
+  project_status: Done
 scope:
   - remove the active Pullfrog workflow from Speculoos
   - update review policy so Pullfrog and CodeRabbit are legacy-only sources
@@ -39,5 +39,8 @@ evidence:
   - git diff --check passed
   - PR #81 opened at https://github.com/fr-meyer/speculoos/pull/81
   - PR #81 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress
+  - PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done
+  - local dev synced clean after merge
 notes:
-  - After this PR lands, uninstall/revoke Pullfrog and CodeRabbit from GitHub before implementing @mergeguez review.
+  - After this PR landed, available broker/connector tooling did not expose third-party GitHub App uninstall/revoke operations; account-level Pullfrog/CodeRabbit revocation remains a GitHub owner UI action.

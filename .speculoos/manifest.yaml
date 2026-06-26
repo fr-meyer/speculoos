@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-081-retire-third-party-reviewers
+canonical_task: pr-082-mergeguez-pr-command-protocol
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-081-retire-third-party-reviewers
+  working_branch: speculoos/pr-082-mergeguez-pr-command-protocol
   default_branch: main
 status:
   phase: implementation
@@ -35,8 +35,9 @@ review_policy:
     policy: disabled
     evidence_source: historical-only
   mergeguez_review:
-    policy: disabled
+    policy: planned
     evidence_source: future GitHub App PR-comment/check surface
+    protocol: docs/mergeguez-pr-command-protocol.md
   required_pr_review:
     policy: required
     any_of:

@@ -18,19 +18,19 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-081-retire-third-party-reviewers
+  id: pr-082-mergeguez-pr-command-protocol
   issue: null
-  pull_request: 81
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
+  pull_request_project_item: null
 pull_request:
-  status: open
-  number: 81
-  url: https://github.com/fr-meyer/speculoos/pull/81
-  task: pr-081-retire-third-party-reviewers
+  status: not_open
+  number: null
+  url: null
+  task: pr-082-mergeguez-pr-command-protocol
   base_branch: dev
-  head_branch: speculoos/pr-081-retire-third-party-reviewers
+  head_branch: speculoos/pr-082-mergeguez-pr-command-protocol
   head_sha: pending-live-read-before-merge
   merge_commit: null
   merged_by: null
@@ -107,3 +107,5 @@ notes:
   - 2026-06-26 PR #80 closes v0.5.5 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo with Status In Progress.
   - 2026-06-26 PR-081 retires active hosted Pullfrog/CodeRabbit dependency in Speculoos policy and removes the active Pullfrog workflow; historical evidence parsing remains for old records.
   - 2026-06-26 PR #81 opened from speculoos/pr-081-retire-third-party-reviewers and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress.
+  - 2026-06-26 PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done; local dev was clean and aligned after sync.
+  - 2026-06-26 PR-082 designs the @mergeguez PR-command protocol and permission boundary before the review MVP implementation.
