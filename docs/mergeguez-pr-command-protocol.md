@@ -160,9 +160,17 @@ fork code with secrets available.
 
 ## Relationship To Merge Planning
 
-Before PR #83 lands, Speculoos remains gated by ignored local `self_managed`
-review evidence. After the MVP is implemented and dogfooded, the repository can
-switch the required reviewer group from:
+PR #83 implements the Speculoos-side evidence consumer for
+`mergeguez_review`. `review-evidence` and `merge-plan` can read sanitized
+Mergeguez reviewer summaries, PR reviews, check runs, or commit statuses from
+broker `pr-state`, verify the reviewed head SHA, and use that evidence in
+reviewer groups.
+
+The hosted GitHub App webhook and PR-comment listener for `@mergeguez review`
+remain Mergeguez-side follow-up work. Until that listener is dogfooded,
+Speculoos remains gated by ignored local `self_managed` review evidence. After
+enough dogfood evidence exists, the repository can switch the required reviewer
+group from:
 
 ```json
 "any_of": ["self_managed"]

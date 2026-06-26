@@ -1,6 +1,6 @@
 id: pr-080-v0-5-5-release-closeout
 title: Close v0.5.5 release metadata
-status: self-closing
+status: merged
 branch: speculoos/pr-080-v0-5-5-release-closeout
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7lmo
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7lmo
-  project_status: In Progress
+  project_status: Done
 scope:
   - mark v0.5.5 as published
   - record release prep PR, promotion PR, tag, and GitHub Release evidence
@@ -41,3 +41,5 @@ evidence:
   - git diff --check passed
   - PR #80 opened at https://github.com/fr-meyer/speculoos/pull/80
   - PR #80 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo with Status In Progress
+  - PR #80 merged to dev with merge commit bda6478145d0130d9f1a06d3c71936727b11c213
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo moved to Done

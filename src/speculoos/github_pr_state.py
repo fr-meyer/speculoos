@@ -32,6 +32,10 @@ def _lower_contains_pullfrog(value: object) -> bool:
     return "pullfrog" in _safe_text(value).lower()
 
 
+def _lower_contains_mergeguez(value: object) -> bool:
+    return "mergeguez" in _safe_text(value).lower()
+
+
 def _status_from_check_run(run: dict[str, Any]) -> str:
     status = _safe_text(run.get("status")).lower()
     conclusion = _safe_text(run.get("conclusion")).lower()
@@ -64,7 +68,14 @@ def _status_from_review(review: dict[str, Any]) -> str:
         return "approved"
     if state == "CHANGES_REQUESTED":
         return "failed"
-    clean_review_phrases = ("no issues", "no new issues", "no findings", "looks good")
+    clean_review_phrases = (
+        "no issues",
+        "no new issues",
+        "no findings",
+        "no blocking findings",
+        "no blocking issues",
+        "looks good",
+    )
     if state == "COMMENTED" and any(phrase in body for phrase in clean_review_phrases):
         return "approved"
     if state == "COMMENTED":
@@ -181,6 +192,179 @@ def _pullfrog_evidence(payload: dict[str, Any], checks_payload: dict[str, Any], 
     }
 
 
+def _reviewer_summary_evidence(
+    payload: dict[str, Any],
+    names: tuple[str, ...],
+    label: str,
+    head_sha: str = "",
+) -> dict[str, str] | None:
+    reviewers = payload.get("reviewers")
+    if not isinstance(reviewers, dict):
+        return None
+    selected: dict[str, Any] | None = None
+    for name in names:
+        candidate = reviewers.get(name)
+        if isinstance(candidate, dict):
+            selected = candidate
+            break
+    if not selected:
+        return None
+    status = _safe_text(selected.get("status")) or "missing"
+    reviewed_head = (
+        _safe_text(selected.get("reviewed_head_sha"))
+        or _safe_text(selected.get("commit_id"))
+        or _safe_text(selected.get("head_sha"))
+    ).lower()
+    current_head = _safe_text(head_sha).lower()
+    summary = _safe_text(selected.get("summary")) or f"{label} evidence read through broker PR state."
+    if status in {"approved", "passed", "success"} and current_head:
+        if not reviewed_head:
+            status = "stale"
+            summary = f"{label} broker summary did not include a reviewed head SHA."
+        elif reviewed_head != current_head:
+            status = "stale"
+            summary = f"{label} broker summary does not match the current PR head."
+    evidence = {
+        "status": status,
+        "summary": summary,
+        "evidence_ref": _safe_text(selected.get("evidence_ref")) or _safe_text(selected.get("html_url")),
+        "updated_at": _safe_text(selected.get("updated_at")),
+        "reviewed_head_sha": reviewed_head,
+    }
+    for key in (
+        "blocking_finding_count",
+        "blocking_findings_count",
+        "finding_count",
+        "findings_count",
+        "command_comment_url",
+        "review_url",
+        "check_run_url",
+        "run_id",
+    ):
+        if key in selected:
+            evidence[key] = _safe_text(selected.get(key))
+    return evidence
+
+
+def _mergeguez_evidence_from_reviews(payload: dict[str, Any], head_sha: str = "") -> dict[str, str] | None:
+    summary = _reviewer_summary_evidence(
+        payload,
+        ("mergeguez_review", "mergeguez"),
+        "Mergeguez review",
+        head_sha,
+    )
+    if summary:
+        summary.setdefault("kind", "mergeguez_review")
+        return summary
+
+    reviews = payload.get("reviews")
+    review_items: list[dict[str, Any]] = []
+    if isinstance(reviews, list):
+        review_items = [item for item in reviews if isinstance(item, dict)]
+    elif isinstance(reviews, dict):
+        raw_items = reviews.get("pull_request_reviews", reviews.get("items", []))
+        if isinstance(raw_items, list):
+            review_items = [item for item in raw_items if isinstance(item, dict)]
+    mergeguez_reviews = [
+        review
+        for review in review_items
+        if _lower_contains_mergeguez(review.get("user_login"))
+        or (
+            isinstance(review.get("user"), dict)
+            and (
+                _lower_contains_mergeguez(review["user"].get("login"))
+                or _lower_contains_mergeguez(review["user"].get("type"))
+            )
+        )
+        or _lower_contains_mergeguez(review.get("body"))
+        or _lower_contains_mergeguez(review.get("html_url"))
+    ]
+    if not mergeguez_reviews:
+        return None
+    latest = mergeguez_reviews[-1]
+    status = _status_from_review(latest)
+    review_commit = _safe_text(latest.get("commit_id")).lower()
+    current_head = _safe_text(head_sha).lower()
+    summary_text = "Mergeguez PR review evidence read from live PR state."
+    if status == "approved" and current_head:
+        if not review_commit:
+            status = "stale"
+            summary_text = "Mergeguez PR review did not include a reviewed head SHA."
+        elif review_commit != current_head:
+            status = "stale"
+            summary_text = "Mergeguez PR review does not match the current PR head."
+    return {
+        "kind": "mergeguez_review",
+        "status": status,
+        "summary": summary_text,
+        "evidence_ref": _safe_text(latest.get("html_url")),
+        "review_url": _safe_text(latest.get("html_url")),
+        "updated_at": _safe_text(latest.get("submitted_at")),
+        "reviewed_head_sha": review_commit,
+    }
+
+
+def _mergeguez_evidence_from_checks(checks_payload: dict[str, Any], head_sha: str = "") -> dict[str, str] | None:
+    raw_check_runs = checks_payload.get("check_runs")
+    check_runs = raw_check_runs if isinstance(raw_check_runs, list) else []
+    for run in check_runs:
+        if not isinstance(run, dict):
+            continue
+        if (
+            _lower_contains_mergeguez(run.get("name"))
+            or _lower_contains_mergeguez(run.get("app_slug"))
+            or _lower_contains_mergeguez(run.get("app"))
+            or _lower_contains_mergeguez(run.get("html_url"))
+        ):
+            url = _safe_text(run.get("html_url"))
+            return {
+                "kind": "mergeguez_review",
+                "status": _status_from_check_run(run),
+                "summary": "Mergeguez check-run evidence read from live PR state.",
+                "evidence_ref": url,
+                "check_run_url": url,
+                "updated_at": _safe_text(run.get("completed_at")) or _safe_text(run.get("started_at")),
+                "reviewed_head_sha": _safe_text(head_sha).lower(),
+            }
+
+    combined_status = checks_payload.get("combined_status")
+    statuses = combined_status.get("statuses") if isinstance(combined_status, dict) else []
+    if not isinstance(statuses, list):
+        return None
+    for status in statuses:
+        if not isinstance(status, dict):
+            continue
+        if _lower_contains_mergeguez(status.get("context")) or _lower_contains_mergeguez(status.get("target_url")):
+            url = _safe_text(status.get("target_url"))
+            return {
+                "kind": "mergeguez_review",
+                "status": _status_from_commit_status(status),
+                "summary": "Mergeguez commit-status evidence read from live PR state.",
+                "evidence_ref": url,
+                "check_run_url": url,
+                "updated_at": _safe_text(status.get("updated_at")),
+                "reviewed_head_sha": _safe_text(head_sha).lower(),
+            }
+    return None
+
+
+def _mergeguez_evidence(payload: dict[str, Any], checks_payload: dict[str, Any], head_sha: str = "") -> dict[str, str]:
+    evidence = _mergeguez_evidence_from_reviews(payload, head_sha) or _mergeguez_evidence_from_checks(
+        checks_payload,
+        head_sha,
+    )
+    if evidence:
+        evidence.setdefault("kind", "mergeguez_review")
+        return evidence
+    return {
+        "kind": "mergeguez_review",
+        "status": "missing",
+        "summary": "No Mergeguez review, check-run, or status evidence found in live PR state.",
+        "evidence_ref": _safe_text(payload.get("html_url")),
+        "updated_at": "",
+    }
+
+
 def _run_broker(args: Namespace, pr_number: str) -> tuple[dict[str, Any] | None, str | None]:
     broker = getattr(args, "broker_command", None) or "mergeguez"
     command = [broker, "pr-state", _broker_repo_alias(args), pr_number]
@@ -260,6 +444,7 @@ def collect_github_pr_state(
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
     pullfrog_evidence = _pullfrog_evidence(payload, checks_payload, head_sha)
+    mergeguez_evidence = _mergeguez_evidence(payload, checks_payload, head_sha)
     expected_head_branch = _safe_text(getattr(args, "expected_head_branch", None))
     checks_ready = checks_payload.get("ready") is True
     mergeable = payload.get("mergeable")
@@ -277,6 +462,7 @@ def collect_github_pr_state(
             "live_pr_mergeable_state": mergeable_state or "unknown",
             "live_pr_checks": "ready" if checks_ready else "blocked",
             "live_pullfrog_status": pullfrog_evidence["status"],
+            "live_mergeguez_review_status": mergeguez_evidence["status"],
             "live_pr_token_mode": _safe_text(payload.get("token_permission_mode")),
         }
     )
@@ -343,5 +529,6 @@ def collect_github_pr_state(
         "review_evidence_overrides": {
             **({"github_checks": "passed"} if checks_ready else {}),
             "pullfrog": pullfrog_evidence,
+            "mergeguez_review": mergeguez_evidence,
         },
     }

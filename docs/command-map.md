@@ -26,7 +26,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
 | legacy reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | legacy guarded Pullfrog trigger for repos that still install that workflow; not active for Speculoos |
-| planned app-bot review | `@mergeguez review` | planned GitHub App PR-comment command for first-party review evidence; protocol documented in `docs/mergeguez-pr-command-protocol.md` |
+| app-bot review evidence | `@mergeguez review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes broker `mergeguez_review` evidence, while the hosted PR-comment listener remains app-side follow-up work |
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
