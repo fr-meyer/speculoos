@@ -1,0 +1,50 @@
+id: pr-078-v0-5-5-release-prep
+title: Prepare v0.5.5 release
+status: in-progress
+branch: speculoos/pr-078-v0-5-5-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 78
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7UKE
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7UKE
+  project_status: In Progress
+scope:
+  - update package version to 0.5.5
+  - update install docs to point at v0.5.5
+  - update release notes for post-v0.5.4 work through PR #77
+  - add v0.5.5 release metadata
+  - update version assertion coverage
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - enabling hosted Pullfrog billing
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - generalized non-PR write automation
+acceptance:
+  - speculoos --version reports 0.5.5
+  - release notes describe metadata-only closeout, self-managed reviewer fallback, reviewer artifact ergonomics, and YAML hygiene
+  - local validation passes
+  - wheel builds with version 0.5.5
+  - review evidence is satisfied by self-managed reviewer artifact only, with Pullfrog optional/missing
+  - release publication remains gated behind a separate dev-to-main promotion PR and live-publish confirmation
+evidence:
+  - branch created from dev at 93d6127812adb0288d8beb01dba6e507cc931d9d
+  - hosted Pullfrog remains optional/missing with no billing enabled
+  - speculoos --version reports 0.5.5
+  - broad .speculoos YAML parse passed
+  - broad .speculoos JSON parse passed
+  - rg --files src tests -g "*.py" | xargs python3 -m py_compile passed
+  - 127 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - speculoos validate passed with version, metadata parse, diff check, private-data scan, and commit identity checks
+  - git diff --check passed
+  - wheel built at /tmp/speculoos-wheelhouse-v055/speculoos-0.5.5-py3-none-any.whl
+  - wheel sha256 28145e9ee08fd989798ffc525a22f0274888d9fecd0a0fbd3fac5d810863bb59
+  - PR #78 opened at https://github.com/fr-meyer/speculoos/pull/78
+  - PR #78 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7UKE with Status In Progress
+notes:
+  - This packages the already-merged post-v0.5.4 dev train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.

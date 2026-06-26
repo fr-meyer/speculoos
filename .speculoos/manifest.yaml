@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-068-v0-5-4-release-prep
+canonical_task: pr-078-v0-5-5-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-068-v0-5-4-release-prep
+  working_branch: speculoos/pr-078-v0-5-5-release-prep
   default_branch: main
 status:
-  phase: in_progress
-  pret_a_coder: in_progress
+  phase: release-prep
+  pret_a_coder: ready
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -23,12 +23,20 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.3
+  latest_release_tag: v0.5.4
 review_policy:
   pullfrog:
-    policy: required
+    policy: optional
     allow_skipped: false
     evidence_source: .speculoos/review-evidence.json
+  self_managed:
+    policy: optional
+    evidence_source: ignored local --self-review-artifact JSON
+  required_pr_review:
+    policy: required
+    any_of:
+      - pullfrog
+      - self_managed
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -63,9 +71,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: idle
-    base_branch: null
-    head_branch: null
+    status: open
+    base_branch: dev
+    head_branch: speculoos/pr-078-v0-5-5-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned

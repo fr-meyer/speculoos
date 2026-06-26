@@ -89,6 +89,7 @@ class CloseoutEvidenceTests(unittest.TestCase):
             "merge_commit": "a" * 40,
             "merge_evidence": "tmp/speculoos/merges/pr-065/merge.json",
             "run_evidence": ["tmp/speculoos/runs/pr-065/run.json"],
+            "metadata_only": False,
             "changed_paths": ["src/speculoos/executors.py", "tests/test_executors.py"],
             "validations": ["full tests passed"],
             "reviewer": "pullfrog",
@@ -118,6 +119,7 @@ class CloseoutEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["closeout"]["pull_request"]["merge_commit"], "a" * 40)
+        self.assertFalse(report["closeout"]["metadata_only"])
         self.assertEqual(report["closeout"]["review"]["status"], "approved")
         self.assertEqual(report["closeout"]["project"]["status"], "Done")
         self.assertTrue((repo / output).exists())
@@ -129,6 +131,25 @@ class CloseoutEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["status"], "blocked")
         self.assertIn("--project-status must be Done", " ".join(report["blockers"]))
+
+    def test_requires_run_evidence_by_default(self) -> None:
+        exit_code, report = self.run_closeout(self.args(self.make_repo(), run_evidence=[]))
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("missing --run-evidence", " ".join(report["blockers"]))
+
+    def test_allows_metadata_only_closeout_without_run_evidence(self) -> None:
+        exit_code, report = self.run_closeout(
+            self.args(self.make_repo(), metadata_only=True, run_evidence=[])
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertTrue(report["closeout"]["metadata_only"])
+        self.assertEqual(report["closeout"]["runs"], [])
+        self.assertEqual(report["facts"]["run_evidence_count"], "0")
+        self.assertTrue(
+            any(check["name"] == "metadata_only_closeout" for check in report["checks"])
+        )
 
     def test_blocks_when_run_evidence_allows_worker_merge(self) -> None:
         repo = self.make_repo()

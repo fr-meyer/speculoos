@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.4")
+        self.assertEqual(__version__, "0.5.5")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -59,6 +59,7 @@ class CliTests(unittest.TestCase):
             "merge-plan",
             "merge-execute",
             "review-evidence",
+            "self-review-evidence",
             "review-trigger",
             "simplicity-check",
             "closeout-evidence",
@@ -155,6 +156,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-065")
         self.assertEqual(args.timeout_seconds, "1800")
 
+    def test_self_review_evidence_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "self-review-evidence",
+                "--repo",
+                ".",
+                "--artifact",
+                "tmp/speculoos/reviews/pr-072/self-managed-review.json",
+                "--expected-head-sha",
+                "a" * 40,
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "self-review-evidence")
+        self.assertEqual(args.artifact, "tmp/speculoos/reviews/pr-072/self-managed-review.json")
+        self.assertEqual(args.expected_head_sha, "a" * 40)
+        self.assertTrue(args.json)
+
     def test_closeout_evidence_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -172,6 +192,7 @@ class CliTests(unittest.TestCase):
                 "tmp/speculoos/merges/pr-065/merge.json",
                 "--run-evidence",
                 "tmp/speculoos/runs/pr-065/run.json",
+                "--metadata-only",
                 "--changed-path",
                 "src/speculoos/closeout_evidence.py",
                 "--validation",
@@ -191,6 +212,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.pr, "65")
         self.assertEqual(args.merge_commit, "a" * 40)
         self.assertEqual(args.run_evidence, ["tmp/speculoos/runs/pr-065/run.json"])
+        self.assertTrue(args.metadata_only)
         self.assertEqual(args.changed_paths, ["src/speculoos/closeout_evidence.py"])
         self.assertEqual(args.project_status, "Done")
         self.assertTrue(args.local_branch_deleted)
@@ -231,6 +253,8 @@ class CliTests(unittest.TestCase):
                 "17",
                 "--expected-head-sha",
                 "a" * 40,
+                "--self-review-artifact",
+                "tmp/speculoos/reviews/pr-072/self-managed-review.json",
                 "--actor",
                 "user_api",
                 "--live-check",
@@ -244,6 +268,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "merge-plan")
         self.assertEqual(args.pr, "17")
         self.assertEqual(args.actor, "user_api")
+        self.assertEqual(args.self_review_artifact, ["tmp/speculoos/reviews/pr-072/self-managed-review.json"])
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)
@@ -341,6 +366,8 @@ class CliTests(unittest.TestCase):
                 "dev",
                 "--expected-head-branch",
                 "speculoos/pr-033-live-review-evidence",
+                "--self-review-artifact",
+                "tmp/speculoos/reviews/pr-072/self-managed-review.json",
                 "--live-check",
                 "--broker-command",
                 "mergeguez",
@@ -353,6 +380,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.pr, "33")
         self.assertEqual(args.expected_base, "dev")
         self.assertEqual(args.expected_head_branch, "speculoos/pr-033-live-review-evidence")
+        self.assertEqual(args.self_review_artifact, ["tmp/speculoos/reviews/pr-072/self-managed-review.json"])
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)

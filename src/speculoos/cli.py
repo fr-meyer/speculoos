@@ -24,6 +24,7 @@ from .planners import (
 from .preflight import preflight_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
+from .self_review import self_review_evidence_command
 from .simplicity import simplicity_check_command
 from .status import status_command
 from .surfaces import default_broker_command
@@ -257,6 +258,12 @@ def build_parser() -> argparse.ArgumentParser:
     merge_plan_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
     merge_plan_parser.add_argument("--merge-method", choices=("merge", "squash", "rebase"), default="merge")
     merge_plan_parser.add_argument("--live-check", action="store_true", help="Read live PR state through the broker.")
+    merge_plan_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
     merge_plan_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads.")
     merge_plan_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     merge_plan_parser.add_argument(
@@ -283,6 +290,12 @@ def build_parser() -> argparse.ArgumentParser:
     merge_execute_parser.add_argument("--approval", help="Exact approval phrase emitted by a blocked dry-run.")
     merge_execute_parser.add_argument("--release-pr", action="store_true", help="Use the release promotion broker command.")
     merge_execute_parser.add_argument("--delete-branch", action="store_true")
+    merge_execute_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
     merge_execute_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live reads and merge.")
     merge_execute_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     merge_execute_parser.add_argument(
@@ -311,7 +324,22 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Ask the broker to use its project-scope token for read-only checks.",
     )
+    review_evidence_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
     review_evidence_parser.add_argument("--json", action="store_true")
+
+    self_review_parser = subparsers.add_parser(
+        "self-review-evidence",
+        help="Validate a self-managed PR-review artifact for review evidence.",
+    )
+    add_common_repo_options(self_review_parser)
+    self_review_parser.add_argument("--artifact", help="Path to self-managed reviewer artifact JSON.")
+    self_review_parser.add_argument("--expected-head-sha", help="Expected 40-character reviewed PR head SHA.")
+    self_review_parser.add_argument("--json", action="store_true")
 
     review_trigger_parser = subparsers.add_parser(
         "review-trigger",
@@ -362,6 +390,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="Path to cockpit-run evidence JSON. Repeat for multiple runs.",
+    )
+    closeout_evidence_parser.add_argument(
+        "--metadata-only",
+        action="store_true",
+        help="Allow closeout without run evidence for metadata-only PRs.",
     )
     closeout_evidence_parser.add_argument(
         "--changed-path",
@@ -470,6 +503,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return merge_execute_command(args)
     if args.command == "review-evidence":
         return review_evidence_command(args)
+    if args.command == "self-review-evidence":
+        return self_review_evidence_command(args)
     if args.command == "review-trigger":
         return review_trigger_command(args)
     if args.command == "simplicity-check":

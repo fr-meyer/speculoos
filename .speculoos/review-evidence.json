@@ -2,11 +2,21 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["ponytail"],
+    "optional_sources": ["pullfrog", "self_managed", "ponytail"],
     "reviewers": {
       "pullfrog": {
-        "policy": "required",
+        "policy": "optional",
         "allow_skipped": false
+      },
+      "self_managed": {
+        "policy": "optional"
+      }
+    },
+    "reviewer_groups": {
+      "required_pr_review": {
+        "policy": "required",
+        "any_of": ["pullfrog", "self_managed"],
+        "summary": "Either hosted Pullfrog evidence or ignored local self-managed reviewer evidence must pass for the exact PR head."
       }
     }
   },
@@ -14,9 +24,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-068 v0.5.4 release-prep validation passed: version smoke, YAML/JSON parse, py_compile, 112-test suite, speculoos validate, diff check, and wheel build.",
-      "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-068-v0-5-4-release-prep"
+      "summary": "Speculoos PR-078 release-prep validation must pass locally before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-078-v0-5-5-release-prep.yaml",
+      "updated_at": "pr-078-v0-5-5-release-prep"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -27,17 +37,24 @@
     },
     "pullfrog": {
       "kind": "pullfrog",
-      "status": "pending-live-read",
-      "summary": "Pullfrog is required before merge planning can report PR-068 review evidence as ready.",
+      "status": "unavailable",
+      "summary": "Hosted Pullfrog is optional for PR-078 because free runs are exhausted; do not enable billing or manually trigger hosted Pullfrog.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "required"
+      "updated_at": "pr-078-v0-5-5-release-prep"
+    },
+    "self_managed": {
+      "kind": "self_managed",
+      "status": "pending",
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-078 release-prep head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-078-v0-5-5-release-prep/self-managed-review.json",
+      "updated_at": "pr-078-v0-5-5-release-prep"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata/version release-prep branch; Pullfrog remains the required reviewer gate.",
+      "summary": "Native Ponytail review evidence is optional for this release-prep branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-068-v0-5-4-release-prep"
+      "updated_at": "pr-078-v0-5-5-release-prep"
     }
   }
 }

@@ -1,3 +1,39 @@
+## v0.5.5
+
+## Added
+
+- Added explicit metadata-only closeout mode so closeout PRs can record local
+  validation and merge evidence without inventing bounded executor artifacts.
+- Added self-managed PR reviewer evidence support through ignored local
+  artifacts, exact reviewed-head SHA validation, severity/false-positive
+  accounting, and `review-evidence` / `merge-plan` / `merge-execute`
+  integration.
+
+## Changed
+
+- Made the required PR-review gate satisfiable by either hosted Pullfrog
+  evidence or self-managed reviewer evidence for the exact PR head.
+- Tightened self-managed reviewer artifact ergonomics with `schema_version`,
+  normalized provider/route, token, cost, latency, and generated
+  `human_summary` fields while preserving older artifact compatibility.
+
+## Fixed
+
+- Fixed historical PR #66 task metadata so broad `.speculoos` YAML parsing is
+  clean again before this release train.
+- Closed the self-managed reviewer and YAML hygiene metadata loops through
+  PR #73, PR #75, and PR #77.
+
+## Boundaries
+
+- Hosted Pullfrog remains optional evidence only when already available; no
+  Pullfrog billing or manual hosted rerun was enabled for this train.
+- No public repository switch.
+- No package-index publication.
+- No generalized non-PR write automation or worker-owned merge/publish
+  authority.
+- No Vibe cloud/org API migration or new credential route.
+
 ## v0.5.4
 
 ## Added
