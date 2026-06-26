@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-074-self-review-evidence-ergonomics
+  id: null
   issue: null
-  pull_request: 74
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA
+  pull_request_project_item: null
 pull_request:
-  status: open
+  status: merged
   number: 74
   url: https://github.com/fr-meyer/speculoos/pull/74
   task: pr-074-self-review-evidence-ergonomics
   base_branch: dev
   head_branch: speculoos/pr-074-self-review-evidence-ergonomics
-  head_sha: 9ec07c109a50f2973d1c02e00fa7661e62dd9dd4
-  merge_commit: null
-  merged_by: null
-  branch_deleted: false
+  head_sha: 616eedd032311de9850d35508b6d709c20923a30
+  merge_commit: 7ec58ea3ce5ea6db2d418be94fbb6dcac9f74723
+  merged_by: fr-meyer
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -90,3 +90,5 @@ notes:
   - 2026-06-26 PR #72 closeout-evidence passed locally at tmp/speculoos/closeout/pr-072-self-managed-reviewer-fallback.json; metadata closeout branch speculoos/pr-072-closeout-metadata returns the manifest and GitHub current task surface to idle.
   - 2026-06-26 PR-074 tightens self-managed reviewer evidence ergonomics after PR #72/#73 proved the fallback gate with Pullfrog missing/optional.
   - 2026-06-26 PR #74 opened from speculoos/pr-074-self-review-evidence-ergonomics and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA with Status In Progress.
+  - 2026-06-26 PR #74 merged to dev with merge commit 7ec58ea3ce5ea6db2d418be94fbb6dcac9f74723; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA moved to Done.
+  - 2026-06-26 PR #74 closeout-evidence passed locally at tmp/speculoos/closeout/pr-074-self-review-evidence-ergonomics.json; metadata closeout branch speculoos/pr-074-closeout-metadata returns the manifest and GitHub current task surface to idle.

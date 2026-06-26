@@ -1,6 +1,6 @@
 id: pr-074-self-review-evidence-ergonomics
 title: Tighten self-managed review evidence ergonomics
-status: in_review
+status: merged
 branch: speculoos/pr-074-self-review-evidence-ergonomics
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA
-  project_status: In Progress
+  project_status: Done
 scope:
   - normalize self-managed reviewer schema, cost, latency, and token fields
   - surface generated human summaries for local reviewer artifacts
@@ -37,3 +37,10 @@ evidence:
   - git diff --check passed
   - PR #74 opened at https://github.com/fr-meyer/speculoos/pull/74
   - PR #74 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA with Status In Progress
+  - PR #74 merged to dev with merge commit 7ec58ea3ce5ea6db2d418be94fbb6dcac9f74723
+  - PR #74 merged_by.login verified as fr-meyer through user_api merge evidence
+  - PR #74 remote branch deleted by the merge broker and local branch cleanup completed
+  - PR #74 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA moved to Done
+  - PR #74 merge evidence is local at tmp/speculoos/merges/pr-074-self-review-evidence-ergonomics/merge.json
+  - PR #74 closeout evidence passed and wrote ignored local evidence at tmp/speculoos/closeout/pr-074-self-review-evidence-ergonomics.json
+  - Post-merge Speculoos status, py_compile, git diff --check, and full unittest discovery passed on dev at 7ec58ea3ce5ea6db2d418be94fbb6dcac9f74723
