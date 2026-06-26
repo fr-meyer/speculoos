@@ -20,20 +20,20 @@ project:
 current_task:
   id: pr-081-retire-third-party-reviewers
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 81
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
 pull_request:
-  status: merged
-  number: 79
-  url: https://github.com/fr-meyer/speculoos/pull/79
-  task: v0-5-5-release-promotion
-  base_branch: main
-  head_branch: dev
-  head_sha: dd81ce11642faeb3922668442451a9db7d531f7e
-  merge_commit: b8ea283e612fdc27f004b2e36a78c1424e2c1a62
-  merged_by: fr-meyer
+  status: open
+  number: 81
+  url: https://github.com/fr-meyer/speculoos/pull/81
+  task: pr-081-retire-third-party-reviewers
+  base_branch: dev
+  head_branch: speculoos/pr-081-retire-third-party-reviewers
+  head_sha: pending-live-read-before-merge
+  merge_commit: null
+  merged_by: null
   branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
@@ -106,3 +106,4 @@ notes:
   - 2026-06-26 v0.5.5 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.5 with annotated tag object 01c1efedaf354fe7b460d3952211ae5e7d22450f targeting b8ea283e612fdc27f004b2e36a78c1424e2c1a62.
   - 2026-06-26 PR #80 closes v0.5.5 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo with Status In Progress.
   - 2026-06-26 PR-081 retires active hosted Pullfrog/CodeRabbit dependency in Speculoos policy and removes the active Pullfrog workflow; historical evidence parsing remains for old records.
+  - 2026-06-26 PR #81 opened from speculoos/pr-081-retire-third-party-reviewers and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress.
