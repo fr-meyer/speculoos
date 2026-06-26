@@ -5,11 +5,11 @@ branch: speculoos/pr-083-mergeguez-review-evidence-mvp
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 83
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8GxY
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: pending-publication
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8GxY
+  project_status: In Progress
 scope:
   - consume normalized mergeguez_review evidence from broker PR-state reviewer summaries
   - consume mergeguez PR review comments from live PR review payloads
@@ -39,6 +39,9 @@ evidence:
   - focused review_evidence and merge_plan tests passed with 46 tests
   - full unittest discovery passed with 134 tests
   - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - PR #83 opened at https://github.com/fr-meyer/speculoos/pull/83
+  - PR #83 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY with Status In Progress
+  - live PR #83 state is open, mergeable clean, checks ready, head 4d77ba222b862252c851dbe07fb1e041e8bf28d0
 notes:
   - The MVP consumes evidence exposed by Mergeguez/broker PR-state; it does not make GitHub listen for @mergeguez comments yet.
   - The default required reviewer group remains self_managed for this branch.
