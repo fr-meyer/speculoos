@@ -2,11 +2,21 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["ponytail"],
+    "optional_sources": ["pullfrog", "self_managed", "ponytail"],
     "reviewers": {
       "pullfrog": {
-        "policy": "required",
+        "policy": "optional",
         "allow_skipped": false
+      },
+      "self_managed": {
+        "policy": "optional"
+      }
+    },
+    "reviewer_groups": {
+      "required_pr_review": {
+        "policy": "required",
+        "any_of": ["pullfrog", "self_managed"],
+        "summary": "Either hosted Pullfrog evidence or ignored local self-managed reviewer evidence must pass for the exact PR head."
       }
     }
   },
@@ -14,9 +24,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "PR-071 validation passed: focused closeout/CLI tests, py_compile, YAML/JSON metadata parse, full 114-test suite, and diff check.",
+      "summary": "PR-072 local validation passed: focused self-review/review-evidence/merge-plan/CLI tests, full 125-test suite, py_compile, metadata parse, wrapped validate, and git diff --check.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-071-metadata-only-closeout"
+      "updated_at": "pr-072-self-managed-reviewer-fallback"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -27,17 +37,24 @@
     },
     "pullfrog": {
       "kind": "pullfrog",
-      "status": "pending-live-read",
-      "summary": "Pullfrog is required before merge planning can report PR-071 review evidence as ready.",
+      "status": "unavailable",
+      "summary": "Hosted Pullfrog is optional for PR-072 because free runs are exhausted; use only if already available without enabling billing.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "required"
+      "updated_at": "pr-072-self-managed-reviewer-fallback"
+    },
+    "self_managed": {
+      "kind": "self_managed",
+      "status": "pending",
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the final PR head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-072-self-managed-reviewer-fallback/self-managed-review.json",
+      "updated_at": "pr-072-self-managed-reviewer-fallback"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this narrow closeout ergonomics branch; Pullfrog remains the required reviewer gate.",
+      "summary": "Native Ponytail review evidence is optional for this self-managed reviewer fallback branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-071-metadata-only-closeout"
+      "updated_at": "pr-072-self-managed-reviewer-fallback"
     }
   }
 }

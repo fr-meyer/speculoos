@@ -1,0 +1,41 @@
+id: pr-072-self-managed-reviewer-fallback
+title: Add self-managed reviewer fallback evidence
+status: in-progress
+branch: speculoos/pr-072-self-managed-reviewer-fallback
+base_branch: dev
+github:
+  issue: null
+  pull_request: 72
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ
+  project_status: In Progress
+scope:
+  - add a self-managed reviewer artifact validator
+  - let review-evidence and merge-plan consume ignored self-review artifacts
+  - add reviewer groups so Pullfrog or self-managed evidence can satisfy the required PR-review gate
+  - keep hosted Pullfrog optional when free runs are exhausted
+  - record provider, model, route, latency, cost, findings, false positives, and exact reviewed head SHA
+non_goals:
+  - enabling Pullfrog billing
+  - building a webhook service or hosted reviewer platform
+  - auto-fixing code
+  - granting reviewer code push, publish, release, or merge authority
+  - storing provider keys, prompts, or raw model output in committed metadata
+acceptance:
+  - self-review-evidence validates approved artifact JSON and blocks stale or malformed evidence
+  - self-review-evidence fails approved artifacts with unresolved critical/high/medium findings
+  - review-evidence can satisfy a required reviewer group with ignored self-managed evidence
+  - review-evidence can still satisfy the same required reviewer group with live Pullfrog evidence when available
+  - merge-plan reports the required reviewer group and blocks stale self-managed evidence
+  - README documents the artifact shape and command path
+  - focused and full tests pass
+evidence:
+  - focused self-review/review-evidence/merge-plan/CLI tests passed locally
+  - full unittest discovery passed locally with 125 tests
+  - py_compile passed for all src and test Python files
+  - YAML/JSON metadata parse passed
+  - wrapped speculoos validate passed with focused tests, full tests, and git diff --check
+  - git diff --check passed
+  - PR #72 opened at https://github.com/fr-meyer/speculoos/pull/72
+  - PR #72 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ with Status In Progress

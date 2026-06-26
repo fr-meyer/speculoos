@@ -40,6 +40,8 @@ PYTHONPATH=src python -m speculoos --help
 PYTHONPATH=src python -m speculoos actors select --role merge_actor --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src python -m speculoos auth status --actor user_api --broker-status-check --json
+PYTHONPATH=src python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
+PYTHONPATH=src python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
 PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
 PYTHONPATH=src python -m speculoos plancha-status --repo . --json
@@ -88,3 +90,38 @@ writes, and no merge/publish action.
 For metadata-only closeout PRs that intentionally have no executor run artifact,
 pass `--metadata-only`. Without that explicit flag, missing `--run-evidence`
 remains a blocker.
+
+## Self-Managed Reviewer Evidence
+
+`self-review-evidence` validates an ignored local reviewer artifact and returns
+the normalized `self_managed` evidence source that `review-evidence` and
+`merge-plan` can consume with `--self-review-artifact`. This keeps BYOK model
+calls, prompts, raw output, and cost details out of committed metadata while
+still requiring exact-head evidence before merge planning reports the reviewer
+gate as ready.
+
+The artifact should be JSON with at least:
+
+```json
+{
+  "schema_version": "0.1",
+  "status": "approved",
+  "provider": "litellm",
+  "model": "openkb-qwen",
+  "route": "litellm/openkb-qwen",
+  "reviewed_head_sha": "<40-character PR head SHA>",
+  "summary": "Self-managed reviewer found no blocking issues.",
+  "findings": [],
+  "usage": {
+    "input_tokens": 1000,
+    "output_tokens": 200,
+    "cost_usd": 0.01
+  },
+  "latency_ms": 1200
+}
+```
+
+Blocking findings use `severity` values `critical`, `high`, or `medium` unless
+the finding is explicitly marked `"false_positive": true`. A self-managed
+approval with unresolved blocking findings is treated as failed. If
+`reviewed_head_sha` does not match `--expected-head-sha`, the source is stale.

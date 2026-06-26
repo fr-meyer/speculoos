@@ -6,7 +6,7 @@
     "pr_actor": "mergeguez_explicit_override",
     "merge_actor": "user_api",
     "release_actor": "mergeguez_explicit_override",
-    "review_actor": "pullfrog_optional"
+    "review_actor": "self_managed_reviewer"
   },
   "profiles": {
     "human_approved_agent_assisted": {
@@ -63,6 +63,15 @@
       "requires_explicit_approval": false,
       "secrets_in_repo": false,
       "attribution": "external review evidence only; no merge authority"
+    },
+    "self_managed_reviewer": {
+      "kind": "review_service",
+      "roles": ["review_actor"],
+      "status": "available_local_evidence",
+      "credential_location": "private_byok_runtime",
+      "requires_explicit_approval": false,
+      "secrets_in_repo": false,
+      "attribution": "ignored local reviewer evidence only; no push, publish, or merge authority"
     }
   }
 }
