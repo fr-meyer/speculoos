@@ -20,14 +20,14 @@ project:
 current_task:
   id: pr-082-mergeguez-pr-command-protocol
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 82
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0
 pull_request:
-  status: not_open
-  number: null
-  url: null
+  status: open
+  number: 82
+  url: https://github.com/fr-meyer/speculoos/pull/82
   task: pr-082-mergeguez-pr-command-protocol
   base_branch: dev
   head_branch: speculoos/pr-082-mergeguez-pr-command-protocol
@@ -109,3 +109,4 @@ notes:
   - 2026-06-26 PR #81 opened from speculoos/pr-081-retire-third-party-reviewers and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress.
   - 2026-06-26 PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done; local dev was clean and aligned after sync.
   - 2026-06-26 PR-082 designs the @mergeguez PR-command protocol and permission boundary before the review MVP implementation.
+  - 2026-06-26 PR #82 opened from speculoos/pr-082-mergeguez-pr-command-protocol and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 with Status In Progress.
