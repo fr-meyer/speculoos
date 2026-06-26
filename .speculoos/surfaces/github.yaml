@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-078-v0-5-5-release-prep
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 78
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7UKE
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7UKE
 pull_request:
-  status: merged
-  number: 76
-  url: https://github.com/fr-meyer/speculoos/pull/76
-  task: pr-076-pr-066-yaml-hygiene
+  status: open
+  number: 78
+  url: https://github.com/fr-meyer/speculoos/pull/78
+  task: pr-078-v0-5-5-release-prep
   base_branch: dev
-  head_branch: speculoos/pr-076-pr-066-yaml-hygiene
-  head_sha: 64553bdf44447c545c89a46380c8810783c11759
-  merge_commit: f2420bf0be4f1e928b3b961d52f30d477d8362f8
-  merged_by: fr-meyer
-  branch_deleted: true
+  head_branch: speculoos/pr-078-v0-5-5-release-prep
+  head_sha: pending-live-read-before-merge
+  merge_commit: null
+  merged_by: null
+  branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -97,3 +97,7 @@ notes:
   - 2026-06-26 PR #76 opened from speculoos/pr-076-pr-066-yaml-hygiene and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc with Status In Progress.
   - 2026-06-26 PR #76 merged to dev with merge commit f2420bf0be4f1e928b3b961d52f30d477d8362f8; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc moved to Done.
   - 2026-06-26 PR #76 closeout-evidence passed locally at tmp/speculoos/closeout/pr-076-pr-066-yaml-hygiene.json; metadata closeout branch speculoos/pr-076-closeout-metadata returns the manifest and GitHub current task surface to idle.
+  - 2026-06-26 PR #77 closed PR #76 metadata with merge commit 93d6127812adb0288d8beb01dba6e507cc931d9d; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw69tY moved to Done; local dev is clean at 93d6127.
+  - 2026-06-26 PR-078 prepares v0.5.5 so metadata-only closeout, self-managed reviewer fallback, reviewer artifact ergonomics, and YAML hygiene can become installable from a stable tag.
+  - 2026-06-26 PR #78 opened from speculoos/pr-078-v0-5-5-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7UKE with Status In Progress.
+  - 2026-06-26 PR #78 exact head SHA is enforced by live broker state and the ignored self-managed reviewer artifact; committed open-PR surface metadata avoids recording a stale self-referential head SHA.
