@@ -18,20 +18,20 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-082-mergeguez-pr-command-protocol
+  id: pr-083-mergeguez-review-evidence-mvp
   issue: null
-  pull_request: 82
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0
+  pull_request_project_item: null
 pull_request:
-  status: open
-  number: 82
-  url: https://github.com/fr-meyer/speculoos/pull/82
-  task: pr-082-mergeguez-pr-command-protocol
+  status: pending-publication
+  number: null
+  url: null
+  task: pr-083-mergeguez-review-evidence-mvp
   base_branch: dev
-  head_branch: speculoos/pr-082-mergeguez-pr-command-protocol
-  head_sha: pending-live-read-before-merge
+  head_branch: speculoos/pr-083-mergeguez-review-evidence-mvp
+  head_sha: pending-first-commit
   merge_commit: null
   merged_by: null
   branch_deleted: false
@@ -110,3 +110,5 @@ notes:
   - 2026-06-26 PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done; local dev was clean and aligned after sync.
   - 2026-06-26 PR-082 designs the @mergeguez PR-command protocol and permission boundary before the review MVP implementation.
   - 2026-06-26 PR #82 opened from speculoos/pr-082-mergeguez-pr-command-protocol and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 with Status In Progress.
+  - 2026-06-26 PR #82 merged to dev with merge commit 295c9724acccd0083afe557a8ec2687a40beaecd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 moved to Done; local dev synced clean after merge.
+  - 2026-06-26 PR-083 implements the Speculoos-side @mergeguez review evidence consumer for broker reviewer summaries, PR reviews, check runs, and commit statuses; the hosted webhook/comment listener remains Mergeguez app-side follow-up work.

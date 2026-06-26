@@ -15,7 +15,7 @@ from .status import collect_status
 
 REVIEW_EVIDENCE_FILE = ".speculoos/review-evidence.json"
 READY_STATUSES = {"approved", "passed", "success"}
-FAILED_STATUSES = {"blocked", "error", "failed", "failure"}
+FAILED_STATUSES = {"blocked", "cancelled", "changes_requested", "error", "failed", "failure", "unauthorized"}
 WAITING_STATUSES = {"missing", "pending", "pending-live-read", "skipped", "stale", "unavailable"}
 ADVISORY_STATUSES = {"advisory", "warn-only", "warning"}
 REVIEWER_POLICIES = {"required", "optional", "disabled"}
@@ -34,6 +34,13 @@ def _string_list(value: object) -> list[str]:
 
 def _text(value: object) -> str:
     return str(value).strip() if value is not None else ""
+
+
+def _positive_int(value: object) -> bool:
+    try:
+        return int(str(value).strip()) > 0
+    except (TypeError, ValueError):
+        return False
 
 
 def _source_reviewed_head(source: dict[str, Any]) -> str:
@@ -83,15 +90,35 @@ def _source_summary(key: str, source: dict[str, Any], required: bool, policy: st
         "latency_ms",
         "finding_count",
         "blocking_finding_count",
+        "blocking_findings_count",
         "false_positive_count",
         "input_tokens",
         "output_tokens",
         "total_tokens",
         "human_summary",
+        "findings_count",
+        "command_comment_url",
+        "review_url",
+        "check_run_url",
+        "run_id",
     ):
         if key_name in source:
             summary[key_name] = str(source.get(key_name, ""))
     return summary
+
+
+def _with_reviewer_specific_checks(name: str, source: dict[str, Any]) -> dict[str, Any]:
+    kind = _text(source.get("kind") or name)
+    if name != "mergeguez_review" and kind != "mergeguez_review":
+        return source
+    status = _text(source.get("status")).lower()
+    blocking_count = source.get("blocking_finding_count", source.get("blocking_findings_count"))
+    if status in READY_STATUSES and _positive_int(blocking_count):
+        checked = dict(source)
+        checked["status"] = "blocked"
+        checked["summary"] = "Mergeguez review has unresolved blocking findings."
+        return checked
+    return source
 
 
 def _reviewer_policies(requirements: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[str], list[str]]:
@@ -288,6 +315,7 @@ def collect_review_evidence(
             else:
                 source_for_summary["status"] = override
         source_for_summary = _with_expected_head_check(name, source_for_summary, expected_head_sha)
+        source_for_summary = _with_reviewer_specific_checks(name, source_for_summary)
         status = str(source_for_summary.get("status", "missing")).strip().lower()
         allow_skipped = bool(reviewer_policies.get(name, {}).get("allow_skipped", False))
         summary = _source_summary(name, source_for_summary, required, policy)

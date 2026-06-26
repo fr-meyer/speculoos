@@ -155,7 +155,25 @@ class ReviewEvidenceTests(unittest.TestCase):
         include_pullfrog_reviewer: bool = False,
         include_pullfrog_comment_review: bool = False,
         pullfrog_review_commit_sha: str | None = None,
+        include_mergeguez_reviewer: bool = False,
+        include_mergeguez_comment_review: bool = False,
+        include_mergeguez_check: bool = False,
+        mergeguez_review_commit_sha: str | None = None,
+        mergeguez_review_include_head: bool = True,
+        mergeguez_status: str = "approved",
+        mergeguez_blocking_findings: int = 0,
     ) -> dict[str, object]:
+        check_runs: list[dict[str, object]] = []
+        if include_mergeguez_check:
+            check_runs.append(
+                {
+                    "name": "Mergeguez review",
+                    "status": "completed",
+                    "conclusion": "success" if mergeguez_status in {"approved", "passed", "success"} else "failure",
+                    "html_url": "https://github.com/fr-meyer/speculoos/actions/runs/83",
+                    "completed_at": "2026-06-26T12:00:00Z",
+                }
+            )
         payload: dict[str, object] = {
             "repo": "fr-meyer/speculoos",
             "number": 33,
@@ -170,32 +188,64 @@ class ReviewEvidenceTests(unittest.TestCase):
                 "sha": head_sha,
                 "repo": "fr-meyer/speculoos",
             },
-            "checks": {"ready": True, "combined_status": {"state": "success"}, "check_runs": [], "errors": []},
+            "checks": {
+                "ready": True,
+                "combined_status": {"state": "success", "statuses": []},
+                "check_runs": check_runs,
+                "errors": [],
+            },
             "read_only": True,
             "token_permission_mode": "project_scoped_token_read_only_calls",
         }
+        reviewers: dict[str, object] = {}
         if include_pullfrog_reviewer:
-            payload["reviewers"] = {
-                "pullfrog": {
-                    "status": pullfrog_status or "approved",
-                    "summary": "Pullfrog completed with no findings.",
-                    "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
-                    "updated_at": "2026-06-23T12:00:00Z",
-                }
+            reviewers["pullfrog"] = {
+                "status": pullfrog_status or "approved",
+                "summary": "Pullfrog completed with no findings.",
+                "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
+                "updated_at": "2026-06-23T12:00:00Z",
             }
+        if include_mergeguez_reviewer:
+            reviewers["mergeguez_review"] = {
+                "status": mergeguez_status,
+                "summary": "Mergeguez found no blocking issues.",
+                "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/33#mergeguez",
+                "updated_at": "2026-06-26T12:00:00Z",
+                "blocking_finding_count": str(mergeguez_blocking_findings),
+                "finding_count": "0",
+                "command_comment_url": "https://github.com/fr-meyer/speculoos/pull/33#issuecomment-1",
+                "review_url": "https://github.com/fr-meyer/speculoos/pull/33#pullrequestreview-1",
+                "run_id": "mergeguez-review-33",
+            }
+            if mergeguez_review_include_head:
+                reviewers["mergeguez_review"]["reviewed_head_sha"] = mergeguez_review_commit_sha or head_sha
+        if reviewers:
+            payload["reviewers"] = reviewers
+        review_items: list[dict[str, object]] = []
         if include_pullfrog_comment_review:
-            payload["reviews"] = {
-                "pull_request_reviews": [
-                    {
-                        "state": "COMMENTED",
-                        "body": "> ✅ No new issues found.",
-                        "html_url": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
-                        "submitted_at": "2026-06-23T12:00:00Z",
-                        "user_login": "pullfrog[bot]",
-                        "commit_id": pullfrog_review_commit_sha or head_sha,
-                    }
-                ]
-            }
+            review_items.append(
+                {
+                    "state": "COMMENTED",
+                    "body": "> ✅ No new issues found.",
+                    "html_url": "https://github.com/fr-meyer/speculoos/pull/33#pullfrog",
+                    "submitted_at": "2026-06-23T12:00:00Z",
+                    "user_login": "pullfrog[bot]",
+                    "commit_id": pullfrog_review_commit_sha or head_sha,
+                }
+            )
+        if include_mergeguez_comment_review:
+            review_items.append(
+                {
+                    "state": "COMMENTED",
+                    "body": "Mergeguez review: no blocking findings.",
+                    "html_url": "https://github.com/fr-meyer/speculoos/pull/33#mergeguez-review",
+                    "submitted_at": "2026-06-26T12:00:00Z",
+                    "user_login": "mergeguez[bot]",
+                    "commit_id": mergeguez_review_commit_sha or head_sha,
+                }
+            )
+        if review_items:
+            payload["reviews"] = {"pull_request_reviews": review_items}
         return payload
 
     def test_reports_ready_when_required_sources_pass(self) -> None:
@@ -358,6 +408,144 @@ class ReviewEvidenceTests(unittest.TestCase):
             exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["pullfrog"])
+
+    def test_reviewer_group_accepts_live_mergeguez_review_evidence(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
+        data["requirements"]["reviewers"] = {
+            "mergeguez_review": {"policy": "optional"},
+            "self_managed": {"policy": "optional"},
+        }
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = [
+            "mergeguez_review",
+            "self_managed",
+        ]
+        data["sources"]["mergeguez_review"] = {
+            "kind": "mergeguez_review",
+            "status": "pending-live-read",
+            "summary": "Mergeguez review pending.",
+        }
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_reviewer=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
+        self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["mergeguez_review"])
+        source = [item for item in report["sources"] if item["name"] == "mergeguez_review"][0]
+        self.assertEqual(source["reviewed_head_sha"], "a" * 40)
+        self.assertEqual(source["command_comment_url"], "https://github.com/fr-meyer/speculoos/pull/33#issuecomment-1")
+
+    def test_reviewer_group_accepts_mergeguez_pr_review_comment(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review"]
+        data["requirements"]["reviewers"] = {"mergeguez_review": {"policy": "optional"}}
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = ["mergeguez_review"]
+        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_comment_review=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
+        source = [item for item in report["sources"] if item["name"] == "mergeguez_review"][0]
+        self.assertEqual(source["review_url"], "https://github.com/fr-meyer/speculoos/pull/33#mergeguez-review")
+
+    def test_reviewer_group_accepts_mergeguez_check_run(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review"]
+        data["requirements"]["reviewers"] = {"mergeguez_review": {"policy": "optional"}}
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = ["mergeguez_review"]
+        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_check=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
+        source = [item for item in report["sources"] if item["name"] == "mergeguez_review"][0]
+        self.assertEqual(source["check_run_url"], "https://github.com/fr-meyer/speculoos/actions/runs/83")
+
+    def test_live_mergeguez_review_blocks_when_stale(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review"]
+        data["requirements"]["reviewers"] = {"mergeguez_review": {"policy": "optional"}}
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = ["mergeguez_review"]
+        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_reviewer=True, mergeguez_review_commit_sha="b" * 40)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "stale")
+        self.assertIn("mergeguez_review=stale", " ".join(report["blockers"]))
+
+    def test_live_mergeguez_review_blocks_without_reviewed_head_sha(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review"]
+        data["requirements"]["reviewers"] = {"mergeguez_review": {"policy": "optional"}}
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = ["mergeguez_review"]
+        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_reviewer=True, mergeguez_review_include_head=False)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "stale")
+        self.assertIn("mergeguez_review=stale", " ".join(report["blockers"]))
+
+    def test_approved_mergeguez_review_blocks_with_blocking_findings(self) -> None:
+        repo = self.make_repo(include_pullfrog=False)
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["required_sources"].append("mergeguez_review")
+        data["requirements"]["reviewers"] = {"mergeguez_review": {"policy": "required"}}
+        data["sources"]["mergeguez_review"] = {
+            "kind": "mergeguez_review",
+            "status": "approved",
+            "summary": "Mergeguez reported blocking findings.",
+            "reviewed_head_sha": "a" * 40,
+            "blocking_finding_count": "1",
+        }
+        path.write_text(json.dumps(data), encoding="utf-8")
+        exit_code, report = self.run_review_evidence(repo)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("required review evidence source mergeguez_review is blocked", " ".join(report["blockers"]))
 
     def test_reviewer_group_blocks_when_no_member_is_ready(self) -> None:
         repo = self.make_repo(

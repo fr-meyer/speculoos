@@ -150,6 +150,7 @@ class MergePlanTests(unittest.TestCase):
         include_pullfrog_check: bool = False,
         include_pullfrog_comment_review: bool = False,
         pullfrog_review_commit_sha: str | None = None,
+        include_mergeguez_reviewer: bool = False,
     ) -> dict[str, object]:
         check_runs: list[dict[str, object]] = []
         if include_pullfrog_check:
@@ -180,16 +181,26 @@ class MergePlanTests(unittest.TestCase):
             "read_only": True,
             "token_permission_mode": "project_scoped_token_read_only_calls",
         }
+        reviewers: dict[str, object] = {}
         if include_pullfrog_reviewer:
-            payload["reviewers"] = {
-                "pullfrog": {
-                    "status": pullfrog_status or "approved",
-                    "summary": "Pullfrog completed with no findings.",
-                    "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
-                    "updated_at": "2026-06-23T11:00:00Z",
-                    "commit_id": pullfrog_review_commit_sha or head_sha,
-                }
+            reviewers["pullfrog"] = {
+                "status": pullfrog_status or "approved",
+                "summary": "Pullfrog completed with no findings.",
+                "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
+                "updated_at": "2026-06-23T11:00:00Z",
+                "commit_id": pullfrog_review_commit_sha or head_sha,
             }
+        if include_mergeguez_reviewer:
+            reviewers["mergeguez_review"] = {
+                "status": "approved",
+                "summary": "Mergeguez found no blocking issues.",
+                "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/17#mergeguez",
+                "updated_at": "2026-06-26T12:00:00Z",
+                "reviewed_head_sha": head_sha,
+                "blocking_finding_count": "0",
+            }
+        if reviewers:
+            payload["reviewers"] = reviewers
         if include_pullfrog_comment_review:
             payload["reviews"] = {
                 "pull_request_reviews": [
@@ -376,6 +387,34 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["facts"]["required_reviewer_groups"], "required_pr_review")
         self.assertEqual(report["facts"]["required_reviewers"], "none")
+
+    def test_required_reviewer_group_can_use_live_mergeguez_review_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, github_status="pending-live-read", reviewer_group=True)
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
+        data["requirements"]["reviewers"] = {
+            "mergeguez_review": {"policy": "optional"},
+            "self_managed": {"policy": "optional"},
+        }
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = [
+            "mergeguez_review",
+            "self_managed",
+        ]
+        data["sources"].pop("pullfrog", None)
+        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            return_value=(self.broker_payload(include_mergeguez_reviewer=True), None),
+        ):
+            exit_code, report = self.run_merge_plan(
+                self.args(repo, live_check=True, broker_with_project_token=True)
+            )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
+        self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["mergeguez_review"])
 
     def test_required_reviewer_group_blocks_stale_self_managed_evidence(self) -> None:
         repo = self.make_repo()

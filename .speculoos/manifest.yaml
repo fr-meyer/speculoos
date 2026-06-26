@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-082-mergeguez-pr-command-protocol
+canonical_task: pr-083-mergeguez-review-evidence-mvp
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-082-mergeguez-pr-command-protocol
+  working_branch: speculoos/pr-083-mergeguez-review-evidence-mvp
   default_branch: main
 status:
   phase: implementation
@@ -35,8 +35,8 @@ review_policy:
     policy: disabled
     evidence_source: historical-only
   mergeguez_review:
-    policy: planned
-    evidence_source: future GitHub App PR-comment/check surface
+    policy: optional
+    evidence_source: broker pr-state reviewers/reviews/checks normalized by review-evidence and merge-plan
     protocol: docs/mergeguez-pr-command-protocol.md
   required_pr_review:
     policy: required
@@ -76,9 +76,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: idle
-    base_branch: null
-    head_branch: null
+    status: pending-publication
+    base_branch: dev
+    head_branch: speculoos/pr-083-mergeguez-review-evidence-mvp
     default_branch: main
   vibe_kanban:
     enabled: planned

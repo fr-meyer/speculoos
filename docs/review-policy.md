@@ -10,9 +10,13 @@ reviewer owns merge authority.
   when a third-party reviewer is unavailable or intentionally removed.
 - Hosted Pullfrog and CodeRabbit are legacy comparison sources only. They should
   not be required, auto-triggered, or kept installed for Speculoos PR gates.
+- `mergeguez_review` evidence is the first-party replacement lane under
+  dogfood. Speculoos can consume sanitized broker PR-state summaries, PR
+  reviews, check runs, and commit statuses for this source, but the hosted
+  `@mergeguez review` listener is still app-side follow-up work.
 - Future `@mergeguez` review commands should become the app-bot surface for
-  PR comments, review summaries, and Speculoos-compatible evidence. The command
-  protocol is defined in `docs/mergeguez-pr-command-protocol.md`.
+  requesting that evidence. The command protocol is defined in
+  `docs/mergeguez-pr-command-protocol.md`.
 
 ## Review Evidence
 
@@ -36,7 +40,8 @@ Reviewer sources have explicit policy modes:
 Current Speculoos repository policy:
 
 - `self_managed`: required through the `required_pr_review` reviewer group
-- `mergeguez_review`: planned, not active until the app-bot lane exists
+- `mergeguez_review`: optional dogfood evidence source, not yet the default
+  required reviewer
 - `pullfrog`: disabled/legacy only
 - `coderabbit`: disabled/legacy only
 - `ponytail`: optional and warn-only
@@ -64,12 +69,14 @@ Pullfrog billing, or treat CodeRabbit as a gate for Speculoos work. If a target
 repository already has current Pullfrog or CodeRabbit evidence, it may be
 recorded as optional legacy context, but it should not be required for merge.
 
-When the Mergeguez review bot exists, its PR comments/checks should be exposed
-as a first-class reviewer source named `mergeguez_review`, replacing the need
-for hosted reviewer apps. `mergeguez_review` must include the reviewed head SHA,
-blocking finding count, command comment URL, and review or check URL when
-available. It is not ready when the reviewed head is stale, the run is pending,
-or blocking findings remain.
+Mergeguez review output is exposed as a first-class reviewer source named
+`mergeguez_review`, replacing the need for hosted reviewer apps once dogfooded.
+Speculoos can consume that source from broker reviewer summaries, PR reviews,
+check runs, or commit statuses. `mergeguez_review` must include or imply the
+current reviewed head SHA, and should include blocking finding count, command
+comment URL, and review or check URL when available. It is not ready when the
+reviewed head is stale or missing, the run is pending, or blocking findings
+remain.
 
 The `@mergeguez review` surface is review-only. It may publish comments,
 reviews, checks, and sanitized broker evidence; it must not push commits,
