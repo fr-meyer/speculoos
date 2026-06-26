@@ -33,3 +33,4 @@ evidence:
   - full unittest discovery passed with 114 tests
   - git diff --check origin/dev...HEAD passed
   - cockpit-run correctly refused to run from a dirty worktree before commit; rerun after commit for clean executor evidence
+  - clean cockpit-run passed after commit with local evidence at tmp/speculoos/runs/pr-071-metadata-only-closeout/run.json
