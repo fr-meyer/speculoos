@@ -20,14 +20,14 @@ project:
 current_task:
   id: pr-071-metadata-only-closeout
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 71
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5dJo
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5dJo
 pull_request:
-  status: planned
-  number: null
-  url: null
+  status: open
+  number: 71
+  url: https://github.com/fr-meyer/speculoos/pull/71
   task: pr-071-metadata-only-closeout
   base_branch: dev
   head_branch: speculoos/pr-071-metadata-only-closeout
@@ -82,3 +82,4 @@ notes:
   - 2026-06-26 PR #70 closes v0.5.4 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 with Status In Progress.
   - 2026-06-26 PR #70 merged to dev with merge commit bddea69e7ccd0996344ea850cc80bf9ae6f3e6c2; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 moved to Done; local dev is clean at bddea69.
   - 2026-06-26 PR-071 improves closeout-evidence ergonomics by allowing explicit metadata-only closeouts without fake cockpit-run evidence.
+  - 2026-06-26 PR #71 opened from speculoos/pr-071-metadata-only-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5dJo with Status In Progress.
