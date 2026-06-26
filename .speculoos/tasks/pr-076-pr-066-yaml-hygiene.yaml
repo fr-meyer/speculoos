@@ -1,6 +1,6 @@
 id: pr-076-pr-066-yaml-hygiene
 title: Fix historical PR 66 YAML metadata syntax
-status: in_progress
+status: merged
 branch: speculoos/pr-076-pr-066-yaml-hygiene
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
-  project_status: In Progress
+  project_status: Done
 scope:
   - repair the historical PR #66 task metadata so broad YAML parsing succeeds
   - keep the change metadata-only and limited to repo-local Speculoos files
@@ -39,3 +39,10 @@ evidence:
   - py_compile passed for all src and test Python files
   - git diff --check passed
   - full unittest discovery passed locally with 127 tests
+  - self-managed review approved exact PR #76 head 64553bdf44447c545c89a46380c8810783c11759 with 0 findings and 0 blocking findings
+  - PR #76 merged to dev with merge commit f2420bf0be4f1e928b3b961d52f30d477d8362f8
+  - PR #76 merged_by.login verified as fr-meyer through user_api merge evidence
+  - PR #76 remote branch deleted by the merge broker and local branch/ref cleanup completed
+  - PR #76 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc moved to Done
+  - PR #76 merge evidence is local at tmp/speculoos/merges/pr-076-pr-066-yaml-hygiene/merge.json
+  - PR #76 closeout-evidence passed and wrote ignored local evidence at tmp/speculoos/closeout/pr-076-pr-066-yaml-hygiene.json
