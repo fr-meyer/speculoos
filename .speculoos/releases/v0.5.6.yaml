@@ -1,0 +1,49 @@
+tag: v0.5.6
+status: preparing
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: 85
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: null
+scope:
+  - v0.5.5 release metadata closeout from PR #80
+  - active hosted Pullfrog and CodeRabbit dependency retirement from PR #81
+  - "@mergeguez review PR-command protocol from PR #82"
+  - Speculoos-side mergeguez_review evidence consumer from PR #83
+  - Mergeguez review fallback policy dogfood from PR #84
+out_of_scope:
+  - hosted @mergeguez PR-comment listener implementation
+  - active Pullfrog or CodeRabbit dependency
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - generalized non-PR write automation
+  - new credential routes
+validation:
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - ruby YAML parse for all .speculoos YAML files
+  - ruby JSON parse for all .speculoos JSON files
+  - rg --files src tests -g "*.py" | xargs python3 -m py_compile
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v056
+evidence:
+  - release prep branch created from dev after PR #84
+  - active Pullfrog and CodeRabbit dependency remains retired
+  - hosted @mergeguez review listener remains app-side follow-up work
+  - speculoos --version reports 0.5.6
+  - broad .speculoos YAML/JSON parse passed
+  - py_compile for src/tests passed
+  - 134 unit tests passed
+  - speculoos validate passed
+  - git diff --check passed
+  - wheel built at /tmp/speculoos-wheelhouse-v056/speculoos-0.5.6-py3-none-any.whl
+  - primary wheel sha256 144dd569d26dcdcb7d37c323769b268cab5fe85b7f20934667a51cc80ab74523
+  - PR #85 opened at https://github.com/fr-meyer/speculoos/pull/85
+  - PR #85 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress
