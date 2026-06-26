@@ -167,22 +167,16 @@ broker `pr-state`, verify the reviewed head SHA, and use that evidence in
 reviewer groups.
 
 The hosted GitHub App webhook and PR-comment listener for `@mergeguez review`
-remain Mergeguez-side follow-up work. Until that listener is dogfooded,
-Speculoos remains gated by ignored local `self_managed` review evidence. After
-enough dogfood evidence exists, the repository can switch the required reviewer
-group from:
-
-```json
-"any_of": ["self_managed"]
-```
-
-to:
+remain Mergeguez-side follow-up work. During dogfood, Speculoos accepts
+`mergeguez_review` when exact-head live evidence exists and falls back to
+ignored local `self_managed` review evidence:
 
 ```json
 "any_of": ["mergeguez_review", "self_managed"]
 ```
 
-or later to only `mergeguez_review` after enough dogfood evidence exists.
+Later, after enough real `@mergeguez review` runs exist, the repository can move
+to only `mergeguez_review`.
 
 The merge actor remains `user_api`. Review evidence does not grant merge
 authority.
