@@ -1,0 +1,37 @@
+id: pr-074-self-review-evidence-ergonomics
+title: Tighten self-managed review evidence ergonomics
+status: in_review
+branch: speculoos/pr-074-self-review-evidence-ergonomics
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - normalize self-managed reviewer schema, cost, latency, and token fields
+  - surface generated human summaries for local reviewer artifacts
+  - propagate normalized self-managed reviewer accounting through review-evidence and merge-plan summaries
+  - document the accepted artifact shape and backwards-compatible aliases
+non_goals:
+  - enabling Pullfrog billing
+  - creating a hosted reviewer service or webhook receiver
+  - auto-fixing review findings
+  - granting the reviewer code push, publish, release, or merge authority
+  - storing prompts, raw model output, provider keys, or secret values in committed metadata
+acceptance:
+  - self-review-evidence reports schema_version, input/output/total tokens, cost, latency, and human_summary when available
+  - self-review-evidence keeps older 0.1 artifacts compatible and warns rather than blocks when schema_version is missing
+  - review-evidence and merge-plan summaries carry the normalized token/cost/human_summary fields
+  - README documents the revised artifact shape and accepted provider-style aliases
+  - focused and full tests pass
+evidence:
+  - focused self-review/review-evidence tests passed locally with 25 tests
+  - focused merge-plan tests passed locally with 19 tests
+  - full unittest discovery passed locally with 127 tests
+  - py_compile passed for all src and test Python files
+  - YAML/JSON metadata parse passed
+  - wrapped speculoos validate passed with focused tests, full tests, and git diff --check
+  - git diff --check passed

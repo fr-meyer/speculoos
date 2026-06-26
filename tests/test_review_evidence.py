@@ -397,6 +397,13 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["facts"]["self_review_status"], "approved")
         self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["self_managed"])
+        self_managed = [source for source in report["sources"] if source["name"] == "self_managed"][0]
+        self.assertEqual(self_managed["schema_version"], "0.1")
+        self.assertEqual(self_managed["input_tokens"], "1000")
+        self.assertEqual(self_managed["output_tokens"], "200")
+        self.assertEqual(self_managed["total_tokens"], "1200")
+        self.assertEqual(self_managed["cost_usd"], "0.01")
+        self.assertIn("tokens in/out/total 1000/200/1200", self_managed["human_summary"])
 
 
 if __name__ == "__main__":

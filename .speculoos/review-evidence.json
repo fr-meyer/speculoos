@@ -24,9 +24,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-072 metadata closeout validation: status, py_compile, diff checks, metadata parse, and full tests passed for the metadata-only branch.",
-      "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-072-closeout-metadata"
+      "summary": "Speculoos PR-074 validation passed: focused self-review/review-evidence/merge-plan tests, full unittest discovery, py_compile, metadata parse, wrapped validate, and git diff checks.",
+      "evidence_ref": ".speculoos/tasks/pr-074-self-review-evidence-ergonomics.yaml",
+      "updated_at": "pr-074-self-review-evidence-ergonomics"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -38,23 +38,23 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "unavailable",
-      "summary": "Hosted Pullfrog is optional for the PR-072 metadata closeout because free runs are exhausted; use only if already available without enabling billing.",
+      "summary": "Hosted Pullfrog is optional for PR-074 because free runs are exhausted; use only if already available without enabling billing.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "pr-072-closeout-metadata"
+      "updated_at": "pr-074-self-review-evidence-ergonomics"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the final metadata closeout PR head.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-072-closeout-metadata/self-managed-review.json",
-      "updated_at": "pr-072-closeout-metadata"
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the final PR-074 head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-074-self-review-evidence-ergonomics/self-managed-review.json",
+      "updated_at": "pr-074-self-review-evidence-ergonomics"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this self-managed reviewer ergonomics branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-072-closeout-metadata"
+      "updated_at": "pr-074-self-review-evidence-ergonomics"
     }
   }
 }

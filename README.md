@@ -98,13 +98,15 @@ the normalized `self_managed` evidence source that `review-evidence` and
 `merge-plan` can consume with `--self-review-artifact`. This keeps BYOK model
 calls, prompts, raw output, and cost details out of committed metadata while
 still requiring exact-head evidence before merge planning reports the reviewer
-gate as ready.
+gate as ready. Reports include a generated `human_summary` plus normalized
+schema, cost, latency, and token fields so missing provider accounting is
+visible instead of silently dropped.
 
 The artifact should be JSON with at least:
 
 ```json
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "status": "approved",
   "provider": "litellm",
   "model": "openkb-qwen",
@@ -115,6 +117,7 @@ The artifact should be JSON with at least:
   "usage": {
     "input_tokens": 1000,
     "output_tokens": 200,
+    "total_tokens": 1200,
     "cost_usd": 0.01
   },
   "latency_ms": 1200
@@ -125,3 +128,6 @@ Blocking findings use `severity` values `critical`, `high`, or `medium` unless
 the finding is explicitly marked `"false_positive": true`. A self-managed
 approval with unresolved blocking findings is treated as failed. If
 `reviewed_head_sha` does not match `--expected-head-sha`, the source is stale.
+Older `0.1` artifacts remain accepted. Token and cost aliases such as
+`prompt_tokens`, `completion_tokens`, `total_tokens`, `cost.usd`, `duration_ms`,
+`usage.*`, `tokens.*`, and `token_usage.*` are normalized when present.
