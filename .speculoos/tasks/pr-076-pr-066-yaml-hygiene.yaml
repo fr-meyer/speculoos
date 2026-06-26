@@ -5,11 +5,11 @@ branch: speculoos/pr-076-pr-066-yaml-hygiene
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 76
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
+  project_status: In Progress
 scope:
   - repair the historical PR #66 task metadata so broad YAML parsing succeeds
   - keep the change metadata-only and limited to repo-local Speculoos files
@@ -32,6 +32,8 @@ validation:
   - git diff --check origin/dev...HEAD
 evidence:
   - PR #76 fixes a pre-existing syntax issue in .speculoos/tasks/pr-066-closeout-evidence-wiring.yaml line 33 by using a YAML block scalar for the long validation command with embedded colons.
+  - PR #76 opened at https://github.com/fr-meyer/speculoos/pull/76
+  - PR #76 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc with Status In Progress
   - broad .speculoos YAML parse passed after the fix
   - broad .speculoos JSON parse passed
   - py_compile passed for all src and test Python files

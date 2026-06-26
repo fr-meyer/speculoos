@@ -20,18 +20,18 @@ project:
 current_task:
   id: pr-076-pr-066-yaml-hygiene
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 76
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
 pull_request:
-  status: local-validated
-  number: null
-  url: null
+  status: open
+  number: 76
+  url: https://github.com/fr-meyer/speculoos/pull/76
   task: pr-076-pr-066-yaml-hygiene
   base_branch: dev
   head_branch: speculoos/pr-076-pr-066-yaml-hygiene
-  head_sha: null
+  head_sha: 89fc0942e3b9c86699199700d6c2abc6b0d812da
   merge_commit: null
   merged_by: null
   branch_deleted: false
@@ -94,3 +94,4 @@ notes:
   - 2026-06-26 PR #74 closeout-evidence passed locally at tmp/speculoos/closeout/pr-074-self-review-evidence-ergonomics.json; metadata closeout branch speculoos/pr-074-closeout-metadata returns the manifest and GitHub current task surface to idle.
   - 2026-06-26 PR-076 fixes a historical PR #66 task YAML syntax issue before any v0.5.5 release train.
   - 2026-06-26 PR-076 local validation passed before publication: broad .speculoos YAML/JSON parse, py_compile, git diff --check, and full tests.
+  - 2026-06-26 PR #76 opened from speculoos/pr-076-pr-066-yaml-hygiene and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc with Status In Progress.
