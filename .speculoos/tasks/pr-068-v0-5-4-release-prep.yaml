@@ -1,0 +1,45 @@
+id: pr-068-v0-5-4-release-prep
+title: Prepare v0.5.4 release
+status: in-progress
+branch: speculoos/pr-068-v0-5-4-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - update package version to 0.5.4
+  - update release notes for post-v0.5.3 work through PR #67
+  - add v0.5.4 release metadata
+  - update version assertion coverage
+  - dogfood cockpit-plan and cockpit-run on the release-prep task
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - generalized non-PR write automation
+acceptance:
+  - speculoos --version reports 0.5.4
+  - release notes describe Ponytail evidence, local Vibe / Plancha status, cockpit-plan, cockpit-run, and closeout-evidence
+  - local validation passes
+  - wheel builds with version 0.5.4
+  - release publication remains gated behind a separate dev-to-main promotion PR and live-publish confirmation
+evidence:
+  - branch created from dev at a7a2cdbb6ae1fdda72bf49ec242d4483315d949e
+  - cockpit-plan dogfood passed for this release-prep task
+  - cockpit-run dogfood passed with exit 0, no changed tracked files, and local evidence at tmp/speculoos/runs/pr-068-v0-5-4-release-prep/run.json
+  - speculoos --version reports 0.5.4
+  - python3 -m py_compile src/speculoos/*.py tests/test_cli.py passed
+  - YAML/JSON metadata parse passed
+  - 112 unit tests passed with PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - speculoos validate passed with full tests, diff check, private-data scan, and commit identity config check
+  - git diff --check origin/dev...HEAD passed
+  - wheel built at /tmp/speculoos-wheelhouse-v054/speculoos-0.5.4-py3-none-any.whl
+  - wheel sha256 b218cddd9b41b4a357420310c39e92bd11eba33a5c18c3e4887a8d79591f6391
+notes:
+  - This packages the already-merged post-v0.5.3 dev train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.

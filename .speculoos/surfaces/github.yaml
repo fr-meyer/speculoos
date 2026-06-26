@@ -18,7 +18,7 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-068-v0-5-4-release-prep
   issue: null
   pull_request: null
   project_item: null
@@ -73,3 +73,5 @@ notes:
   - 2026-06-26 PR #66 opened from speculoos/pr-066-closeout-evidence-wiring and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 with Status In Progress.
   - 2026-06-26 PR #66 merged to dev with merge commit a4ed58c9a361f4ebf006130b8dafa5e79053320f; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 moved to Done.
   - 2026-06-26 PR #66 closeout-evidence passed locally at tmp/speculoos/closeout/pr-066-closeout-evidence-wiring.json; metadata closeout branch speculoos/pr-066-closeout-metadata returns the manifest and GitHub current task surface to idle.
+  - 2026-06-26 PR #67 closed PR #66 metadata with merge commit a7a2cdbb6ae1fdda72bf49ec242d4483315d949e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw45Yc moved to Done; local dev is clean at a7a2cdb.
+  - 2026-06-26 PR-068 prepares v0.5.4 so the post-v0.5.3 Ponytail, local Vibe / Plancha, cockpit/executor, and closeout-evidence work can become installable from a stable tag.
