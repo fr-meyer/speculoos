@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-068 v0.5.4 release-prep validation passed: version smoke, YAML/JSON parse, py_compile, 112-test suite, speculoos validate, diff check, and wheel build.",
+      "summary": "Speculoos PR-070 v0.5.4 release closeout validation passed: YAML/JSON parse, status, py_compile, 112-test suite, speculoos validate, and diff check.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-068-v0-5-4-release-prep"
+      "updated_at": "pr-070-v0-5-4-release-closeout"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -28,16 +28,16 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
-      "summary": "Pullfrog is required before merge planning can report PR-068 review evidence as ready.",
+      "summary": "Pullfrog is required before merge planning can report PR-070 review evidence as ready.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
       "updated_at": "required"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata/version release-prep branch; Pullfrog remains the required reviewer gate.",
+      "summary": "Native Ponytail review evidence is optional for this metadata-only release closeout branch; Pullfrog remains the required reviewer gate.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-068-v0-5-4-release-prep"
+      "updated_at": "pr-070-v0-5-4-release-closeout"
     }
   }
 }
