@@ -69,5 +69,5 @@ the new CLI reaches parity for `status`, `preflight`, and `validate`.
 - Project purpose, branch model, non-goals, and first command set are recorded.
 - Metadata model is documented.
 - Actor and merge policy is documented with `merge_actor: user_api` as default.
-- Pullfrog/native reviewer policy is documented.
+- Self-managed reviewer policy and legacy third-party reviewer boundaries are documented.
 - Repo-local `.speculoos` metadata points at PR-001 as the active task.

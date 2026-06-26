@@ -6,13 +6,12 @@ reviewer owns merge authority.
 ## Current Defaults
 
 - Codex/OpenClaw remains the supervising implementation and review lane.
-- Pullfrog may auto-review useful PRs while it remains available and
-  cost-appropriate.
-- Manual Pullfrog reruns should be deliberate, not automatic.
-- CodeRabbit may remain a comparison signal when available, but it is not a
-  required gate.
-- Self-managed PR reviewer work remains deferred until cost, privacy, control,
-  or accounting concerns justify it.
+- Self-managed reviewer evidence is the current required PR-review fallback
+  when a third-party reviewer is unavailable or intentionally removed.
+- Hosted Pullfrog and CodeRabbit are legacy comparison sources only. They should
+  not be required, auto-triggered, or kept installed for Speculoos PR gates.
+- Future `@mergeguez` review commands should become the app-bot surface for
+  PR comments, review summaries, and Speculoos-compatible evidence.
 
 ## Review Evidence
 
@@ -35,7 +34,10 @@ Reviewer sources have explicit policy modes:
 
 Current Speculoos repository policy:
 
-- `pullfrog`: `required`
+- `self_managed`: required through the `required_pr_review` reviewer group
+- `mergeguez_review`: planned, not active until the app-bot lane exists
+- `pullfrog`: disabled/legacy only
+- `coderabbit`: disabled/legacy only
 - `ponytail`: optional and warn-only
 
 Evidence entries should record:
@@ -47,40 +49,29 @@ Evidence entries should record:
 - local validation commands and results;
 - any fix-forward commits or follow-up tasks.
 
-`pullfrog` evidence is useful when available, but it does not own merge
-authority. When a repo or task sets `pullfrog` to `required`, merge planning
-must block on pending, missing, unavailable, failed, or skipped Pullfrog
-evidence unless the task explicitly allows a skipped result.
-
 The default for `allow_skipped` should be `false`. A skipped required reviewer
 is not the same as a clean review.
 
-Live PR reads may satisfy reviewer evidence without committing transient API
-results back into the repo. For Pullfrog, Speculoos accepts sanitized evidence
-from the broker in this order:
+## Legacy Third-Party Reviewer Evidence
 
-- `reviewers.pullfrog` from the broker PR-state payload;
-- Pullfrog-named check runs;
-- Pullfrog-named commit status contexts;
-- Pullfrog PR review summaries exposed by the broker.
+Speculoos still understands historical Pullfrog evidence so older task records,
+closeout reports, and merge-plan tests remain readable. That legacy reader is
+not an active dependency for new Speculoos PRs.
 
-If no Pullfrog evidence is found, the live status is `missing`. That is only a
-warning for `optional` Pullfrog, but it blocks when the repo or task policy says
-Pullfrog is `required`.
+Do not add a new Pullfrog workflow, manually trigger hosted Pullfrog, enable
+Pullfrog billing, or treat CodeRabbit as a gate for Speculoos work. If a target
+repository already has current Pullfrog or CodeRabbit evidence, it may be
+recorded as optional legacy context, but it should not be required for merge.
 
-Required Pullfrog evidence must match the current PR head. A clean Pullfrog
-review on an older commit is `stale`, and stale required reviewer evidence must
-block just like missing or pending evidence.
-
-Required Pullfrog is a live gate. Committed metadata alone must not satisfy it,
-because reviewer state can become stale after new commits. `merge-plan` must be
-run with `--live-check` when Pullfrog is required.
+When the Mergeguez review bot exists, its PR comments/checks should be exposed
+as a first-class reviewer source such as `mergeguez_review`, replacing the need
+for hosted reviewer apps.
 
 ## Ponytail Simplicity Evidence
 
 `ponytail` is a separate optional evidence source for over-engineering review.
 It requires native Ponytail output when the lane is used. It complements
-Pullfrog and normal review; it does not replace correctness, security,
+normal review; it does not replace correctness, security,
 accessibility, or CI checks.
 
 The preferred native path is to run Ponytail in the active agent host and save
@@ -123,11 +114,11 @@ speculoos review-evidence \
 ```
 
 This command reads PR state through the broker and overrides transient
-`github_checks` and `pullfrog` evidence in memory only. It does not trigger
-Pullfrog, write metadata, approve, or merge.
+`github_checks` evidence in memory only. It does not trigger third-party
+reviewers, write metadata, approve, or merge.
 
-When Pullfrog is missing or stale on the current PR head, use the guarded
-trigger command instead of calling the broker directly:
+The historical Pullfrog trigger command remains documented only for legacy
+repositories that still install the workflow:
 
 ```bash
 speculoos review-trigger \
@@ -142,6 +133,7 @@ speculoos review-trigger \
 `review-trigger` rereads live PR state first, verifies the exact PR/base/head
 branch/head SHA, refuses to retrigger when Pullfrog is already current unless
 `--force` is supplied, and defaults to the Pullfrog workflow-dispatch path.
+Do not use it for Speculoos PRs after the active workflow has been removed.
 
 ## Boundaries
 

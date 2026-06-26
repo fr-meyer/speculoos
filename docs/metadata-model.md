@@ -77,25 +77,36 @@ host config, exact PR/head SHA checks, and explicit approval.
 ## Review Evidence
 
 Committed review evidence lives in `.speculoos/review-evidence.json`. The file
-normalizes local validation, GitHub checks, and optional review services such as
-Pullfrog into a small source list:
+normalizes local validation, GitHub checks, and reviewer sources into a small
+source list:
 
 ```json
 {
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": [],
+    "optional_sources": ["self_managed"],
     "reviewers": {
+      "self_managed": {
+        "policy": "optional"
+      },
       "pullfrog": {
-        "policy": "optional",
+        "policy": "disabled",
         "allow_skipped": false
+      }
+    },
+    "reviewer_groups": {
+      "required_pr_review": {
+        "policy": "required",
+        "any_of": ["self_managed"],
+        "summary": "Self-managed reviewer evidence must pass for the exact PR head."
       }
     }
   },
   "sources": {
     "local_validation": {"status": "passed"},
     "github_checks": {"status": "pending-live-read"},
-    "pullfrog": {"status": "optional"}
+    "self_managed": {"status": "pending"},
+    "pullfrog": {"status": "disabled"}
   }
 }
 ```
@@ -120,13 +131,14 @@ source in memory for the current dry-run report without writing live API results
 back to the repository.
 
 `review-evidence --live-check` uses the same live PR-state reader for a narrower
-readiness report. Use it before merge planning when a task needs to wait for a
-reviewer result such as Pullfrog without producing a merge plan yet.
+readiness report. Use it before merge planning when a task needs to wait for
+GitHub checks or live reviewer surfaces without producing a merge plan yet.
 
-Reviewer evidence may be satisfied the same way. A live PR read can override
-`pullfrog` for the current report when the broker returns sanitized Pullfrog
-evidence under `reviewers.pullfrog`, or when Pullfrog-named check/status/review
-surfaces are present in the PR-state payload. The override is in-memory only.
+Historical Pullfrog evidence may still be parsed for old task records or target
+repositories that have not yet removed that workflow. New Speculoos PRs should
+not require Pullfrog or CodeRabbit. The planned app-bot replacement should
+publish a first-class reviewer source, such as `mergeguez_review`, instead of
+depending on hosted third-party reviewers.
 
 Target repositories that want to use `merge-plan --live-check` should commit
 both `.speculoos/actors.json` and `.speculoos/review-evidence.json`. Dogfood on
