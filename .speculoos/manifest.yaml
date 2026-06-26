@@ -35,7 +35,7 @@ review_policy:
     policy: disabled
     evidence_source: historical-only
   mergeguez_review:
-    policy: planned
+    policy: disabled
     evidence_source: future GitHub App PR-comment/check surface
   required_pr_review:
     policy: required
