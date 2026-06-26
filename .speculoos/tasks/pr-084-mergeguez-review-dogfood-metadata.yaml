@@ -5,11 +5,11 @@ branch: speculoos/pr-084-mergeguez-review-dogfood-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 84
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8L8s
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: pending-publication
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8L8s
+  project_status: In Progress
 scope:
   - record PR #83 as merged and close its active task metadata
   - let required_pr_review accept mergeguez_review when live evidence exists
@@ -34,5 +34,8 @@ evidence:
   - py_compile passed for src/tests Python files
   - speculoos status passed with expected dirty/no-upstream warnings before commit
   - full unittest discovery passed with 134 tests
+  - PR #84 opened at https://github.com/fr-meyer/speculoos/pull/84
+  - PR #84 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s with Status In Progress
+  - live PR #84 state is open, mergeable clean, checks ready, head c7d5d02991dbd537a6cbc48853abb828cfbdb624
 notes:
   - This dogfood proves the Speculoos-side consumer and fallback policy on a real PR. A true @mergeguez mention/comment run still needs the hosted Mergeguez app listener.

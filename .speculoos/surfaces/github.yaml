@@ -20,18 +20,18 @@ project:
 current_task:
   id: pr-084-mergeguez-review-dogfood-metadata
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 84
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8L8s
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8L8s
 pull_request:
-  status: pending-publication
-  number: null
-  url: null
+  status: open
+  number: 84
+  url: https://github.com/fr-meyer/speculoos/pull/84
   task: pr-084-mergeguez-review-dogfood-metadata
   base_branch: dev
   head_branch: speculoos/pr-084-mergeguez-review-dogfood-metadata
-  head_sha: pending-first-commit
+  head_sha: c7d5d02991dbd537a6cbc48853abb828cfbdb624
   merge_commit: null
   merged_by: null
   branch_deleted: false
@@ -115,3 +115,4 @@ notes:
   - 2026-06-26 PR #83 opened from speculoos/pr-083-mergeguez-review-evidence-mvp and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY with Status In Progress.
   - 2026-06-26 PR #83 merged to dev with merge commit 9db864dfbb63e989fb82f50a9d336ef1fbbbab6c; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY moved to Done; local dev synced clean after merge.
   - 2026-06-26 PR-084 dogfoods the Mergeguez review evidence consumer on a small metadata PR by letting required_pr_review accept mergeguez_review when present and fall back to exact-head self_managed while the hosted @mergeguez listener remains app-side follow-up work.
+  - 2026-06-26 PR #84 opened from speculoos/pr-084-mergeguez-review-dogfood-metadata and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s with Status In Progress.
