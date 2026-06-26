@@ -53,37 +53,63 @@ class MergePlanTests(unittest.TestCase):
         github_status: str = "passed",
         pullfrog_policy: str = "optional",
         pullfrog_status: str = "optional",
+        reviewer_group: bool = False,
+        include_self_managed: bool = False,
+        self_managed_head_sha: str = "a" * 40,
     ) -> None:
+        sources: dict[str, object] = {
+            "local_validation": {
+                "kind": "local_validation",
+                "status": "passed",
+                "summary": "unit tests passed",
+            },
+            "github_checks": {
+                "kind": "github_checks",
+                "status": github_status,
+                "summary": "checks passed",
+            },
+            "pullfrog": {
+                "kind": "pullfrog",
+                "status": pullfrog_status,
+                "summary": "Pullfrog review",
+            },
+        }
+        requirements: dict[str, object] = {
+            "required_sources": ["local_validation", "github_checks"],
+            "optional_sources": [],
+            "reviewers": {
+                "pullfrog": {
+                    "policy": pullfrog_policy,
+                    "allow_skipped": False,
+                }
+            },
+        }
+        if include_self_managed:
+            sources["self_managed"] = {
+                "kind": "self_managed",
+                "status": "approved",
+                "summary": "Self-managed review",
+                "reviewed_head_sha": self_managed_head_sha,
+                "provider": "litellm",
+                "model": "openkb-qwen",
+            }
+        if reviewer_group:
+            requirements["optional_sources"] = ["pullfrog", "self_managed"]
+            requirements["reviewers"] = {
+                "pullfrog": {"policy": "optional", "allow_skipped": False},
+                "self_managed": {"policy": "optional"},
+            }
+            requirements["reviewer_groups"] = {
+                "required_pr_review": {
+                    "policy": "required",
+                    "any_of": ["pullfrog", "self_managed"],
+                }
+            }
         (repo / ".speculoos/review-evidence.json").write_text(
             json.dumps(
                 {
-                    "requirements": {
-                        "required_sources": ["local_validation", "github_checks"],
-                        "optional_sources": [],
-                        "reviewers": {
-                            "pullfrog": {
-                                "policy": pullfrog_policy,
-                                "allow_skipped": False,
-                            }
-                        },
-                    },
-                    "sources": {
-                        "local_validation": {
-                            "kind": "local_validation",
-                            "status": "passed",
-                            "summary": "unit tests passed",
-                        },
-                        "github_checks": {
-                            "kind": "github_checks",
-                            "status": github_status,
-                            "summary": "checks passed",
-                        },
-                        "pullfrog": {
-                            "kind": "pullfrog",
-                            "status": pullfrog_status,
-                            "summary": "Pullfrog review",
-                        },
-                    },
+                    "requirements": requirements,
+                    "sources": sources,
                 }
             ),
             encoding="utf-8",
@@ -342,6 +368,21 @@ class MergePlanTests(unittest.TestCase):
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor="pullfrog_optional"))
         self.assertEqual(exit_code, 1)
         self.assertIn("does not support merge_actor", " ".join(report["blockers"]))
+
+    def test_required_reviewer_group_can_use_self_managed_evidence_without_pullfrog_live_check(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True)
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["required_reviewer_groups"], "required_pr_review")
+        self.assertEqual(report["facts"]["required_reviewers"], "none")
+
+    def test_required_reviewer_group_blocks_stale_self_managed_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True, self_managed_head_sha="b" * 40)
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("self_managed=stale", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":

@@ -18,19 +18,19 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-071-metadata-only-closeout
+  id: pr-072-self-managed-reviewer-fallback
   issue: null
-  pull_request: 71
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5dJo
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5dJo
+  pull_request_project_item: null
 pull_request:
-  status: open
-  number: 71
-  url: https://github.com/fr-meyer/speculoos/pull/71
-  task: pr-071-metadata-only-closeout
+  status: planned
+  number: null
+  url: null
+  task: pr-072-self-managed-reviewer-fallback
   base_branch: dev
-  head_branch: speculoos/pr-071-metadata-only-closeout
+  head_branch: speculoos/pr-072-self-managed-reviewer-fallback
   head_sha: null
   merge_commit: null
   merged_by: null
@@ -83,3 +83,5 @@ notes:
   - 2026-06-26 PR #70 merged to dev with merge commit bddea69e7ccd0996344ea850cc80bf9ae6f3e6c2; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 moved to Done; local dev is clean at bddea69.
   - 2026-06-26 PR-071 improves closeout-evidence ergonomics by allowing explicit metadata-only closeouts without fake cockpit-run evidence.
   - 2026-06-26 PR #71 opened from speculoos/pr-071-metadata-only-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5dJo with Status In Progress.
+  - 2026-06-26 PR #71 merged to dev with merge commit db129776b3e6d49f23104e5f3d8038a8d71c4b37; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5dJo moved to Done.
+  - 2026-06-26 PR-072 starts the self-managed reviewer fallback after Pullfrog free runs were exhausted; hosted Pullfrog remains optional unless already available without billing.

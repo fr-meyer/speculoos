@@ -116,7 +116,12 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     warnings.extend(live_state["warnings"])
     checks.extend(live_state["checks"])
 
-    evidence = collect_review_evidence(repo, status_overrides=live_state["review_evidence_overrides"])
+    evidence = collect_review_evidence(
+        repo,
+        status_overrides=live_state["review_evidence_overrides"],
+        expected_head_sha=expected_head_sha,
+        self_review_artifacts=getattr(args, "self_review_artifact", None),
+    )
     required_reviewers = _required_reviewers(evidence["sources"])
     if required_reviewers and not args.live_check:
         reviewers = ", ".join(required_reviewers)
@@ -140,7 +145,12 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "review_evidence": evidence["facts"]["review_evidence_status"],
             "review_evidence_required_count": evidence["facts"]["review_evidence_required_count"],
             "review_evidence_optional_count": evidence["facts"]["review_evidence_optional_count"],
+            "reviewer_group_required_count": evidence["facts"].get("reviewer_group_required_count", "0"),
             "required_reviewers": ",".join(required_reviewers) if required_reviewers else "none",
+            "required_reviewer_groups": ",".join(
+                group["name"] for group in evidence.get("reviewer_groups", []) if group.get("required")
+            )
+            or "none",
             "auth_setup": "not-performed",
             "dry_run": "true",
         }
@@ -150,7 +160,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     planned_actions = [
         "read live PR state through the approved broker path",
         "verify PR number, base branch, head branch when supplied, and exact head SHA",
-        "verify normalized Pullfrog, checks, and local validation evidence",
+        "verify normalized reviewer, checks, and local validation evidence",
         f"ask for explicit approval naming PR #{pr_number or 'unknown'} and the expected head SHA",
         "resolve private actor credentials only after a future auth setup is approved",
         f"execute the GitHub merge API with method {args.merge_method} in a future write command",
@@ -176,6 +186,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "details": selected_profile,
         },
         "review_evidence": evidence["sources"],
+        "reviewer_groups": evidence.get("reviewer_groups", []),
         "live_pr_state": live_state["state"],
         "planned_actions": planned_actions,
     }

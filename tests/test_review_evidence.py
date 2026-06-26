@@ -25,6 +25,10 @@ class ReviewEvidenceTests(unittest.TestCase):
         pullfrog_policy: str = "optional",
         pullfrog_status: str = "optional",
         allow_skipped: bool = False,
+        reviewer_group: bool = False,
+        include_self_managed: bool = False,
+        self_managed_status: str = "approved",
+        self_managed_head_sha: str = "a" * 40,
     ) -> Path:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -51,19 +55,40 @@ class ReviewEvidenceTests(unittest.TestCase):
                 "status": pullfrog_status,
                 "summary": "Pullfrog review",
             }
+        if include_self_managed:
+            sources["self_managed"] = {
+                "kind": "self_managed",
+                "status": self_managed_status,
+                "summary": "Self-managed review",
+                "reviewed_head_sha": self_managed_head_sha,
+                "provider": "litellm",
+                "model": "openkb-qwen",
+            }
+        requirements = {
+            "required_sources": ["local_validation", "github_checks"],
+            "optional_sources": [],
+            "reviewers": {
+                "pullfrog": {
+                    "policy": pullfrog_policy,
+                    "allow_skipped": allow_skipped,
+                }
+            },
+        }
+        if reviewer_group:
+            requirements["optional_sources"] = ["pullfrog", "self_managed"]
+            requirements["reviewers"]["pullfrog"]["policy"] = "optional"
+            requirements["reviewers"]["self_managed"] = {"policy": "optional"}
+            requirements["reviewer_groups"] = {
+                "required_pr_review": {
+                    "policy": "required",
+                    "any_of": ["pullfrog", "self_managed"],
+                    "summary": "Pullfrog or self-managed review must pass.",
+                }
+            }
         (repo / ".speculoos/review-evidence.json").write_text(
             json.dumps(
                 {
-                    "requirements": {
-                        "required_sources": ["local_validation", "github_checks"],
-                        "optional_sources": [],
-                        "reviewers": {
-                            "pullfrog": {
-                                "policy": pullfrog_policy,
-                                "allow_skipped": allow_skipped,
-                            }
-                        },
-                    },
+                    "requirements": requirements,
                     "sources": sources,
                 }
             ),
@@ -101,6 +126,27 @@ class ReviewEvidenceTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout):
             exit_code = review_evidence_command(self.args(repo, **overrides))
         return exit_code, json.loads(stdout.getvalue())
+
+    def self_review_artifact(self, repo: Path, head_sha: str = "a" * 40) -> Path:
+        path = repo / "tmp-self-review.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "schema_version": "0.1",
+                    "status": "approved",
+                    "provider": "litellm",
+                    "model": "openkb-qwen",
+                    "route": "litellm/openkb-qwen",
+                    "reviewed_head_sha": head_sha,
+                    "summary": "Self-managed reviewer found no blocking issues.",
+                    "findings": [],
+                    "usage": {"input_tokens": 1000, "output_tokens": 200, "cost_usd": 0.01},
+                    "latency_ms": 1200,
+                }
+            ),
+            encoding="utf-8",
+        )
+        return path
 
     def broker_payload(
         self,
@@ -291,6 +337,66 @@ class ReviewEvidenceTests(unittest.TestCase):
             exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
         self.assertEqual(exit_code, 1)
         self.assertIn("live PR head SHA mismatch", " ".join(report["blockers"]))
+
+    def test_reviewer_group_accepts_self_managed_evidence(self) -> None:
+        repo = self.make_repo(reviewer_group=True, include_pullfrog=False, include_self_managed=True)
+        exit_code, report = self.run_review_evidence(repo)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["reviewer_group_required_pr_review"], "ready")
+        self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["self_managed"])
+
+    def test_reviewer_group_accepts_live_pullfrog_evidence(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=True,
+            pullfrog_status="pending-live-read",
+            include_self_managed=False,
+        )
+        payload = self.broker_payload(include_pullfrog_reviewer=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["pullfrog"])
+
+    def test_reviewer_group_blocks_when_no_member_is_ready(self) -> None:
+        repo = self.make_repo(
+            reviewer_group=True,
+            include_pullfrog=True,
+            pullfrog_status="pending",
+            include_self_managed=False,
+        )
+        exit_code, report = self.run_review_evidence(repo)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("required reviewer group required_pr_review", " ".join(report["blockers"]))
+
+    def test_reviewer_group_blocks_stale_self_managed_evidence(self) -> None:
+        repo = self.make_repo(
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=True,
+            self_managed_head_sha="b" * 40,
+        )
+        exit_code, report = self.run_review_evidence(repo, expected_head_sha="a" * 40)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("self_managed=stale", " ".join(report["blockers"]))
+
+    def test_reviewer_group_accepts_ignored_self_review_artifact(self) -> None:
+        repo = self.make_repo(
+            reviewer_group=True,
+            include_pullfrog=True,
+            pullfrog_status="pending",
+            include_self_managed=False,
+        )
+        artifact = self.self_review_artifact(repo)
+        exit_code, report = self.run_review_evidence(
+            repo,
+            expected_head_sha="a" * 40,
+            self_review_artifact=[str(artifact)],
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["self_review_status"], "approved")
+        self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["self_managed"])
 
 
 if __name__ == "__main__":
