@@ -1,0 +1,41 @@
+id: pr-076-pr-066-yaml-hygiene
+title: Fix historical PR 66 YAML metadata syntax
+status: in_progress
+branch: speculoos/pr-076-pr-066-yaml-hygiene
+base_branch: dev
+github:
+  issue: null
+  pull_request: 76
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw6wzc
+  project_status: In Progress
+scope:
+  - repair the historical PR #66 task metadata so broad YAML parsing succeeds
+  - keep the change metadata-only and limited to repo-local Speculoos files
+  - review only through ignored local self-managed reviewer evidence
+non_goals:
+  - changing closeout-evidence runtime behavior
+  - enabling hosted Pullfrog billing
+  - triggering hosted Pullfrog manually
+  - cutting a release
+acceptance:
+  - .speculoos/tasks/pr-066-closeout-evidence-wiring.yaml parses as YAML
+  - all .speculoos YAML and JSON metadata parse cleanly
+  - full tests and py_compile pass
+  - live PR gate is satisfied by self_managed evidence with Pullfrog optional or missing
+validation:
+  - ruby YAML parse for all .speculoos YAML files
+  - ruby JSON parse for all .speculoos JSON files
+  - rg --files src tests -g "*.py" | xargs python3 -m py_compile
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - git diff --check origin/dev...HEAD
+evidence:
+  - PR #76 fixes a pre-existing syntax issue in .speculoos/tasks/pr-066-closeout-evidence-wiring.yaml line 33 by using a YAML block scalar for the long validation command with embedded colons.
+  - PR #76 opened at https://github.com/fr-meyer/speculoos/pull/76
+  - PR #76 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc with Status In Progress
+  - broad .speculoos YAML parse passed after the fix
+  - broad .speculoos JSON parse passed
+  - py_compile passed for all src and test Python files
+  - git diff --check passed
+  - full unittest discovery passed locally with 127 tests
