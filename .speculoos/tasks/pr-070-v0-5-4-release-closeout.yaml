@@ -5,10 +5,11 @@ branch: speculoos/pr-070-v0-5-4-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
+  pull_request: 70
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5SP0
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5SP0
+  project_status: In Progress
 scope:
   - mark v0.5.4 as published
   - record release prep PR, promotion PR, tag, and GitHub Release evidence
@@ -38,3 +39,5 @@ evidence:
   - 112 unit tests passed
   - speculoos validate passed
   - git diff --check origin/dev...HEAD passed
+  - PR #70 opened at https://github.com/fr-meyer/speculoos/pull/70
+  - PR #70 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 with Status In Progress

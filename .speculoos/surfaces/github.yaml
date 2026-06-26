@@ -79,3 +79,4 @@ notes:
   - 2026-06-26 PR #68 merged to dev with merge commit efa1b1f8dabaa7d6da2340b2b38718f931d5bb32; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ moved to Done.
   - 2026-06-26 PR #69 promoted v0.5.4 to main with merge commit c94bff42d9cdd213448e54a05fdf89f2154c3e57 and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5NMY moved to Done.
   - 2026-06-26 v0.5.4 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.4 with annotated tag object 14e3176bac51ba47b908d8c428f5842b74750bc5 targeting c94bff42d9cdd213448e54a05fdf89f2154c3e57.
+  - 2026-06-26 PR #70 closes v0.5.4 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 with Status In Progress.
