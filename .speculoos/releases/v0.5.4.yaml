@@ -35,3 +35,5 @@ evidence:
   - git diff --check passed
   - wheel built at /tmp/speculoos-wheelhouse-v054/speculoos-0.5.4-py3-none-any.whl
   - wheel sha256 b218cddd9b41b4a357420310c39e92bd11eba33a5c18c3e4887a8d79591f6391
+  - PR #68 opened at https://github.com/fr-meyer/speculoos/pull/68
+  - PR #68 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ with Status In Progress

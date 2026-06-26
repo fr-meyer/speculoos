@@ -20,21 +20,21 @@ project:
 current_task:
   id: pr-068-v0-5-4-release-prep
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 68
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ
 pull_request:
-  status: merged
-  number: 1
-  url: https://github.com/fr-meyer/speculoos/pull/1
-  task: pr-001-cli-charter
+  status: open
+  number: 68
+  url: https://github.com/fr-meyer/speculoos/pull/68
+  task: pr-068-v0-5-4-release-prep
   base_branch: dev
-  head_branch: speculoos/pr-001-cli-charter
-  head_sha: b1f1039ab563c665add0115e16790f21200e33bf
-  merge_commit: ee0d88eccb52555f7778bcc0395ac2df1a523c54
-  merged_by: mergeguez_explicit_override
-  branch_deleted: true
+  head_branch: speculoos/pr-068-v0-5-4-release-prep
+  head_sha: 0e693aaff0af2f404058fd8ac23b27e5ec70981c
+  merge_commit: null
+  merged_by: null
+  branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -75,3 +75,4 @@ notes:
   - 2026-06-26 PR #66 closeout-evidence passed locally at tmp/speculoos/closeout/pr-066-closeout-evidence-wiring.json; metadata closeout branch speculoos/pr-066-closeout-metadata returns the manifest and GitHub current task surface to idle.
   - 2026-06-26 PR #67 closed PR #66 metadata with merge commit a7a2cdbb6ae1fdda72bf49ec242d4483315d949e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw45Yc moved to Done; local dev is clean at a7a2cdb.
   - 2026-06-26 PR-068 prepares v0.5.4 so the post-v0.5.3 Ponytail, local Vibe / Plancha, cockpit/executor, and closeout-evidence work can become installable from a stable tag.
+  - 2026-06-26 PR #68 opened from speculoos/pr-068-v0-5-4-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ with Status In Progress.
