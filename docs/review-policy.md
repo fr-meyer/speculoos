@@ -36,6 +36,7 @@ Reviewer sources have explicit policy modes:
 Current Speculoos repository policy:
 
 - `pullfrog`: `required`
+- `ponytail`: optional and warn-only
 
 Evidence entries should record:
 
@@ -74,6 +75,37 @@ block just like missing or pending evidence.
 Required Pullfrog is a live gate. Committed metadata alone must not satisfy it,
 because reviewer state can become stale after new commits. `merge-plan` must be
 run with `--live-check` when Pullfrog is required.
+
+## Ponytail Simplicity Evidence
+
+`ponytail` is a separate optional evidence source for over-engineering review.
+It requires native Ponytail output when the lane is used. It complements
+Pullfrog and normal review; it does not replace correctness, security,
+accessibility, or CI checks.
+
+The preferred native path is to run Ponytail in the active agent host and save
+the `/ponytail-review` output. Speculoos can inspect that saved text:
+
+```bash
+speculoos simplicity-check \
+  --repo . \
+  --base dev \
+  --ponytail-review-file .speculoos/ponytail-review.md \
+  --json
+```
+
+If no native Ponytail output is supplied, Speculoos reports the source as
+unavailable:
+
+```bash
+speculoos simplicity-check --repo . --base dev --json
+```
+
+The summary is `Native Ponytail review evidence missing; install/run Ponytail
+to populate this source.` While the lane remains optional, `unavailable` only
+warns in `review-evidence` and `merge-plan`; it must not block merge planning.
+If a later task promotes Ponytail to a required gate, unavailable native
+Ponytail evidence should block.
 
 `review-evidence` can also perform the same read-only live check when the goal
 is to inspect reviewer readiness before planning a merge:

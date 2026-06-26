@@ -1,3 +1,34 @@
+## v0.5.4
+
+## Added
+
+- Added optional native Ponytail simplicity-review evidence so advisory review
+  output can be recorded without vendoring Ponytail or making it a package
+  dependency.
+- Added local self-hosted Vibe / Plancha status reporting through
+  `speculoos plancha-status`, keeping Vibe cloud/org OAuth out of scope.
+- Added `speculoos cockpit-plan` as a dry-run planning boundary for bounded
+  executor lanes.
+- Added `speculoos cockpit-run` as the first bounded `local-command` executor
+  adapter with clean-worktree, allowed-path, timeout, and evidence-capture
+  checks.
+- Added `speculoos closeout-evidence` to aggregate local post-merge evidence
+  from merge execution, cockpit runs, validation, reviewer state, GitHub
+  Project state, and branch cleanup.
+
+## Fixed
+
+- Returned the closeout-evidence dogfood metadata to idle after PR #66 and PR
+  #67 merged, leaving `dev` clean before the release-prep loop.
+
+## Boundaries
+
+- No public repository switch.
+- No package-index publication.
+- No generalized non-PR write automation or worker-owned merge/publish
+  authority.
+- No Vibe cloud/org API migration or new credential route.
+
 ## v0.5.3
 
 ## Added

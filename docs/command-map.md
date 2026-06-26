@@ -26,6 +26,8 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
 | reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | guarded live Pullfrog trigger through broker |
+| simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
+| local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
 | user_api auth lane status | `speculoos auth status --actor user_api --json` | read-only auth/broker shape report; no credential lookup, device flow, token minting, or merge |
 | issue closeout | `speculoos close --sync-github-issue --issue <n>` | guarded live issue update through Mergeguez `issue-update` |

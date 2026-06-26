@@ -1,0 +1,41 @@
+id: pr-064-cockpit-executor-dry-run
+title: Cockpit executor dry-run boundary
+status: in_review
+branch: speculoos/pr-064-cockpit-executor-dry-run
+base_branch: dev
+github:
+  issue: null
+  pull_request: 64
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2GlU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2GlU
+  project_status: In Progress
+scope:
+  - add a dry-run cockpit-plan command for the cockpit/executor lane
+  - require task, executor, allowed paths, evidence directory, validations, timeout, and strict user_api merge approval policy
+  - report a JSON executor contract that makes worker output evidence-only
+  - dogfood the planner on this PR without running a worker
+non_goals:
+  - worker execution
+  - executor adapter implementation
+  - new credentials
+  - Vibe writes
+  - generalized non-dry-run automation
+acceptance:
+  - cockpit-plan is registered as a CLI command
+  - missing executor/scope/evidence/validation/timeout/approval gates block the plan
+  - successful plans include allowed paths, evidence dir, validations, timeout, and no-merge/no-publish worker authority
+  - README documents the dry-run cockpit/executor boundary
+  - local validation passes
+validation:
+  - PYTHONPATH=src python3 -m unittest tests.test_cli tests.test_planners -q
+  - PYTHONPATH=src python3 -m speculoos cockpit-plan --repo . --task pr-064-cockpit-executor-dry-run --title 'Cockpit executor dry-run boundary' --executor codex --allowed-path src/speculoos/cli.py --allowed-path src/speculoos/planners.py --allowed-path tests/test_cli.py --allowed-path tests/test_planners.py --allowed-path README.md --evidence-dir tmp/speculoos/runs/pr-064-cockpit-executor-dry-run --validation 'PYTHONPATH=src python3 -m unittest tests.test_cli tests.test_planners -q' --validation 'PYTHONPATH=src python3 -m unittest discover -s tests -q' --validation 'git diff --check origin/dev...HEAD' --timeout-seconds 1800 --merge-approval strict-user-api --json
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - git diff --check origin/dev...HEAD
+evidence:
+  - PR #64 opened at https://github.com/fr-meyer/speculoos/pull/64
+  - PR #64 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2GlU with Status In Progress
+  - focused tests cover CLI registration and planner pass/blocker behavior
+  - first dirty-worktree dogfood correctly blocked before commit
+  - clean-branch cockpit-plan dogfood passed and produced the expected executor contract
+  - wrapped speculoos validate passed after commit with focused tests, cockpit-plan dogfood, full 97-test suite, diff check, private-data scan, and commit identity check

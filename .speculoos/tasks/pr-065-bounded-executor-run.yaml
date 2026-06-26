@@ -1,0 +1,46 @@
+id: pr-065-bounded-executor-run
+title: Bounded executor run adapter
+status: in_progress
+branch: speculoos/pr-065-bounded-executor-run
+base_branch: dev
+github:
+  issue: null
+  pull_request: 65
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y
+  project_status: In Progress
+scope:
+  - add one bounded executor adapter command for local explicit commands
+  - require clean worktree, explicit command, allowed paths, evidence directory, and positive timeout
+  - capture stdout, stderr, structured run evidence, changed files, and timeout/exit status
+  - treat worker output as evidence only, with no merge or publish authority
+  - block when the worker modifies files outside the allowed path list
+non_goals:
+  - shell expansion or free-form shell automation
+  - multiple executor adapters
+  - Vibe writes
+  - PR publication or merge authority for workers
+  - accepting worker output as truth without validation/review
+acceptance:
+  - cockpit-run is registered as a CLI command
+  - missing/invalid executor, command, allowed paths, evidence dir, timeout, or dirty worktree blocks before worker execution
+  - successful local-command runs capture ignored evidence files and report no merge/publish authority
+  - out-of-scope file changes, timeouts, and worker start failures block the run while preserving evidence
+  - README documents the bounded run boundary
+  - local validation passes
+validation:
+  - PYTHONPATH=src python3 -m unittest tests.test_cli tests.test_executors -q
+  - PYTHONPATH=src python3 -m speculoos cockpit-run --repo . --task pr-065-bounded-executor-run --executor local-command --command 'python3 -m unittest tests.test_executors -q' --allowed-path src/speculoos/cli.py --allowed-path src/speculoos/executors.py --allowed-path tests/test_cli.py --allowed-path tests/test_executors.py --allowed-path README.md --allowed-path .speculoos/manifest.yaml --allowed-path .speculoos/surfaces/github.yaml --allowed-path .speculoos/review-evidence.json --allowed-path .speculoos/tasks/pr-065-bounded-executor-run.yaml --evidence-dir tmp/speculoos/runs/pr-065-bounded-executor-run --timeout-seconds 120 --json
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - git diff --check origin/dev...HEAD
+evidence:
+  - PR #65 opened at https://github.com/fr-meyer/speculoos/pull/65
+  - PR #65 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y with Status In Progress
+  - dirty-worktree cockpit-run dogfood blocked before worker execution
+  - clean cockpit-run dogfood passed and captured ignored evidence at tmp/speculoos/runs/pr-065-bounded-executor-run/run.json
+  - Pullfrog found missing OSError handling for nonexistent executables; fixed with explicit worker-start failure evidence and regression coverage
+  - Pullfrog flagged minor path-normalization edge cases; fixed absolute/traversal allowlist handling while preserving dotfile paths
+  - Pullfrog flagged silently ignored invalid allowlist entries; fixed invalid allowlist rejection before worker execution
+  - focused tests passed with 24 CLI/executor tests after Pullfrog fixes
+  - py_compile and diff check passed

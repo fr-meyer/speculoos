@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-053-v0-5-3-release-prep
+  id: pr-068-v0-5-4-release-prep
   issue: null
-  pull_request: 53
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
+  pull_request: 68
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ
 pull_request:
-  status: merged
-  number: 1
-  url: https://github.com/fr-meyer/speculoos/pull/1
-  task: pr-001-cli-charter
+  status: open
+  number: 68
+  url: https://github.com/fr-meyer/speculoos/pull/68
+  task: pr-068-v0-5-4-release-prep
   base_branch: dev
-  head_branch: speculoos/pr-001-cli-charter
-  head_sha: b1f1039ab563c665add0115e16790f21200e33bf
-  merge_commit: ee0d88eccb52555f7778bcc0395ac2df1a523c54
-  merged_by: mergeguez_explicit_override
-  branch_deleted: true
+  head_branch: speculoos/pr-068-v0-5-4-release-prep
+  head_sha: 0e693aaff0af2f404058fd8ac23b27e5ec70981c
+  merge_commit: null
+  merged_by: null
+  branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -52,3 +52,27 @@ notes:
   - 2026-06-24 PR #52 adds brokered issue closeout and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrJgM.
   - 2026-06-24 PR-053 prepares v0.5.3 after brokered issue closeout landed cleanly.
   - 2026-06-25 PR #53 prepares v0.5.3 and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx4IA.
+  - 2026-06-25 PR #54 promoted v0.5.3 to main and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx6h0.
+  - 2026-06-25 PR #55 fixed close --sync-github-issue dry-run report facts and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx8PM.
+  - 2026-06-25 v0.5.3 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3.
+  - 2026-06-25 PR #56 closes v0.5.3 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx-9M.
+  - 2026-06-25 Issue #57 tracks the Ponytail-backed simplicity review lane and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzE_E with Status Todo.
+  - 2026-06-25 PR #58 records the Ponytail-backed simplicity review lane plan and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzGC4.
+  - 2026-06-25 PR #59 implements the Ponytail-backed simplicity review lane and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzRTE.
+  - 2026-06-25 PR #59 merged to dev with merge commit 2a0eee089e724e016e3012ec88b90a354a1d1245; issue #57 and PR #59 Project #4 items are Done.
+  - 2026-06-25 PR #60 closes Ponytail lane metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzwOw.
+  - 2026-06-25 PR #62 adds the local self-hosted Vibe/Plancha read-only status command and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI.
+  - 2026-06-25 PR #62 merged to dev with merge commit 70334193f8e7e0096730355d61596b420ef6a08d and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI moved to Done.
+  - 2026-06-25 PR #61 records the portable local Vibe/Plancha metadata boundary, merged to dev with merge commit 172c25f758badd8656b17daac6d239d55a2c4c8e, and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0N_w moved to Done.
+  - 2026-06-25 PR #63 closes local Vibe/Plancha metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0zRM.
+  - 2026-06-25 PR #64 adds the cockpit/executor dry-run boundary planner and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2GlU.
+  - 2026-06-26 PR #64 merged to dev with merge commit 71881d1b83f82b31f4dadf743a74c76fd4402645 and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2GlU moved to Done.
+  - 2026-06-26 PR #65 adds the first bounded executor run adapter and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y.
+  - 2026-06-26 PR #65 merged to dev with merge commit e2606921ec6b1924210408fe4507a90019b1046f; remote branch was deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y moved to Done.
+  - 2026-06-26 PR-066 wires local closeout evidence aggregation for merge result, bounded executor run evidence, validations, reviewer state, Project state, and branch cleanup evidence.
+  - 2026-06-26 PR #66 opened from speculoos/pr-066-closeout-evidence-wiring and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 with Status In Progress.
+  - 2026-06-26 PR #66 merged to dev with merge commit a4ed58c9a361f4ebf006130b8dafa5e79053320f; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 moved to Done.
+  - 2026-06-26 PR #66 closeout-evidence passed locally at tmp/speculoos/closeout/pr-066-closeout-evidence-wiring.json; metadata closeout branch speculoos/pr-066-closeout-metadata returns the manifest and GitHub current task surface to idle.
+  - 2026-06-26 PR #67 closed PR #66 metadata with merge commit a7a2cdbb6ae1fdda72bf49ec242d4483315d949e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw45Yc moved to Done; local dev is clean at a7a2cdb.
+  - 2026-06-26 PR-068 prepares v0.5.4 so the post-v0.5.3 Ponytail, local Vibe / Plancha, cockpit/executor, and closeout-evidence work can become installable from a stable tag.
+  - 2026-06-26 PR #68 opened from speculoos/pr-068-v0-5-4-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ with Status In Progress.

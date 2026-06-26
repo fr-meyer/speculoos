@@ -8,12 +8,23 @@ from collections.abc import Sequence
 from . import __version__
 from .actors import actors_command
 from .auth_status import auth_command
+from .closeout_evidence import closeout_evidence_command
+from .executors import cockpit_run_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
-from .planners import close_command, debrief_command, release_plan_command, start_command, surface_sync_command
+from .plancha_status import DEFAULT_SERVICE_URL, plancha_status_command
+from .planners import (
+    close_command,
+    cockpit_plan_command,
+    debrief_command,
+    release_plan_command,
+    start_command,
+    surface_sync_command,
+)
 from .preflight import preflight_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
+from .simplicity import simplicity_check_command
 from .status import status_command
 from .surfaces import default_broker_command
 from .validation import validate_command
@@ -98,6 +109,51 @@ def build_parser() -> argparse.ArgumentParser:
     start_parser.add_argument("--publish-authority")
     start_parser.add_argument("--dry-run", action="store_true")
     start_parser.add_argument("--json", action="store_true")
+
+    cockpit_parser = subparsers.add_parser("cockpit-plan", help="Plan a bounded cockpit/executor run without writing.")
+    add_common_repo_options(cockpit_parser)
+    cockpit_parser.add_argument("--task")
+    cockpit_parser.add_argument("--branch")
+    cockpit_parser.add_argument("--title")
+    cockpit_parser.add_argument("--executor")
+    cockpit_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Path the future executor may modify. Repeat for multiple paths.",
+    )
+    cockpit_parser.add_argument("--evidence-dir", "--evidence-folder", help="Private evidence directory for executor output.")
+    cockpit_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    cockpit_parser.add_argument("--timeout-seconds", help="Hard timeout for the future bounded worker run.")
+    cockpit_parser.add_argument(
+        "--merge-approval",
+        help="Required merge approval policy. Current cockpit lane expects strict-user-api.",
+    )
+    cockpit_parser.add_argument("--dry-run", action="store_true")
+    cockpit_parser.add_argument("--json", action="store_true")
+
+    cockpit_run_parser = subparsers.add_parser("cockpit-run", help="Run one bounded executor adapter and capture evidence.")
+    add_common_repo_options(cockpit_run_parser)
+    cockpit_run_parser.add_argument("--task")
+    cockpit_run_parser.add_argument("--executor", choices=("local-command",), help="Executor adapter. First adapter: local-command.")
+    cockpit_run_parser.add_argument(
+        "--command",
+        dest="worker_command",
+        help="Explicit argv-style command to run. Parsed with shlex; shell expansion is not used.",
+    )
+    cockpit_run_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Path the worker may modify. Repeat for multiple paths.",
+    )
+    cockpit_run_parser.add_argument("--evidence-dir", "--evidence-folder", help="Private evidence directory for executor output.")
+    cockpit_run_parser.add_argument("--timeout-seconds", help="Hard timeout for the bounded worker run.")
+    cockpit_run_parser.add_argument("--json", action="store_true")
 
     surface_parser = subparsers.add_parser("surface-sync", help="Plan or sync surface consistency checks.")
     add_common_repo_options(surface_parser)
@@ -280,6 +336,87 @@ def build_parser() -> argparse.ArgumentParser:
     review_trigger_parser.add_argument("--confirm-trigger", action="store_true", help="Perform the live reviewer trigger.")
     review_trigger_parser.add_argument("--dry-run", action="store_true")
     review_trigger_parser.add_argument("--json", action="store_true")
+
+    simplicity_parser = subparsers.add_parser(
+        "simplicity-check",
+        help="Report optional Ponytail-style over-engineering evidence.",
+    )
+    add_common_repo_options(simplicity_parser)
+    simplicity_parser.add_argument(
+        "--ponytail-review-file",
+        help="Path to saved /ponytail-review output. Omit to report native Ponytail evidence as unavailable.",
+    )
+    simplicity_parser.add_argument("--json", action="store_true")
+
+    closeout_evidence_parser = subparsers.add_parser(
+        "closeout-evidence",
+        help="Aggregate post-merge closeout evidence without remote writes.",
+    )
+    add_common_repo_options(closeout_evidence_parser)
+    closeout_evidence_parser.add_argument("--task")
+    closeout_evidence_parser.add_argument("--pr", help="Merged GitHub pull request number.")
+    closeout_evidence_parser.add_argument("--merge-commit", help="Expected merge commit SHA.")
+    closeout_evidence_parser.add_argument("--merge-evidence", help="Path to merge-execute evidence JSON.")
+    closeout_evidence_parser.add_argument(
+        "--run-evidence",
+        action="append",
+        default=[],
+        help="Path to cockpit-run evidence JSON. Repeat for multiple runs.",
+    )
+    closeout_evidence_parser.add_argument(
+        "--changed-path",
+        action="append",
+        default=[],
+        dest="changed_paths",
+        help="Path changed by the PR. Repeat for multiple paths.",
+    )
+    closeout_evidence_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command/result summary to record.",
+    )
+    closeout_evidence_parser.add_argument("--reviewer", default="pullfrog")
+    closeout_evidence_parser.add_argument("--review-status")
+    closeout_evidence_parser.add_argument("--review-summary")
+    closeout_evidence_parser.add_argument("--review-evidence-ref")
+    closeout_evidence_parser.add_argument("--project-item")
+    closeout_evidence_parser.add_argument("--project-status")
+    closeout_evidence_parser.add_argument("--local-branch-deleted", action="store_true")
+    closeout_evidence_parser.add_argument("--remote-branch-deleted", action="store_true")
+    closeout_evidence_parser.add_argument("--output", help="Optional local JSON output path.")
+    closeout_evidence_parser.add_argument("--json", action="store_true")
+
+    plancha_parser = subparsers.add_parser(
+        "plancha-status",
+        help="Report read-only local Vibe/Plancha surface status.",
+    )
+    add_common_repo_options(plancha_parser)
+    plancha_parser.add_argument(
+        "--db",
+        help="Path to the local Vibe SQLite database. Defaults to ~/.local/share/vibe-kanban/db.v2.sqlite.",
+    )
+    plancha_parser.add_argument(
+        "--repo-path",
+        help="Repository path to match against Vibe repos.path. Defaults to the current repo root.",
+    )
+    plancha_parser.add_argument(
+        "--project-name",
+        help="Exact local Vibe project name to inspect when repo path mapping is not available.",
+    )
+    plancha_parser.add_argument(
+        "--service-url",
+        default=DEFAULT_SERVICE_URL,
+        help=f"Local Vibe service URL to probe. Defaults to {DEFAULT_SERVICE_URL}.",
+    )
+    plancha_parser.add_argument(
+        "--no-service-probe",
+        action="store_true",
+        help="Skip local HTTP probing and read only the SQLite state.",
+    )
+    plancha_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     return parser
 
 
@@ -311,6 +448,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return validate_command(args)
     if args.command == "start":
         return start_command(args)
+    if args.command == "cockpit-plan":
+        return cockpit_plan_command(args)
+    if args.command == "cockpit-run":
+        return cockpit_run_command(args)
     if args.command == "surface-sync":
         return surface_sync_command(args)
     if args.command == "close":
@@ -331,5 +472,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return review_evidence_command(args)
     if args.command == "review-trigger":
         return review_trigger_command(args)
+    if args.command == "simplicity-check":
+        return simplicity_check_command(args)
+    if args.command == "closeout-evidence":
+        return closeout_evidence_command(args)
+    if args.command == "plancha-status":
+        return plancha_status_command(args)
     parser.print_help()
     return 0

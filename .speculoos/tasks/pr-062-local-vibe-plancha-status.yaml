@@ -1,0 +1,55 @@
+id: pr-062-local-vibe-plancha-status
+title: Local Vibe Plancha status command
+status: done
+branch: null
+base_branch: dev
+github:
+  issue: null
+  pull_request: 62
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0UqI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0UqI
+  project_status: Done
+  merge_commit: 70334193f8e7e0096730355d61596b420ef6a08d
+boundary:
+  pull_request: 61
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw0N_w
+  project_status: Done
+  merge_commit: 172c25f758badd8656b17daac6d239d55a2c4c8e
+scope:
+  - inspect local self-hosted Vibe HTTP behavior without assuming cloud/org OAuth
+  - inspect local Vibe SQLite task/workspace/session/executor state read-only
+  - define a stable Speculoos mapping for task, status, worktree, session, executor, and evidence concepts
+  - add a small read-only Speculoos command that reports the local Plancha surface status
+  - keep the command useful when no Vibe project/repo mapping exists for the current repository yet
+non_goals:
+  - Vibe cloud/org OAuth setup
+  - Vibe task/project writes
+  - GitHub writes outside the existing brokered paths
+  - committing host-specific Vibe paths, ports, tokens, or SQLite contents as project metadata
+  - public repository switch, package-index publication, or autonomous merge behavior
+acceptance:
+  - speculoos plancha-status is registered as a CLI command
+  - the command opens the Vibe SQLite database read-only
+  - the command reports local HTTP service shape without depending on undocumented JSON APIs
+  - the command reports table counts, task status counts, repo/project mapping state, and the stable Plancha entity mapping
+  - missing repo mapping is a warning, not a blocker
+  - local unit tests cover the read-only collector and CLI JSON path
+  - docs describe the local/self-hosted Plancha boundary
+validation:
+  - python3 -m py_compile src/speculoos/plancha_status.py src/speculoos/cli.py tests/test_plancha_status.py tests/test_cli.py
+  - PYTHONPATH=src python3 -m unittest discover -s tests -v
+  - PYTHONPATH=src python3 -m speculoos plancha-status --repo . --json
+  - PYTHONPATH=src python3 -m speculoos validate --task pr-062-local-vibe-plancha-status --validation 'python3 -m py_compile src/speculoos/plancha_status.py src/speculoos/cli.py tests/test_plancha_status.py tests/test_cli.py' --validation 'PYTHONPATH=src python3 -m unittest discover -s tests -q' --validation 'PYTHONPATH=src python3 -m speculoos plancha-status --repo . --json' --validation 'git diff --check origin/dev...HEAD' --json
+  - git diff --check origin/dev...HEAD
+evidence:
+  - PR #62 opened at https://github.com/fr-meyer/speculoos/pull/62
+  - PR #62 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI with Status In Progress
+  - PR #62 merged to dev with merge commit 70334193f8e7e0096730355d61596b420ef6a08d
+  - PR #62 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0UqI moved to Done
+  - PR #61 merged to dev with merge commit 172c25f758badd8656b17daac6d239d55a2c4c8e
+  - PR #61 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw0N_w moved to Done
+  - local discovery found the self-hosted Vibe service healthy as a browser SPA surface
+  - local discovery found the /api path currently behaves like SPA/html fallback, not a stable JSON API contract
+  - local discovery found the useful local Plancha state in Vibe SQLite tables for projects, repos, tasks, workspaces, sessions, execution processes, pull requests, and merges
+  - first local run on this repository reports no matching Vibe repo/project mapping yet, which is expected during bootstrap and remains a warning

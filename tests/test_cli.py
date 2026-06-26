@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.3")
+        self.assertEqual(__version__, "0.5.4")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -48,6 +48,8 @@ class CliTests(unittest.TestCase):
         parser = build_parser()
         for command in (
             "start",
+            "cockpit-plan",
+            "cockpit-run",
             "surface-sync",
             "close",
             "debrief",
@@ -58,9 +60,141 @@ class CliTests(unittest.TestCase):
             "merge-execute",
             "review-evidence",
             "review-trigger",
+            "simplicity-check",
+            "closeout-evidence",
+            "plancha-status",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
+
+    def test_plancha_status_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "plancha-status",
+                "--repo",
+                ".",
+                "--db",
+                "/tmp/vibe.sqlite",
+                "--repo-path",
+                "/tmp/repo",
+                "--project-name",
+                "Speculoos",
+                "--service-url",
+                "http://127.0.0.1:40141",
+                "--no-service-probe",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "plancha-status")
+        self.assertEqual(args.db, "/tmp/vibe.sqlite")
+        self.assertEqual(args.repo_path, "/tmp/repo")
+        self.assertEqual(args.project_name, "Speculoos")
+        self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.json)
+
+    def test_cockpit_plan_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "cockpit-plan",
+                "--repo",
+                ".",
+                "--task",
+                "pr-064-cockpit-executor-dry-run",
+                "--title",
+                "Cockpit executor dry-run boundary",
+                "--executor",
+                "codex",
+                "--allowed-path",
+                "src/speculoos/planners.py",
+                "--evidence-dir",
+                "tmp/speculoos/runs/pr-064",
+                "--validation",
+                "python3 -m unittest discover -s tests -q",
+                "--timeout-seconds",
+                "1800",
+                "--merge-approval",
+                "strict-user-api",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "cockpit-plan")
+        self.assertEqual(args.executor, "codex")
+        self.assertEqual(args.allowed_paths, ["src/speculoos/planners.py"])
+        self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-064")
+        self.assertEqual(args.timeout_seconds, "1800")
+        self.assertEqual(args.merge_approval, "strict-user-api")
+
+    def test_cockpit_run_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "cockpit-run",
+                "--repo",
+                ".",
+                "--task",
+                "pr-065-bounded-executor-run",
+                "--executor",
+                "local-command",
+                "--command",
+                "python3 -m unittest discover -s tests -q",
+                "--allowed-path",
+                "src/speculoos/executors.py",
+                "--evidence-dir",
+                "tmp/speculoos/runs/pr-065",
+                "--timeout-seconds",
+                "1800",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "cockpit-run")
+        self.assertEqual(args.worker_command, "python3 -m unittest discover -s tests -q")
+        self.assertEqual(args.executor, "local-command")
+        self.assertEqual(args.allowed_paths, ["src/speculoos/executors.py"])
+        self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-065")
+        self.assertEqual(args.timeout_seconds, "1800")
+
+    def test_closeout_evidence_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "closeout-evidence",
+                "--repo",
+                ".",
+                "--task",
+                "pr-066-closeout-evidence-wiring",
+                "--pr",
+                "65",
+                "--merge-commit",
+                "a" * 40,
+                "--merge-evidence",
+                "tmp/speculoos/merges/pr-065/merge.json",
+                "--run-evidence",
+                "tmp/speculoos/runs/pr-065/run.json",
+                "--changed-path",
+                "src/speculoos/closeout_evidence.py",
+                "--validation",
+                "python3 -m unittest discover -s tests -q",
+                "--project-item",
+                "PVTI_example",
+                "--project-status",
+                "Done",
+                "--local-branch-deleted",
+                "--remote-branch-deleted",
+                "--output",
+                "tmp/speculoos/closeout/pr-065.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "closeout-evidence")
+        self.assertEqual(args.pr, "65")
+        self.assertEqual(args.merge_commit, "a" * 40)
+        self.assertEqual(args.run_evidence, ["tmp/speculoos/runs/pr-065/run.json"])
+        self.assertEqual(args.changed_paths, ["src/speculoos/closeout_evidence.py"])
+        self.assertEqual(args.project_status, "Done")
+        self.assertTrue(args.local_branch_deleted)
+        self.assertTrue(args.remote_branch_deleted)
 
     def test_auth_status_arguments_are_registered(self) -> None:
         parser = build_parser()
@@ -222,6 +356,24 @@ class CliTests(unittest.TestCase):
         self.assertTrue(args.live_check)
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.broker_with_project_token)
+
+    def test_simplicity_check_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "simplicity-check",
+                "--repo",
+                ".",
+                "--base",
+                "dev",
+                "--ponytail-review-file",
+                ".speculoos/ponytail-review.md",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "simplicity-check")
+        self.assertEqual(args.ponytail_review_file, ".speculoos/ponytail-review.md")
+        self.assertTrue(args.json)
 
 
 if __name__ == "__main__":

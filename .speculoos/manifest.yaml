@@ -1,18 +1,17 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-053-v0-5-3-release-prep
+canonical_task: pr-068-v0-5-4-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-068-v0-5-4-release-prep
   default_branch: main
 status:
-  phase: release-prep
+  phase: in_progress
   pret_a_coder: in_progress
-  blocker_summary:
-    - Prepare v0.5.3 after brokered issue closeout landed cleanly.
+  blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
   intended_public_visibility: public-after-red-list-scan
@@ -24,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.2
+  latest_release_tag: v0.5.3
 review_policy:
   pullfrog:
     policy: required
@@ -54,7 +53,7 @@ surfaces:
     authority: canonical
   github_issue:
     enabled: planned
-    status: none-for-release-prep
+    status: none-active
     file: .speculoos/surfaces/github.yaml
   github_project:
     enabled: true
@@ -64,13 +63,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
-    base_branch: dev
-    head_branch: speculoos/pr-053-v0-5-3-release-prep
+    status: idle
+    base_branch: null
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned
-    status: not-created
+    status: local-read-only-discovery
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:

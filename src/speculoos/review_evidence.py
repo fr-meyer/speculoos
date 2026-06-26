@@ -15,6 +15,7 @@ REVIEW_EVIDENCE_FILE = ".speculoos/review-evidence.json"
 READY_STATUSES = {"approved", "passed", "success"}
 FAILED_STATUSES = {"blocked", "error", "failed", "failure"}
 WAITING_STATUSES = {"missing", "pending", "pending-live-read", "skipped", "stale", "unavailable"}
+ADVISORY_STATUSES = {"advisory", "warn-only", "warning"}
 REVIEWER_POLICIES = {"required", "optional", "disabled"}
 
 
@@ -189,6 +190,9 @@ def collect_review_evidence(
         elif required and status not in READY_STATUSES:
             blockers.append(f"required review evidence source {name} is {status}")
             checks.append(_check(f"review_evidence:{name}", "blocked", summary["summary"] or status))
+        elif status in ADVISORY_STATUSES:
+            warnings.append(f"optional review evidence source {name} is {status}")
+            checks.append(_check(f"review_evidence:{name}", "warning", summary["summary"] or status))
         elif status in FAILED_STATUSES or status in WAITING_STATUSES:
             warnings.append(f"optional review evidence source {name} is {status}")
             checks.append(_check(f"review_evidence:{name}", "warning", summary["summary"] or status))

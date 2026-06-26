@@ -1,6 +1,6 @@
 id: pr-053-v0-5-3-release-prep
 title: Prepare v0.5.3 release
-status: in-progress
+status: merged
 branch: speculoos/pr-053-v0-5-3-release-prep
 base_branch: dev
 github:
@@ -8,7 +8,7 @@ github:
   pull_request: 53
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
-  project_status: In Progress
+  project_status: Done
 scope:
   - update package version to 0.5.3
   - update release notes for PR #50 and PR #52
@@ -25,5 +25,13 @@ acceptance:
   - wheel builds with version 0.5.3
 evidence:
   - branch created from dev at 8b701a2
+  - PR #53 opened at https://github.com/fr-meyer/speculoos/pull/53
+  - PR #53 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx4IA
+  - PR #53 merged to dev with merge commit 3d2101cc1f36d40285010fdf25a628651d474f6f
+  - PR #54 promoted dev to main with merge commit b4e38e3ca024fc07b591ef1b863c9dd94443305e
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3
+  - speculoos --version reports 0.5.3
+  - wheel built at /tmp/speculoos-wheelhouse-v053/speculoos-0.5.3-py3-none-any.whl
+  - wheel sha256 bda43751c5f618a15bf10c6cb14f4656ce3458e561a4e50e467adf0eb94f52b7
 notes:
   - This packages the v0.5.2 dogfood follow-up install docs and native brokered issue closeout.

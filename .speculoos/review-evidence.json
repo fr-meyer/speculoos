@@ -2,7 +2,7 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": [],
+    "optional_sources": ["ponytail"],
     "reviewers": {
       "pullfrog": {
         "policy": "required",
@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos user_api live merge validation: 68 unit tests, compileall, diff check, and YAML parse passed for PR #39.",
+      "summary": "Speculoos PR-068 v0.5.4 release-prep validation passed: version smoke, YAML/JSON parse, py_compile, 112-test suite, speculoos validate, diff check, and wheel build.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-039-user-api-live-merge-lane"
+      "updated_at": "pr-068-v0-5-4-release-prep"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -28,9 +28,16 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
-      "summary": "Pullfrog is required before merge planning can report review evidence as ready.",
+      "summary": "Pullfrog is required before merge planning can report PR-068 review evidence as ready.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
       "updated_at": "required"
+    },
+    "ponytail": {
+      "kind": "ponytail",
+      "status": "not-run",
+      "summary": "Native Ponytail review evidence is optional for this metadata/version release-prep branch; Pullfrog remains the required reviewer gate.",
+      "evidence_ref": "speculoos simplicity-check",
+      "updated_at": "pr-068-v0-5-4-release-prep"
     }
   }
 }
