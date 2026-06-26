@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-083-mergeguez-review-evidence-mvp
+canonical_task: pr-084-mergeguez-review-dogfood-metadata
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-083-mergeguez-review-evidence-mvp
+  working_branch: speculoos/pr-084-mergeguez-review-dogfood-metadata
   default_branch: main
 status:
   phase: implementation
@@ -41,6 +41,7 @@ review_policy:
   required_pr_review:
     policy: required
     any_of:
+      - mergeguez_review
       - self_managed
 actor_policy:
   commit_actor: human_approved_agent_assisted
@@ -78,7 +79,7 @@ surfaces:
     enabled: true
     status: pending-publication
     base_branch: dev
-    head_branch: speculoos/pr-083-mergeguez-review-evidence-mvp
+    head_branch: speculoos/pr-084-mergeguez-review-dogfood-metadata
     default_branch: main
   vibe_kanban:
     enabled: planned

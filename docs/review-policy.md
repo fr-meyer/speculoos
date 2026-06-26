@@ -39,9 +39,13 @@ Reviewer sources have explicit policy modes:
 
 Current Speculoos repository policy:
 
-- `self_managed`: required through the `required_pr_review` reviewer group
-- `mergeguez_review`: optional dogfood evidence source, not yet the default
-  required reviewer
+- `required_pr_review`: accepts any ready source from `mergeguez_review` or
+  `self_managed`
+- `mergeguez_review`: accepted through the `required_pr_review` reviewer group
+  when exact-head live evidence exists; missing evidence falls back to
+  `self_managed` during dogfood
+- `self_managed`: exact-head fallback while the hosted `@mergeguez review`
+  listener matures
 - `pullfrog`: disabled/legacy only
 - `coderabbit`: disabled/legacy only
 - `ponytail`: optional and warn-only

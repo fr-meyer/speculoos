@@ -1,0 +1,38 @@
+id: pr-084-mergeguez-review-dogfood-metadata
+title: Dogfood Mergeguez review evidence fallback policy
+status: in-progress
+branch: speculoos/pr-084-mergeguez-review-dogfood-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: pending-publication
+scope:
+  - record PR #83 as merged and close its active task metadata
+  - let required_pr_review accept mergeguez_review when live evidence exists
+  - preserve exact-head self_managed evidence as the fallback required reviewer source
+  - dogfood the PR #83 evidence consumer on a small real PR before v0.5.6
+non_goals:
+  - implementing the hosted @mergeguez PR-comment listener
+  - requiring mergeguez_review as the only reviewer source
+  - granting review commands push, merge, release, secrets, app-admin, or ProjectV2 authority
+  - removing self_managed fallback evidence
+acceptance:
+  - .speculoos/review-evidence.json required_pr_review any_of includes mergeguez_review and self_managed
+  - PR #84 live review-evidence shows mergeguez_review missing as optional/fallback context without blocking
+  - PR #84 live review-evidence and merge-plan are satisfied by exact-head self_managed evidence
+  - PR #83 merge and Project closeout are recorded
+  - validation passes
+evidence:
+  - branch created from merged dev at 9db864dfbb63e989fb82f50a9d336ef1fbbbab6c
+  - dogfood metadata patch applied
+  - git diff --check passed
+  - broad .speculoos YAML/JSON parse passed
+  - py_compile passed for src/tests Python files
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - full unittest discovery passed with 134 tests
+notes:
+  - This dogfood proves the Speculoos-side consumer and fallback policy on a real PR. A true @mergeguez mention/comment run still needs the hosted Mergeguez app listener.
