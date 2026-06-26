@@ -1,0 +1,51 @@
+id: pr-083-mergeguez-review-evidence-mvp
+title: Implement @mergeguez review evidence MVP
+status: merged
+branch: speculoos/pr-083-mergeguez-review-evidence-mvp
+base_branch: dev
+github:
+  issue: null
+  pull_request: 83
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8GxY
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8GxY
+  project_status: Done
+scope:
+  - consume normalized mergeguez_review evidence from broker PR-state reviewer summaries
+  - consume mergeguez PR review comments from live PR review payloads
+  - consume mergeguez check-run and commit-status evidence from live check payloads
+  - enforce exact-head review evidence before merge-plan can treat mergeguez_review as ready
+  - preserve self_managed reviewer evidence as the active required reviewer until dogfood is complete
+non_goals:
+  - implementing the hosted GitHub App webhook or PR comment listener
+  - switching Speculoos to require only mergeguez_review
+  - granting @mergeguez review commands push, merge, release, secrets, GitHub App admin, or ProjectV2 authority
+  - removing historical Pullfrog parsing for old records
+  - reinstalling Pullfrog or CodeRabbit
+acceptance:
+  - live broker reviewer summaries can override mergeguez_review evidence
+  - mergeguez PR review comments can satisfy a reviewer group when exact-head and clean
+  - mergeguez check runs or commit statuses can satisfy a reviewer group when exact-head and clean
+  - stale, unauthorized, changes-requested, cancelled, failed, pending, skipped, or blocking-finding evidence blocks when required
+  - docs describe the Speculoos-side evidence consumer and the remaining app-side listener boundary
+  - validation passes
+evidence:
+  - branch created from dev at 295c9724acccd0083afe557a8ec2687a40beaecd
+  - implementation patch applied for github_pr_state, review_evidence, merge_plan, and tests
+  - focused review_evidence and merge_plan tests passed before metadata updates
+  - git diff --check passed
+  - broad .speculoos YAML/JSON parse passed
+  - py_compile passed for changed src/tests Python files
+  - focused review_evidence and merge_plan tests passed with 46 tests
+  - full unittest discovery passed with 134 tests
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - PR #83 opened at https://github.com/fr-meyer/speculoos/pull/83
+  - PR #83 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY with Status In Progress
+  - live PR #83 state is open, mergeable clean, checks ready, head 4d77ba222b862252c851dbe07fb1e041e8bf28d0
+  - PR #83 head updated to aa5e6154beef622e3f204187417d3348f9587903 after surface metadata commit
+  - PR #83 merged to dev with merge commit 9db864dfbb63e989fb82f50a9d336ef1fbbbab6c
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY moved to Done
+  - local dev synced clean after merge
+notes:
+  - The MVP consumes evidence exposed by Mergeguez/broker PR-state; it does not make GitHub listen for @mergeguez comments yet.
+  - The default required reviewer group remains self_managed for this branch.

@@ -1,0 +1,46 @@
+id: pr-081-retire-third-party-reviewers
+title: Retire active third-party reviewer dependencies
+status: merged
+branch: speculoos/pr-081-retire-third-party-reviewers
+base_branch: dev
+github:
+  issue: null
+  pull_request: 81
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw737g
+  project_status: Done
+scope:
+  - remove the active Pullfrog workflow from Speculoos
+  - update review policy so Pullfrog and CodeRabbit are legacy-only sources
+  - make self-managed reviewer evidence the current required PR-review source
+  - preserve historical Pullfrog evidence parsing for old tasks and closeouts
+  - document planned @mergeguez review as the future app-bot surface
+non_goals:
+  - uninstalling GitHub Apps before this PR lands
+  - implementing @mergeguez review commands
+  - removing historical Pullfrog parser/tests
+  - enabling hosted Pullfrog billing
+  - adding CodeRabbit as a fallback
+acceptance:
+  - .github/workflows/pullfrog.yml is removed
+  - committed review policy no longer requires or auto-triggers Pullfrog
+  - CodeRabbit is documented as disabled/legacy rather than active evidence
+  - merge-plan can still consume exact-head self-managed reviewer evidence
+  - validation passes
+evidence:
+  - branch created from dev at bda6478145d0130d9f1a06d3c71936727b11c213
+  - hosted Pullfrog and CodeRabbit are not active dependencies for this branch
+  - .github/workflows/pullfrog.yml removed from the branch
+  - broad .speculoos YAML/JSON parse passed
+  - focused review evidence, merge-plan, and self-review tests passed
+  - py_compile passed for src/tests Python files
+  - full unittest discovery passed with 127 tests
+  - git diff --check passed
+  - PR #81 opened at https://github.com/fr-meyer/speculoos/pull/81
+  - PR #81 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress
+  - PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done
+  - local dev synced clean after merge
+notes:
+  - After this PR landed, available broker/connector tooling did not expose third-party GitHub App uninstall/revoke operations; account-level Pullfrog/CodeRabbit revocation remains a GitHub owner UI action.

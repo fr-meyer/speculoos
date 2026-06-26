@@ -18,20 +18,20 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-078-v0-5-5-release-prep
+  id: pr-085-v0-5-6-release-prep
   issue: null
-  pull_request: 78
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7UKE
+  pull_request: 85
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8kw4
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7UKE
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8kw4
 pull_request:
   status: open
-  number: 78
-  url: https://github.com/fr-meyer/speculoos/pull/78
-  task: pr-078-v0-5-5-release-prep
+  number: 85
+  url: https://github.com/fr-meyer/speculoos/pull/85
+  task: pr-085-v0-5-6-release-prep
   base_branch: dev
-  head_branch: speculoos/pr-078-v0-5-5-release-prep
-  head_sha: pending-live-read-before-merge
+  head_branch: speculoos/pr-085-v0-5-6-release-prep
+  head_sha: null
   merge_commit: null
   merged_by: null
   branch_deleted: false
@@ -101,3 +101,21 @@ notes:
   - 2026-06-26 PR-078 prepares v0.5.5 so metadata-only closeout, self-managed reviewer fallback, reviewer artifact ergonomics, and YAML hygiene can become installable from a stable tag.
   - 2026-06-26 PR #78 opened from speculoos/pr-078-v0-5-5-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7UKE with Status In Progress.
   - 2026-06-26 PR #78 exact head SHA is enforced by live broker state and the ignored self-managed reviewer artifact; committed open-PR surface metadata avoids recording a stale self-referential head SHA.
+  - 2026-06-26 PR #78 merged to dev with merge commit dd81ce11642faeb3922668442451a9db7d531f7e; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7UKE moved to Done.
+  - 2026-06-26 PR #79 promoted v0.5.5 to main with merge commit b8ea283e612fdc27f004b2e36a78c1424e2c1a62; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7gMI moved to Done.
+  - 2026-06-26 v0.5.5 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.5 with annotated tag object 01c1efedaf354fe7b460d3952211ae5e7d22450f targeting b8ea283e612fdc27f004b2e36a78c1424e2c1a62.
+  - 2026-06-26 PR #80 closes v0.5.5 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo with Status In Progress.
+  - 2026-06-26 PR-081 retires active hosted Pullfrog/CodeRabbit dependency in Speculoos policy and removes the active Pullfrog workflow; historical evidence parsing remains for old records.
+  - 2026-06-26 PR #81 opened from speculoos/pr-081-retire-third-party-reviewers and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress.
+  - 2026-06-26 PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done; local dev was clean and aligned after sync.
+  - 2026-06-26 PR-082 designs the @mergeguez PR-command protocol and permission boundary before the review MVP implementation.
+  - 2026-06-26 PR #82 opened from speculoos/pr-082-mergeguez-pr-command-protocol and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 with Status In Progress.
+  - 2026-06-26 PR #82 merged to dev with merge commit 295c9724acccd0083afe557a8ec2687a40beaecd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 moved to Done; local dev synced clean after merge.
+  - 2026-06-26 PR-083 implements the Speculoos-side @mergeguez review evidence consumer for broker reviewer summaries, PR reviews, check runs, and commit statuses; the hosted webhook/comment listener remains Mergeguez app-side follow-up work.
+  - 2026-06-26 PR #83 opened from speculoos/pr-083-mergeguez-review-evidence-mvp and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY with Status In Progress.
+  - 2026-06-26 PR #83 merged to dev with merge commit 9db864dfbb63e989fb82f50a9d336ef1fbbbab6c; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY moved to Done; local dev synced clean after merge.
+  - 2026-06-26 PR-084 dogfoods the Mergeguez review evidence consumer on a small metadata PR by letting required_pr_review accept mergeguez_review when present and fall back to exact-head self_managed while the hosted @mergeguez listener remains app-side follow-up work.
+  - 2026-06-26 PR #84 opened from speculoos/pr-084-mergeguez-review-dogfood-metadata and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s with Status In Progress.
+  - 2026-06-26 PR #84 merged to dev with merge commit 3a0b29e633e4e35e6e9c8243d7eded22c889b7f0; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s moved to Done; local dev synced clean after merge.
+  - 2026-06-26 PR-085 prepares v0.5.6 so v0.5.5 closeout, third-party reviewer retirement, the @mergeguez review protocol, the Speculoos-side mergeguez_review evidence consumer, and the PR #84 dogfood can become installable from a stable tag.
+  - 2026-06-26 PR #85 opened from speculoos/pr-085-v0-5-6-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress.

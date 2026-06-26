@@ -18,13 +18,19 @@ Initial scope:
 The current dry-run/read-only helper parity is summarized in
 `docs/loop-command-parity.md`.
 
+The planned first-party PR-review bot surface is documented in
+`docs/mergeguez-pr-command-protocol.md`. It defines `@mergeguez review` as a
+review-only command that can publish PR comments, reviews, checks, and sanitized
+review evidence without gaining push, merge, release, secret, or project-update
+authority.
+
 ## Install
 
 The current release is distributed as a GitHub Release and can be installed from
 the repository tag with `pipx`:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.5"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.6"
 speculoos --version
 ```
 
