@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-081-retire-third-party-reviewers
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-081-retire-third-party-reviewers
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: implementation
+  pret_a_coder: ready
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -25,17 +25,21 @@ release_policy:
   first_tag_status: published
   latest_release_tag: v0.5.5
 review_policy:
-  pullfrog:
-    policy: optional
-    allow_skipped: false
-    evidence_source: .speculoos/review-evidence.json
   self_managed:
     policy: optional
     evidence_source: ignored local --self-review-artifact JSON
+  legacy_pullfrog:
+    policy: disabled
+    evidence_source: historical-only
+  legacy_coderabbit:
+    policy: disabled
+    evidence_source: historical-only
+  mergeguez_review:
+    policy: planned
+    evidence_source: future GitHub App PR-comment/check surface
   required_pr_review:
     policy: required
     any_of:
-      - pullfrog
       - self_managed
 actor_policy:
   commit_actor: human_approved_agent_assisted

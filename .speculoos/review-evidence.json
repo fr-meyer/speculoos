@@ -2,12 +2,8 @@
   "schema_version": "0.1",
   "requirements": {
     "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["pullfrog", "self_managed", "ponytail"],
+    "optional_sources": ["self_managed", "ponytail"],
     "reviewers": {
-      "pullfrog": {
-        "policy": "optional",
-        "allow_skipped": false
-      },
       "self_managed": {
         "policy": "optional"
       }
@@ -15,8 +11,8 @@
     "reviewer_groups": {
       "required_pr_review": {
         "policy": "required",
-        "any_of": ["pullfrog", "self_managed"],
-        "summary": "Either hosted Pullfrog evidence or ignored local self-managed reviewer evidence must pass for the exact PR head."
+        "any_of": ["self_managed"],
+        "summary": "Ignored local self-managed reviewer evidence must pass for the exact PR head."
       }
     }
   },
@@ -24,9 +20,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-080 metadata closeout validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-080-v0-5-5-release-closeout.yaml",
-      "updated_at": "pr-080-v0-5-5-release-closeout"
+      "summary": "Speculoos PR-081 validation must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-081-retire-third-party-reviewers.yaml",
+      "updated_at": "pr-081-retire-third-party-reviewers"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -35,26 +31,19 @@
       "evidence_ref": "broker:mergeguez pr-state --json",
       "updated_at": "pr-019"
     },
-    "pullfrog": {
-      "kind": "pullfrog",
-      "status": "unavailable",
-      "summary": "Hosted Pullfrog is optional for the PR-080 v0.5.5 release closeout because free runs are exhausted; do not enable billing or manually trigger hosted Pullfrog.",
-      "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "pr-080-v0-5-5-release-closeout"
-    },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-080 v0.5.5 release closeout head.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-080-v0-5-5-release-closeout/self-managed-review.json",
-      "updated_at": "pr-080-v0-5-5-release-closeout"
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-081 head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-081-retire-third-party-reviewers/self-managed-review.json",
+      "updated_at": "pr-081-retire-third-party-reviewers"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this dependency-retirement branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-080-v0-5-5-release-closeout"
+      "updated_at": "pr-081-retire-third-party-reviewers"
     }
   }
 }
