@@ -14,9 +14,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos bounded executor run validation: focused CLI/executor tests, cockpit-run dogfood, py_compile, diff check, Pullfrog OSError fix, path-normalization hardening, and invalid allowlist rejection passed for PR-065.",
+      "summary": "Speculoos closeout evidence validation: focused CLI/closeout tests, PR #65 closeout-evidence dogfood, full unittest discovery, py_compile, and diff check passed for PR-066.",
       "evidence_ref": ".speculoos/tasks/<task-id>.yaml",
-      "updated_at": "pr-065-bounded-executor-run"
+      "updated_at": "pr-066-closeout-evidence-wiring"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -28,7 +28,7 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "pending-live-read",
-      "summary": "Pullfrog is required before merge planning can report review evidence as ready.",
+      "summary": "Pullfrog is required before merge planning can report PR-066 review evidence as ready.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
       "updated_at": "required"
     },

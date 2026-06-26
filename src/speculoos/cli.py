@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from . import __version__
 from .actors import actors_command
 from .auth_status import auth_command
+from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
@@ -347,6 +348,47 @@ def build_parser() -> argparse.ArgumentParser:
     )
     simplicity_parser.add_argument("--json", action="store_true")
 
+    closeout_evidence_parser = subparsers.add_parser(
+        "closeout-evidence",
+        help="Aggregate post-merge closeout evidence without remote writes.",
+    )
+    add_common_repo_options(closeout_evidence_parser)
+    closeout_evidence_parser.add_argument("--task")
+    closeout_evidence_parser.add_argument("--pr", help="Merged GitHub pull request number.")
+    closeout_evidence_parser.add_argument("--merge-commit", help="Expected merge commit SHA.")
+    closeout_evidence_parser.add_argument("--merge-evidence", help="Path to merge-execute evidence JSON.")
+    closeout_evidence_parser.add_argument(
+        "--run-evidence",
+        action="append",
+        default=[],
+        help="Path to cockpit-run evidence JSON. Repeat for multiple runs.",
+    )
+    closeout_evidence_parser.add_argument(
+        "--changed-path",
+        action="append",
+        default=[],
+        dest="changed_paths",
+        help="Path changed by the PR. Repeat for multiple paths.",
+    )
+    closeout_evidence_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command/result summary to record.",
+    )
+    closeout_evidence_parser.add_argument("--reviewer", default="pullfrog")
+    closeout_evidence_parser.add_argument("--review-status")
+    closeout_evidence_parser.add_argument("--review-summary")
+    closeout_evidence_parser.add_argument("--review-evidence-ref")
+    closeout_evidence_parser.add_argument("--project-item")
+    closeout_evidence_parser.add_argument("--project-status")
+    closeout_evidence_parser.add_argument("--local-branch-deleted", action="store_true")
+    closeout_evidence_parser.add_argument("--remote-branch-deleted", action="store_true")
+    closeout_evidence_parser.add_argument("--output", help="Optional local JSON output path.")
+    closeout_evidence_parser.add_argument("--json", action="store_true")
+
     plancha_parser = subparsers.add_parser(
         "plancha-status",
         help="Report read-only local Vibe/Plancha surface status.",
@@ -432,6 +474,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return review_trigger_command(args)
     if args.command == "simplicity-check":
         return simplicity_check_command(args)
+    if args.command == "closeout-evidence":
+        return closeout_evidence_command(args)
     if args.command == "plancha-status":
         return plancha_status_command(args)
     parser.print_help()

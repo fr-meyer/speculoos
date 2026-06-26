@@ -61,6 +61,7 @@ class CliTests(unittest.TestCase):
             "review-evidence",
             "review-trigger",
             "simplicity-check",
+            "closeout-evidence",
             "plancha-status",
         ):
             args = parser.parse_args([command])
@@ -153,6 +154,47 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.allowed_paths, ["src/speculoos/executors.py"])
         self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-065")
         self.assertEqual(args.timeout_seconds, "1800")
+
+    def test_closeout_evidence_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "closeout-evidence",
+                "--repo",
+                ".",
+                "--task",
+                "pr-066-closeout-evidence-wiring",
+                "--pr",
+                "65",
+                "--merge-commit",
+                "a" * 40,
+                "--merge-evidence",
+                "tmp/speculoos/merges/pr-065/merge.json",
+                "--run-evidence",
+                "tmp/speculoos/runs/pr-065/run.json",
+                "--changed-path",
+                "src/speculoos/closeout_evidence.py",
+                "--validation",
+                "python3 -m unittest discover -s tests -q",
+                "--project-item",
+                "PVTI_example",
+                "--project-status",
+                "Done",
+                "--local-branch-deleted",
+                "--remote-branch-deleted",
+                "--output",
+                "tmp/speculoos/closeout/pr-065.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "closeout-evidence")
+        self.assertEqual(args.pr, "65")
+        self.assertEqual(args.merge_commit, "a" * 40)
+        self.assertEqual(args.run_evidence, ["tmp/speculoos/runs/pr-065/run.json"])
+        self.assertEqual(args.changed_paths, ["src/speculoos/closeout_evidence.py"])
+        self.assertEqual(args.project_status, "Done")
+        self.assertTrue(args.local_branch_deleted)
+        self.assertTrue(args.remote_branch_deleted)
 
     def test_auth_status_arguments_are_registered(self) -> None:
         parser = build_parser()
