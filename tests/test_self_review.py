@@ -75,6 +75,11 @@ class SelfReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(report["source"]["status"], "approved")
         self.assertEqual(report["facts"]["self_review_model"], "openkb-qwen")
         self.assertEqual(report["facts"]["self_review_cost_usd"], "0.01")
+        self.assertEqual(report["facts"]["self_review_schema_version"], "0.1")
+        self.assertEqual(report["facts"]["self_review_input_tokens"], "1000")
+        self.assertEqual(report["facts"]["self_review_output_tokens"], "200")
+        self.assertEqual(report["facts"]["self_review_total_tokens"], "1200")
+        self.assertIn("tokens in/out/total 1000/200/1200", report["source"]["human_summary"])
 
     def test_blocks_stale_artifact(self) -> None:
         repo = self.make_repo()
@@ -103,6 +108,35 @@ class SelfReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["source"]["status"], "failed")
         self.assertEqual(report["facts"]["self_review_blocking_finding_count"], "1")
+
+    def test_accepts_provider_style_usage_aliases(self) -> None:
+        repo = self.make_repo()
+        artifact = self.artifact(
+            repo,
+            schema_version="0.2",
+            prompt_tokens=80,
+            completion_tokens=20,
+            cost={"usd": "0.004"},
+            latency_ms=None,
+            duration_ms=999,
+            usage={},
+        )
+        exit_code, report = self.run_self_review(self.args(repo, artifact))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["self_review_schema_version"], "0.2")
+        self.assertEqual(report["facts"]["self_review_input_tokens"], "80")
+        self.assertEqual(report["facts"]["self_review_output_tokens"], "20")
+        self.assertEqual(report["facts"]["self_review_total_tokens"], "100")
+        self.assertEqual(report["facts"]["self_review_cost_usd"], "0.004")
+        self.assertEqual(report["facts"]["self_review_latency_ms"], "999")
+
+    def test_warns_on_missing_schema_version_without_blocking(self) -> None:
+        repo = self.make_repo()
+        artifact = self.artifact(repo, schema_version=None)
+        exit_code, report = self.run_self_review(self.args(repo, artifact))
+        self.assertEqual(exit_code, 0)
+        self.assertIn("has no schema_version", " ".join(report["warnings"]))
+        self.assertEqual(report["facts"]["self_review_schema_version"], "missing")
 
 
 if __name__ == "__main__":

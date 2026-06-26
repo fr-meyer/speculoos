@@ -12,6 +12,7 @@ from .reporting import emit_report
 from .status import collect_status
 
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+SUPPORTED_SCHEMA_VERSIONS = {"0.1", "0.2"}
 READY_STATUSES = {"approved", "passed", "success"}
 ALLOWED_STATUSES = READY_STATUSES | {
     "blocked",
@@ -66,6 +67,20 @@ def _number_text(value: object) -> str:
     return str(value).strip()
 
 
+def _number_value(value: object) -> float | int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return value
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return float(text) if any(marker in text for marker in (".", "e", "E")) else int(text)
+    except ValueError:
+        return None
+
+
 def _first_present(*values: object) -> object:
     for value in values:
         if value is not None:
@@ -76,6 +91,49 @@ def _first_present(*values: object) -> object:
 def _normalize_status(value: object) -> str:
     status = _text(value).lower()
     return STATUS_ALIASES.get(status, status)
+
+
+def _dict(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _sum_numbers(*values: object) -> str:
+    numbers = [_number_value(value) for value in values]
+    if any(value is None for value in numbers):
+        return ""
+    total = sum(value for value in numbers if value is not None)
+    return str(int(total)) if float(total).is_integer() else str(total)
+
+
+def _human_summary(
+    *,
+    status: str,
+    provider: str,
+    model: str,
+    route: str,
+    reviewed_head_sha: str,
+    finding_count: int,
+    blocking_count: int,
+    false_positive_count: int,
+    input_tokens: str,
+    output_tokens: str,
+    total_tokens: str,
+    cost_usd: str,
+    latency_ms: str,
+) -> str:
+    reviewer = route or "/".join(part for part in (provider, model) if part) or "self-managed reviewer"
+    head = reviewed_head_sha[:7] if reviewed_head_sha else "unknown head"
+    token_text = "tokens not reported"
+    if input_tokens or output_tokens or total_tokens:
+        token_text = "tokens in/out/total "
+        token_text += f"{input_tokens or '?'}/{output_tokens or '?'}/{total_tokens or '?'}"
+    cost_text = f"cost ${cost_usd}" if cost_usd else "cost not reported"
+    latency_text = f"latency {latency_ms} ms" if latency_ms else "latency not reported"
+    return (
+        f"Self-managed review {status or 'missing'} via {reviewer} for {head}: "
+        f"{finding_count} finding(s), {blocking_count} blocking, "
+        f"{false_positive_count} false positive(s); {token_text}; {cost_text}; {latency_text}."
+    )
 
 
 def _findings(value: object, warnings: list[str], blockers: list[str]) -> tuple[int, int, int]:
@@ -156,6 +214,16 @@ def validate_self_review_artifact(
         }
 
     checks.append(_check("self_review_artifact", "passed", str(path)))
+    schema_version = _text(data.get("schema_version"))
+    if not schema_version:
+        warnings.append("self-managed review artifact has no schema_version")
+        checks.append(_check("self_review_schema_version", "warning", "missing"))
+    elif schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        warnings.append(f"self-managed review artifact schema_version {schema_version} is not explicitly supported")
+        checks.append(_check("self_review_schema_version", "warning", schema_version))
+    else:
+        checks.append(_check("self_review_schema_version", "passed", schema_version))
+
     status = _normalize_status(data.get("status"))
     if status not in ALLOWED_STATUSES:
         blockers.append("self-managed review status must be a known evidence status")
@@ -206,18 +274,83 @@ def validate_self_review_artifact(
         warnings.append("self-managed review artifact has no summary")
         summary = "Self-managed review evidence."
 
-    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
-    cost_usd = _number_text(_first_present(data.get("cost_usd"), _nested(data, "metrics", "cost_usd"), usage.get("cost_usd")))
-    latency_ms = _number_text(_first_present(data.get("latency_ms"), _nested(data, "metrics", "latency_ms")))
-    input_tokens = _number_text(_first_present(data.get("input_tokens"), usage.get("input_tokens"), usage.get("prompt_tokens")))
+    usage = _dict(data.get("usage"))
+    metrics = _dict(data.get("metrics"))
+    tokens = _dict(data.get("tokens"))
+    token_usage = _dict(data.get("token_usage"))
+    cost_usd = _number_text(
+        _first_present(
+            data.get("cost_usd"),
+            _nested(data, "cost", "usd"),
+            metrics.get("cost_usd"),
+            metrics.get("cost"),
+            usage.get("cost_usd"),
+        )
+    )
+    latency_ms = _number_text(
+        _first_present(
+            data.get("latency_ms"),
+            data.get("duration_ms"),
+            metrics.get("latency_ms"),
+            metrics.get("duration_ms"),
+        )
+    )
+    input_tokens = _number_text(
+        _first_present(
+            data.get("input_tokens"),
+            data.get("prompt_tokens"),
+            usage.get("input_tokens"),
+            usage.get("prompt_tokens"),
+            tokens.get("input_tokens"),
+            tokens.get("prompt_tokens"),
+            token_usage.get("input_tokens"),
+            token_usage.get("prompt_tokens"),
+        )
+    )
     output_tokens = _number_text(
-        _first_present(data.get("output_tokens"), usage.get("output_tokens"), usage.get("completion_tokens"))
+        _first_present(
+            data.get("output_tokens"),
+            data.get("completion_tokens"),
+            usage.get("output_tokens"),
+            usage.get("completion_tokens"),
+            tokens.get("output_tokens"),
+            tokens.get("completion_tokens"),
+            token_usage.get("output_tokens"),
+            token_usage.get("completion_tokens"),
+        )
+    )
+    total_tokens = _number_text(
+        _first_present(
+            data.get("total_tokens"),
+            usage.get("total_tokens"),
+            tokens.get("total_tokens"),
+            token_usage.get("total_tokens"),
+        )
+    )
+    if not total_tokens:
+        total_tokens = _sum_numbers(input_tokens, output_tokens)
+    human_summary = _human_summary(
+        status=status or "missing",
+        provider=provider,
+        model=model,
+        route=route,
+        reviewed_head_sha=reviewed_head_sha,
+        finding_count=finding_count,
+        blocking_count=blocking_count,
+        false_positive_count=false_positive_count,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        total_tokens=total_tokens,
+        cost_usd=cost_usd,
+        latency_ms=latency_ms,
     )
 
     source = {
         "kind": "self_managed",
         "status": status or "missing",
+        "schema_version": schema_version,
         "summary": summary,
+        "human_summary": human_summary,
         "evidence_ref": str(path),
         "updated_at": _text(data.get("updated_at")),
         "reviewed_head_sha": reviewed_head_sha,
@@ -231,19 +364,25 @@ def validate_self_review_artifact(
         "false_positive_count": str(false_positive_count),
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
+        "total_tokens": total_tokens,
     }
     facts = {
         "self_review_artifact": str(path),
         "self_review_status": source["status"],
+        "self_review_schema_version": schema_version or "missing",
         "self_review_provider": provider or "missing",
         "self_review_model": model or "missing",
         "self_review_route": route or "not-supplied",
         "self_review_reviewed_head_sha": reviewed_head_sha or "missing",
         "self_review_cost_usd": cost_usd or "not-supplied",
         "self_review_latency_ms": latency_ms or "not-supplied",
+        "self_review_input_tokens": input_tokens or "not-supplied",
+        "self_review_output_tokens": output_tokens or "not-supplied",
+        "self_review_total_tokens": total_tokens or "not-supplied",
         "self_review_finding_count": str(finding_count),
         "self_review_blocking_finding_count": str(blocking_count),
         "self_review_false_positive_count": str(false_positive_count),
+        "self_review_human_summary": human_summary,
     }
     return {
         "status": "blocked" if blockers else "ready",

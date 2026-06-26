@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-074-self-review-evidence-ergonomics
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-074-self-review-evidence-ergonomics
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: in_progress
+  pret_a_coder: ready
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap

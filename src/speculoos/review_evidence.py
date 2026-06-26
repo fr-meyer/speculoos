@@ -74,7 +74,21 @@ def _source_summary(key: str, source: dict[str, Any], required: bool, policy: st
     reviewed_head = _source_reviewed_head(source)
     if reviewed_head:
         summary["reviewed_head_sha"] = reviewed_head
-    for key_name in ("provider", "model", "route", "cost_usd", "latency_ms", "finding_count", "false_positive_count"):
+    for key_name in (
+        "schema_version",
+        "provider",
+        "model",
+        "route",
+        "cost_usd",
+        "latency_ms",
+        "finding_count",
+        "blocking_finding_count",
+        "false_positive_count",
+        "input_tokens",
+        "output_tokens",
+        "total_tokens",
+        "human_summary",
+    ):
         if key_name in source:
             summary[key_name] = str(source.get(key_name, ""))
     return summary
