@@ -24,9 +24,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-076 metadata closeout validation passed: status, broad metadata parse, py_compile, diff checks, and full tests passed for the metadata-only branch.",
-      "evidence_ref": ".speculoos/tasks/pr-076-pr-066-yaml-hygiene.yaml",
-      "updated_at": "pr-076-closeout-metadata"
+      "summary": "Speculoos PR-078 release-prep validation must pass locally before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-078-v0-5-5-release-prep.yaml",
+      "updated_at": "pr-078-v0-5-5-release-prep"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -38,23 +38,23 @@
     "pullfrog": {
       "kind": "pullfrog",
       "status": "unavailable",
-      "summary": "Hosted Pullfrog is optional for the PR-076 metadata closeout because free runs are exhausted; do not enable billing or manually trigger hosted Pullfrog.",
+      "summary": "Hosted Pullfrog is optional for PR-078 because free runs are exhausted; do not enable billing or manually trigger hosted Pullfrog.",
       "evidence_ref": ".github/workflows/pullfrog.yml",
-      "updated_at": "pr-076-closeout-metadata"
+      "updated_at": "pr-078-v0-5-5-release-prep"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-076 metadata closeout head.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-076-closeout-metadata/self-managed-review.json",
-      "updated_at": "pr-076-closeout-metadata"
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-078 release-prep head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-078-v0-5-5-release-prep/self-managed-review.json",
+      "updated_at": "pr-078-v0-5-5-release-prep"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this release-prep branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-076-closeout-metadata"
+      "updated_at": "pr-078-v0-5-5-release-prep"
     }
   }
 }
