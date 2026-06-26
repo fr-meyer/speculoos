@@ -5,11 +5,11 @@ branch: speculoos/pr-085-v0-5-6-release-prep
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 85
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8kw4
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8kw4
+  project_status: In Progress
 scope:
   - update package version to 0.5.6
   - update install docs to point at v0.5.6
@@ -46,5 +46,7 @@ evidence:
   - wheel built at /tmp/speculoos-wheelhouse-v056/speculoos-0.5.6-py3-none-any.whl
   - primary wheel sha256 144dd569d26dcdcb7d37c323769b268cab5fe85b7f20934667a51cc80ab74523
   - validation wheel built at /tmp/speculoos-wheelhouse-v056-validate/speculoos-0.5.6-py3-none-any.whl
+  - PR #85 opened at https://github.com/fr-meyer/speculoos/pull/85
+  - PR #85 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress
 notes:
   - This packages the already-merged post-v0.5.5 dev train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.

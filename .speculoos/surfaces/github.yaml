@@ -20,14 +20,14 @@ project:
 current_task:
   id: pr-085-v0-5-6-release-prep
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 85
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8kw4
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw8kw4
 pull_request:
-  status: pending-publication
-  number: null
-  url: null
+  status: open
+  number: 85
+  url: https://github.com/fr-meyer/speculoos/pull/85
   task: pr-085-v0-5-6-release-prep
   base_branch: dev
   head_branch: speculoos/pr-085-v0-5-6-release-prep
@@ -118,3 +118,4 @@ notes:
   - 2026-06-26 PR #84 opened from speculoos/pr-084-mergeguez-review-dogfood-metadata and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s with Status In Progress.
   - 2026-06-26 PR #84 merged to dev with merge commit 3a0b29e633e4e35e6e9c8243d7eded22c889b7f0; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s moved to Done; local dev synced clean after merge.
   - 2026-06-26 PR-085 prepares v0.5.6 so v0.5.5 closeout, third-party reviewer retirement, the @mergeguez review protocol, the Speculoos-side mergeguez_review evidence consumer, and the PR #84 dogfood can become installable from a stable tag.
+  - 2026-06-26 PR #85 opened from speculoos/pr-085-v0-5-6-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress.

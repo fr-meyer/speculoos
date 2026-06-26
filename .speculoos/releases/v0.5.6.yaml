@@ -3,7 +3,7 @@ status: preparing
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
-prep_pr: null
+prep_pr: 85
 promotion_pr: null
 release_url: null
 tag_object_sha: null
@@ -45,3 +45,5 @@ evidence:
   - git diff --check passed
   - wheel built at /tmp/speculoos-wheelhouse-v056/speculoos-0.5.6-py3-none-any.whl
   - primary wheel sha256 144dd569d26dcdcb7d37c323769b268cab5fe85b7f20934667a51cc80ab74523
+  - PR #85 opened at https://github.com/fr-meyer/speculoos/pull/85
+  - PR #85 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress
