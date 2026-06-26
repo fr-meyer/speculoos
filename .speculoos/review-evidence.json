@@ -20,9 +20,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-081 validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-081-retire-third-party-reviewers.yaml",
-      "updated_at": "pr-081-retire-third-party-reviewers"
+      "summary": "Speculoos PR-082 validation must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-082-mergeguez-pr-command-protocol.yaml",
+      "updated_at": "pr-082-mergeguez-pr-command-protocol"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -34,16 +34,16 @@
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-081 head.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-081-retire-third-party-reviewers/self-managed-review.json",
-      "updated_at": "pr-081-retire-third-party-reviewers"
+      "summary": "Ignored local self-managed reviewer artifact must be supplied with --self-review-artifact for the PR-082 head.",
+      "evidence_ref": "tmp/speculoos/reviews/pr-082-mergeguez-pr-command-protocol/self-managed-review.json",
+      "updated_at": "pr-082-mergeguez-pr-command-protocol"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this dependency-retirement branch.",
+      "summary": "Native Ponytail review evidence is optional for this protocol-design branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-081-retire-third-party-reviewers"
+      "updated_at": "pr-082-mergeguez-pr-command-protocol"
     }
   }
 }

@@ -11,7 +11,8 @@ reviewer owns merge authority.
 - Hosted Pullfrog and CodeRabbit are legacy comparison sources only. They should
   not be required, auto-triggered, or kept installed for Speculoos PR gates.
 - Future `@mergeguez` review commands should become the app-bot surface for
-  PR comments, review summaries, and Speculoos-compatible evidence.
+  PR comments, review summaries, and Speculoos-compatible evidence. The command
+  protocol is defined in `docs/mergeguez-pr-command-protocol.md`.
 
 ## Review Evidence
 
@@ -64,8 +65,16 @@ repository already has current Pullfrog or CodeRabbit evidence, it may be
 recorded as optional legacy context, but it should not be required for merge.
 
 When the Mergeguez review bot exists, its PR comments/checks should be exposed
-as a first-class reviewer source such as `mergeguez_review`, replacing the need
-for hosted reviewer apps.
+as a first-class reviewer source named `mergeguez_review`, replacing the need
+for hosted reviewer apps. `mergeguez_review` must include the reviewed head SHA,
+blocking finding count, command comment URL, and review or check URL when
+available. It is not ready when the reviewed head is stale, the run is pending,
+or blocking findings remain.
+
+The `@mergeguez review` surface is review-only. It may publish comments,
+reviews, checks, and sanitized broker evidence; it must not push commits,
+merge, release, update secrets, administer GitHub Apps, or update ProjectV2
+state through the review command.
 
 ## Ponytail Simplicity Evidence
 

@@ -1,0 +1,45 @@
+id: pr-082-mergeguez-pr-command-protocol
+title: Design @mergeguez PR command protocol
+status: in-progress
+branch: speculoos/pr-082-mergeguez-pr-command-protocol
+base_branch: dev
+github:
+  issue: null
+  pull_request: 82
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0
+  project_status: In Progress
+scope:
+  - define the @mergeguez PR comment command grammar
+  - define authorization and least-privilege GitHub permission boundaries
+  - define mergeguez_review evidence fields for review-evidence and merge-plan
+  - document failure modes, stale-head handling, and duplicate-run behavior
+  - keep self_managed evidence as the active required reviewer until the MVP is dogfooded
+non_goals:
+  - implementing the webhook or GitHub App command handler
+  - switching the required reviewer group to mergeguez_review
+  - granting review commands push, merge, release, secrets, or ProjectV2 authority
+  - reinstalling Pullfrog or CodeRabbit
+  - uninstalling third-party GitHub Apps through Speculoos
+acceptance:
+  - docs/mergeguez-pr-command-protocol.md defines the command protocol and permissions
+  - docs/review-policy.md records @mergeguez review as review-only
+  - docs/metadata-model.md defines normalized mergeguez_review evidence requirements
+  - docs/command-map.md points to the protocol document
+  - .speculoos metadata records PR-082 as the current task and PR #81 as merged
+  - validation passes
+evidence:
+  - branch created from dev at 4bf1c07c6fffde27740bf9148af70ed74e3d886b
+  - broker/connector tooling does not expose third-party GitHub App uninstall or revoke operations
+  - docs and metadata patch applied
+  - git diff --check passed
+  - broad .speculoos YAML/JSON parse passed
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - py_compile passed for src/tests Python files
+  - full unittest discovery passed with 127 tests
+  - PR #82 opened at https://github.com/fr-meyer/speculoos/pull/82
+  - PR #82 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 with Status In Progress
+notes:
+  - GitHub owner UI revocation for Pullfrog and CodeRabbit remains outside the current broker surface.
+  - PR #83 should implement the smallest review MVP from this protocol.

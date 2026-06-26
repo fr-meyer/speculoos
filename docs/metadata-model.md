@@ -136,9 +136,17 @@ GitHub checks or live reviewer surfaces without producing a merge plan yet.
 
 Historical Pullfrog evidence may still be parsed for old task records or target
 repositories that have not yet removed that workflow. New Speculoos PRs should
-not require Pullfrog or CodeRabbit. The planned app-bot replacement should
-publish a first-class reviewer source, such as `mergeguez_review`, instead of
-depending on hosted third-party reviewers.
+not require Pullfrog or CodeRabbit. The planned app-bot replacement publishes a
+first-class reviewer source named `mergeguez_review`, defined by
+`docs/mergeguez-pr-command-protocol.md`, instead of depending on hosted
+third-party reviewers.
+
+`mergeguez_review` evidence must be exact-head evidence. The minimum normalized
+fields are reviewer kind, status, reviewed head SHA, summary, blocking finding
+count, command comment URL, and review or check URL when available. Merge
+planning must reject stale, pending, failed, skipped, unauthorized, or
+changes-requested `mergeguez_review` evidence unless a later task explicitly
+defines a narrower exception.
 
 Target repositories that want to use `merge-plan --live-check` should commit
 both `.speculoos/actors.json` and `.speculoos/review-evidence.json`. Dogfood on
