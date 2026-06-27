@@ -25,9 +25,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-094 v0.5.7 release-prep validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-094-v0-5-7-release-prep.yaml",
-      "updated_at": "pr-094-v0-5-7-release-prep"
+      "summary": "Speculoos PR-096 v0.5.7 release-validation repair must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-096-v0-5-7-release-validation-fix.yaml",
+      "updated_at": "pr-096-v0-5-7-release-validation-fix"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -40,22 +40,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-094-v0-5-7-release-prep/self-managed-review.json",
-      "updated_at": "pr-094-v0-5-7-release-prep"
+      "evidence_ref": "tmp/speculoos/reviews/pr-096-v0-5-7-release-validation-fix/self-managed-review.json",
+      "updated_at": "pr-096-v0-5-7-release-validation-fix"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-094-v0-5-7-release-prep"
+      "updated_at": "pr-096-v0-5-7-release-validation-fix"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this release-prep branch.",
+      "summary": "Native Ponytail review evidence is optional for this release-validation repair branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-094-v0-5-7-release-prep"
+      "updated_at": "pr-096-v0-5-7-release-validation-fix"
     }
   }
 }
