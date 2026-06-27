@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-094-v0-5-7-release-prep
+canonical_task: pr-096-v0-5-7-release-validation-fix
 repository:
   upstream: null
   fork: fr-meyer/speculoos
-  base_branch: dev
-  working_branch: speculoos/pr-094-v0-5-7-release-prep
+  base_branch: main
+  working_branch: speculoos/main-hotfix-v0-5-7-release-validation-fix
   default_branch: main
 status:
   phase: implementation
@@ -81,8 +81,8 @@ surfaces:
   github_pull_request:
     enabled: true
     status: planned
-    base_branch: dev
-    head_branch: speculoos/pr-094-v0-5-7-release-prep
+    base_branch: main
+    head_branch: speculoos/main-hotfix-v0-5-7-release-validation-fix
     default_branch: main
   vibe_kanban:
     enabled: planned
