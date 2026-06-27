@@ -11,6 +11,9 @@
 
 - Closed the PR #99 metadata loop through PR #100, recording the user_api merge,
   Project Done state, and deleted head branch before this stable tag.
+- Hardened validation for main-hotfix backmerges by checking commit identity on
+  the branch first-parent path instead of failing on historical commits already
+  present on the other parent.
 
 ## Boundaries
 
