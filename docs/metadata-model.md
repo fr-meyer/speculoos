@@ -169,6 +169,23 @@ a real non-Speculoos PR showed that missing files correctly block merge
 planning, but the error is only useful if the target repo knows these files are
 part of the contract.
 
+Reviewer groups can distinguish a normal primary reviewer from an emergency
+fallback. Prefer this shape for new Speculoos PRs:
+
+```json
+{
+  "required_pr_review": {
+    "policy": "required",
+    "primary": ["mergeguez_review"],
+    "fallback_any_of": ["self_managed"]
+  }
+}
+```
+
+If `mergeguez_review` is unavailable and `self_managed` is the only ready
+source, `review-evidence` and `merge-plan` should still be able to proceed, but
+they must report that the emergency fallback was used.
+
 GitHub checks evidence should normalize modern check runs, not only legacy
 commit statuses. A PR can have successful GitHub Actions check runs while the
 combined status API still reports no successful status contexts. In that case,

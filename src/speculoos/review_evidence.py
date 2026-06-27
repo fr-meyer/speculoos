@@ -171,16 +171,27 @@ def _reviewer_groups(requirements: dict[str, Any]) -> tuple[dict[str, dict[str, 
         if policy not in REVIEWER_POLICIES:
             blockers.append(f"reviewer group {key} policy must be one of: disabled, optional, required")
             continue
+        primary_members = _string_list(config.get("primary"))
+        fallback_members = _string_list(config.get("fallback_any_of"))
+        if not fallback_members:
+            fallback_members = _string_list(config.get("emergency_fallback"))
         members = _string_list(config.get("any_of"))
         if not members:
             members = _string_list(config.get("reviewers"))
+        if not members and primary_members:
+            members = primary_members + fallback_members
+        if not primary_members:
+            primary_members = members
         if not members:
             blockers.append(f"reviewer group {key} must list at least one any_of reviewer")
             continue
         groups[key] = {
             "policy": policy,
             "any_of": members,
+            "primary": primary_members,
+            "fallback_any_of": fallback_members,
             "summary": str(config.get("summary", "")),
+            "fallback_summary": str(config.get("fallback_summary", "")),
         }
     return groups, warnings, blockers
 
@@ -342,19 +353,30 @@ def collect_review_evidence(
     for group_name, config in reviewer_groups.items():
         policy = str(config.get("policy"))
         members = list(config.get("any_of", []))
+        primary_members = list(config.get("primary", members))
+        fallback_members = list(config.get("fallback_any_of", []))
         member_statuses = {
             member: str(summary_by_name.get(member, {}).get("status", "missing")).strip().lower()
             for member in members
         }
         ready_members = [member for member, status in member_statuses.items() if status in READY_STATUSES]
+        primary_ready = [member for member in primary_members if member_statuses.get(member) in READY_STATUSES]
+        fallback_ready = [member for member in fallback_members if member_statuses.get(member) in READY_STATUSES]
+        used_fallback = bool(fallback_ready and not primary_ready)
         group_summary = {
             "name": group_name,
             "policy": policy,
             "required": policy == "required",
             "any_of": members,
+            "primary": primary_members,
+            "fallback_any_of": fallback_members,
             "ready_sources": ready_members,
+            "primary_ready_sources": primary_ready,
+            "fallback_ready_sources": fallback_ready,
+            "used_fallback": used_fallback,
             "member_statuses": member_statuses,
             "summary": str(config.get("summary", "")),
+            "fallback_summary": str(config.get("fallback_summary", "")),
         }
         group_summaries.append(group_summary)
         if policy == "disabled":
@@ -363,7 +385,12 @@ def collect_review_evidence(
         if policy == "required":
             required_group_count += 1
         if ready_members:
-            checks.append(_check(f"reviewer_group:{group_name}", "passed", ", ".join(ready_members)))
+            if used_fallback:
+                fallback_detail = ", ".join(fallback_ready)
+                warnings.append(f"reviewer group {group_name} used emergency fallback: {fallback_detail}")
+                checks.append(_check(f"reviewer_group:{group_name}", "warning", fallback_detail))
+            else:
+                checks.append(_check(f"reviewer_group:{group_name}", "passed", ", ".join(ready_members)))
             continue
         status_detail = ", ".join(f"{member}={status}" for member, status in member_statuses.items())
         detail = status_detail or "no reviewer evidence sources"
@@ -390,7 +417,10 @@ def collect_review_evidence(
     for name, config in sorted(reviewer_policies.items()):
         facts[f"reviewer_policy_{name}"] = str(config.get("policy"))
     for group in group_summaries:
-        facts[f"reviewer_group_{group['name']}"] = "ready" if group["ready_sources"] else "blocked"
+        if group.get("used_fallback"):
+            facts[f"reviewer_group_{group['name']}"] = "fallback"
+        else:
+            facts[f"reviewer_group_{group['name']}"] = "ready" if group["ready_sources"] else "blocked"
     return {
         "status": "blocked" if blockers else "ready",
         "facts": facts,
