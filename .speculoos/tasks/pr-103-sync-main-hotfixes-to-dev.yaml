@@ -1,0 +1,38 @@
+id: pr-103-sync-main-hotfixes-to-dev
+title: Sync main hotfixes back to dev
+status: in-progress
+branch: speculoos/pr-103-sync-main-hotfixes-to-dev
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - merge main-only v0.5.7 hotfix commits back into dev
+  - preserve v0.5.8 release-prep metadata already merged to dev
+  - resolve PR #96 and PR #97 task metadata conflicts using merged/Done evidence
+  - unblock the v0.5.8 dev-to-main promotion PR
+non_goals:
+  - changing package version
+  - changing release notes beyond sync metadata
+  - publishing v0.5.8
+  - changing Mergeguez review policy
+  - enabling Mergeguez check-run publishing by default
+acceptance:
+  - dev contains the PR #96 and PR #97 main-hotfix commits
+  - v0.5.8 package metadata remains intact
+  - PR #102 promotion can become mergeable after this PR lands
+  - local metadata parse passes
+  - compileall and full tests pass
+  - git diff --check passes
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+evidence:
+  - PR #102 promotion opened from dev to main but GitHub reported mergeable_state dirty
+  - merge-base of main and dev before this sync was 8bb9d42021edcc38429add71f404291ca71f05f2
+  - main contains PR #96 merge commit c6c34084a1a646033aa8b6318385488170b95482 and PR #97 merge commit 6074d0964577331bfc2092d19f3e59cd419f1a07
+  - dev contains PR #101 v0.5.8 release-prep merge commit aa33a4164a2af374aa09b0876a6f06b02108fea0
+notes:
+  - This is a backmerge/sync PR so the open v0.5.8 promotion PR can continue without bypassing the PR gate.

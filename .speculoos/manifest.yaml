@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-101-v0-5-8-release-prep
+canonical_task: pr-103-sync-main-hotfixes-to-dev
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-101-v0-5-8-release-prep
+  working_branch: speculoos/pr-103-sync-main-hotfixes-to-dev
   default_branch: main
 status:
   phase: implementation
@@ -80,9 +80,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: preparing
     base_branch: dev
-    head_branch: speculoos/pr-101-v0-5-8-release-prep
+    head_branch: speculoos/pr-103-sync-main-hotfixes-to-dev
     default_branch: main
   vibe_kanban:
     enabled: planned
