@@ -5,11 +5,11 @@ branch: speculoos/pr-092-scheduled-listener-dogfood
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 92
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxALZg
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxALZg
+  project_status: In Progress
 scope:
   - document that the hosted Mergeguez review listener can run as a small scheduled service
   - keep the scheduled service as operational glue around the same review-only broker command
@@ -31,3 +31,5 @@ acceptance:
 evidence:
   - branch created from dev at bdbf0fdac9a6c25248bf6b78ee87a342f21f21c5
   - scheduled listener first run completed with 0 commands, 0 errors, and no alert log before this PR
+  - PR #92 opened at https://github.com/fr-meyer/speculoos/pull/92
+  - PR #92 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxALZg with Status In Progress
