@@ -12,10 +12,10 @@ reviewer owns merge authority.
   not be required, auto-triggered, or kept installed for Speculoos PR gates.
 - `mergeguez_review` evidence is the first-party replacement lane under
   dogfood. Speculoos can consume sanitized broker PR-state summaries, PR
-  reviews, check runs, and commit statuses for this source, but the hosted
-  `@mergeguez review` listener is still app-side follow-up work.
-- Future `@mergeguez` review commands should become the app-bot surface for
-  requesting that evidence. The command protocol is defined in
+  reviews, check runs, and commit statuses for this source.
+- The hosted Mergeguez-side polling listener can now process
+  `@mergeguez review --sha <head>` comments for Speculoos PRs and publish
+  sanitized review evidence. The command protocol is defined in
   `docs/mergeguez-pr-command-protocol.md`.
 
 ## Review Evidence
@@ -45,7 +45,7 @@ Current Speculoos repository policy:
   when exact-head live evidence exists; missing evidence falls back to
   `self_managed` during dogfood
 - `self_managed`: exact-head fallback while the hosted `@mergeguez review`
-  listener matures
+  listener and model-backed runner build a clean real-run history
 - `pullfrog`: disabled/legacy only
 - `coderabbit`: disabled/legacy only
 - `ponytail`: optional and warn-only

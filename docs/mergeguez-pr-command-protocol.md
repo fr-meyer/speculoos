@@ -166,17 +166,22 @@ Mergeguez reviewer summaries, PR reviews, check runs, or commit statuses from
 broker `pr-state`, verify the reviewed head SHA, and use that evidence in
 reviewer groups.
 
-The hosted GitHub App webhook and PR-comment listener for `@mergeguez review`
-remain Mergeguez-side follow-up work. During dogfood, Speculoos accepts
-`mergeguez_review` when exact-head live evidence exists and falls back to
-ignored local `self_managed` review evidence:
+The first hosted Mergeguez-side polling listener now accepts `@mergeguez
+review --sha <head>` comments for Speculoos PRs. It rereads the PR through
+GitHub APIs, fetches changed files and patches read-only, runs the configured
+LiteLLM/OpenKB review route in the private automation environment, and publishes
+only sanitized PR review evidence back to GitHub.
+
+During dogfood, Speculoos accepts `mergeguez_review` when exact-head live
+evidence exists and falls back to ignored local `self_managed` review evidence:
 
 ```json
 "any_of": ["mergeguez_review", "self_managed"]
 ```
 
-Later, after enough real `@mergeguez review` runs exist, the repository can move
-to only `mergeguez_review`.
+Later, after enough clean real `@mergeguez review` runs exist, the repository
+can promote `mergeguez_review` as the primary required source, with
+`self_managed` retained only as an emergency fallback or removed.
 
 The merge actor remains `user_api`. Review evidence does not grant merge
 authority.

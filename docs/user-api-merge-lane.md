@@ -178,10 +178,10 @@ satisfy `github_checks` for the current dry-run plan when the broker reports
 checks ready, but it does not write those live results back to metadata.
 Historical Pullfrog evidence can still be read for old tasks or target
 repositories that have not removed the workflow, but new Speculoos PRs should
-not depend on hosted Pullfrog or CodeRabbit. Current reviewer readiness is
-expected to come from exact-head self-managed evidence, and the planned
-`@mergeguez review` lane should become the app-bot reviewer source once it
-exists.
+not depend on hosted Pullfrog or CodeRabbit. Current reviewer readiness can
+come from exact-head `mergeguez_review` evidence produced by the hosted
+Mergeguez listener/runner, with exact-head self-managed evidence retained as a
+dogfood fallback.
 
 Current execution command:
 

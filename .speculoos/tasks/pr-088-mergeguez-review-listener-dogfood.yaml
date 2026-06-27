@@ -1,0 +1,41 @@
+id: pr-088-mergeguez-review-listener-dogfood
+title: Dogfood hosted Mergeguez review listener
+status: in-progress
+branch: speculoos/pr-088-mergeguez-review-listener-dogfood
+base_branch: dev
+github:
+  issue: null
+  pull_request: 88
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_zIM
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_zIM
+  project_status: In Progress
+scope:
+  - record that the hosted Mergeguez-side @mergeguez review listener/runner exists
+  - dogfood @mergeguez review on a real Speculoos PR
+  - confirm live broker pr-state exposes ready mergeguez_review evidence
+  - confirm review-evidence --live-check and merge-plan --live-check accept that evidence
+  - keep self_managed fallback in place until several clean real runs exist
+non_goals:
+  - making mergeguez_review the only required reviewer source
+  - removing self_managed emergency fallback
+  - granting review commands push, merge, release, secret, app-admin, or ProjectV2 authority
+  - publishing prompts, raw model output, private logs, host paths, or token details to GitHub
+acceptance:
+  - docs describe the hosted polling listener/runner as active dogfood infrastructure
+  - PR #88 receives an exact-head @mergeguez review --sha command comment
+  - mergeguez pr-state exposes ready mergeguez_review evidence for PR #88
+  - speculoos review-evidence --live-check accepts PR #88 without self-managed fallback evidence
+  - speculoos merge-plan --live-check accepts PR #88 without self-managed fallback evidence
+  - validation passes
+evidence:
+  - branch created from dev at 706cc9064a03a131a31548e07cb4c9853c7cde87
+  - docs and metadata patch applied
+  - broad .speculoos YAML/JSON parse passed with 78 YAML and 2 JSON files
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - py_compile passed for tracked Python files
+  - full unittest discovery passed with 134 tests
+  - speculoos validate passed with explicit metadata parse, compileall, unittest, and git diff checks
+  - git diff --check passed
+  - PR #88 opened at https://github.com/fr-meyer/speculoos/pull/88
+  - PR #88 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM with Status In Progress
