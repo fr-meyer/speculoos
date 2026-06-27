@@ -18,19 +18,19 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-103-sync-main-hotfixes-to-dev
+  id: null
   issue: null
-  pull_request: 103
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBuTg
+  pull_request: 104
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBuTg
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
 pull_request:
   status: open
-  number: 103
-  url: https://github.com/fr-meyer/speculoos/pull/103
-  task: pr-103-sync-main-hotfixes-to-dev
+  number: 104
+  url: https://github.com/fr-meyer/speculoos/pull/104
+  task: pr-104-v0-5-8-release-closeout
   base_branch: dev
-  head_branch: speculoos/pr-103-sync-main-hotfixes-to-dev
+  head_branch: speculoos/pr-104-v0-5-8-release-closeout
   head_sha: null
   merge_commit: null
   merged_by: null
@@ -164,3 +164,7 @@ notes:
   - 2026-06-28 PR #102 opened to promote v0.5.8 from dev to main and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBstQ, but GitHub reported mergeable_state dirty until the main-hotfix route is synced back into dev.
   - 2026-06-28 PR-103 syncs PR #96/#97 main-hotfix commits back into dev before continuing the v0.5.8 promotion.
   - 2026-06-28 PR #103 opened from speculoos/pr-103-sync-main-hotfixes-to-dev to dev and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBuTg with Status In Progress.
+  - 2026-06-28 PR #103 merged to dev with merge commit 10bc9c01108b429648a38acfadfb5fbb3f5db2dc; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBuTg moved to Done; remote branch deleted.
+  - 2026-06-28 PR #102 promoted v0.5.8 to main with merge commit 572eb4953129a6a412d6e3aed86e532ef8be3ec8; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBstQ moved to Done.
+  - 2026-06-28 v0.5.8 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.8 with annotated tag object 4ad7cc17eccec256bfb857588e7f5abafb573cd7 targeting 572eb4953129a6a412d6e3aed86e532ef8be3ec8.
+  - 2026-06-28 PR #104 closes v0.5.8 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBv88 with Status In Progress.
