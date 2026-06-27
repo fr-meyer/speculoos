@@ -80,7 +80,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: preparing
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-101-v0-5-8-release-prep
     default_branch: main
