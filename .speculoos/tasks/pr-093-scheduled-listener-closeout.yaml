@@ -1,0 +1,43 @@
+id: pr-093-scheduled-listener-closeout
+title: Close scheduled listener dogfood metadata
+status: in_progress
+branch: speculoos/pr-093-scheduled-listener-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 93
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
+  project_status: In Progress
+scope:
+  - record PR #92 merge and scheduled-review evidence facts
+  - mark PR #92 Project item Done in repo metadata
+  - prepare the release-train metadata surface after the scheduled listener dogfood
+  - dogfood the scheduled listener again on this closeout PR before v0.5.7 release prep
+non_goals:
+  - bumping the Speculoos package version
+  - publishing v0.5.7
+  - removing self_managed emergency fallback
+  - changing hosted listener scheduling or credentials
+acceptance:
+  - PR #92 metadata records merge commit 1e5e320fe418e4bc729274525d56a1e52490b673
+  - PR #92 metadata records Project item Done
+  - PR #92 metadata records scheduled Mergeguez review run and review URL
+  - PR #92 metadata records sanitized merge evidence path
+  - validation passes
+  - PR #93 receives an exact-head @mergeguez review --sha command comment
+  - the scheduled listener processes the command without errors or alerts
+  - PR #93 live review-evidence and merge-plan are satisfied by primary mergeguez_review
+evidence:
+  - branch created from dev at 1e5e320fe418e4bc729274525d56a1e52490b673
+  - scheduled listener service status checked after PR #92 merge; timer is enabled and active, service is inactive between runs, and alerts_log_exists is false
+  - PR #92 facts and scheduled-listener closeout metadata patch applied
+  - broad .speculoos YAML/JSON parse passed
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - py_compile passed for tracked Python files
+  - full unittest discovery passed with 137 tests
+  - speculoos validate passed with metadata parse, compileall, unittest, git diff, private-data, and commit-identity checks
+  - git diff --check passed
+  - PR #93 opened at https://github.com/fr-meyer/speculoos/pull/93
+  - PR #93 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ with Status In Progress

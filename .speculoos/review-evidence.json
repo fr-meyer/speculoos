@@ -25,9 +25,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-092 scheduled-listener dogfood validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-092-scheduled-listener-dogfood.yaml",
-      "updated_at": "pr-092-scheduled-listener-dogfood"
+      "summary": "Speculoos PR-093 scheduled-listener closeout validation must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-093-scheduled-listener-closeout.yaml",
+      "updated_at": "pr-093-scheduled-listener-closeout"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -40,22 +40,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-092-scheduled-listener-dogfood/self-managed-review.json",
-      "updated_at": "pr-092-scheduled-listener-dogfood"
+      "evidence_ref": "tmp/speculoos/reviews/pr-093-scheduled-listener-closeout/self-managed-review.json",
+      "updated_at": "pr-093-scheduled-listener-closeout"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-092-scheduled-listener-dogfood"
+      "updated_at": "pr-093-scheduled-listener-closeout"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this scheduled-listener dogfood branch.",
+      "summary": "Native Ponytail review evidence is optional for this scheduled-listener closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-092-scheduled-listener-dogfood"
+      "updated_at": "pr-093-scheduled-listener-closeout"
     }
   }
 }
