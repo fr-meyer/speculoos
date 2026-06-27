@@ -122,4 +122,4 @@ notes:
   - 2026-06-27 PR #85 merged to dev with merge commit 42795b7ae499a30dc28390cfe4018ac406793154; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 moved to Done.
   - 2026-06-27 PR #86 promoted v0.5.6 to main with merge commit 1844430c806d9885045fbb31f165fcef0c2bd8dd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw9gEs moved to Done.
   - 2026-06-27 v0.5.6 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.6 with annotated tag object b315f46cda2eea60b228e042e44a7b34368fe2b0 targeting 1844430c806d9885045fbb31f165fcef0c2bd8dd.
-  - 2026-06-27 PR-087 closes v0.5.6 release metadata and returns the manifest/GitHub current task surface to idle.
+  - 2026-06-27 PR #87 closes v0.5.6 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_kyA with Status In Progress.

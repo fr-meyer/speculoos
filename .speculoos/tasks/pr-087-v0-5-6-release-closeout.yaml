@@ -5,11 +5,11 @@ branch: speculoos/pr-087-v0-5-6-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 87
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_kyA
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_kyA
+  project_status: In Progress
 scope:
   - mark v0.5.6 as published
   - record release prep PR, promotion PR, tag, and GitHub Release evidence
@@ -39,3 +39,5 @@ evidence:
   - 134 unit tests passed
   - speculoos validate passed
   - git diff --check passed
+  - PR #87 opened at https://github.com/fr-meyer/speculoos/pull/87
+  - PR #87 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_kyA with Status In Progress
