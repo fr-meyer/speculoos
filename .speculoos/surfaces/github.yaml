@@ -20,14 +20,14 @@ project:
 current_task:
   id: pr-097-remove-restored-pullfrog-workflow
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 97
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAwHM
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAwHM
 pull_request:
-  status: planned
-  number: null
-  url: null
+  status: open
+  number: 97
+  url: https://github.com/fr-meyer/speculoos/pull/97
   task: pr-097-remove-restored-pullfrog-workflow
   base_branch: main
   head_branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
@@ -148,3 +148,4 @@ notes:
   - 2026-06-27 PR-096 fixes release validation whitespace found by git diff --check v0.5.6..main before publishing v0.5.7.
   - 2026-06-27 PR #96 opened from speculoos/main-hotfix-v0-5-7-release-validation-fix to main and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAbTA with Status In Progress.
   - 2026-06-27 PR-097 removes the restored main-only Pullfrog workflow after Pullfrog and CodeRabbit repo app access was suspended.
+  - 2026-06-27 PR #97 opened from speculoos/main-hotfix-remove-restored-pullfrog-workflow to main and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM with Status In Progress.
