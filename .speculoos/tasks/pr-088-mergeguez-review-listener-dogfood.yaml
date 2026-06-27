@@ -1,6 +1,6 @@
 id: pr-088-mergeguez-review-listener-dogfood
 title: Dogfood hosted Mergeguez review listener
-status: in-progress
+status: merged
 branch: speculoos/pr-088-mergeguez-review-listener-dogfood
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_zIM
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_zIM
-  project_status: In Progress
+  project_status: Done
 scope:
   - record that the hosted Mergeguez-side @mergeguez review listener/runner exists
   - dogfood @mergeguez review on a real Speculoos PR
@@ -39,3 +39,13 @@ evidence:
   - git diff --check passed
   - PR #88 opened at https://github.com/fr-meyer/speculoos/pull/88
   - PR #88 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM with Status In Progress
+  - generated user command comment posted at https://github.com/fr-meyer/speculoos/pull/88#issuecomment-4815005769
+  - Mergeguez review run mergeguez-review-88-1c14b687e35b approved exact head 1c14b687e35b90798967d0447ceeb643522a5bbf
+  - Mergeguez review URL https://github.com/fr-meyer/speculoos/pull/88#pullrequestreview-4583904791 reported 0 findings and 0 blockers
+  - live pr-state exposed ready mergeguez_review evidence for exact head 1c14b687e35b90798967d0447ceeb643522a5bbf
+  - review-evidence --live-check accepted PR #88 through mergeguez_review without self-managed fallback evidence
+  - merge-plan --live-check accepted PR #88 through mergeguez_review without self-managed fallback evidence
+  - PR #88 merged to dev with merge commit 052a88503cc62219cc7cc120fd4d131d9efe92cd
+  - sanitized merge evidence written at tmp/speculoos/merges/pr-088-mergeguez-review-listener-dogfood/merge.json
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM moved to Done
+  - remote branch speculoos/pr-088-mergeguez-review-listener-dogfood deleted after merge
