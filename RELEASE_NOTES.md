@@ -1,3 +1,38 @@
+## v0.5.7
+
+## Added
+
+- Added real hosted `@mergeguez review` listener dogfood coverage on multiple
+  low-risk Speculoos PRs.
+- Added scheduled-listener operating documentation for running the review
+  listener as small external service glue around the existing review-only
+  broker command.
+
+## Changed
+
+- Made `mergeguez_review` the primary required PR-review source for Speculoos
+  merges, with `self_managed` retained only as an emergency fallback.
+- Kept `mergeguez_review` evidence anchored to broker-normalized live PR state,
+  exact reviewed-head SHA, GitHub checks, review URL, command-comment URL, and
+  blocking-finding counts.
+
+## Fixed
+
+- Closed the v0.5.6 release metadata loop before this train.
+- Closed the hosted and scheduled listener dogfood metadata loops through
+  PR #89, PR #90, and PR #93.
+
+## Boundaries
+
+- The scheduled listener service itself is host/OpenClaw operational glue, not
+  packaged Speculoos runtime code.
+- `self_managed` remains available only as an emergency fallback.
+- No package-index publication.
+- No public repository switch.
+- No generalized non-PR write automation or worker-owned merge/publish
+  authority.
+- No Vibe cloud/org API migration or new credential route.
+
 ## v0.5.6
 
 ## Added
