@@ -18,22 +18,22 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-092-scheduled-listener-dogfood
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 92
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxALZg
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxALZg
 pull_request:
-  status: merged
-  number: 86
-  url: https://github.com/fr-meyer/speculoos/pull/86
-  task: v0-5-6-release-promotion
-  base_branch: main
-  head_branch: dev
-  head_sha: 42795b7ae499a30dc28390cfe4018ac406793154
-  merge_commit: 1844430c806d9885045fbb31f165fcef0c2bd8dd
-  merged_by: fr-meyer
+  status: open
+  number: 92
+  url: https://github.com/fr-meyer/speculoos/pull/92
+  task: pr-092-scheduled-listener-dogfood
+  base_branch: dev
+  head_branch: speculoos/pr-092-scheduled-listener-dogfood
+  head_sha: null
+  merge_commit: null
+  merged_by: null
   branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.

@@ -18,6 +18,10 @@ reviewer owns merge authority.
   `@mergeguez review --sha <head>` comments for Speculoos PRs and publish
   sanitized review evidence. The command protocol is defined in
   `docs/mergeguez-pr-command-protocol.md`.
+- The listener may be run manually or by a small external scheduler. Scheduling
+  is operational glue around the same review-only broker command; it should
+  provide locking, logs, and alerts without granting push, merge, release,
+  secret, app-admin, or ProjectV2 authority.
 
 ## Review Evidence
 
