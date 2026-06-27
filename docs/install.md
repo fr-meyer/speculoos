@@ -10,7 +10,7 @@ explicitly approved.
 Install the current release with `pipx` from the Git tag:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.6"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.7"
 ```
 
 Verify the installed command:
@@ -24,7 +24,7 @@ Upgrade to a newer approved tag by reinstalling or forcing a pipx upgrade from
 that tag:
 
 ```bash
-pipx install --force "git+https://github.com/fr-meyer/speculoos.git@v0.5.6"
+pipx install --force "git+https://github.com/fr-meyer/speculoos.git@v0.5.7"
 ```
 
 ## Development Checkout

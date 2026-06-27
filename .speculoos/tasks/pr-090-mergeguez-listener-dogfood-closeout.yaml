@@ -1,0 +1,48 @@
+id: pr-090-mergeguez-listener-dogfood-closeout
+title: Close PR #89 Mergeguez dogfood metadata
+status: merged
+branch: speculoos/pr-090-mergeguez-listener-dogfood-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 90
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_-oo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_-oo
+  project_status: Done
+scope:
+  - record PR #89 merge and review evidence facts
+  - mark PR #89 Project item Done in repo metadata
+  - keep Speculoos manifest and current PR surfaces idle
+  - dogfood @mergeguez review on this closeout PR as clean real run #3
+  - keep self_managed fallback unchanged until PR #90 is merged
+non_goals:
+  - switching mergeguez_review to primary required reviewer before PR #90 is merged
+  - removing self_managed emergency fallback
+  - changing the Mergeguez hosted runner, prompt, or app-side listener
+  - publishing prompts, raw model output, private logs, host paths, or token details to GitHub
+acceptance:
+  - PR #89 metadata records merge commit e82ca08b861d7f7395b0a0ad392eccaee0272e26
+  - PR #89 metadata records Project item Done
+  - PR #89 metadata records Mergeguez review run and review URL
+  - PR #89 metadata records sanitized merge evidence path
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - GitHub current task and PR surface are idle
+  - validation passes
+  - PR #90 receives an exact-head @mergeguez review --sha command comment
+  - PR #90 live review-evidence and merge-plan are satisfied by mergeguez_review
+evidence:
+  - branch created from dev at e82ca08b861d7f7395b0a0ad392eccaee0272e26
+  - PR #90 opened at https://github.com/fr-meyer/speculoos/pull/90
+  - PR #90 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo with Status In Progress
+  - generated user command comment posted at https://github.com/fr-meyer/speculoos/pull/90#issuecomment-4815200700
+  - Mergeguez review run mergeguez-review-90-b7b877d1f1f1 approved exact head b7b877d1f1f1e37e65c199e5aa463e95904e0261
+  - Mergeguez review URL https://github.com/fr-meyer/speculoos/pull/90#pullrequestreview-4584114849 reported 0 findings and 0 blockers
+  - live pr-state exposed ready mergeguez_review evidence for exact head b7b877d1f1f1e37e65c199e5aa463e95904e0261
+  - review-evidence --live-check accepted PR #90 through mergeguez_review without self-managed fallback evidence
+  - merge-plan --live-check accepted PR #90 through mergeguez_review without self-managed fallback evidence
+  - PR #90 merged to dev with merge commit 49b1861f10c8bd0babfa160779fc0e9bbf29e05d
+  - sanitized merge evidence written at tmp/speculoos/merges/pr-090-mergeguez-listener-dogfood-closeout/merge.json
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo moved to Done
+  - remote branch speculoos/pr-090-mergeguez-listener-dogfood-closeout deleted after merge

@@ -166,17 +166,33 @@ Mergeguez reviewer summaries, PR reviews, check runs, or commit statuses from
 broker `pr-state`, verify the reviewed head SHA, and use that evidence in
 reviewer groups.
 
-The hosted GitHub App webhook and PR-comment listener for `@mergeguez review`
-remain Mergeguez-side follow-up work. During dogfood, Speculoos accepts
-`mergeguez_review` when exact-head live evidence exists and falls back to
-ignored local `self_managed` review evidence:
+The first hosted Mergeguez-side polling listener now accepts `@mergeguez
+review --sha <head>` comments for Speculoos PRs. It rereads the PR through
+GitHub APIs, fetches changed files and patches read-only, runs the configured
+LiteLLM/OpenKB review route in the private automation environment, and publishes
+only sanitized PR review evidence back to GitHub.
+
+The listener can run either as an explicit one-shot broker command or as a
+small external scheduled service. In scheduled mode, the scheduler owns only
+when to invoke the same review-only broker command; it should add a host-local
+lock, local logs, and failure alerts without adding new PR write authority.
+Speculoos still consumes only the sanitized `mergeguez_review` evidence exposed
+through broker `pr-state`.
+
+After three clean hosted dogfood runs, Speculoos treats `mergeguez_review` as
+the primary PR-review source and keeps ignored local `self_managed` review
+evidence only as an emergency fallback:
 
 ```json
-"any_of": ["mergeguez_review", "self_managed"]
+"primary": ["mergeguez_review"],
+"fallback_any_of": ["self_managed"]
 ```
 
-Later, after enough real `@mergeguez review` runs exist, the repository can move
-to only `mergeguez_review`.
+When the primary source is missing and an emergency fallback is used,
+`review-evidence` and `merge-plan` should report that fallback state as a
+warning so the merge path remains visible. After a few more boringly clean real
+`@mergeguez review` runs, the fallback can be removed or gated behind explicit
+emergency wording.
 
 The merge actor remains `user_api`. Review evidence does not grant merge
 authority.

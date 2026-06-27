@@ -1,15 +1,15 @@
 tag: v0.5.6
-status: preparing
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
 prep_pr: 85
-promotion_pr: null
-release_url: null
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: null
+promotion_pr: 86
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.6
+tag_object_sha: b315f46cda2eea60b228e042e44a7b34368fe2b0
+tag_target_sha: 1844430c806d9885045fbb31f165fcef0c2bd8dd
+main_merge_sha: 1844430c806d9885045fbb31f165fcef0c2bd8dd
+dev_sha: 42795b7ae499a30dc28390cfe4018ac406793154
 scope:
   - v0.5.5 release metadata closeout from PR #80
   - active hosted Pullfrog and CodeRabbit dependency retirement from PR #81
@@ -47,3 +47,8 @@ evidence:
   - primary wheel sha256 144dd569d26dcdcb7d37c323769b268cab5fe85b7f20934667a51cc80ab74523
   - PR #85 opened at https://github.com/fr-meyer/speculoos/pull/85
   - PR #85 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress
+  - PR #85 merged to dev with merge commit 42795b7ae499a30dc28390cfe4018ac406793154
+  - PR #86 promoted dev to main with merge commit 1844430c806d9885045fbb31f165fcef0c2bd8dd
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.6
+  - annotated tag object b315f46cda2eea60b228e042e44a7b34368fe2b0
+  - tag target 1844430c806d9885045fbb31f165fcef0c2bd8dd

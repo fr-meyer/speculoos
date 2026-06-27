@@ -1,0 +1,53 @@
+id: pr-094-v0-5-7-release-prep
+title: Prepare v0.5.7 release
+status: in-progress
+branch: speculoos/pr-094-v0-5-7-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 94
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxARkc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxARkc
+  project_status: In Progress
+scope:
+  - update package version to 0.5.7
+  - update install docs to point at v0.5.7
+  - update release notes for post-v0.5.6 reviewer/listener work through PR #93
+  - add v0.5.7 release metadata
+  - update version assertion coverage
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - package-index publication
+  - public repository switch
+  - removing self_managed emergency fallback
+  - packaging host/OpenClaw scheduled-service deployment code
+  - generalized non-PR write automation
+acceptance:
+  - speculoos --version reports 0.5.7
+  - install docs reference v0.5.7
+  - release notes describe the hosted listener dogfood, primary mergeguez_review policy, scheduled listener dogfood, and closeout loop
+  - local validation passes
+  - wheel builds with version 0.5.7
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+  - release publication remains gated behind a separate dev-to-main promotion PR and live-publish confirmation
+evidence:
+  - branch created from dev at 5b02f9ea186ce3593ae2e14c9a88645f6194062e
+  - PR #93 merged to dev with merge commit 5b02f9ea186ce3593ae2e14c9a88645f6194062e
+  - speculoos --version reports 0.5.7
+  - broad .speculoos YAML/JSON parse passed with 85 YAML and 2 JSON files
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - py_compile passed for src/tests Python files
+  - full unittest discovery passed with 137 tests
+  - git diff --check passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v057/speculoos-0.5.7-py3-none-any.whl
+  - primary wheel sha256 d55aef374a0724d50391ecf2eb38bde6a218ae9b9058a49bc1ffd3fd7942809b
+  - speculoos validate passed with version, metadata parse, compileall, unittest, diff check, wheel build, private-data scan, and commit-identity checks
+  - validation wheel built at /tmp/speculoos-wheelhouse-v057-validate/speculoos-0.5.7-py3-none-any.whl
+  - validation wheel sha256 2c8229efc35e5279f48ed364d2ea2a14817ce5801355ae30df23234b8e2e6a1b
+  - PR #94 opened at https://github.com/fr-meyer/speculoos/pull/94
+  - PR #94 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc with Status In Progress
+notes:
+  - This packages the already-merged post-v0.5.6 dev train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.

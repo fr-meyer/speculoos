@@ -155,6 +155,13 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "dry_run": "true",
         }
     )
+    facts.update(
+        {
+            key: value
+            for key, value in evidence["facts"].items()
+            if key.startswith("reviewer_group_")
+        }
+    )
     facts.update(live_state["facts"])
 
     planned_actions = [

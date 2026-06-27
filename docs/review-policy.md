@@ -11,12 +11,17 @@ reviewer owns merge authority.
 - Hosted Pullfrog and CodeRabbit are legacy comparison sources only. They should
   not be required, auto-triggered, or kept installed for Speculoos PR gates.
 - `mergeguez_review` evidence is the first-party replacement lane under
-  dogfood. Speculoos can consume sanitized broker PR-state summaries, PR
-  reviews, check runs, and commit statuses for this source, but the hosted
-  `@mergeguez review` listener is still app-side follow-up work.
-- Future `@mergeguez` review commands should become the app-bot surface for
-  requesting that evidence. The command protocol is defined in
+  dogfood. After three clean hosted runs, it is the primary PR-review source.
+  Speculoos can consume sanitized broker PR-state summaries, PR reviews, check
+  runs, and commit statuses for this source.
+- The hosted Mergeguez-side polling listener can now process
+  `@mergeguez review --sha <head>` comments for Speculoos PRs and publish
+  sanitized review evidence. The command protocol is defined in
   `docs/mergeguez-pr-command-protocol.md`.
+- The listener may be run manually or by a small external scheduler. Scheduling
+  is operational glue around the same review-only broker command; it should
+  provide locking, logs, and alerts without granting push, merge, release,
+  secret, app-admin, or ProjectV2 authority.
 
 ## Review Evidence
 
@@ -39,16 +44,29 @@ Reviewer sources have explicit policy modes:
 
 Current Speculoos repository policy:
 
-- `required_pr_review`: accepts any ready source from `mergeguez_review` or
-  `self_managed`
-- `mergeguez_review`: accepted through the `required_pr_review` reviewer group
-  when exact-head live evidence exists; missing evidence falls back to
-  `self_managed` during dogfood
-- `self_managed`: exact-head fallback while the hosted `@mergeguez review`
-  listener matures
+- `required_pr_review`: requires a primary `mergeguez_review` result when
+  hosted exact-head evidence exists
+- `mergeguez_review`: the primary PR-review source for new Speculoos PRs
+- `self_managed`: exact-head emergency fallback when hosted
+  `@mergeguez review` evidence is unavailable; fallback use should be visible as
+  a warning/fallback state, not treated as the normal path
 - `pullfrog`: disabled/legacy only
 - `coderabbit`: disabled/legacy only
 - `ponytail`: optional and warn-only
+
+Primary/fallback reviewer groups use this shape:
+
+```json
+{
+  "required_pr_review": {
+    "policy": "required",
+    "primary": ["mergeguez_review"],
+    "fallback_any_of": ["self_managed"],
+    "summary": "Mergeguez review evidence is the primary required PR-review source.",
+    "fallback_summary": "Self-managed evidence is accepted only as an emergency fallback."
+  }
+}
+```
 
 Evidence entries should record:
 

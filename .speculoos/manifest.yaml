@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-085-v0-5-6-release-prep
+canonical_task: pr-094-v0-5-7-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-085-v0-5-6-release-prep
+  working_branch: speculoos/pr-094-v0-5-7-release-prep
   default_branch: main
 status:
-  phase: release-prep
+  phase: implementation
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -27,6 +27,7 @@ release_policy:
 review_policy:
   self_managed:
     policy: optional
+    fallback_role: emergency_fallback
     evidence_source: ignored local --self-review-artifact JSON
   legacy_pullfrog:
     policy: disabled
@@ -35,14 +36,16 @@ review_policy:
     policy: disabled
     evidence_source: historical-only
   mergeguez_review:
-    policy: optional
+    policy: primary
     evidence_source: broker pr-state reviewers/reviews/checks normalized by review-evidence and merge-plan
     protocol: docs/mergeguez-pr-command-protocol.md
   required_pr_review:
     policy: required
-    any_of:
+    primary:
       - mergeguez_review
+    fallback_any_of:
       - self_managed
+    fallback_summary: self_managed is an emergency fallback when hosted Mergeguez review is unavailable.
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -77,9 +80,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: pending-publication
+    status: planned
     base_branch: dev
-    head_branch: speculoos/pr-085-v0-5-6-release-prep
+    head_branch: speculoos/pr-094-v0-5-7-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned
