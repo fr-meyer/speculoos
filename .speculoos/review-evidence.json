@@ -25,9 +25,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-099 prevents surface-sync --dry-run --sync-github-project from calling the Project broker.",
-      "evidence_ref": ".speculoos/tasks/pr-099-surface-sync-dry-run-project-guard.yaml",
-      "updated_at": "pr-099-surface-sync-dry-run-project-guard"
+      "summary": "Speculoos PR-100 closes PR #99 metadata and returns repo-local surfaces to idle.",
+      "evidence_ref": ".speculoos/tasks/pr-100-pr-099-closeout-metadata.yaml",
+      "updated_at": "pr-100-pr-099-closeout-metadata"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -40,22 +40,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-099-surface-sync-dry-run-project-guard/self-managed-review.json",
-      "updated_at": "pr-099-surface-sync-dry-run-project-guard"
+      "evidence_ref": "tmp/speculoos/reviews/pr-100-pr-099-closeout-metadata/self-managed-review.json",
+      "updated_at": "pr-100-pr-099-closeout-metadata"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-099-surface-sync-dry-run-project-guard"
+      "updated_at": "pr-100-pr-099-closeout-metadata"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this small regression branch.",
+      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-099-surface-sync-dry-run-project-guard"
+      "updated_at": "pr-100-pr-099-closeout-metadata"
     }
   }
 }
