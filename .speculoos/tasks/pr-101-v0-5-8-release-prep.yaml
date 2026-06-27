@@ -1,0 +1,51 @@
+id: pr-101-v0-5-8-release-prep
+title: Prepare v0.5.8 release
+status: in-progress
+branch: speculoos/pr-101-v0-5-8-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - update package version to 0.5.8
+  - update install docs to point at v0.5.8
+  - update release notes for PR #99 and PR #100
+  - add v0.5.8 release metadata
+  - update version assertion coverage
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - package-index publication
+  - public repository switch
+  - changing Mergeguez listener policy
+  - enabling Mergeguez check-run publishing by default
+  - generalized non-PR write automation
+acceptance:
+  - speculoos --version reports 0.5.8
+  - install docs reference v0.5.8
+  - release notes describe the dry-run Project sync guard
+  - local validation passes
+  - wheel builds with version 0.5.8
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+  - release publication remains gated behind a separate dev-to-main promotion PR and release command
+evidence:
+  - branch created from dev at 3f218b90c7e061e51478518df6e61c3d3b05b41d
+  - PR #99 merged to dev with merge commit c99b1c94b441a7efe57669a30ac5e22f4b7ba93e
+  - PR #100 closed PR #99 metadata with merge commit 3f218b90c7e061e51478518df6e61c3d3b05b41d
+  - speculoos --version reports 0.5.8
+  - broad .speculoos YAML/JSON parse passed with 92 YAML and 2 JSON files
+  - python3 -m compileall passed for src/tests
+  - full unittest discovery passed with 141 tests
+  - git diff --check passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v058/speculoos-0.5.8-py3-none-any.whl
+  - primary wheel sha256 301e630f627215b6198ee3aa26570e1182970e6584fd342f31b495b7d8168cec
+  - speculoos validate passed with version, compileall, unittest, diff check, wheel build, private-data scan, and commit-identity checks
+  - validation wheel built at /tmp/speculoos-wheelhouse-v058-validate/speculoos-0.5.8-py3-none-any.whl
+  - validation wheel sha256 2767c2400412f9efaf4076a6157f6e921425c499d3564c2bae724f46b437958f
+notes:
+  - This packages the already-merged PR #99 dry-run Project guard and PR #100 metadata closeout; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.
