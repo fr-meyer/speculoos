@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-096-v0-5-7-release-validation-fix
+canonical_task: pr-097-remove-restored-pullfrog-workflow
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: main
-  working_branch: speculoos/main-hotfix-v0-5-7-release-validation-fix
+  working_branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
   default_branch: main
 status:
   phase: implementation
@@ -82,7 +82,7 @@ surfaces:
     enabled: true
     status: planned
     base_branch: main
-    head_branch: speculoos/main-hotfix-v0-5-7-release-validation-fix
+    head_branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
     default_branch: main
   vibe_kanban:
     enabled: planned
