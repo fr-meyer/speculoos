@@ -18,20 +18,20 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-096-v0-5-7-release-validation-fix
+  id: pr-097-remove-restored-pullfrog-workflow
   issue: null
-  pull_request: 96
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAbTA
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAbTA
+  pull_request_project_item: null
 pull_request:
-  status: open
-  number: 96
-  url: https://github.com/fr-meyer/speculoos/pull/96
-  task: pr-096-v0-5-7-release-validation-fix
+  status: planned
+  number: null
+  url: null
+  task: pr-097-remove-restored-pullfrog-workflow
   base_branch: main
-  head_branch: speculoos/main-hotfix-v0-5-7-release-validation-fix
-  head_sha: 71e87982e650127141666e748fa96e7d80a1b60a
+  head_branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
+  head_sha: null
   merge_commit: null
   merged_by: null
   branch_deleted: false
@@ -147,3 +147,4 @@ notes:
   - 2026-06-27 PR #95 promoted v0.5.7 to main with merge commit a7686615fad9e1a7fdb9d4a16085d943f8140dbd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxATuI moved to Done.
   - 2026-06-27 PR-096 fixes release validation whitespace found by git diff --check v0.5.6..main before publishing v0.5.7.
   - 2026-06-27 PR #96 opened from speculoos/main-hotfix-v0-5-7-release-validation-fix to main and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAbTA with Status In Progress.
+  - 2026-06-27 PR-097 removes the restored main-only Pullfrog workflow after Pullfrog and CodeRabbit repo app access was suspended.
