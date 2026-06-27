@@ -5,11 +5,11 @@ branch: speculoos/pr-089-mergeguez-listener-dogfood-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 89
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_2rI
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_2rI
+  project_status: In Progress
 scope:
   - record PR #88 merge and review evidence facts
   - mark PR #88 Project item Done in repo metadata
@@ -40,3 +40,5 @@ evidence:
   - full unittest discovery passed with 134 tests
   - speculoos validate passed with explicit metadata parse, compileall, unittest, and git diff checks
   - git diff --check passed
+  - PR #89 opened at https://github.com/fr-meyer/speculoos/pull/89
+  - PR #89 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_2rI with Status In Progress

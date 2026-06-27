@@ -127,3 +127,4 @@ notes:
   - 2026-06-27 PR #88 opened from speculoos/pr-088-mergeguez-review-listener-dogfood and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM with Status In Progress.
   - 2026-06-27 PR #88 merged to dev with merge commit 052a88503cc62219cc7cc120fd4d131d9efe92cd after Mergeguez review run mergeguez-review-88-1c14b687e35b approved exact head 1c14b687e35b90798967d0447ceeb643522a5bbf with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM moved to Done.
   - 2026-06-27 PR-089 closes PR #88 dogfood metadata, returns the manifest and PR surfaces to idle, and provides the second real hosted @mergeguez review dogfood run.
+  - 2026-06-27 PR #89 opened from speculoos/pr-089-mergeguez-listener-dogfood-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_2rI with Status In Progress.
