@@ -1,6 +1,6 @@
 id: pr-089-mergeguez-listener-dogfood-closeout
 title: Close Mergeguez listener dogfood metadata
-status: self-closing
+status: merged
 branch: speculoos/pr-089-mergeguez-listener-dogfood-closeout
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_2rI
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgw_2rI
-  project_status: In Progress
+  project_status: Done
 scope:
   - record PR #88 merge and review evidence facts
   - mark PR #88 Project item Done in repo metadata
@@ -42,3 +42,13 @@ evidence:
   - git diff --check passed
   - PR #89 opened at https://github.com/fr-meyer/speculoos/pull/89
   - PR #89 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_2rI with Status In Progress
+  - generated user command comment posted at https://github.com/fr-meyer/speculoos/pull/89#issuecomment-4815074676
+  - Mergeguez review run mergeguez-review-89-898bcde8207a approved exact head 898bcde8207a81ad1e16d4c390a81bbb8af10d01
+  - Mergeguez review URL https://github.com/fr-meyer/speculoos/pull/89#pullrequestreview-4583979908 reported 0 findings and 0 blockers
+  - live pr-state exposed ready mergeguez_review evidence for exact head 898bcde8207a81ad1e16d4c390a81bbb8af10d01
+  - review-evidence --live-check accepted PR #89 through mergeguez_review without self-managed fallback evidence
+  - merge-plan --live-check accepted PR #89 through mergeguez_review without self-managed fallback evidence
+  - PR #89 merged to dev with merge commit e82ca08b861d7f7395b0a0ad392eccaee0272e26
+  - sanitized merge evidence written at tmp/speculoos/merges/pr-089-mergeguez-listener-dogfood-closeout/merge.json
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_2rI moved to Done
+  - remote branch speculoos/pr-089-mergeguez-listener-dogfood-closeout deleted after merge
