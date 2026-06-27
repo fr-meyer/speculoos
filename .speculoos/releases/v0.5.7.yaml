@@ -3,7 +3,7 @@ status: prepared
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
-prep_pr: null
+prep_pr: 94
 promotion_pr: null
 release_url: null
 tag_object_sha: null
@@ -46,3 +46,5 @@ evidence:
   - primary wheel sha256 d55aef374a0724d50391ecf2eb38bde6a218ae9b9058a49bc1ffd3fd7942809b
   - validation wheel built at /tmp/speculoos-wheelhouse-v057-validate/speculoos-0.5.7-py3-none-any.whl
   - validation wheel sha256 2c8229efc35e5279f48ed364d2ea2a14817ce5801355ae30df23234b8e2e6a1b
+  - PR #94 opened at https://github.com/fr-meyer/speculoos/pull/94
+  - PR #94 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc with Status In Progress
