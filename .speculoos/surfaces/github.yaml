@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-092-scheduled-listener-dogfood
+  id: pr-093-scheduled-listener-closeout
   issue: null
-  pull_request: 92
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxALZg
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxALZg
+  pull_request_project_item: null
 pull_request:
-  status: open
+  status: merged
   number: 92
   url: https://github.com/fr-meyer/speculoos/pull/92
   task: pr-092-scheduled-listener-dogfood
   base_branch: dev
   head_branch: speculoos/pr-092-scheduled-listener-dogfood
-  head_sha: null
-  merge_commit: null
-  merged_by: null
-  branch_deleted: false
+  head_sha: 3a2d46c41968bbf0015cfaaea963e5a194a3326a
+  merge_commit: 1e5e320fe418e4bc729274525d56a1e52490b673
+  merged_by: fr-meyer
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -134,3 +134,7 @@ notes:
   - 2026-06-27 PR #90 merged to dev with merge commit 49b1861f10c8bd0babfa160779fc0e9bbf29e05d after Mergeguez review run mergeguez-review-90-b7b877d1f1f1 approved exact head b7b877d1f1f1e37e65c199e5aa463e95904e0261 with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo moved to Done.
   - 2026-06-27 PR-091 promotes mergeguez_review to the primary required PR-review source and keeps self_managed only as an emergency fallback.
   - 2026-06-27 PR #91 opened from speculoos/pr-091-mergeguez-primary-review-policy and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo with Status In Progress.
+  - 2026-06-27 PR #91 merged to dev with merge commit bdbf0fdac9a6c25248bf6b78ee87a342f21f21c5 after Mergeguez review run mergeguez-review-91-ed477decc3ec approved exact head ed477decc3ecdd2d6a093d6f89a3f288cc028406 with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo moved to Done.
+  - 2026-06-27 PR-092 dogfoods the scheduled Mergeguez review listener service on a low-risk metadata/docs PR after mergeguez_review became the primary required PR-review source.
+  - 2026-06-27 PR #92 opened from speculoos/pr-092-scheduled-listener-dogfood and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxALZg with Status In Progress.
+  - 2026-06-27 PR #92 merged to dev with merge commit 1e5e320fe418e4bc729274525d56a1e52490b673 after scheduled listener run mergeguez-review-92-3a2d46c41968 approved exact head 3a2d46c41968bbf0015cfaaea963e5a194a3326a with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxALZg moved to Done.

@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-092-scheduled-listener-dogfood
+canonical_task: pr-093-scheduled-listener-closeout
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-092-scheduled-listener-dogfood
+  working_branch: speculoos/pr-093-scheduled-listener-closeout
   default_branch: main
 status:
   phase: implementation
@@ -82,7 +82,7 @@ surfaces:
     enabled: true
     status: planned
     base_branch: dev
-    head_branch: speculoos/pr-092-scheduled-listener-dogfood
+    head_branch: speculoos/pr-093-scheduled-listener-closeout
     default_branch: main
   vibe_kanban:
     enabled: planned
