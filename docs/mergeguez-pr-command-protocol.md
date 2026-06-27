@@ -172,16 +172,20 @@ GitHub APIs, fetches changed files and patches read-only, runs the configured
 LiteLLM/OpenKB review route in the private automation environment, and publishes
 only sanitized PR review evidence back to GitHub.
 
-During dogfood, Speculoos accepts `mergeguez_review` when exact-head live
-evidence exists and falls back to ignored local `self_managed` review evidence:
+After three clean hosted dogfood runs, Speculoos treats `mergeguez_review` as
+the primary PR-review source and keeps ignored local `self_managed` review
+evidence only as an emergency fallback:
 
 ```json
-"any_of": ["mergeguez_review", "self_managed"]
+"primary": ["mergeguez_review"],
+"fallback_any_of": ["self_managed"]
 ```
 
-Later, after enough clean real `@mergeguez review` runs exist, the repository
-can promote `mergeguez_review` as the primary required source, with
-`self_managed` retained only as an emergency fallback or removed.
+When the primary source is missing and an emergency fallback is used,
+`review-evidence` and `merge-plan` should report that fallback state as a
+warning so the merge path remains visible. After a few more boringly clean real
+`@mergeguez review` runs, the fallback can be removed or gated behind explicit
+emergency wording.
 
 The merge actor remains `user_api`. Review evidence does not grant merge
 authority.

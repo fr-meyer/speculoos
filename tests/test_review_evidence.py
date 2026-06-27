@@ -443,6 +443,74 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(source["reviewed_head_sha"], "a" * 40)
         self.assertEqual(source["command_comment_url"], "https://github.com/fr-meyer/speculoos/pull/33#issuecomment-1")
 
+    def test_reviewer_group_prefers_primary_mergeguez_review(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=True,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
+        data["requirements"]["reviewers"] = {
+            "mergeguez_review": {"policy": "optional"},
+            "self_managed": {"policy": "optional"},
+        }
+        data["requirements"]["reviewer_groups"]["required_pr_review"] = {
+            "policy": "required",
+            "primary": ["mergeguez_review"],
+            "fallback_any_of": ["self_managed"],
+            "summary": "Mergeguez is the primary reviewer.",
+            "fallback_summary": "Self-managed review is an emergency fallback.",
+        }
+        data["sources"]["mergeguez_review"] = {
+            "kind": "mergeguez_review",
+            "status": "pending-live-read",
+            "summary": "Mergeguez review pending.",
+        }
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_reviewer=True)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        group = report["reviewer_groups"][0]
+        self.assertEqual(group["primary_ready_sources"], ["mergeguez_review"])
+        self.assertEqual(group["fallback_ready_sources"], ["self_managed"])
+        self.assertFalse(group["used_fallback"])
+        self.assertEqual(report["facts"]["reviewer_group_required_pr_review"], "ready")
+
+    def test_reviewer_group_emergency_fallback_warns(self) -> None:
+        repo = self.make_repo(reviewer_group=True, include_pullfrog=False, include_self_managed=True)
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
+        data["requirements"]["reviewers"] = {
+            "mergeguez_review": {"policy": "optional"},
+            "self_managed": {"policy": "optional"},
+        }
+        data["requirements"]["reviewer_groups"]["required_pr_review"] = {
+            "policy": "required",
+            "primary": ["mergeguez_review"],
+            "fallback_any_of": ["self_managed"],
+            "summary": "Mergeguez is the primary reviewer.",
+            "fallback_summary": "Self-managed review is an emergency fallback.",
+        }
+        data["sources"]["mergeguez_review"] = {
+            "kind": "mergeguez_review",
+            "status": "missing",
+            "summary": "No hosted review evidence found.",
+        }
+        path.write_text(json.dumps(data), encoding="utf-8")
+        exit_code, report = self.run_review_evidence(repo)
+        self.assertEqual(exit_code, 0)
+        group = report["reviewer_groups"][0]
+        self.assertEqual(group["primary_ready_sources"], [])
+        self.assertEqual(group["fallback_ready_sources"], ["self_managed"])
+        self.assertTrue(group["used_fallback"])
+        self.assertEqual(report["facts"]["reviewer_group_required_pr_review"], "fallback")
+        self.assertIn("reviewer group required_pr_review used emergency fallback: self_managed", report["warnings"])
+
     def test_reviewer_group_accepts_mergeguez_pr_review_comment(self) -> None:
         repo = self.make_repo(
             github_status="pending-live-read",

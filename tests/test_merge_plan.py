@@ -416,6 +416,36 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
         self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["mergeguez_review"])
 
+    def test_primary_reviewer_group_warns_on_emergency_fallback(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True)
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
+        data["requirements"]["reviewers"] = {
+            "mergeguez_review": {"policy": "optional"},
+            "self_managed": {"policy": "optional"},
+        }
+        data["requirements"]["reviewer_groups"]["required_pr_review"] = {
+            "policy": "required",
+            "primary": ["mergeguez_review"],
+            "fallback_any_of": ["self_managed"],
+            "summary": "Mergeguez is the primary reviewer.",
+            "fallback_summary": "Self-managed review is an emergency fallback.",
+        }
+        data["sources"].pop("pullfrog", None)
+        data["sources"]["mergeguez_review"] = {
+            "kind": "mergeguez_review",
+            "status": "missing",
+            "summary": "No hosted review evidence found.",
+        }
+        path.write_text(json.dumps(data), encoding="utf-8")
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["reviewer_group_required_pr_review"], "fallback")
+        self.assertTrue(report["reviewer_groups"][0]["used_fallback"])
+        self.assertIn("reviewer group required_pr_review used emergency fallback: self_managed", report["warnings"])
+
     def test_required_reviewer_group_blocks_stale_self_managed_evidence(self) -> None:
         repo = self.make_repo()
         self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True, self_managed_head_sha="b" * 40)

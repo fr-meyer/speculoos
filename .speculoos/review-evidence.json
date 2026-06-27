@@ -14,8 +14,10 @@
     "reviewer_groups": {
       "required_pr_review": {
         "policy": "required",
-        "any_of": ["mergeguez_review", "self_managed"],
-        "summary": "Mergeguez review evidence is accepted when present; self-managed evidence remains the fallback until PR #90 closes the third hosted listener dogfood run."
+        "primary": ["mergeguez_review"],
+        "fallback_any_of": ["self_managed"],
+        "summary": "Mergeguez review evidence is the primary required PR-review source.",
+        "fallback_summary": "Self-managed evidence is accepted only as an emergency fallback when hosted Mergeguez review is unavailable."
       }
     }
   },
@@ -23,9 +25,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-090 Mergeguez listener dogfood closeout validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-090-mergeguez-listener-dogfood-closeout.yaml",
-      "updated_at": "pr-090-mergeguez-listener-dogfood-closeout"
+      "summary": "Speculoos PR-091 Mergeguez primary-review policy validation must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-091-mergeguez-primary-review-policy.yaml",
+      "updated_at": "pr-091-mergeguez-primary-review-policy"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -38,22 +40,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-090-mergeguez-listener-dogfood-closeout/self-managed-review.json",
-      "updated_at": "pr-090-mergeguez-listener-dogfood-closeout"
+      "evidence_ref": "tmp/speculoos/reviews/pr-091-mergeguez-primary-review-policy/self-managed-review.json",
+      "updated_at": "pr-091-mergeguez-primary-review-policy"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
-      "summary": "Live @mergeguez review evidence should satisfy the required reviewer group for this closeout dogfood PR when exact-head and clean.",
+      "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-090-mergeguez-listener-dogfood-closeout"
+      "updated_at": "pr-091-mergeguez-primary-review-policy"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this listener dogfood closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this policy branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-090-mergeguez-listener-dogfood-closeout"
+      "updated_at": "pr-091-mergeguez-primary-review-policy"
     }
   }
 }

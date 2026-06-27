@@ -1,0 +1,34 @@
+id: pr-091-mergeguez-primary-review-policy
+title: Promote Mergeguez review as primary reviewer
+status: in_progress
+branch: speculoos/pr-091-mergeguez-primary-review-policy
+base_branch: dev
+github:
+  issue: null
+  pull_request: 91
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxABYo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxABYo
+  project_status: In Progress
+scope:
+  - make mergeguez_review the primary PR-review source after three clean hosted runs
+  - retain self_managed as an emergency fallback, not an equal default fallback
+  - warn when the emergency fallback is used
+  - update docs and metadata to describe the primary/fallback policy
+  - dogfood the primary review policy on this PR
+non_goals:
+  - removing self_managed completely
+  - changing the hosted Mergeguez review runner implementation
+  - publishing prompts, raw model output, private logs, host paths, or token details to GitHub
+acceptance:
+  - review-evidence supports primary reviewer groups with fallback_any_of
+  - merge-plan reports emergency fallback use as a warning/fallback state
+  - .speculoos manifest and review evidence prefer mergeguez_review
+  - self_managed remains available only as emergency fallback
+  - validation passes
+  - PR receives exact-head @mergeguez review --sha evidence
+  - live review-evidence and merge-plan are satisfied by mergeguez_review as primary source
+evidence:
+  - branch created from dev at 49b1861f10c8bd0babfa160779fc0e9bbf29e05d
+  - PR #91 opened at https://github.com/fr-meyer/speculoos/pull/91
+  - PR #91 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo with Status In Progress
