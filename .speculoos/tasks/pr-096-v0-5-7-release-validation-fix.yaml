@@ -1,6 +1,6 @@
 id: pr-096-v0-5-7-release-validation-fix
 title: Fix v0.5.7 release validation whitespace
-status: in-progress
+status: merged
 branch: speculoos/main-hotfix-v0-5-7-release-validation-fix
 base_branch: main
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAbTA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAbTA
-  project_status: In Progress
+  project_status: Done
 scope:
   - remove trailing whitespace from the Pullfrog workflow restored on main before the v0.5.7 promotion
   - record the validation repair in Speculoos task and GitHub surface metadata
@@ -31,5 +31,7 @@ evidence:
   - post-promotion validation found trailing whitespace in .github/workflows/pullfrog.yml lines 45 and 52 when checking git diff --check v0.5.6..main
   - PR #96 opened at https://github.com/fr-meyer/speculoos/pull/96
   - PR #96 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAbTA with Status In Progress
+  - PR #96 merged to main with merge commit c6c34084a1a646033aa8b6318385488170b95482
+  - final validation passed before v0.5.7 publication
 notes:
-  - This is a release-validation repair before creating the v0.5.7 tag/GitHub Release.
+  - This was a release-validation repair before creating the v0.5.7 tag/GitHub Release.

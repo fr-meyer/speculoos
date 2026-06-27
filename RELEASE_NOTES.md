@@ -1,3 +1,28 @@
+## v0.5.8
+
+## Fixed
+
+- Prevented `surface-sync --dry-run --sync-github-project` from calling the
+  GitHub Project broker for both issue and PR Project sync paths.
+- Preserved live Project sync behavior when `--sync-github-project` is used
+  without `--dry-run`.
+
+## Changed
+
+- Closed the PR #99 metadata loop through PR #100, recording the user_api merge,
+  Project Done state, and deleted head branch before this stable tag.
+- Hardened validation for main-hotfix backmerges by checking commit identity on
+  the branch first-parent path instead of failing on historical commits already
+  present on the other parent.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No new credential route or broadened GitHub write surface.
+- Mergeguez check-run publishing remains host operational opt-in and is not
+  required for this package release.
+
 ## v0.5.7
 
 ## Added

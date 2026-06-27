@@ -1,0 +1,47 @@
+tag: v0.5.8
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: 101
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: 3f218b90c7e061e51478518df6e61c3d3b05b41d
+scope:
+  - v0.5.7 release metadata closeout from PR #98
+  - surface-sync dry-run Project guard from PR #99
+  - PR #99 metadata closeout from PR #100
+  - v0.5.8 release prep from PR #101
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - enabling Mergeguez check-run publishing by default
+  - new GitHub credential routes
+  - generalized non-PR write automation
+validation:
+  - PYTHONPATH=src python3 -m speculoos --version
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - ruby YAML parse for all .speculoos YAML files
+  - ruby JSON parse for all .speculoos JSON files
+  - python3 -m py_compile for tracked Python files
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v058
+evidence:
+  - release prep branch created from dev after PR #100
+  - PR #99 merged to dev with merge commit c99b1c94b441a7efe57669a30ac5e22f4b7ba93e
+  - PR #100 closed PR #99 metadata with merge commit 3f218b90c7e061e51478518df6e61c3d3b05b41d
+  - speculoos --version reports 0.5.8
+  - broad .speculoos YAML/JSON parse passed
+  - py_compile for src/tests passed
+  - 141 unit tests passed
+  - speculoos validate passed
+  - git diff --check passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v058/speculoos-0.5.8-py3-none-any.whl
+  - primary wheel sha256 301e630f627215b6198ee3aa26570e1182970e6584fd342f31b495b7d8168cec
+  - validation wheel built at /tmp/speculoos-wheelhouse-v058-validate/speculoos-0.5.8-py3-none-any.whl
+  - validation wheel sha256 2767c2400412f9efaf4076a6157f6e921425c499d3564c2bae724f46b437958f

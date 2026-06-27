@@ -1,6 +1,6 @@
 id: pr-094-v0-5-7-release-prep
 title: Prepare v0.5.7 release
-status: in-progress
+status: merged
 branch: speculoos/pr-094-v0-5-7-release-prep
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxARkc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxARkc
-  project_status: In Progress
+  project_status: Done
 scope:
   - update package version to 0.5.7
   - update install docs to point at v0.5.7
@@ -49,5 +49,7 @@ evidence:
   - validation wheel sha256 2c8229efc35e5279f48ed364d2ea2a14817ce5801355ae30df23234b8e2e6a1b
   - PR #94 opened at https://github.com/fr-meyer/speculoos/pull/94
   - PR #94 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc with Status In Progress
+  - PR #94 merged to dev with merge commit 8bb9d42021edcc38429add71f404291ca71f05f2
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc moved to Done
 notes:
   - This packages the already-merged post-v0.5.6 dev train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.

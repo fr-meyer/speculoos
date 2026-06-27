@@ -1,0 +1,42 @@
+id: pr-100-pr-099-closeout-metadata
+title: Close PR #99 metadata
+status: merged
+branch: speculoos/pr-100-pr-099-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 100
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBlIc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBlIc
+  project_status: Done
+scope:
+  - mark PR #99 as merged
+  - set the PR #99 Project item to Done
+  - clear the active Speculoos task and working branch
+  - return manifest and GitHub surfaces to idle
+  - record PR #99 merge and branch-deletion evidence
+non_goals:
+  - changing Speculoos behavior
+  - changing release metadata for v0.5.8
+  - changing Mergeguez listener policy
+  - switching public/package-index publishing policy
+acceptance:
+  - pr-099-surface-sync-dry-run-project-guard is marked merged
+  - PR #99 Project item is recorded as Done
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - GitHub current_task surface is idle
+  - local validation passes
+  - live review-evidence is satisfied by primary mergeguez_review
+evidence:
+  - PR #99 merged to dev with merge commit c99b1c94b441a7efe57669a30ac5e22f4b7ba93e
+  - PR #99 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 moved to Done through the broker
+  - sanitized PR #99 merge evidence is stored at tmp/speculoos/merges/pr-099-surface-sync-dry-run-project-guard/merge.json
+  - remote branch speculoos/pr-099-surface-sync-dry-run-project-guard was deleted by the strict user_api merge execution
+  - PR #100 opened at https://github.com/fr-meyer/speculoos/pull/100
+  - PR #100 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc with Status In Progress
+  - live Mergeguez review run mergeguez-review-100-280c0091d4cc approved exact head 280c0091d4cc7247beb0f521821677ae656de772 with 1 non-blocking finding and 0 blockers
+  - PR #100 merged to dev with merge commit 3f218b90c7e061e51478518df6e61c3d3b05b41d
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc moved to Done
+  - remote branch speculoos/pr-100-pr-099-closeout-metadata deleted after merge

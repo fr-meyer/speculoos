@@ -76,6 +76,38 @@ class ValidationTests(unittest.TestCase):
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["custom_validation_1"], "failed")
 
+    def test_commit_identity_checks_first_parent_only_for_backmerge(self) -> None:
+        repo = self.make_repo()
+        git(repo, "checkout", "dev")
+        git(repo, "checkout", "-b", "main-hotfix")
+        git(repo, "config", "user.name", "External Bot")
+        git(repo, "config", "user.email", "bot@example.com")
+        (repo / "hotfix.txt").write_text("hotfix\n", encoding="utf-8")
+        git(repo, "add", "hotfix.txt")
+        git(repo, "commit", "-m", "hotfix")
+
+        git(repo, "checkout", "feature")
+        git(repo, "config", "user.name", "Franck MEYER")
+        git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")
+        subprocess.run(
+            ["git", "-C", str(repo), "merge", "--no-ff", "main-hotfix", "--no-commit"],
+            check=True,
+            stdout=subprocess.PIPE,
+        )
+        git(
+            repo,
+            "commit",
+            "-m",
+            "sync main hotfix",
+            "-m",
+            "Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>",
+        )
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(statuses["commit_identity_history"], "passed")
+
     def test_validate_warns_when_project_sync_pending_and_broker_exists(self) -> None:
         repo = self.make_repo()
         (repo / ".speculoos/surfaces").mkdir(parents=True, exist_ok=True)

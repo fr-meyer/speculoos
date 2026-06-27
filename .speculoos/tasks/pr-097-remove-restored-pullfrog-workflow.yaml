@@ -1,6 +1,6 @@
 id: pr-097-remove-restored-pullfrog-workflow
 title: Remove restored Pullfrog workflow
-status: in-progress
+status: merged
 branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
 base_branch: main
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAwHM
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAwHM
-  project_status: In Progress
+  project_status: Done
 scope:
   - remove the restored main-only Pullfrog workflow after Pullfrog app access was suspended
   - keep Pullfrog and CodeRabbit as disabled legacy evidence sources only
@@ -34,6 +34,9 @@ evidence:
   - this branch deletes the restored workflow instead of changing reviewer policy
   - PR #97 opened at https://github.com/fr-meyer/speculoos/pull/97
   - PR #97 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM with Status In Progress
-  - scheduled listener processed the exact-head review command on PR #97 and approved run mergeguez-review-97-610b4c1046cb with 0 findings and 0 blockers
+  - scheduled listener processed the exact-head review command on PR #97 and approved run mergeguez-review-97-e1120fcb7b6d with 0 findings and 0 blockers
+  - PR #97 merged to main with merge commit 6074d0964577331bfc2092d19f3e59cd419f1a07
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM moved to Done
+  - remote branch speculoos/main-hotfix-remove-restored-pullfrog-workflow deleted after merge
 notes:
   - Historical Pullfrog evidence remains readable for old Speculoos tasks and release records.

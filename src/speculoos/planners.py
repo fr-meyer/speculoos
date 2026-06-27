@@ -225,7 +225,8 @@ def surface_sync_command(args: Namespace) -> int:
         facts["github_surface.project_item"] = project_item or "none"
 
     if getattr(args, "sync_github_project", False):
-        facts["dry_run"] = "false"
+        dry_run = getattr(args, "dry_run", False)
+        facts["dry_run"] = "true" if dry_run else "false"
         facts["broker_command"] = broker_command
         facts["broker_repo"] = broker_repo
         if not project_number:
@@ -236,49 +237,62 @@ def surface_sync_command(args: Namespace) -> int:
         if project_item and not args.issue and not args.pr:
             checks.append(_check("github_project_sync", "passed", f"already recorded as {project_item}"))
         elif issue:
-            result, error = add_project_content(
-                broker_command=broker_command,
-                broker_repo=broker_repo,
-                content_kind="issue",
-                project_number=project_number,
-                content_number=issue,
-                status=getattr(args, "github_project_status", None),
-            )
-            if error:
-                blockers.append(error)
-                checks.append(_check("github_project_issue_sync", "blocked", error))
+            if dry_run:
+                checks.append(_check("github_project_issue_sync", "planned", "dry-run"))
             else:
-                sync_results.append({"kind": "issue", **result})
-                checks.append(_check("github_project_issue_sync", "passed", str(result.get("item_id", ""))))
+                result, error = add_project_content(
+                    broker_command=broker_command,
+                    broker_repo=broker_repo,
+                    content_kind="issue",
+                    project_number=project_number,
+                    content_number=issue,
+                    status=getattr(args, "github_project_status", None),
+                )
+                if error:
+                    blockers.append(error)
+                    checks.append(_check("github_project_issue_sync", "blocked", error))
+                else:
+                    sync_results.append({"kind": "issue", **result})
+                    checks.append(_check("github_project_issue_sync", "passed", str(result.get("item_id", ""))))
         elif pr:
-            result, error = add_project_content(
-                broker_command=broker_command,
-                broker_repo=broker_repo,
-                content_kind="pr",
-                project_number=project_number,
-                content_number=pr,
-                status=getattr(args, "github_project_status", None),
-            )
-            if error:
-                blockers.append(error)
-                checks.append(_check("github_project_pr_sync", "blocked", error))
+            if dry_run:
+                checks.append(_check("github_project_pr_sync", "planned", "dry-run"))
             else:
-                sync_results.append({"kind": "pr", **result})
-                checks.append(_check("github_project_pr_sync", "passed", str(result.get("item_id", ""))))
+                result, error = add_project_content(
+                    broker_command=broker_command,
+                    broker_repo=broker_repo,
+                    content_kind="pr",
+                    project_number=project_number,
+                    content_number=pr,
+                    status=getattr(args, "github_project_status", None),
+                )
+                if error:
+                    blockers.append(error)
+                    checks.append(_check("github_project_pr_sync", "blocked", error))
+                else:
+                    sync_results.append({"kind": "pr", **result})
+                    checks.append(_check("github_project_pr_sync", "passed", str(result.get("item_id", ""))))
         else:
             blockers.append("surface-sync --sync-github-project needs --issue, --pr, or recorded current_task content")
             checks.append(_check("github_project_content", "blocked", "missing issue/pr"))
 
+        credential_detail = (
+            "dry-run; host-side broker not called"
+            if dry_run
+            else "used host-side broker; no tokens in CLI output"
+            if sync_results
+            else "no broker call needed"
+        )
         report = {
             "command": "surface-sync",
             "repo": status["repo"],
             "repo_slug": args.repo_slug,
             "task": args.task,
-            "status": "blocked" if blockers else "synced",
+            "status": "blocked" if blockers else "ok" if dry_run else "synced",
             "facts": facts,
             "warnings": warnings,
             "blockers": blockers,
-            "checks": checks + [_check("credential_boundary", "passed", "used host-side broker; no tokens in CLI output")],
+            "checks": checks + [_check("credential_boundary", "passed", credential_detail)],
             "planned_actions": planned,
             "sync_results": sync_results,
         }
