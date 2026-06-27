@@ -288,6 +288,24 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["review_evidence"], "ready")
         self.assertEqual(report["facts"]["live_pullfrog_status"], "missing")
 
+    def test_live_check_accepts_empty_github_check_surface(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, github_status="pending-live-read")
+        payload = self.broker_payload()
+        payload["checks"] = {
+            "ready": False,
+            "combined_status": {"state": "pending", "statuses": [], "total_count": 0},
+            "check_runs": [],
+            "errors": [],
+        }
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_merge_plan(
+                self.args(repo, live_check=True, broker_with_project_token=True)
+            )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pr_checks"], "ready")
+        self.assertEqual(report["facts"]["review_evidence"], "ready")
+
     def test_live_pullfrog_review_satisfies_required_evidence(self) -> None:
         repo = self.make_repo()
         self.write_review_evidence(repo, pullfrog_policy="required", pullfrog_status="pending")

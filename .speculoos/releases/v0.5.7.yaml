@@ -1,15 +1,15 @@
 tag: v0.5.7
-status: prepared
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
 prep_pr: 94
-promotion_pr: null
-release_url: null
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: null
+promotion_pr: 95
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.7
+tag_object_sha: 368abac924bf51dab1432219d989a2a2532ae798
+tag_target_sha: 6074d0964577331bfc2092d19f3e59cd419f1a07
+main_merge_sha: 6074d0964577331bfc2092d19f3e59cd419f1a07
+dev_sha: 8bb9d42021edcc38429add71f404291ca71f05f2
 scope:
   - v0.5.6 release metadata closeout from PR #87
   - hosted Mergeguez review listener dogfood from PR #88
@@ -17,6 +17,10 @@ scope:
   - mergeguez_review primary review policy from PR #91
   - scheduled Mergeguez listener dogfood from PR #92
   - scheduled listener metadata closeout from PR #93
+  - v0.5.7 release prep from PR #94
+  - dev-to-main release promotion from PR #95
+  - release validation whitespace repair from PR #96
+  - Pullfrog workflow removal and empty-check handling from PR #97
 out_of_scope:
   - package-index publication
   - public repository switch
@@ -48,3 +52,13 @@ evidence:
   - validation wheel sha256 2c8229efc35e5279f48ed364d2ea2a14817ce5801355ae30df23234b8e2e6a1b
   - PR #94 opened at https://github.com/fr-meyer/speculoos/pull/94
   - PR #94 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc with Status In Progress
+  - PR #94 merged to dev with merge commit 8bb9d42021edcc38429add71f404291ca71f05f2
+  - PR #95 promoted v0.5.7 to main with merge commit a7686615fad9e1a7fdb9d4a16085d943f8140dbd
+  - PR #96 repaired v0.5.7 release validation whitespace on main with merge commit c6c34084a1a646033aa8b6318385488170b95482
+  - PR #97 removed the restored Pullfrog workflow and fixed empty GitHub check-surface readiness on main with merge commit 6074d0964577331bfc2092d19f3e59cd419f1a07
+  - final release target .github/workflows/pullfrog.yml is absent
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.7
+  - annotated tag object 368abac924bf51dab1432219d989a2a2532ae798
+  - tag target 6074d0964577331bfc2092d19f3e59cd419f1a07
+  - broker release readback confirmed tag_exists=true and release_exists=true
+  - local source install from the synced release target reported speculoos 0.5.7

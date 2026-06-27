@@ -1,0 +1,42 @@
+id: pr-097-remove-restored-pullfrog-workflow
+title: Remove restored Pullfrog workflow
+status: merged
+branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
+base_branch: main
+github:
+  issue: null
+  pull_request: 97
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAwHM
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAwHM
+  project_status: Done
+scope:
+  - remove the restored main-only Pullfrog workflow after Pullfrog app access was suspended
+  - keep Pullfrog and CodeRabbit as disabled legacy evidence sources only
+  - treat an empty GitHub check surface as ready when no status contexts or check runs are configured
+  - keep v0.5.7 release publication behind a separate explicit approval
+non_goals:
+  - removing historical Pullfrog parser/tests
+  - changing Mergeguez review policy
+  - removing self_managed emergency fallback
+  - publishing v0.5.7
+acceptance:
+  - .github/workflows/pullfrog.yml is absent on the final main release target
+  - no CodeRabbit repository config is added or required
+  - live review-evidence and merge-plan accept zero GitHub statuses/check runs as clean when no check errors exist
+  - local metadata parse passes
+  - py_compile and full tests pass
+  - git diff --check v0.5.6..HEAD passes
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+evidence:
+  - Pullfrog and CodeRabbit repo app access was suspended by the repo owner before this branch
+  - commit 382b6c253dd64623cd6a4b80c63e472c14e22465 restored .github/workflows/pullfrog.yml on main as pullfrog[bot]
+  - this branch deletes the restored workflow instead of changing reviewer policy
+  - PR #97 opened at https://github.com/fr-meyer/speculoos/pull/97
+  - PR #97 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM with Status In Progress
+  - scheduled listener processed the exact-head review command on PR #97 and approved run mergeguez-review-97-e1120fcb7b6d with 0 findings and 0 blockers
+  - PR #97 merged to main with merge commit 6074d0964577331bfc2092d19f3e59cd419f1a07
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM moved to Done
+  - remote branch speculoos/main-hotfix-remove-restored-pullfrog-workflow deleted after merge
+notes:
+  - Historical Pullfrog evidence remains readable for old Speculoos tasks and release records.
