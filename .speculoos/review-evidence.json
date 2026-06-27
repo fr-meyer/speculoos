@@ -23,9 +23,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-088 Mergeguez listener dogfood validation must pass before strict user_api merge execution.",
-      "evidence_ref": ".speculoos/tasks/pr-088-mergeguez-review-listener-dogfood.yaml",
-      "updated_at": "pr-088-mergeguez-review-listener-dogfood"
+      "summary": "Speculoos PR-089 Mergeguez listener dogfood closeout validation must pass before strict user_api merge execution.",
+      "evidence_ref": ".speculoos/tasks/pr-089-mergeguez-listener-dogfood-closeout.yaml",
+      "updated_at": "pr-089-mergeguez-listener-dogfood-closeout"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -38,22 +38,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-088-mergeguez-review-listener-dogfood/self-managed-review.json",
-      "updated_at": "pr-088-mergeguez-review-listener-dogfood"
+      "evidence_ref": "tmp/speculoos/reviews/pr-089-mergeguez-listener-dogfood-closeout/self-managed-review.json",
+      "updated_at": "pr-089-mergeguez-listener-dogfood-closeout"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
-      "summary": "Live @mergeguez review evidence should satisfy the required reviewer group for this dogfood PR when exact-head and clean.",
+      "summary": "Live @mergeguez review evidence should satisfy the required reviewer group for this closeout dogfood PR when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-088-mergeguez-review-listener-dogfood"
+      "updated_at": "pr-089-mergeguez-listener-dogfood-closeout"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this listener dogfood branch.",
+      "summary": "Native Ponytail review evidence is optional for this listener dogfood closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-088-mergeguez-review-listener-dogfood"
+      "updated_at": "pr-089-mergeguez-listener-dogfood-closeout"
     }
   }
 }

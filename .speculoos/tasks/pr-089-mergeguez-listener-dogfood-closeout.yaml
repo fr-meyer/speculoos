@@ -1,0 +1,42 @@
+id: pr-089-mergeguez-listener-dogfood-closeout
+title: Close Mergeguez listener dogfood metadata
+status: self-closing
+branch: speculoos/pr-089-mergeguez-listener-dogfood-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - record PR #88 merge and review evidence facts
+  - mark PR #88 Project item Done in repo metadata
+  - return Speculoos manifest and PR surfaces to idle
+  - dogfood @mergeguez review on this closeout PR as clean real run #2
+non_goals:
+  - making mergeguez_review the only required reviewer source
+  - removing self_managed emergency fallback
+  - changing the Mergeguez hosted runner or prompt
+  - publishing prompts, raw model output, private logs, host paths, or token details to GitHub
+acceptance:
+  - PR #88 metadata records merge commit 052a88503cc62219cc7cc120fd4d131d9efe92cd
+  - PR #88 metadata records Project item Done
+  - PR #88 metadata records Mergeguez review run and review URL
+  - PR #88 metadata records sanitized merge evidence path
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - GitHub PR surface is idle
+  - validation passes
+  - PR #89 receives an exact-head @mergeguez review --sha command comment
+  - PR #89 live review-evidence and merge-plan are satisfied by mergeguez_review
+evidence:
+  - branch created from dev at 052a88503cc62219cc7cc120fd4d131d9efe92cd
+  - PR #88 facts and idle metadata patch applied
+  - broad .speculoos YAML/JSON parse passed with 79 YAML and 2 JSON files
+  - speculoos status passed with expected dirty/no-upstream warnings before commit
+  - py_compile passed for tracked Python files
+  - full unittest discovery passed with 134 tests
+  - speculoos validate passed with explicit metadata parse, compileall, unittest, and git diff checks
+  - git diff --check passed
