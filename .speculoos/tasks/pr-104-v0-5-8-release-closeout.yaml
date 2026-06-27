@@ -5,11 +5,11 @@ branch: speculoos/pr-104-v0-5-8-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 104
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
+  project_status: In Progress
 scope:
   - mark v0.5.8 as published
   - record release prep, promotion, backmerge sync, tag, and GitHub Release evidence
@@ -37,3 +37,5 @@ evidence:
   - broker release readback confirmed tag_exists=true and release_exists=true
   - local synced main target reports speculoos 0.5.8
   - local closeout validation passed: metadata parse, compileall, full tests with 142 tests, git diff --check, private-data scan, and commit-identity checks
+  - PR #104 opened at https://github.com/fr-meyer/speculoos/pull/104
+  - PR #104 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBv88 with Status In Progress
