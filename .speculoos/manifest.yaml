@@ -80,7 +80,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: preparing
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-103-sync-main-hotfixes-to-dev
     default_branch: main
