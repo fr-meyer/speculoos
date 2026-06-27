@@ -5,11 +5,11 @@ branch: speculoos/pr-100-pr-099-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 100
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBlIc
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: pending-publication
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBlIc
+  project_status: In Progress
 scope:
   - mark PR #99 as merged
   - set the PR #99 Project item to Done
@@ -34,3 +34,5 @@ evidence:
   - PR #99 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 moved to Done through the broker
   - sanitized PR #99 merge evidence is stored at tmp/speculoos/merges/pr-099-surface-sync-dry-run-project-guard/merge.json
   - remote branch speculoos/pr-099-surface-sync-dry-run-project-guard was deleted by the strict user_api merge execution
+  - PR #100 opened at https://github.com/fr-meyer/speculoos/pull/100
+  - PR #100 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc with Status In Progress
