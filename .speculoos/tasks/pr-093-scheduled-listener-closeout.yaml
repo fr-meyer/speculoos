@@ -1,6 +1,6 @@
 id: pr-093-scheduled-listener-closeout
 title: Close scheduled listener dogfood metadata
-status: in_progress
+status: merged
 branch: speculoos/pr-093-scheduled-listener-closeout
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
-  project_status: In Progress
+  project_status: Done
 scope:
   - record PR #92 merge and scheduled-review evidence facts
   - mark PR #92 Project item Done in repo metadata
@@ -41,3 +41,11 @@ evidence:
   - git diff --check passed
   - PR #93 opened at https://github.com/fr-meyer/speculoos/pull/93
   - PR #93 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ with Status In Progress
+  - generated user command comment posted at https://github.com/fr-meyer/speculoos/pull/93#issuecomment-4815679596
+  - scheduled listener run mergeguez-review-93-0746127e98b5 approved exact head 0746127e98b5e1805666b1ef53c8f5d339c93457 at https://github.com/fr-meyer/speculoos/pull/93#pullrequestreview-4584446759
+  - live review-evidence accepted PR #93 through primary mergeguez_review without self-managed fallback evidence
+  - merge-plan accepted PR #93 through primary mergeguez_review without self-managed fallback evidence
+  - PR #93 merged to dev with merge commit 5b02f9ea186ce3593ae2e14c9a88645f6194062e
+  - sanitized merge evidence written at tmp/speculoos/merges/pr-093-scheduled-listener-closeout/merge.json
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ moved to Done
+  - remote branch speculoos/pr-093-scheduled-listener-closeout deleted after merge

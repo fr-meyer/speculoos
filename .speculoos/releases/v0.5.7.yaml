@@ -1,0 +1,48 @@
+tag: v0.5.7
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: null
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: null
+scope:
+  - v0.5.6 release metadata closeout from PR #87
+  - hosted Mergeguez review listener dogfood from PR #88
+  - hosted listener dogfood closeouts from PR #89 and PR #90
+  - mergeguez_review primary review policy from PR #91
+  - scheduled Mergeguez listener dogfood from PR #92
+  - scheduled listener metadata closeout from PR #93
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - removing self_managed emergency fallback
+  - packaging host/OpenClaw scheduled-service deployment code
+  - generalized non-PR write automation
+  - new credential routes
+validation:
+  - PYTHONPATH=src python3 -m speculoos --version
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - ruby YAML parse for all .speculoos YAML files
+  - ruby JSON parse for all .speculoos JSON files
+  - python3 -m py_compile for tracked Python files
+  - PYTHONPATH=src python3 -m unittest discover -s tests -q
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v057
+evidence:
+  - release prep branch created from dev after PR #93
+  - speculoos --version reports 0.5.7
+  - broad .speculoos YAML/JSON parse passed
+  - py_compile for src/tests passed
+  - 137 unit tests passed
+  - speculoos validate passed
+  - git diff --check passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v057/speculoos-0.5.7-py3-none-any.whl
+  - primary wheel sha256 d55aef374a0724d50391ecf2eb38bde6a218ae9b9058a49bc1ffd3fd7942809b
+  - validation wheel built at /tmp/speculoos-wheelhouse-v057-validate/speculoos-0.5.7-py3-none-any.whl
+  - validation wheel sha256 2c8229efc35e5279f48ed364d2ea2a14817ce5801355ae30df23234b8e2e6a1b

@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-093-scheduled-listener-closeout
+  id: pr-094-v0-5-7-release-prep
   issue: null
-  pull_request: 93
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
+  pull_request_project_item: null
 pull_request:
-  status: open
+  status: merged
   number: 93
   url: https://github.com/fr-meyer/speculoos/pull/93
   task: pr-093-scheduled-listener-closeout
   base_branch: dev
   head_branch: speculoos/pr-093-scheduled-listener-closeout
-  head_sha: null
-  merge_commit: null
-  merged_by: null
-  branch_deleted: false
+  head_sha: 0746127e98b5e1805666b1ef53c8f5d339c93457
+  merge_commit: 5b02f9ea186ce3593ae2e14c9a88645f6194062e
+  merged_by: fr-meyer
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -140,3 +140,5 @@ notes:
   - 2026-06-27 PR #92 merged to dev with merge commit 1e5e320fe418e4bc729274525d56a1e52490b673 after scheduled listener run mergeguez-review-92-3a2d46c41968 approved exact head 3a2d46c41968bbf0015cfaaea963e5a194a3326a with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxALZg moved to Done.
   - 2026-06-27 PR-093 closes PR #92 scheduled-listener dogfood metadata and provides one more scheduled listener review run before v0.5.7 release prep.
   - 2026-06-27 PR #93 opened from speculoos/pr-093-scheduled-listener-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ with Status In Progress.
+  - 2026-06-27 PR #93 merged to dev with merge commit 5b02f9ea186ce3593ae2e14c9a88645f6194062e after scheduled listener run mergeguez-review-93-0746127e98b5 approved exact head 0746127e98b5e1805666b1ef53c8f5d339c93457 with 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ moved to Done.
+  - 2026-06-27 PR-094 prepares v0.5.7 so hosted/scheduled Mergeguez listener dogfood, primary mergeguez_review policy, and listener closeouts can become installable from a stable tag.
