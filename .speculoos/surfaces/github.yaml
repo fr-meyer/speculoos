@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-101-v0-5-8-release-prep
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 101
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBr1E
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBr1E
 pull_request:
-  status: merged
-  number: 99
-  url: https://github.com/fr-meyer/speculoos/pull/99
-  task: pr-099-surface-sync-dry-run-project-guard
+  status: open
+  number: 101
+  url: https://github.com/fr-meyer/speculoos/pull/101
+  task: pr-101-v0-5-8-release-prep
   base_branch: dev
-  head_branch: speculoos/pr-099-surface-sync-dry-run-project-guard
-  head_sha: a797e503382f34da3349534d9c4dbd53e8f4bd99
-  merge_commit: c99b1c94b441a7efe57669a30ac5e22f4b7ba93e
-  merged_by: fr-meyer
-  branch_deleted: true
+  head_branch: speculoos/pr-101-v0-5-8-release-prep
+  head_sha: null
+  merge_commit: null
+  merged_by: null
+  branch_deleted: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -157,3 +157,6 @@ notes:
   - 2026-06-27 PR-099 fixes surface-sync so --dry-run --sync-github-project never calls the Project broker.
   - 2026-06-27 PR #99 opened from speculoos/pr-099-surface-sync-dry-run-project-guard to dev and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 with Status In Progress.
   - 2026-06-28 PR #99 merged to dev with merge commit c99b1c94b441a7efe57669a30ac5e22f4b7ba93e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 moved to Done; remote branch deleted.
+  - 2026-06-28 PR #100 closed PR #99 metadata with merge commit 3f218b90c7e061e51478518df6e61c3d3b05b41d; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc moved to Done; remote branch deleted.
+  - 2026-06-28 PR-101 prepares v0.5.8 so the PR #99 dry-run Project guard is installable from a stable tag.
+  - 2026-06-28 PR #101 opened from speculoos/pr-101-v0-5-8-release-prep to dev and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBr1E with Status In Progress.

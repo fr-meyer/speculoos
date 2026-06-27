@@ -1,6 +1,6 @@
 id: pr-100-pr-099-closeout-metadata
 title: Close PR #99 metadata
-status: self-closing
+status: merged
 branch: speculoos/pr-100-pr-099-closeout-metadata
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBlIc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBlIc
-  project_status: In Progress
+  project_status: Done
 scope:
   - mark PR #99 as merged
   - set the PR #99 Project item to Done
@@ -36,3 +36,7 @@ evidence:
   - remote branch speculoos/pr-099-surface-sync-dry-run-project-guard was deleted by the strict user_api merge execution
   - PR #100 opened at https://github.com/fr-meyer/speculoos/pull/100
   - PR #100 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc with Status In Progress
+  - live Mergeguez review run mergeguez-review-100-280c0091d4cc approved exact head 280c0091d4cc7247beb0f521821677ae656de772 with 1 non-blocking finding and 0 blockers
+  - PR #100 merged to dev with merge commit 3f218b90c7e061e51478518df6e61c3d3b05b41d
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc moved to Done
+  - remote branch speculoos/pr-100-pr-099-closeout-metadata deleted after merge
