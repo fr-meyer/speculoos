@@ -13,6 +13,39 @@ def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
     return {"name": name, "status": status, "detail": detail}
 
 
+def _checks_ready(checks_payload: dict[str, Any]) -> bool:
+    if checks_payload.get("ready") is True:
+        return True
+
+    errors = checks_payload.get("errors")
+    if isinstance(errors, list) and errors:
+        return False
+
+    raw_check_runs = checks_payload.get("check_runs")
+    check_runs = raw_check_runs if isinstance(raw_check_runs, list) else []
+    passing_conclusions = {"success", "skipped", "neutral"}
+    for run in check_runs:
+        if not isinstance(run, dict):
+            return False
+        if run.get("status") != "completed" or run.get("conclusion") not in passing_conclusions:
+            return False
+
+    combined_status = checks_payload.get("combined_status")
+    if not isinstance(combined_status, dict):
+        return not check_runs
+
+    status_state = str(combined_status.get("state") or "").strip().lower()
+    statuses = combined_status.get("statuses")
+    status_count = combined_status.get("total_count")
+    no_statuses = (
+        status_count == 0
+        or (isinstance(statuses, list) and not statuses)
+    )
+    if no_statuses and status_state in {"", "pending"}:
+        return True
+    return status_state in {"", "success"}
+
+
 def _broker_repo_alias(args: Namespace) -> str:
     explicit = getattr(args, "broker_repo", None)
     if explicit:
@@ -446,7 +479,7 @@ def collect_github_pr_state(
     pullfrog_evidence = _pullfrog_evidence(payload, checks_payload, head_sha)
     mergeguez_evidence = _mergeguez_evidence(payload, checks_payload, head_sha)
     expected_head_branch = _safe_text(getattr(args, "expected_head_branch", None))
-    checks_ready = checks_payload.get("ready") is True
+    checks_ready = _checks_ready(checks_payload)
     mergeable = payload.get("mergeable")
     mergeable_state = _safe_text(payload.get("mergeable_state"))
 

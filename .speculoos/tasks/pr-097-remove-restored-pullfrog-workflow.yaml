@@ -13,6 +13,7 @@ github:
 scope:
   - remove the restored main-only Pullfrog workflow after Pullfrog app access was suspended
   - keep Pullfrog and CodeRabbit as disabled legacy evidence sources only
+  - treat an empty GitHub check surface as ready when no status contexts or check runs are configured
   - keep v0.5.7 release publication behind a separate explicit approval
 non_goals:
   - removing historical Pullfrog parser/tests
@@ -22,6 +23,7 @@ non_goals:
 acceptance:
   - .github/workflows/pullfrog.yml is absent on the final main release target
   - no CodeRabbit repository config is added or required
+  - live review-evidence and merge-plan accept zero GitHub statuses/check runs as clean when no check errors exist
   - local metadata parse passes
   - py_compile and full tests pass
   - git diff --check v0.5.6..HEAD passes
@@ -32,5 +34,6 @@ evidence:
   - this branch deletes the restored workflow instead of changing reviewer policy
   - PR #97 opened at https://github.com/fr-meyer/speculoos/pull/97
   - PR #97 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM with Status In Progress
+  - scheduled listener processed the exact-head review command on PR #97 and approved run mergeguez-review-97-610b4c1046cb with 0 findings and 0 blockers
 notes:
   - Historical Pullfrog evidence remains readable for old Speculoos tasks and release records.
