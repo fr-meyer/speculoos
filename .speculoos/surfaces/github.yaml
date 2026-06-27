@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-099-surface-sync-dry-run-project-guard
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 99
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxA-38
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxA-38
 pull_request:
-  status: merged
-  number: 97
-  url: https://github.com/fr-meyer/speculoos/pull/97
-  task: pr-097-remove-restored-pullfrog-workflow
-  base_branch: main
-  head_branch: speculoos/main-hotfix-remove-restored-pullfrog-workflow
-  head_sha: e1120fcb7b6dc7ab0f741463a54719572d18877c
-  merge_commit: 6074d0964577331bfc2092d19f3e59cd419f1a07
-  merged_by: fr-meyer
-  branch_deleted: true
+  status: open
+  number: 99
+  url: https://github.com/fr-meyer/speculoos/pull/99
+  task: pr-099-surface-sync-dry-run-project-guard
+  base_branch: dev
+  head_branch: speculoos/pr-099-surface-sync-dry-run-project-guard
+  head_sha: 9bbb121e4b925136da37a1dcf4111e8a043bd0ca
+  merge_commit: null
+  merged_by: null
+  branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -153,3 +153,6 @@ notes:
   - 2026-06-27 PR #97 merged to main with merge commit 6074d0964577331bfc2092d19f3e59cd419f1a07; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM moved to Done; remote branch deleted.
   - 2026-06-27 v0.5.7 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.7 with annotated tag object 368abac924bf51dab1432219d989a2a2532ae798 targeting 6074d0964577331bfc2092d19f3e59cd419f1a07.
   - 2026-06-27 PR #98 closes v0.5.7 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA46w with Status In Progress.
+  - 2026-06-27 PR #98 merged to dev with merge commit 55acc2cf711bf0ce7bf3e5bd67c80f78deb644f2; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA46w moved to Done; remote branch deleted.
+  - 2026-06-27 PR-099 fixes surface-sync so --dry-run --sync-github-project never calls the Project broker.
+  - 2026-06-27 PR #99 opened from speculoos/pr-099-surface-sync-dry-run-project-guard to dev and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 with Status In Progress.

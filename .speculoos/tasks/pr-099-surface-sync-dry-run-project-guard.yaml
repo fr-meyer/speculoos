@@ -1,0 +1,35 @@
+id: pr-099-surface-sync-dry-run-project-guard
+title: Guard surface-sync Project dry-runs
+status: review
+branch: speculoos/pr-099-surface-sync-dry-run-project-guard
+base_branch: dev
+github:
+  issue: null
+  pull_request: 99
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxA-38
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxA-38
+  project_status: In Progress
+scope:
+  - prevent surface-sync --dry-run --sync-github-project from calling the GitHub Project broker
+  - preserve live Project sync behavior when --dry-run is absent
+  - add regression tests for issue and PR Project sync dry-runs
+non_goals:
+  - changing ProjectV2 broker APIs
+  - changing release metadata semantics
+  - removing legacy Pullfrog or CodeRabbit evidence parsers
+acceptance:
+  - dry-run Project sync reports planned action and does not call add_project_content
+  - live issue Project sync still calls add_project_content with content_kind issue
+  - live PR Project sync still calls add_project_content with content_kind pr
+  - metadata parse passes
+  - compileall and full tests pass
+  - live review-evidence is satisfied by primary mergeguez_review
+evidence:
+  - local reproduction showed surface-sync --dry-run --sync-github-project could update Project #4
+  - targeted regression tests cover dry-run issue sync and dry-run PR sync without broker calls
+  - manual dry-run against PR #98 reports github_project_pr_sync planned and credential_boundary dry-run; host-side broker not called
+  - PR #99 opened at https://github.com/fr-meyer/speculoos/pull/99
+  - PR #99 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 with Status In Progress
+notes:
+  - The close command already had the desired dry-run behavior; this aligns surface-sync with that pattern.

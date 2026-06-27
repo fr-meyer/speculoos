@@ -1,6 +1,6 @@
 id: pr-098-v0-5-7-release-closeout
 title: Close v0.5.7 release metadata
-status: self-closing
+status: merged
 branch: speculoos/pr-098-v0-5-7-release-closeout
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxA46w
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxA46w
-  project_status: In Progress
+  project_status: Done
 scope:
   - mark v0.5.7 as published
   - record release prep PR, promotion PR, main hotfix PRs, tag, and GitHub Release evidence
@@ -40,3 +40,7 @@ evidence:
   - local source install from the synced release target reported speculoos 0.5.7
   - PR #98 opened at https://github.com/fr-meyer/speculoos/pull/98
   - PR #98 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA46w with Status In Progress
+  - live Mergeguez review run mergeguez-review-98-c716968675e6 approved exact head c716968675e624b76cc5401098ed83ff498f3581 with 0 findings and 0 blockers
+  - PR #98 merged to dev with merge commit 55acc2cf711bf0ce7bf3e5bd67c80f78deb644f2
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA46w moved to Done
+  - remote branch speculoos/pr-098-v0-5-7-release-closeout deleted after merge
