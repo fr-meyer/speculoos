@@ -5,11 +5,11 @@ branch: speculoos/pr-091-mergeguez-primary-review-policy
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 91
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxABYo
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: pending
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxABYo
+  project_status: In Progress
 scope:
   - make mergeguez_review the primary PR-review source after three clean hosted runs
   - retain self_managed as an emergency fallback, not an equal default fallback
@@ -30,3 +30,5 @@ acceptance:
   - live review-evidence and merge-plan are satisfied by mergeguez_review as primary source
 evidence:
   - branch created from dev at 49b1861f10c8bd0babfa160779fc0e9bbf29e05d
+  - PR #91 opened at https://github.com/fr-meyer/speculoos/pull/91
+  - PR #91 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo with Status In Progress

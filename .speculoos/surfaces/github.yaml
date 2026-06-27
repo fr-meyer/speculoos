@@ -133,3 +133,4 @@ notes:
   - 2026-06-27 PR #90 opened from speculoos/pr-090-mergeguez-listener-dogfood-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo with Status In Progress.
   - 2026-06-27 PR #90 merged to dev with merge commit 49b1861f10c8bd0babfa160779fc0e9bbf29e05d after Mergeguez review run mergeguez-review-90-b7b877d1f1f1 approved exact head b7b877d1f1f1e37e65c199e5aa463e95904e0261 with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo moved to Done.
   - 2026-06-27 PR-091 promotes mergeguez_review to the primary required PR-review source and keeps self_managed only as an emergency fallback.
+  - 2026-06-27 PR #91 opened from speculoos/pr-091-mergeguez-primary-review-policy and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo with Status In Progress.
