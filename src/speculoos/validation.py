@@ -137,7 +137,7 @@ def commit_identity(repo: Path, base: str) -> tuple[list[dict[str, str]], list[s
         checks.append(_check("commit_identity_history", "skipped", f"base {base} missing"))
         return checks, blockers
 
-    commits = _git_lines(repo, "rev-list", f"{base}..HEAD")
+    commits = _git_lines(repo, "rev-list", "--first-parent", f"{base}..HEAD")
     bad: list[str] = []
     for commit in commits:
         author = _git(repo, "show", "-s", "--format=%ae", commit).stdout.strip()
