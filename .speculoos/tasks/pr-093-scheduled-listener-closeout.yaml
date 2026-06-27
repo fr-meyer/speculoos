@@ -5,11 +5,11 @@ branch: speculoos/pr-093-scheduled-listener-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 93
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxAODQ
+  project_status: In Progress
 scope:
   - record PR #92 merge and scheduled-review evidence facts
   - mark PR #92 Project item Done in repo metadata
@@ -39,3 +39,5 @@ evidence:
   - full unittest discovery passed with 137 tests
   - speculoos validate passed with metadata parse, compileall, unittest, git diff, private-data, and commit-identity checks
   - git diff --check passed
+  - PR #93 opened at https://github.com/fr-meyer/speculoos/pull/93
+  - PR #93 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ with Status In Progress
