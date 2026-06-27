@@ -172,6 +172,13 @@ GitHub APIs, fetches changed files and patches read-only, runs the configured
 LiteLLM/OpenKB review route in the private automation environment, and publishes
 only sanitized PR review evidence back to GitHub.
 
+The listener can run either as an explicit one-shot broker command or as a
+small external scheduled service. In scheduled mode, the scheduler owns only
+when to invoke the same review-only broker command; it should add a host-local
+lock, local logs, and failure alerts without adding new PR write authority.
+Speculoos still consumes only the sanitized `mergeguez_review` evidence exposed
+through broker `pr-state`.
+
 After three clean hosted dogfood runs, Speculoos treats `mergeguez_review` as
 the primary PR-review source and keeps ignored local `self_managed` review
 evidence only as an emergency fallback:

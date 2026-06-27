@@ -1,0 +1,33 @@
+id: pr-092-scheduled-listener-dogfood
+title: Dogfood scheduled Mergeguez review listener
+status: in_progress
+branch: speculoos/pr-092-scheduled-listener-dogfood
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - document that the hosted Mergeguez review listener can run as a small scheduled service
+  - keep the scheduled service as operational glue around the same review-only broker command
+  - dogfood the scheduled listener on a low-risk Speculoos docs and metadata PR
+  - confirm primary mergeguez_review evidence is enough without self_managed fallback
+non_goals:
+  - adding scheduler management to Speculoos itself
+  - publishing private host paths, raw model output, prompts, logs, config, token details, or SecretRefs
+  - granting review comments push, merge, release, secret, app-admin, or ProjectV2 authority
+  - removing self_managed emergency fallback in this PR
+acceptance:
+  - docs describe scheduled listener mode without private host details
+  - metadata records PR #92 as the scheduled-listener dogfood task
+  - validation passes
+  - PR #92 receives an exact-head @mergeguez review --sha command comment
+  - the scheduled listener, not a direct mergeguez-review command, processes that comment
+  - live review-evidence and merge-plan are satisfied by primary mergeguez_review
+  - no self_managed fallback evidence is used
+evidence:
+  - branch created from dev at bdbf0fdac9a6c25248bf6b78ee87a342f21f21c5
+  - scheduled listener first run completed with 0 commands, 0 errors, and no alert log before this PR
