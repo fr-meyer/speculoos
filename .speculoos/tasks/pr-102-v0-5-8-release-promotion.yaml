@@ -1,0 +1,37 @@
+id: pr-102-v0-5-8-release-promotion
+title: Promote v0.5.8 to main
+status: merged
+branch: dev
+base_branch: main
+github:
+  issue: null
+  pull_request: 102
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBstQ
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBstQ
+  project_status: Done
+scope:
+  - promote dev to main for v0.5.8
+  - publish the stable release tag after merge
+non_goals:
+  - package-index publication
+  - public repository switch
+  - deleting the dev branch
+acceptance:
+  - PR #102 is mergeable after PR #103 syncs main hotfixes back into dev
+  - live review-evidence and merge-plan pass for exact head
+  - strict release-pr merge executes as fr-meyer
+  - Project item is Done
+evidence:
+  - PR #102 opened at https://github.com/fr-meyer/speculoos/pull/102
+  - PR #102 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBstQ with Status In Progress
+  - PR #102 initially reported mergeable_state dirty until PR #103 synced main-hotfix commits back into dev
+  - live Mergeguez review run mergeguez-review-102-10bc9c01108b approved exact head 10bc9c01108b429648a38acfadfb5fbb3f5db2dc with 0 findings and 0 blockers
+  - PR #102 promoted v0.5.8 to main with merge commit 572eb4953129a6a412d6e3aed86e532ef8be3ec8
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBstQ moved to Done
+  - dev branch was retained after release promotion
+  - GitHub Release v0.5.8 published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.8
+  - annotated tag object 4ad7cc17eccec256bfb857588e7f5abafb573cd7
+  - tag target 572eb4953129a6a412d6e3aed86e532ef8be3ec8
+notes:
+  - This promotion included the PR #103 validation hardening because it was required to sync the v0.5.7 main-hotfix route before v0.5.8 publication.

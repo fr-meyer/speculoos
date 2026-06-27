@@ -1,6 +1,6 @@
 id: pr-101-v0-5-8-release-prep
 title: Prepare v0.5.8 release
-status: in-progress
+status: merged
 branch: speculoos/pr-101-v0-5-8-release-prep
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBr1E
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBr1E
-  project_status: In Progress
+  project_status: Done
 scope:
   - update package version to 0.5.8
   - update install docs to point at v0.5.8
@@ -49,5 +49,9 @@ evidence:
   - validation wheel sha256 2767c2400412f9efaf4076a6157f6e921425c499d3564c2bae724f46b437958f
   - PR #101 opened at https://github.com/fr-meyer/speculoos/pull/101
   - PR #101 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBr1E with Status In Progress
+  - live Mergeguez review run mergeguez-review-101-5a5a580a7901 approved exact head 5a5a580a7901ef24d87ee2196a2584ace6e176b2 with 0 blockers
+  - PR #101 merged to dev with merge commit aa33a4164a2af374aa09b0876a6f06b02108fea0
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBr1E moved to Done
+  - remote branch speculoos/pr-101-v0-5-8-release-prep was not deleted during merge; post-merge generic cleanup path rejected non-release branches
 notes:
   - This packages the already-merged PR #99 dry-run Project guard and PR #100 metadata closeout; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.
