@@ -64,6 +64,7 @@ class CliTests(unittest.TestCase):
             "simplicity-check",
             "closeout-evidence",
             "plancha-status",
+            "plancha-task",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
@@ -91,6 +92,51 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.db, "/tmp/vibe.sqlite")
         self.assertEqual(args.repo_path, "/tmp/repo")
         self.assertEqual(args.project_name, "Speculoos")
+        self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.json)
+
+    def test_plancha_task_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "plancha-task",
+                "--repo",
+                ".",
+                "--task",
+                "pr-108-plancha-task-mapping",
+                "--title",
+                "Plan local Vibe task mapping",
+                "--summary",
+                "Decide how Plancha becomes a local task surface.",
+                "--branch",
+                "speculoos/pr-108-plancha-task-mapping",
+                "--status",
+                "inprogress",
+                "--issue",
+                "108",
+                "--pr",
+                "109",
+                "--project-item",
+                "PVTI_example",
+                "--vibe-task",
+                "vibe-108",
+                "--db",
+                "/tmp/vibe.sqlite",
+                "--repo-path",
+                "/tmp/repo",
+                "--project-name",
+                "Speculoos",
+                "--service-url",
+                "http://127.0.0.1:40141",
+                "--no-service-probe",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "plancha-task")
+        self.assertEqual(args.task, "pr-108-plancha-task-mapping")
+        self.assertEqual(args.title, "Plan local Vibe task mapping")
+        self.assertEqual(args.status, "inprogress")
+        self.assertEqual(args.vibe_task, "vibe-108")
         self.assertTrue(args.no_service_probe)
         self.assertTrue(args.json)
 

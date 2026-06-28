@@ -1,4 +1,4 @@
-"""Read-only local Vibe/Plancha surface status."""
+"""Read-only local Vibe/Plancha surface status and task mapping."""
 
 from __future__ import annotations
 
@@ -46,6 +46,8 @@ MAPPING = {
     "pull_request_evidence": "vibe.pull_requests",
     "merge_evidence": "vibe.merges",
 }
+
+PLANCHA_TASK_STATUSES = ("todo", "inprogress", "inreview", "done")
 
 
 def _repo_root(repo: Path) -> tuple[Path, str | None]:
@@ -373,6 +375,196 @@ def collect_plancha_status(
     }
 
 
+def _clean_optional(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    return cleaned or None
+
+
+def _planned_task_actions(
+    facts: dict[str, Any],
+    title: str,
+    status: str,
+    branch: str | None,
+    vibe_task: str | None,
+) -> list[dict[str, str]]:
+    selected_project = facts.get("selected.project_name")
+    selected_repo = facts.get("selected.repo_path")
+    actions: list[dict[str, str]] = []
+
+    if selected_project:
+        actions.append(
+            {
+                "surface": "vibe.projects",
+                "action": "reuse",
+                "detail": f"reuse local project {selected_project}",
+            }
+        )
+    else:
+        actions.append(
+            {
+                "surface": "vibe.projects",
+                "action": "create_or_select",
+                "detail": "choose a local Plancha/Vibe project for this repository",
+            }
+        )
+
+    if selected_repo:
+        actions.append(
+            {
+                "surface": "vibe.repos/project_repos",
+                "action": "reuse",
+                "detail": f"reuse repository mapping {selected_repo}",
+            }
+        )
+    else:
+        actions.append(
+            {
+                "surface": "vibe.repos/project_repos",
+                "action": "create_or_link",
+                "detail": "link the current repo root to the chosen local project",
+            }
+        )
+
+    task_action = "update" if vibe_task else "create"
+    actions.append(
+        {
+            "surface": "vibe.tasks",
+            "action": task_action,
+            "detail": f"{task_action} local task '{title}' with status {status}",
+        }
+    )
+    actions.append(
+        {
+            "surface": "vibe.workspaces",
+            "action": "optional_create",
+            "detail": f"create a local workspace only when launching work on {branch or 'the planned branch'}",
+        }
+    )
+    actions.append(
+        {
+            "surface": ".speculoos/surfaces/vibe-kanban.yaml",
+            "action": "record_after_apply",
+            "detail": "record returned Vibe task/workspace ids after an explicit write adapter succeeds",
+        }
+    )
+    return actions
+
+
+def collect_plancha_task_plan(
+    repo: str | Path = ".",
+    base: str = "dev",
+    repo_slug: str | None = None,
+    db_path: str | Path | None = None,
+    repo_path: str | Path | None = None,
+    project_name: str | None = None,
+    service_url: str = DEFAULT_SERVICE_URL,
+    probe_service: bool = True,
+    task: str | None = None,
+    title: str | None = None,
+    summary: str | None = None,
+    branch: str | None = None,
+    status: str = "todo",
+    issue: str | None = None,
+    pr: str | None = None,
+    project_item: str | None = None,
+    vibe_task: str | None = None,
+) -> dict[str, Any]:
+    status_report = collect_plancha_status(
+        repo=repo,
+        base=base,
+        repo_slug=repo_slug,
+        db_path=db_path,
+        repo_path=repo_path,
+        project_name=project_name,
+        service_url=service_url,
+        probe_service=probe_service,
+    )
+    facts = dict(status_report["facts"])
+    warnings = list(status_report["warnings"])
+    blockers = list(status_report["blockers"])
+    checks = list(status_report["checks"])
+
+    task_id = str(task or "").strip()
+    task_title = str(title or "").strip()
+    task_summary = _clean_optional(summary)
+    task_branch = _clean_optional(branch)
+    normalized_status = str(status or "").strip().lower()
+    task_issue = _clean_optional(issue)
+    task_pr = _clean_optional(pr)
+    task_project_item = _clean_optional(project_item)
+    task_vibe_id = _clean_optional(vibe_task)
+
+    facts.update(
+        {
+            "write_mode": "dry-run",
+            "plancha_role": "local mirror and cockpit launch surface",
+            "source_of_truth": "committed .speculoos metadata plus brokered GitHub evidence",
+            "task": task_id or "missing",
+            "task_status": normalized_status or "missing",
+        }
+    )
+    if task_branch:
+        facts["task_branch"] = task_branch
+    if task_vibe_id:
+        facts["vibe_task"] = task_vibe_id
+
+    if not task_id:
+        blockers.append("missing --task")
+    if not task_title:
+        blockers.append("missing --title")
+    if normalized_status not in PLANCHA_TASK_STATUSES:
+        blockers.append(f"--status must be one of: {', '.join(PLANCHA_TASK_STATUSES)}")
+    if not task_vibe_id:
+        warnings.append("no Vibe task id recorded yet; the first explicit write would create one")
+
+    checks.extend(
+        [
+            _check("task_identity", "passed" if task_id else "blocked", task_id or "missing"),
+            _check("task_title", "passed" if task_title else "blocked", task_title or "missing"),
+            _check(
+                "task_status",
+                "passed" if normalized_status in PLANCHA_TASK_STATUSES else "blocked",
+                normalized_status or "missing",
+            ),
+            _check("task_write_boundary", "passed", "dry-run only; no Vibe/GitHub/repo writes performed"),
+            _check("authority_boundary", "passed", "Vibe is not the source of truth for Speculoos tasks"),
+        ]
+    )
+
+    plancha_task = {
+        "task": task_id,
+        "title": task_title,
+        "summary": task_summary,
+        "status": normalized_status,
+        "branch": task_branch,
+        "issue": task_issue,
+        "pull_request": task_pr,
+        "project_item": task_project_item,
+        "vibe_task": task_vibe_id,
+        "repo_root": status_report["repo"],
+        "repo_slug": repo_slug,
+        "source_of_truth": facts["source_of_truth"],
+        "write_mode": "dry-run",
+    }
+
+    return {
+        "command": "plancha-task",
+        "repo": status_report["repo"],
+        "repo_slug": repo_slug,
+        "task": task_id,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "mapping": MAPPING,
+        "plancha_task": plancha_task,
+        "planned_actions": _planned_task_actions(facts, task_title, normalized_status, task_branch, task_vibe_id),
+        "checks": checks,
+        "warnings": warnings,
+        "blockers": blockers,
+    }
+
+
 def plancha_status_command(args: Namespace) -> int:
     report = collect_plancha_status(
         repo=args.repo,
@@ -383,6 +575,33 @@ def plancha_status_command(args: Namespace) -> int:
         project_name=args.project_name,
         service_url=args.service_url,
         probe_service=not args.no_service_probe,
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        emit_report(report, json_output=False)
+    return 1 if report["blockers"] else 0
+
+
+def plancha_task_command(args: Namespace) -> int:
+    report = collect_plancha_task_plan(
+        repo=args.repo,
+        base=args.base,
+        repo_slug=args.repo_slug,
+        db_path=args.db,
+        repo_path=args.repo_path,
+        project_name=args.project_name,
+        service_url=args.service_url,
+        probe_service=not args.no_service_probe,
+        task=args.task,
+        title=args.title,
+        summary=args.summary,
+        branch=args.branch,
+        status=args.status,
+        issue=args.issue,
+        pr=args.pr,
+        project_item=args.project_item,
+        vibe_task=args.vibe_task,
     )
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))

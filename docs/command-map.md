@@ -29,6 +29,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | app-bot review evidence | `@mergeguez review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes broker `mergeguez_review` evidence from the hosted Mergeguez polling listener/runner during dogfood |
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
+| local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
 | user_api auth lane status | `speculoos auth status --actor user_api --json` | read-only auth/broker shape report; no credential lookup, device flow, token minting, or merge |
 | issue closeout | `speculoos close --sync-github-issue --issue <n>` | guarded live issue update through Mergeguez `issue-update` |

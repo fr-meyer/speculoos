@@ -18,19 +18,19 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-108-plancha-task-mapping
   issue: null
-  pull_request: 104
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
+  pull_request_project_item: null
 pull_request:
-  status: open
-  number: 104
-  url: https://github.com/fr-meyer/speculoos/pull/104
-  task: pr-104-v0-5-8-release-closeout
+  status: planned
+  number: null
+  url: null
+  task: pr-108-plancha-task-mapping
   base_branch: dev
-  head_branch: speculoos/pr-104-v0-5-8-release-closeout
+  head_branch: speculoos/pr-108-plancha-task-mapping
   head_sha: null
   merge_commit: null
   merged_by: null

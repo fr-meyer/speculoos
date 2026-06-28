@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from speculoos.cli import main
-from speculoos.plancha_status import collect_plancha_status
+from speculoos.plancha_status import collect_plancha_status, collect_plancha_task_plan
 
 
 def git(repo: Path, *args: str) -> None:
@@ -200,6 +200,76 @@ class PlanchaStatusTests(unittest.TestCase):
         data = json.loads(stdout.getvalue())
         self.assertEqual(data["command"], "plancha-status")
         self.assertEqual(data["facts"]["selected.project_name"], "Test Plancha")
+
+    def test_collect_plancha_task_plan_maps_task_without_writes(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        report = collect_plancha_task_plan(
+            repo=repo,
+            db_path=db_path,
+            probe_service=False,
+            task="pr-108-plancha-task-mapping",
+            title="Plan local Vibe task mapping",
+            summary="Decide how Plancha becomes a local task surface.",
+            branch="speculoos/pr-108-plancha-task-mapping",
+            status="inprogress",
+            pr="108",
+        )
+
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["command"], "plancha-task")
+        self.assertEqual(report["plancha_task"]["task"], "pr-108-plancha-task-mapping")
+        self.assertEqual(report["plancha_task"]["status"], "inprogress")
+        self.assertEqual(report["facts"]["write_mode"], "dry-run")
+        self.assertEqual(report["facts"]["selected.project_name"], "Test Plancha")
+        self.assertTrue(any(action["surface"] == "vibe.tasks" for action in report["planned_actions"]))
+        self.assertTrue(any(action["action"] == "record_after_apply" for action in report["planned_actions"]))
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["task_identity"], "passed")
+        self.assertEqual(statuses["authority_boundary"], "passed")
+
+    def test_collect_plancha_task_plan_blocks_without_task_identity(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        report = collect_plancha_task_plan(
+            repo=repo,
+            db_path=db_path,
+            probe_service=False,
+            title="Missing task id",
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("missing --task", report["blockers"])
+
+    def test_plancha_task_cli_json(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-task",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                    "--task",
+                    "pr-108-plancha-task-mapping",
+                    "--title",
+                    "Plan local Vibe task mapping",
+                    "--branch",
+                    "speculoos/pr-108-plancha-task-mapping",
+                    "--status",
+                    "todo",
+                    "--json",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        data = json.loads(stdout.getvalue())
+        self.assertEqual(data["command"], "plancha-task")
+        self.assertEqual(data["plancha_task"]["title"], "Plan local Vibe task mapping")
 
 
 if __name__ == "__main__":
