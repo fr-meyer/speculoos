@@ -86,6 +86,11 @@ The app-bot review surface should request the smallest useful permission set:
 It should not require Actions, Administration, Secrets, Environments, Members,
 Organization, Packages, or Contents write permission for the review command.
 
+When check-run publishing is enabled, review publication must stay fail-soft:
+the pull-request review is still published if the Checks token request or check
+run creation fails. The failure is reported as sanitized review evidence instead
+of blocking the review itself.
+
 ## Review Run Lifecycle
 
 1. Parse the command from a PR comment or review comment.
