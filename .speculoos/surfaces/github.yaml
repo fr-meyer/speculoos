@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-108-plancha-task-mapping
+  id: null
   issue: null
-  pull_request: 108
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEdrI
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEdrI
+  pull_request_project_item: null
 pull_request:
-  status: open
+  status: merged
   number: 108
   url: https://github.com/fr-meyer/speculoos/pull/108
   task: pr-108-plancha-task-mapping
   base_branch: dev
   head_branch: speculoos/pr-108-plancha-task-mapping
-  head_sha: null
-  merge_commit: null
-  merged_by: null
-  branch_deleted: null
+  head_sha: a7b046ed57ffff4788de69b1e201cd69169245bb
+  merge_commit: fc23e1f2e26e2f773315bd922a059aa64184708c
+  merged_by: fr-meyer
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
