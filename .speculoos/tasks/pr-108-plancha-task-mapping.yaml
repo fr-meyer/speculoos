@@ -5,10 +5,10 @@ branch: speculoos/pr-108-plancha-task-mapping
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 108
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEdrI
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEdrI
   project_status: In Progress
 scope:
   - choose the next post-v0.5.8 Speculoos v1 slice
@@ -37,3 +37,5 @@ evidence:
   - speculoos validate passed before publication
   - cockpit-plan passed on the real task with 11 allowed paths, strict-user-api merge gate, and no worker execution
   - cockpit-run passed on the real task as a local-command focused test run with changed_file_count=0 and evidence under tmp/speculoos/runs/pr-108-plancha-task-mapping/run.json
+  - PR #108 opened at https://github.com/fr-meyer/speculoos/pull/108
+  - PR #108 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxEdrI with Status In Progress

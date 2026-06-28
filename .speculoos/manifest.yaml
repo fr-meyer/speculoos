@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-108-plancha-task-mapping
   default_branch: main
 status:
-  phase: implementation
+  phase: review
   pret_a_coder: passed
   blocker_summary: []
 publication_policy:
@@ -80,9 +80,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: idle
-    base_branch: null
-    head_branch: null
+    status: open
+    base_branch: dev
+    head_branch: speculoos/pr-108-plancha-task-mapping
     default_branch: main
   vibe_kanban:
     enabled: planned
