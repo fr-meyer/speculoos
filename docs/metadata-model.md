@@ -224,6 +224,20 @@ The current stable read mapping is:
 - Executor run: Vibe `execution_processes`.
 - Evidence: Vibe execution logs/repo states plus pull request and merge rows.
 
+`speculoos plancha-task` turns that read mapping into a dry-run local task plan.
+It chooses whether a future explicit write adapter would reuse or create the
+local Vibe project/repo mapping, create or update a Vibe task, optionally create
+a workspace for the planned branch, and then record returned non-secret IDs in
+`.speculoos/surfaces/vibe-kanban.yaml`. The command does not perform those
+writes itself.
+
+Vibe/Plancha task rows are treated as a convenience mirror and cockpit launch
+surface. They are not the canonical task state. The canonical state remains the
+committed `.speculoos` task/manifest/surface metadata plus brokered GitHub issue,
+Project, PR, review, and merge evidence. If the local Vibe database or service
+is stale, missing, or unmapped, Speculoos should report that as local surface
+drift instead of rewriting committed task truth from Vibe.
+
 The local HTTP surface is treated as a browser app unless a stable documented
 JSON API is explicitly introduced. Cloud/org Vibe APIs and OAuth are out of
 scope for the local self-hosted strategy unless a later approval changes that

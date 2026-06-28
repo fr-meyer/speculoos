@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-108-plancha-task-mapping
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-108-plancha-task-mapping
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: review
+  pret_a_coder: passed
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -80,13 +80,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: idle
-    base_branch: null
-    head_branch: null
+    status: open
+    base_branch: dev
+    head_branch: speculoos/pr-108-plancha-task-mapping
     default_branch: main
   vibe_kanban:
     enabled: planned
-    status: local-read-only-discovery
+    status: local-task-mapping-dry-run
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:

@@ -12,7 +12,7 @@ from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
-from .plancha_status import DEFAULT_SERVICE_URL, plancha_status_command
+from .plancha_status import DEFAULT_SERVICE_URL, plancha_status_command, plancha_task_command
 from .planners import (
     close_command,
     cockpit_plan_command,
@@ -450,6 +450,49 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip local HTTP probing and read only the SQLite state.",
     )
     plancha_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    plancha_task_parser = subparsers.add_parser(
+        "plancha-task",
+        help="Plan local Vibe/Plancha task mapping without writing.",
+    )
+    add_common_repo_options(plancha_task_parser)
+    plancha_task_parser.add_argument("--task", help="Speculoos task id.")
+    plancha_task_parser.add_argument("--title", help="Local task title.")
+    plancha_task_parser.add_argument("--summary", help="Optional local task summary.")
+    plancha_task_parser.add_argument("--branch", help="Planned work branch.")
+    plancha_task_parser.add_argument(
+        "--status",
+        default="todo",
+        choices=("todo", "inprogress", "inreview", "done"),
+        help="Planned local Vibe task status.",
+    )
+    plancha_task_parser.add_argument("--issue", help="Linked GitHub issue number.")
+    plancha_task_parser.add_argument("--pr", help="Linked GitHub pull request number.")
+    plancha_task_parser.add_argument("--project-item", help="Linked GitHub Project item id.")
+    plancha_task_parser.add_argument("--vibe-task", help="Existing local Vibe task id to update.")
+    plancha_task_parser.add_argument(
+        "--db",
+        help="Path to the local Vibe SQLite database. Defaults to ~/.local/share/vibe-kanban/db.v2.sqlite.",
+    )
+    plancha_task_parser.add_argument(
+        "--repo-path",
+        help="Repository path to match against Vibe repos.path. Defaults to the current repo root.",
+    )
+    plancha_task_parser.add_argument(
+        "--project-name",
+        help="Exact local Vibe project name to inspect when repo path mapping is not available.",
+    )
+    plancha_task_parser.add_argument(
+        "--service-url",
+        default=DEFAULT_SERVICE_URL,
+        help=f"Local Vibe service URL to probe. Defaults to {DEFAULT_SERVICE_URL}.",
+    )
+    plancha_task_parser.add_argument(
+        "--no-service-probe",
+        action="store_true",
+        help="Skip local HTTP probing and read only the SQLite state.",
+    )
+    plancha_task_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     return parser
 
 
@@ -513,5 +556,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return closeout_evidence_command(args)
     if args.command == "plancha-status":
         return plancha_status_command(args)
+    if args.command == "plancha-task":
+        return plancha_task_command(args)
     parser.print_help()
     return 0

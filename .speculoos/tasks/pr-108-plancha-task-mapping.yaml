@@ -1,0 +1,41 @@
+id: pr-108-plancha-task-mapping
+title: Plan local Vibe task mapping
+status: in-progress
+branch: speculoos/pr-108-plancha-task-mapping
+base_branch: dev
+github:
+  issue: null
+  pull_request: 108
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEdrI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEdrI
+  project_status: In Progress
+scope:
+  - choose the next post-v0.5.8 Speculoos v1 slice
+  - add a dry-run local Plancha/Vibe task mapping command beyond plancha-status
+  - document that Vibe is a local cockpit mirror, not task source of truth
+  - dogfood cockpit-plan and cockpit-run on this real repo task
+non_goals:
+  - writing directly to the local Vibe SQLite database
+  - depending on Vibe cloud or org APIs
+  - creating a synthetic PR just to test the executor lane
+  - merging without explicit user approval
+acceptance:
+  - speculoos plancha-task reports a concrete local Vibe task/workspace mapping
+  - plancha-task performs no Vibe, GitHub, or repo writes
+  - docs describe the local task surface decision and future write boundary
+  - cockpit-plan and cockpit-run evidence exists for this real task
+  - local validation passes
+evidence:
+  - branch created from dev at 3be98fee6556567bd116cbde28efae31a1fb4843
+  - next v1 product slice chosen as local Plancha/Vibe task mapping before a write adapter
+  - speculoos plancha-task returned ok against the local Vibe database, with service/repo-mapping warnings and no writes
+  - focused tests passed with 27 tests
+  - full unittest discovery passed with 146 tests
+  - metadata parse passed with 96 YAML and 2 JSON files
+  - git diff --check passed
+  - speculoos validate passed before publication
+  - cockpit-plan passed on the real task with 11 allowed paths, strict-user-api merge gate, and no worker execution
+  - cockpit-run passed on the real task as a local-command focused test run with changed_file_count=0 and evidence under tmp/speculoos/runs/pr-108-plancha-task-mapping/run.json
+  - PR #108 opened at https://github.com/fr-meyer/speculoos/pull/108
+  - PR #108 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxEdrI with Status In Progress
