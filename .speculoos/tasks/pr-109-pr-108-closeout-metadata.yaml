@@ -5,10 +5,10 @@ branch: speculoos/pr-109-pr-108-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 109
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEgaA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxEgaA
   project_status: In Progress
 scope:
   - record PR #108 merge evidence
@@ -31,3 +31,5 @@ evidence:
   - PR #108 merged to dev with merge commit fc23e1f2e26e2f773315bd922a059aa64184708c
   - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxEdrI moved to Done
   - closeout-evidence passed at tmp/speculoos/closeout/pr-108-plancha-task-mapping.json
+  - PR #109 opened at https://github.com/fr-meyer/speculoos/pull/109
+  - PR #109 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxEgaA with Status In Progress
