@@ -131,6 +131,8 @@ last_closeout_task:
   pull_request: 116
   project_item: PVTI_closeout
   status: Done
+notes:
+  - PR #119-style closeout note must survive targeted metadata writes
 """,
             encoding="utf-8",
         )
@@ -142,6 +144,8 @@ task:
   id: null
   speculoos_task: {task}
   command: plancha-status
+notes:
+  - PR #112 local Vibe note must survive targeted metadata writes
 """,
             encoding="utf-8",
         )
@@ -161,6 +165,7 @@ scope:
   - close active task metadata after merge
 evidence:
   - branch created for test
+  - PR #120 opened before closeout
 """,
             encoding="utf-8",
         )
@@ -260,6 +265,39 @@ evidence:
         self.assertIn("status: merged", task_text)
         self.assertIn("project_status: Done", task_text)
         self.assertIn("merge_commit: " + "b" * 40, task_text)
+
+    def test_surface_sync_close_merged_task_preserves_hash_references(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, _ = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn(
+            "PR #119-style closeout note must survive targeted metadata writes",
+            (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "PR #112 local Vibe note must survive targeted metadata writes",
+            (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "PR #120 opened before closeout",
+            (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8"),
+        )
 
     def test_surface_sync_close_merged_task_blocks_without_done_project(self) -> None:
         repo = self.make_repo()
