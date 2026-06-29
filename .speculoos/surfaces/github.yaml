@@ -24,6 +24,8 @@ current_task:
   project_item: null
   issue_project_item: null
   pull_request_project_item: null
+  branch: null
+  status: idle
 pull_request:
   status: merged
   number: 110
