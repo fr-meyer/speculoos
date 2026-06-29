@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from speculoos.cli import main
-from speculoos.plancha_status import collect_plancha_status, collect_plancha_task_plan
+from speculoos.plancha_status import collect_plancha_apply, collect_plancha_status, collect_plancha_task_plan
 
 
 def git(repo: Path, *args: str) -> None:
@@ -270,6 +270,170 @@ class PlanchaStatusTests(unittest.TestCase):
         data = json.loads(stdout.getvalue())
         self.assertEqual(data["command"], "plancha-task")
         self.assertEqual(data["plancha_task"]["title"], "Plan local Vibe task mapping")
+
+    def test_collect_plancha_apply_plans_without_writes(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db()
+        report = collect_plancha_apply(
+            repo=repo,
+            db_path=db_path,
+            probe_service=False,
+            task="pr-110-plancha-apply-local-task",
+            title="Apply local Plancha task rows",
+            summary="Create the local Vibe mirror rows for a Speculoos task.",
+            branch="speculoos/pr-110-plancha-apply-local-task",
+        )
+
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["command"], "plancha-apply")
+        self.assertFalse(report["applied"])
+        self.assertEqual(report["changes"], [])
+        self.assertEqual(report["facts"]["write_mode"], "dry-run")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["apply_boundary"], "planned")
+
+        connection = sqlite3.connect(db_path)
+        try:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM tasks WHERE title = ?",
+                ("Apply local Plancha task rows",),
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(count, 0)
+
+    def test_collect_plancha_apply_creates_local_vibe_rows(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db()
+        report = collect_plancha_apply(
+            repo=repo,
+            db_path=db_path,
+            project_name="Speculoos",
+            probe_service=False,
+            task="pr-110-plancha-apply-local-task",
+            title="Apply local Plancha task rows",
+            summary="Create the local Vibe mirror rows for a Speculoos task.",
+            branch="speculoos/pr-110-plancha-apply-local-task",
+            status="inprogress",
+            apply=True,
+        )
+
+        self.assertEqual(report["status"], "ok")
+        self.assertTrue(report["applied"])
+        self.assertEqual(report["facts"]["write_mode"], "apply")
+        self.assertEqual(report["plancha_task"]["vibe_task"], report["changes"][3]["id"])
+        self.assertEqual(report["changes"][0]["surface"], "vibe.projects")
+        self.assertEqual(report["changes"][0]["action"], "created")
+        self.assertEqual(report["changes"][1]["surface"], "vibe.repos")
+        self.assertEqual(report["changes"][1]["action"], "created")
+        self.assertEqual(report["changes"][3]["surface"], "vibe.tasks")
+        self.assertEqual(report["changes"][3]["action"], "created")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["vibe_db_write"], "passed")
+        self.assertEqual(statuses["apply_boundary"], "passed")
+
+        connection = sqlite3.connect(db_path)
+        try:
+            row = connection.execute(
+                """
+                SELECT p.name, r.path, t.title, t.description, t.status
+                FROM tasks t
+                JOIN projects p ON p.id = t.project_id
+                JOIN project_repos pr ON pr.project_id = p.id
+                JOIN repos r ON r.id = pr.repo_id
+                WHERE t.title = ?
+                LIMIT 1
+                """,
+                ("Apply local Plancha task rows",),
+            ).fetchone()
+        finally:
+            connection.close()
+
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "Speculoos")
+        self.assertEqual(row[1], str(repo.resolve()))
+        self.assertEqual(row[2], "Apply local Plancha task rows")
+        self.assertIn("Speculoos task: pr-110-plancha-apply-local-task", row[3])
+        self.assertEqual(row[4], "inprogress")
+
+    def test_collect_plancha_apply_is_idempotent_for_existing_task(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db()
+        first = collect_plancha_apply(
+            repo=repo,
+            db_path=db_path,
+            project_name="Speculoos",
+            probe_service=False,
+            task="pr-110-plancha-apply-local-task",
+            title="Apply local Plancha task rows",
+            status="todo",
+            apply=True,
+        )
+        second = collect_plancha_apply(
+            repo=repo,
+            db_path=db_path,
+            project_name="Speculoos",
+            probe_service=False,
+            task="pr-110-plancha-apply-local-task",
+            title="Apply local Plancha task rows",
+            status="done",
+            apply=True,
+        )
+
+        self.assertEqual(first["plancha_task"]["vibe_task"], second["plancha_task"]["vibe_task"])
+        self.assertEqual(second["changes"][0]["action"], "reused")
+        self.assertEqual(second["changes"][1]["action"], "reused")
+        self.assertEqual(second["changes"][2]["action"], "reused")
+        self.assertEqual(second["changes"][3]["action"], "updated")
+
+        connection = sqlite3.connect(db_path)
+        try:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM tasks WHERE title = ?",
+                ("Apply local Plancha task rows",),
+            ).fetchone()[0]
+            status = connection.execute(
+                "SELECT status FROM tasks WHERE title = ?",
+                ("Apply local Plancha task rows",),
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(count, 1)
+        self.assertEqual(status, "done")
+
+    def test_plancha_apply_cli_json(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db()
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-apply",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--project-name",
+                    "Speculoos",
+                    "--no-service-probe",
+                    "--task",
+                    "pr-110-plancha-apply-local-task",
+                    "--title",
+                    "Apply local Plancha task rows",
+                    "--branch",
+                    "speculoos/pr-110-plancha-apply-local-task",
+                    "--status",
+                    "todo",
+                    "--apply",
+                    "--json",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        data = json.loads(stdout.getvalue())
+        self.assertEqual(data["command"], "plancha-apply")
+        self.assertTrue(data["applied"])
+        self.assertEqual(data["changes"][3]["surface"], "vibe.tasks")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,45 @@
+id: pr-110-plancha-apply-local-task
+title: Apply local Plancha task rows
+status: in-progress
+branch: speculoos/pr-110-plancha-apply-local-task
+base_branch: dev
+github:
+  issue: null
+  pull_request: 110
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
+  project_status: In Progress
+scope:
+  - restore and verify local Vibe service health before touching the task surface
+  - add an explicit local Plancha/Vibe task apply command behind an apply flag
+  - create or reuse local Vibe project, repo, project_repos, and task rows only
+  - keep Vibe as a local cockpit mirror and committed .speculoos metadata as canonical
+  - dogfood the command on this real Speculoos task
+non_goals:
+  - creating Vibe workspaces, sessions, or executor processes
+  - using Vibe cloud or org APIs
+  - adding new credentials or auth routes
+  - making local Vibe IDs a required committed metadata field
+  - merging without explicit user_api approval
+acceptance:
+  - speculoos plancha-apply defaults to dry-run/no-write behavior
+  - speculoos plancha-apply --apply writes only local Vibe project/repo/link/task rows
+  - apply refuses live writes when task identity or local service/db preflight blocks
+  - repeated apply updates the existing local task instead of duplicating it
+  - docs describe the local-only write boundary and canonical source-of-truth boundary
+  - focused and full local validation pass
+evidence:
+  - branch created from dev at a8d8df62c8e918d6c703ef124f3b82814a127ef0
+  - Vibe service restored with scripts/openclaw-vibe-kanban-service ensure; HTTP root returned 200
+  - initial plancha-status saw existing ChatIndex-only mapping and no Speculoos repo mapping
+  - focused tests passed with 32 tests across tests.test_plancha_status and tests.test_cli
+  - full unittest discovery passed with 151 tests
+  - python3 -m compileall -q src passed
+  - git diff --check passed
+  - metadata parse passed with 98 YAML and 2 JSON files
+  - speculoos validate passed for pr-110-plancha-apply-local-task
+  - live local plancha-apply --apply created the Speculoos Vibe project, repo, project_repos link, and task rows
+  - second live plancha-apply --apply reused project/repo/link and updated the same task row without duplication
+  - PR #110 opened at https://github.com/fr-meyer/speculoos/pull/110
+  - PR #110 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 with Status In Progress

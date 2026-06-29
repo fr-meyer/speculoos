@@ -18,12 +18,14 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-110-plancha-apply-local-task
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 110
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
+  branch: speculoos/pr-110-plancha-apply-local-task
+  status: in-progress
 pull_request:
   status: merged
   number: 108

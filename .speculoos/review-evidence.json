@@ -25,9 +25,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-104 closes v0.5.8 release metadata and returns repo-local surfaces to idle.",
-      "evidence_ref": ".speculoos/tasks/pr-104-v0-5-8-release-closeout.yaml",
-      "updated_at": "pr-104-v0-5-8-release-closeout"
+      "summary": "Speculoos PR-110 adds the local Plancha/Vibe apply adapter and task metadata.",
+      "evidence_ref": ".speculoos/tasks/pr-110-plancha-apply-local-task.yaml",
+      "updated_at": "pr-110-plancha-apply-local-task"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -40,22 +40,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-104-v0-5-8-release-closeout/self-managed-review.json",
-      "updated_at": "pr-104-v0-5-8-release-closeout"
+      "evidence_ref": "tmp/speculoos/reviews/pr-110-plancha-apply-local-task/self-managed-review.json",
+      "updated_at": "pr-110-plancha-apply-local-task"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-104-v0-5-8-release-closeout"
+      "updated_at": "pr-110-plancha-apply-local-task"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this release closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this Plancha adapter branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-104-v0-5-8-release-closeout"
+      "updated_at": "pr-110-plancha-apply-local-task"
     }
   }
 }

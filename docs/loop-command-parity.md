@@ -22,6 +22,7 @@ dry-run command surface needed for the current bootstrap phase.
 | Auth lane status | `speculoos auth status` | read-only |
 | Local Plancha status | `speculoos plancha-status` | read-only local Vibe service/SQLite status |
 | Local Plancha task mapping | `speculoos plancha-task` | dry-run Vibe task/workspace mapping plan |
+| Local Plancha task apply | `speculoos plancha-apply --apply` | explicit local Vibe project/repo/task write |
 
 ## Current Boundary
 
@@ -47,6 +48,13 @@ dry-run command: Vibe remains a local mirror/cockpit surface, while committed
 `.speculoos` metadata and brokered GitHub evidence remain the durable source of
 truth.
 
+`plancha-apply` is that first narrow write adapter. It defaults to a dry-run
+plan and writes only when `--apply` is present. The write surface is limited to
+the local self-hosted Vibe SQLite database: project, repo, project-repo link, and
+task rows. It does not create workspaces, sessions, branches, GitHub objects, or
+repo metadata. Returned local Vibe IDs are private operator evidence unless a
+later task defines a sanitized committed artifact.
+
 ## Remaining Work
 
 The remaining product work is not another dry-run helper port. It is deliberate
@@ -54,8 +62,8 @@ write-capable machinery behind fresh approval gates:
 
 - host-side `user_api` auth setup and status verification;
 - live user-authenticated merge execution;
-- explicit local Plancha/Vibe write adapter for task/workspace creation after
-  the local HTTP or SQLite write contract is verified;
+- optional Plancha workspace/session creation after the local Vibe cockpit launch
+  contract is verified;
 - optional package-index publishing;
 - public-readiness scan and repository visibility switch.
 
