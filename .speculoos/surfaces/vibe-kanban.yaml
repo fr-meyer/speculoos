@@ -7,7 +7,7 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: planned-local-apply
+  status: applied-local-task
   id: null
   speculoos_task: pr-110-plancha-apply-local-task
   command: speculoos plancha-apply

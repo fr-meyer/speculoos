@@ -5,11 +5,11 @@ branch: speculoos/pr-110-plancha-apply-local-task
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 110
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
+  project_status: In Progress
 scope:
   - restore and verify local Vibe service health before touching the task surface
   - add an explicit local Plancha/Vibe task apply command behind an apply flag
@@ -41,3 +41,5 @@ evidence:
   - speculoos validate passed for pr-110-plancha-apply-local-task
   - live local plancha-apply --apply created the Speculoos Vibe project, repo, project_repos link, and task rows
   - second live plancha-apply --apply reused project/repo/link and updated the same task row without duplication
+  - PR #110 opened at https://github.com/fr-meyer/speculoos/pull/110
+  - PR #110 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 with Status In Progress
