@@ -1,6 +1,6 @@
 id: pr-112-plancha-status-readback
 title: Show Plancha status readback and drift
-status: in_review
+status: merged
 branch: speculoos/pr-112-plancha-status-readback
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
-  project_status: In Progress
+  project_status: Done
 scope:
   - enrich plancha-status with committed Speculoos task metadata readback
   - show linked GitHub PR and Project fields from repo-local surfaces
@@ -48,3 +48,10 @@ evidence:
   - focused Plancha/CLI tests passed with 35 tests after the parser/path fix
   - full unittest discovery passed with 154 tests after the parser/path fix
   - venv-backed Speculoos validation passed with PyYAML installed from the declared project dependency
+  - Mergeguez review approved exact head 635c265eb0f25716da7bc56a271eed4c8aa6f32c with 0 findings and 0 blockers
+  - Mergeguez review check run succeeded at https://github.com/fr-meyer/speculoos/runs/83967904769
+  - PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc
+  - merged_by.login verified as fr-meyer through the strict user_api lane
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg moved to Done
+  - local and remote feature branches deleted after merge
+  - closeout-evidence passed at tmp/speculoos/closeout/pr-112-plancha-status-readback.json
