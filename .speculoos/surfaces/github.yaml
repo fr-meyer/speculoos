@@ -170,3 +170,4 @@ notes:
   - 2026-06-28 PR #104 closes v0.5.8 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBv88 with Status In Progress.
   - 2026-06-29 PR #110 added the local Plancha task apply adapter, merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa, moved Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 to Done, and deleted the remote branch.
   - 2026-06-29 PR #110 closeout-evidence passed locally at tmp/speculoos/closeout/pr-110-plancha-apply-local-task.json; metadata closeout branch speculoos/pr-111-pr-110-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.
+  - 2026-06-29 PR #111 closes PR #110 metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF_7g with Status In Progress.
