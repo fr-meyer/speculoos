@@ -230,7 +230,11 @@ committed Vibe surface metadata, and the matching local Vibe task row when the
 row is discoverable. Matching prefers a committed Vibe task id, then a
 `Speculoos task: <id>` marker in the local Vibe task description, then exact
 task title. `readback.drift` warns when task title, branch, PR, or Vibe task id
-does not line up, or when a canonical task has no matching local row.
+does not line up, when GitHub current-task identity or Project status disagrees
+with the task file, when Vibe metadata points at a different Speculoos task, or
+when a canonical task has no matching local row. Terminal task or Project state
+that is still advertised as the active current task is reported as actionable
+drift instead of being silently accepted.
 Merged release-closeout metadata may also appear as `readback.last_closeout_task`
 so final release bookkeeping stays visible without becoming the active task.
 
@@ -248,6 +252,13 @@ The first apply surface is deliberately small: Vibe project, repo,
 execution processes, GitHub objects, branches, or committed metadata. The
 operator can use the returned local Vibe IDs as private run evidence; committing
 those IDs should remain a task-specific decision, not an automatic side effect.
+
+`speculoos surface-sync --close-merged-task` is the repo-local closeout write
+adapter. It defaults to dry-run and writes only with `--apply`. Its write scope
+is limited to clearing the active task pointers in `.speculoos/manifest.yaml`,
+`.speculoos/surfaces/github.yaml`, and `.speculoos/surfaces/vibe-kanban.yaml`,
+then recording merged/Done evidence in the task file after explicit merge
+commit, Project `Done`, and closed issue evidence is supplied.
 
 Vibe/Plancha task rows are treated as a convenience mirror and cockpit launch
 surface. They are not the canonical task state. The canonical state remains the

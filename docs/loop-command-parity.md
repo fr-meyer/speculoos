@@ -12,10 +12,12 @@ dry-run command surface needed for the current bootstrap phase.
 | Validation | `speculoos validate` | local validation and safety scans |
 | Start planner | `speculoos start --dry-run` | dry-run |
 | Surface sync planner | `speculoos surface-sync --dry-run` | dry-run |
+| Repo-local merged task closeout | `speculoos surface-sync --close-merged-task --apply` | explicit repo metadata write after supplied completion evidence |
 | Close planner | `speculoos close --dry-run` | dry-run |
 | Brokered issue close | `speculoos close --sync-github-issue` | guarded live issue update through Mergeguez |
 | Debrief planner | `speculoos debrief --dry-run` | dry-run |
 | Release planner | `speculoos release-plan --dry-run` | dry-run |
+| Release tag evidence | `speculoos release-evidence --release-tag <tag>` | read-only local annotated tag object and target readback |
 | Actor selection | `speculoos actors select` | read-only |
 | Review evidence | `speculoos review-evidence` | read-only, optional live PR check |
 | Merge planning | `speculoos merge-plan` | dry-run |
@@ -35,6 +37,11 @@ and both use a read-only PR-state path. `auth status` reports the future broker
 shape but does not call the broker or inspect private host configuration.
 `close --sync-github-issue` is the narrow write exception: it calls brokered
 `issue-update` only when the flag is present.
+
+`surface-sync --close-merged-task` is the repo-local write exception. It defaults
+to a dry-run plan and writes only when `--apply` is present. The command clears
+active task metadata only after the caller supplies merged PR evidence, a `Done`
+Project item, and closed issue evidence when the task records an issue.
 
 `plancha-status` is also read-only. It may probe the local self-hosted Vibe HTTP
 surface and opens the local Vibe SQLite store with SQLite URI `mode=ro`. It does
@@ -57,6 +64,10 @@ the local self-hosted Vibe SQLite database: project, repo, project-repo link, an
 task rows. It does not create workspaces, sessions, branches, GitHub objects, or
 repo metadata. Returned local Vibe IDs are private operator evidence unless a
 later task defines a sanitized committed artifact.
+
+`release-evidence` performs no GitHub writes. It reads a local annotated git tag
+and returns the tag object SHA plus target commit, optionally checking the target
+against the expected main merge SHA and writing a JSON evidence artifact.
 
 ## Remaining Work
 

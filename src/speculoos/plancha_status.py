@@ -438,6 +438,10 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "task_file_error": active_task.get("error"),
         "branch": active_task.get("branch") or (None if inactive_closeout else manifest_branch or github_branch),
         "base_branch": active_task.get("base_branch") or _clean_metadata_scalar(manifest_repository.get("base_branch")),
+        "github_issue": active_task.get("github_issue") if active_task_id else None,
+        "github_pull_request": active_task.get("github_pull_request") if active_task_id else None,
+        "github_project_item": active_task.get("github_project_item") if active_task_id else None,
+        "github_project_status": active_task.get("github_project_status") if active_task_id else None,
         "phase": _clean_metadata_scalar(manifest_status.get("phase")),
         "pret_a_coder": _clean_metadata_scalar(manifest_status.get("pret_a_coder")),
     }
@@ -459,7 +463,12 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         if active_task_id
         else None,
         "current_task_status": _clean_metadata_scalar(github_current.get("status")) if active_task_id else None,
-        "project_status": (active_task.get("github_project_status") or _clean_metadata_scalar(github_current.get("status")))
+        "explicit_project_status": _clean_metadata_scalar(github_current.get("project_status")) if active_task_id else None,
+        "project_status": (
+            _clean_metadata_scalar(github_current.get("project_status"))
+            or _clean_metadata_scalar(github_current.get("status"))
+            or active_task.get("github_project_status")
+        )
         if active_task_id
         else None,
     }
@@ -609,6 +618,67 @@ def _compare_readback(readback: dict[str, Any], warnings: list[str]) -> None:
     branch = speculoos.get("branch") or github.get("branch")
     pull_request = github.get("pull_request")
     metadata_vibe_id = vibe_metadata.get("vibe_task_id")
+    github_task = github.get("current_task")
+    vibe_task = vibe_metadata.get("speculoos_task")
+    task_file_pr = speculoos.get("github_pull_request")
+    task_project_status = speculoos.get("github_project_status")
+    github_project_status = github.get("project_status")
+    explicit_github_project_status = github.get("explicit_project_status")
+
+    if task_id and github_task and github_task != task_id:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="github_task_identity_mismatch",
+            detail=f"GitHub current_task is {github_task}, but manifest canonical task is {task_id}",
+        )
+    if task_id and vibe_task and vibe_task != task_id:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="vibe_metadata_task_mismatch",
+            detail=f"committed Vibe metadata points at {vibe_task}, but canonical task is {task_id}",
+        )
+    if task_file_pr and pull_request and task_file_pr != pull_request:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="github_surface_pr_mismatch",
+            detail=f"task file PR differs from GitHub surface PR: {task_file_pr} != {pull_request}",
+        )
+    if task_project_status and explicit_github_project_status and task_project_status != explicit_github_project_status:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="github_project_status_mismatch",
+            detail=(
+                "task file Project status differs from GitHub surface Project status: "
+                f"{task_project_status} != {explicit_github_project_status}"
+            ),
+        )
+    if task_id:
+        task_status = str(speculoos.get("task_status") or "").lower()
+        task_file_project_status = str(task_project_status or "").lower()
+        github_surface_project_status = str(github_project_status or "").lower()
+        if (
+            task_status in TERMINAL_TASK_STATUSES
+            or task_file_project_status in TERMINAL_PROJECT_STATUSES
+            or github_surface_project_status in TERMINAL_PROJECT_STATUSES
+        ):
+            _record_drift(
+                readback=readback,
+                warnings=warnings,
+                severity="warning",
+                code="terminal_task_still_active",
+                detail=(
+                    f"task {task_id} appears complete but is still active; "
+                    "run surface-sync --close-merged-task with merge, Project, and issue evidence"
+                ),
+            )
 
     if task_id and not local_task:
         _record_drift(
