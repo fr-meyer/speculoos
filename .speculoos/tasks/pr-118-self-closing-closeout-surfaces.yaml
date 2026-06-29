@@ -1,6 +1,6 @@
 id: pr-118-self-closing-closeout-surfaces
 title: Close self-closing release metadata surfaces
-status: implementation
+status: merged
 branch: speculoos/pr-118-self-closing-closeout-surfaces
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
   issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
-  project_status: In Progress
+  project_status: Done
 scope:
   - prevent merged release-closeout tasks from appearing as active Plancha current tasks
   - record PR #116 as the last closeout task while PR #118 is active
@@ -32,3 +32,9 @@ evidence:
   - issue #117 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
   - PR #118 opened at https://github.com/fr-meyer/speculoos/pull/118
   - PR #118 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
+  - PR #118 merged to dev with merge commit 32be60e79c44f14ba93e7c430a7fadceb6564d1f
+  - issue #117 closed as completed
+  - issue #117 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ moved to Done
+  - PR #118 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxH_8A moved to Done
+  - remote branch speculoos/pr-118-self-closing-closeout-surfaces deleted after merge
+  - local closeout evidence passed at tmp/speculoos/closeout/pr-118-self-closing-closeout-surfaces.json
