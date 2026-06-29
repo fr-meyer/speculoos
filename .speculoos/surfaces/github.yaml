@@ -20,10 +20,10 @@ project:
 current_task:
   id: pr-118-self-closing-closeout-surfaces
   issue: 117
-  pull_request: null
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
+  pull_request: 118
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
   issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
   branch: speculoos/pr-118-self-closing-closeout-surfaces
   status: In Progress
 last_closeout_task:
