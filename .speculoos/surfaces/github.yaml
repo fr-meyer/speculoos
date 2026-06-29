@@ -17,7 +17,15 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-120-plancha-closeout-sync
+  issue: null
+  pull_request: 120
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxI3OI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxI3OI
+  branch: speculoos/pr-120-plancha-closeout-sync
+  status: In Progress
 last_closeout_task:
   id: pr-116-v0-5-9-release-closeout
   issue: null
@@ -186,3 +194,5 @@ notes:
   - 2026-06-29 PR #115 promoted v0.5.9 to main with merge commit a2064d125d77dc1cb4dfbdc6652dc64be09de873; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGp8U moved to Done.
   - 2026-06-29 v0.5.9 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.9 targeting a2064d125d77dc1cb4dfbdc6652dc64be09de873; tag object SHA was not returned by the live broker command after a transient immediate verification mismatch, but follow-up broker readback confirmed the tag target and release URL.
   - 2026-06-29 PR #116 closes v0.5.9 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo with Status In Progress.
+  - 2026-06-29 PR-120 automates PR-style closeout surface clearing, sharpens Plancha drift categories, and adds local release tag evidence capture for v0.5.10.
+  - 2026-06-29 PR #120 opened from speculoos/pr-120-plancha-closeout-sync and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxI3OI with Status In Progress.

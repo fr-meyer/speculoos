@@ -27,6 +27,7 @@ from .planners import (
     surface_sync_command,
 )
 from .preflight import preflight_command
+from .release_evidence import release_evidence_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
 from .self_review import self_review_evidence_command
@@ -170,10 +171,21 @@ def build_parser() -> argparse.ArgumentParser:
     surface_parser.add_argument("--vibe-task")
     surface_parser.add_argument("--github-project-number", help="GitHub ProjectV2 number. Defaults from surfaces/github.yaml.")
     surface_parser.add_argument("--github-project-status", help="Status to set when adding the ProjectV2 item.")
+    surface_parser.add_argument("--merge-commit", help="Merged PR commit SHA for repo-local closeout metadata.")
+    surface_parser.add_argument(
+        "--github-issue-state",
+        choices=("open", "closed"),
+        help="Observed linked GitHub issue state for repo-local closeout metadata.",
+    )
     surface_parser.add_argument(
         "--sync-github-project",
         action="store_true",
         help="Add recorded/supplied issue or PR to the GitHub Project through the host-side broker.",
+    )
+    surface_parser.add_argument(
+        "--close-merged-task",
+        action="store_true",
+        help="Clear repo-local active task metadata when merged PR, Done Project, and closed issue evidence is supplied.",
     )
     surface_parser.add_argument(
         "--broker-command",
@@ -181,6 +193,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Broker command for ProjectV2 sync. Defaults to the OpenClaw host-side wrapper when present.",
     )
     surface_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    surface_parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Actually write repo-local closeout metadata. Without this flag, closeout sync is a dry-run.",
+    )
     surface_parser.add_argument("--dry-run", action="store_true")
     surface_parser.add_argument("--json", action="store_true")
 
@@ -231,6 +248,16 @@ def build_parser() -> argparse.ArgumentParser:
     release_parser.add_argument("--release-notes-source", default="RELEASE_NOTES.md")
     release_parser.add_argument("--dry-run", action="store_true")
     release_parser.add_argument("--json", action="store_true")
+
+    release_evidence_parser = subparsers.add_parser(
+        "release-evidence",
+        help="Capture local annotated release tag object and target evidence.",
+    )
+    add_common_repo_options(release_evidence_parser)
+    release_evidence_parser.add_argument("--release-tag")
+    release_evidence_parser.add_argument("--expected-target", help="Expected release target commit SHA.")
+    release_evidence_parser.add_argument("--output", help="Optional local JSON output path.")
+    release_evidence_parser.add_argument("--json", action="store_true")
 
     actors_parser = subparsers.add_parser("actors", help="Inspect and choose actor profiles without writing.")
     add_common_repo_options(actors_parser)
@@ -589,6 +616,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return debrief_command(args)
     if args.command == "release-plan":
         return release_plan_command(args)
+    if args.command == "release-evidence":
+        return release_evidence_command(args)
     if args.command == "actors":
         return actors_command(args)
     if args.command == "auth":

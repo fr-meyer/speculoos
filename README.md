@@ -49,10 +49,12 @@ PYTHONPATH=src python -m speculoos auth status --actor user_api --broker-status-
 PYTHONPATH=src python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
 PYTHONPATH=src python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
 PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
+PYTHONPATH=src python -m speculoos surface-sync --repo . --close-merged-task --pr 120 --merge-commit <merge-sha> --project-item <project-item-id> --github-project-status Done --github-issue-state closed --apply --json
 PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
 PYTHONPATH=src python -m speculoos plancha-status --repo . --json
 PYTHONPATH=src python -m speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
 PYTHONPATH=src python -m speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
+PYTHONPATH=src python -m speculoos release-evidence --repo . --release-tag v0.5.10 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.5.10.json --json
 PYTHONPATH=src python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 PYTHONPATH=src python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
 PYTHONPATH=src python -m speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
@@ -111,6 +113,21 @@ only as private run evidence.
 Merged release-closeout tasks are reported as `readback.last_closeout_task`
 rather than active `current_task`, so a finished release closeout does not look
 like the next task still in progress.
+
+`surface-sync --close-merged-task` is the explicit repo-local closeout apply path
+for a merged task. In dry-run mode it reports the manifest, GitHub surface, Vibe
+surface, and task-file edits it would make. With `--apply`, it clears active task
+metadata only when the caller supplies merged PR evidence, a `Done` Project item,
+and `--github-issue-state closed` for a recorded issue.
+
+## Release Evidence
+
+`release-evidence` captures local post-publish release facts from git. It
+requires an annotated tag and emits both `<tag>^{tag}` as `tag_object_sha` and
+`<tag>^{}` as `tag_target_sha`, optionally checking the target against
+`--expected-target` and writing a JSON evidence artifact. This complements the
+brokered release command by making tag object capture independent of transient
+GitHub Release readback timing.
 
 ## Self-Managed Reviewer Evidence
 

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from argparse import Namespace
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from .preflight import collect_preflight
 from .reporting import emit_report
@@ -35,6 +38,41 @@ def _positive_int(value: object) -> int | None:
     if parsed <= 0:
         return None
     return parsed
+
+
+def _read_yaml_mapping(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _write_yaml_mapping(path: Path, payload: dict[str, Any]) -> None:
+    path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+
+
+def _clean_scalar(value: object) -> str:
+    if value is None:
+        return ""
+    text = str(value).strip()
+    return "" if text.lower() in {"", "null", "~"} else text
+
+
+def _task_id_is_safe(task: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", task))
+
+
+def _append_unique(lines: list[Any], text: str) -> None:
+    if text not in [str(line) for line in lines]:
+        lines.append(text)
+
+
+def _is_closeout_task(task_id: str, task_payload: dict[str, Any]) -> bool:
+    title = str(task_payload.get("title") or "")
+    return "closeout" in task_id.lower() or "closeout" in title.lower()
 
 
 def _plan_report(
@@ -178,6 +216,224 @@ def cockpit_plan_command(args: Namespace) -> int:
     return 1 if report["blockers"] else 0
 
 
+def _close_merged_task_surface_sync(
+    *,
+    args: Namespace,
+    status: dict[str, Any],
+    facts: dict[str, str],
+    blockers: list[str],
+    warnings: list[str],
+    checks: list[dict[str, str]],
+    planned: list[str],
+) -> int:
+    root = Path(status["repo"])
+    manifest_path = root / ".speculoos" / "manifest.yaml"
+    github_path = root / ".speculoos" / "surfaces" / "github.yaml"
+    vibe_path = root / ".speculoos" / "surfaces" / "vibe-kanban.yaml"
+
+    manifest = _read_yaml_mapping(manifest_path)
+    github_surface = _read_yaml_mapping(github_path)
+    vibe_surface = _read_yaml_mapping(vibe_path)
+    github_current = github_surface.get("current_task")
+    if not isinstance(github_current, dict):
+        github_current = {}
+    vibe_task = vibe_surface.get("task")
+    if not isinstance(vibe_task, dict):
+        vibe_task = {}
+
+    task_id = (
+        _clean_scalar(getattr(args, "task", None))
+        or _clean_scalar(manifest.get("canonical_task"))
+        or _clean_scalar(github_current.get("id"))
+        or _clean_scalar(vibe_task.get("speculoos_task"))
+    )
+    task_path = root / ".speculoos" / "tasks" / f"{task_id}.yaml" if task_id and _task_id_is_safe(task_id) else None
+    task_payload = _read_yaml_mapping(task_path) if task_path else {}
+    task_github = task_payload.get("github")
+    if not isinstance(task_github, dict):
+        task_github = {}
+
+    issue = _clean_scalar(getattr(args, "issue", None)) or _clean_scalar(github_current.get("issue")) or _clean_scalar(
+        task_github.get("issue")
+    )
+    pr = _clean_scalar(getattr(args, "pr", None)) or _clean_scalar(github_current.get("pull_request")) or _clean_scalar(
+        task_github.get("pull_request")
+    )
+    project_item = (
+        _clean_scalar(getattr(args, "project_item", None))
+        or _clean_scalar(github_current.get("project_item"))
+        or _clean_scalar(github_current.get("pull_request_project_item"))
+        or _clean_scalar(task_github.get("project_item"))
+        or _clean_scalar(task_github.get("pull_request_project_item"))
+    )
+    merge_commit = _clean_scalar(getattr(args, "merge_commit", None)).lower()
+    project_status = _clean_scalar(getattr(args, "github_project_status", None))
+    issue_state = _clean_scalar(getattr(args, "github_issue_state", None))
+    apply_changes = bool(getattr(args, "apply", False))
+    dry_run_requested = bool(getattr(args, "dry_run", False))
+
+    facts.update(
+        {
+            "surface_sync_mode": "close-merged-task",
+            "write_mode": "apply" if apply_changes else "dry-run",
+            "task": task_id or "missing",
+            "pull_request": pr or "missing",
+            "merge_commit": merge_commit or "missing",
+            "project_item": project_item or "missing",
+            "github_project_status": project_status or "missing",
+            "github_issue": issue or "none",
+            "github_issue_state": issue_state or "none",
+        }
+    )
+
+    if not task_id:
+        blockers.append("surface-sync --close-merged-task needs --task or recorded active task")
+    elif not _task_id_is_safe(task_id):
+        blockers.append("surface-sync --close-merged-task got an unsafe task id")
+    elif task_path is not None and not task_path.exists():
+        blockers.append(f"missing task metadata: {task_path.relative_to(root)}")
+
+    if not pr:
+        blockers.append("surface-sync --close-merged-task needs --pr or recorded current_task pull_request")
+    if apply_changes and dry_run_requested:
+        blockers.append("surface-sync --close-merged-task cannot combine --apply and --dry-run")
+    if not re.fullmatch(r"[0-9a-f]{40}", merge_commit):
+        blockers.append("surface-sync --close-merged-task needs a full lowercase --merge-commit")
+    if not project_item:
+        blockers.append("surface-sync --close-merged-task needs --project-item or recorded Project item")
+    if project_status.lower() != "done":
+        blockers.append("surface-sync --close-merged-task needs --github-project-status Done")
+    if issue and issue_state.lower() != "closed":
+        blockers.append("surface-sync --close-merged-task needs --github-issue-state closed for the recorded issue")
+
+    changes = [
+        {
+            "path": ".speculoos/manifest.yaml",
+            "action": "clear_active_task",
+            "detail": "set canonical_task and working_branch to null; return status to idle",
+        },
+        {
+            "path": ".speculoos/surfaces/github.yaml",
+            "action": "clear_current_task",
+            "detail": "set current_task to null and keep last_closeout_task only for closeout tasks",
+        },
+        {
+            "path": ".speculoos/surfaces/vibe-kanban.yaml",
+            "action": "clear_task_mirror",
+            "detail": "set local Vibe mirror task status to idle with no active speculoos_task",
+        },
+        {
+            "path": f".speculoos/tasks/{task_id}.yaml" if task_id else ".speculoos/tasks/<task>.yaml",
+            "action": "record_merged_closeout",
+            "detail": "mark task merged and record merge/project/issue closeout evidence",
+        },
+    ]
+    planned.extend(
+        [
+            "verify explicit PR merge evidence before repo-local metadata writes",
+            "verify Project item status is Done before clearing active task metadata",
+            "verify recorded issue is closed when an issue exists",
+            "write repo-local idle state only when --apply is passed",
+        ]
+    )
+
+    evidence_detail = f"PR {pr or 'unknown'} / Project {project_status or 'unknown'} / issue {issue_state or 'none'}"
+    checks.extend(
+        [
+            _check("closeout_task_identity", "blocked" if not task_id else "passed", task_id or "missing"),
+            _check("closeout_pr_merge_evidence", "blocked" if not pr or not merge_commit else "passed", merge_commit),
+            _check("closeout_project_done", "passed" if project_status.lower() == "done" else "blocked", project_status or "missing"),
+            _check("closeout_issue_closed", "passed" if not issue or issue_state.lower() == "closed" else "blocked", evidence_detail),
+            _check("repo_metadata_write_boundary", "passed" if apply_changes else "planned", "explicit --apply" if apply_changes else "dry-run"),
+        ]
+    )
+
+    if apply_changes and not blockers and task_path is not None:
+        repository = manifest.get("repository")
+        if not isinstance(repository, dict):
+            repository = {}
+            manifest["repository"] = repository
+        manifest["canonical_task"] = None
+        repository["working_branch"] = None
+        manifest_status = manifest.get("status")
+        if not isinstance(manifest_status, dict):
+            manifest_status = {}
+            manifest["status"] = manifest_status
+        manifest_status["phase"] = "idle"
+        manifest_status["pret_a_coder"] = "idle"
+        manifest_status["blocker_summary"] = []
+        surfaces = manifest.get("surfaces")
+        if isinstance(surfaces, dict):
+            pull_request = surfaces.get("github_pull_request")
+            if isinstance(pull_request, dict):
+                pull_request["status"] = "none-active"
+                pull_request["head_branch"] = None
+
+        github_surface["current_task"] = None
+        if _is_closeout_task(task_id, task_payload):
+            github_surface["last_closeout_task"] = {
+                "id": task_id,
+                "issue": issue or None,
+                "pull_request": int(pr) if pr.isdigit() else pr,
+                "project_item": project_item or None,
+                "issue_project_item": task_github.get("issue_project_item"),
+                "pull_request_project_item": task_github.get("pull_request_project_item") or project_item or None,
+                "branch": task_payload.get("branch"),
+                "status": "Done",
+            }
+
+        vibe_surface["status"] = vibe_surface.get("status") or "local-apply-adapter-available"
+        vibe_surface["task"] = {
+            "status": "idle",
+            "id": None,
+            "speculoos_task": None,
+            "command": None,
+        }
+
+        task_payload["status"] = "merged"
+        task_github["pull_request"] = int(pr) if pr.isdigit() else pr
+        if issue:
+            task_github["issue"] = int(issue) if issue.isdigit() else issue
+        task_github["project_item"] = project_item or task_github.get("project_item")
+        task_github["pull_request_project_item"] = task_github.get("pull_request_project_item") or project_item or None
+        task_github["project_status"] = "Done"
+        task_github["merge_commit"] = merge_commit
+        if issue:
+            task_github["issue_state"] = "closed"
+        task_payload["github"] = task_github
+        evidence = task_payload.get("evidence")
+        if not isinstance(evidence, list):
+            evidence = []
+            task_payload["evidence"] = evidence
+        _append_unique(evidence, f"PR #{pr} merged with merge commit {merge_commit}")
+        if issue:
+            _append_unique(evidence, f"issue #{issue} closed as completed")
+        _append_unique(evidence, f"Project item {project_item} moved to Done")
+        _append_unique(evidence, "surface-sync --close-merged-task cleared repo-local active task metadata")
+
+        _write_yaml_mapping(manifest_path, manifest)
+        _write_yaml_mapping(github_path, github_surface)
+        _write_yaml_mapping(vibe_path, vibe_surface)
+        _write_yaml_mapping(task_path, task_payload)
+
+    report = {
+        "command": "surface-sync",
+        "repo": status["repo"],
+        "repo_slug": args.repo_slug,
+        "task": task_id or getattr(args, "task", None),
+        "status": "blocked" if blockers else "synced" if apply_changes else "ok",
+        "applied": bool(apply_changes and not blockers),
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+        "planned_actions": planned,
+        "changes": changes,
+    }
+    emit_report(report, args.json)
+    return 1 if report["blockers"] else 0
+
+
 def surface_sync_command(args: Namespace) -> int:
     status = collect_status(args.repo, args.base, args.repo_slug)
     facts = dict(status["facts"])
@@ -201,6 +457,16 @@ def surface_sync_command(args: Namespace) -> int:
         "compare recorded GitHub issue/PR/Project IDs when supplied",
         "compare recorded Vibe task ID when supplied",
     ]
+    if getattr(args, "close_merged_task", False):
+        return _close_merged_task_surface_sync(
+            args=args,
+            status=status,
+            facts=facts,
+            blockers=blockers,
+            warnings=warnings,
+            checks=checks,
+            planned=planned,
+        )
     for key in ("issue", "pr", "project_item", "vibe_task"):
         value = getattr(args, key, None)
         if value:
