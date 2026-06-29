@@ -5,10 +5,10 @@ branch: speculoos/pr-120-plancha-closeout-sync
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 120
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxI3OI
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxI3OI
   project_status: In Progress
 scope:
   - add a dry-run/apply Plancha surface-sync path that clears repo-local active task metadata when merged PR, Done Project item, and closed issue evidence are supplied
@@ -27,3 +27,5 @@ acceptance:
   - full validation passes
 evidence:
   - branch created from dev at 0caaf9ba461eaf52eef2607977e7f620b572e836
+  - PR #120 opened at https://github.com/fr-meyer/speculoos/pull/120
+  - PR #120 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxI3OI with Status In Progress
