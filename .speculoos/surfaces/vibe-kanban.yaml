@@ -7,9 +7,9 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: release-prep-no-local-vibe-row
+  status: implementation-no-local-vibe-row
   id: null
-  speculoos_task: pr-114-v0-5-9-release-prep
+  speculoos_task: pr-118-self-closing-closeout-surfaces
   command: null
 notes:
   - Vibe remains a local Plancha surface.

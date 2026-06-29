@@ -1,6 +1,6 @@
 id: pr-116-v0-5-9-release-closeout
 title: Close v0.5.9 release metadata
-status: self-closing
+status: merged
 branch: speculoos/pr-116-v0-5-9-release-closeout
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
-  project_status: In Progress
+  project_status: Done
 scope:
   - mark v0.5.9 as published
   - record release prep, promotion, tag, and GitHub Release evidence
@@ -35,5 +35,8 @@ evidence:
   - local synced main target reports speculoos 0.5.9
   - PR #116 opened at https://github.com/fr-meyer/speculoos/pull/116
   - PR #116 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo with Status In Progress
+  - PR #116 merged to dev with merge commit 1c720dc2d91cb3e07a98cfcddf48c00639138386
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo moved to Done
+  - remote branch speculoos/pr-116-v0-5-9-release-closeout deleted after merge
 notes:
   - The tag object SHA was not available from the successful post-publish readback because the live release command returned after a transient immediate tag-target verification mismatch. The release URL and target SHA were verified by a follow-up broker dry-run/readback.

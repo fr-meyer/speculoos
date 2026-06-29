@@ -1,0 +1,34 @@
+id: pr-118-self-closing-closeout-surfaces
+title: Close self-closing release metadata surfaces
+status: implementation
+branch: speculoos/pr-118-self-closing-closeout-surfaces
+base_branch: dev
+github:
+  issue: 117
+  pull_request: 118
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
+  project_status: In Progress
+scope:
+  - prevent merged release-closeout tasks from appearing as active Plancha current tasks
+  - record PR #116 as the last closeout task while PR #118 is active
+  - keep v0.5.9 release metadata published
+  - preserve current Plancha task/apply behavior for active implementation tasks
+non_goals:
+  - package-index publication
+  - changing release tag or GitHub Release publication
+  - generalized ProjectV2 live state polling
+  - broad Plancha/Vibe synchronization redesign
+acceptance:
+  - plancha-status does not report a merged release-closeout PR as current_task
+  - plancha-status exposes the merged closeout PR as last_closeout_task
+  - PR #116 task metadata records merged/Done closeout evidence
+  - focused regression test covers the stale PR #116 readback shape
+  - local validation passes
+  - live review-evidence is satisfied by primary mergeguez_review
+evidence:
+  - issue #117 opened from v0.5.9 smoke-test friction
+  - issue #117 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
+  - PR #118 opened at https://github.com/fr-meyer/speculoos/pull/118
+  - PR #118 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxH_8A
