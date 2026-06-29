@@ -18,25 +18,25 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-114-v0-5-9-release-prep
+  id: pr-116-v0-5-9-release-closeout
   issue: null
-  pull_request: 114
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
+  pull_request: 116
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
-  branch: speculoos/pr-114-v0-5-9-release-prep
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
+  branch: speculoos/pr-116-v0-5-9-release-closeout
   status: In Progress
 pull_request:
-  status: open
-  number: 114
-  url: https://github.com/fr-meyer/speculoos/pull/114
-  task: pr-114-v0-5-9-release-prep
-  base_branch: dev
-  head_branch: speculoos/pr-114-v0-5-9-release-prep
-  head_sha: null
-  merge_commit: null
-  merged_by: null
-  branch_deleted: null
+  status: merged
+  number: 115
+  url: https://github.com/fr-meyer/speculoos/pull/115
+  task: pr-115-v0-5-9-release-promotion
+  base_branch: main
+  head_branch: dev
+  head_sha: bb8087b143f8bc75c2828f04913bef1fb16aaa8e
+  merge_commit: a2064d125d77dc1cb4dfbdc6652dc64be09de873
+  merged_by: fr-meyer
+  branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -181,3 +181,7 @@ notes:
   - 2026-06-29 PR #113 closed PR #112 metadata with merge commit 132a1ab2a7f4873800999cc60d67a426cdc7145a; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGXog moved to Done; remote branch deleted.
   - 2026-06-29 PR-114 prepares v0.5.9 so the local Plancha apply/readback work from PR #110 through PR #113 can become installable from a stable tag.
   - 2026-06-29 PR #114 opened from speculoos/pr-114-v0-5-9-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o with Status In Progress.
+  - 2026-06-29 PR #114 merged to dev with merge commit bb8087b143f8bc75c2828f04913bef1fb16aaa8e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o moved to Done; remote branch deleted.
+  - 2026-06-29 PR #115 promoted v0.5.9 to main with merge commit a2064d125d77dc1cb4dfbdc6652dc64be09de873; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGp8U moved to Done.
+  - 2026-06-29 v0.5.9 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.9 targeting a2064d125d77dc1cb4dfbdc6652dc64be09de873; tag object SHA was not returned by the live broker command after a transient immediate verification mismatch, but follow-up broker readback confirmed the tag target and release URL.
+  - 2026-06-29 PR #116 closes v0.5.9 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo with Status In Progress.

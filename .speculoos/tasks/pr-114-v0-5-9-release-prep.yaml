@@ -1,6 +1,6 @@
 id: pr-114-v0-5-9-release-prep
 title: Prepare v0.5.9 release
-status: in_progress
+status: merged
 branch: speculoos/pr-114-v0-5-9-release-prep
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
-  project_status: In Progress
+  project_status: Done
 scope:
   - update package version to 0.5.9
   - update install docs to point at v0.5.9
@@ -51,5 +51,8 @@ evidence:
   - validation wheel sha256 3d7b5202eaf8a82b7991e24ae50bdd7f8440acc5aaced2ebbffb1b9e76995f88
   - PR #114 opened at https://github.com/fr-meyer/speculoos/pull/114
   - PR #114 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o with Status In Progress
+  - PR #114 merged to dev with merge commit bb8087b143f8bc75c2828f04913bef1fb16aaa8e
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o moved to Done
+  - remote branch speculoos/pr-114-v0-5-9-release-prep deleted after merge
 notes:
-  - This packages the already-merged local Plancha apply/status-readback train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.
+  - This packaged the already-merged local Plancha apply/status-readback train; publication completed through PR #115 and the v0.5.9 GitHub Release.
