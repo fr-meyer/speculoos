@@ -5,11 +5,11 @@ branch: speculoos/pr-116-v0-5-9-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 116
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
+  project_status: In Progress
 scope:
   - mark v0.5.9 as published
   - record release prep, promotion, tag, and GitHub Release evidence
@@ -33,5 +33,7 @@ evidence:
   - tag target a2064d125d77dc1cb4dfbdc6652dc64be09de873
   - broker release readback confirmed tag_exists=true and release_exists=true
   - local synced main target reports speculoos 0.5.9
+  - PR #116 opened at https://github.com/fr-meyer/speculoos/pull/116
+  - PR #116 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo with Status In Progress
 notes:
   - The tag object SHA was not available from the successful post-publish readback because the live release command returned after a transient immediate tag-target verification mismatch. The release URL and target SHA were verified by a follow-up broker dry-run/readback.
