@@ -5,11 +5,11 @@ branch: speculoos/pr-114-v0-5-9-release-prep
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 114
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
+  project_status: In Progress
 scope:
   - update package version to 0.5.9
   - update install docs to point at v0.5.9
@@ -49,5 +49,7 @@ evidence:
   - speculoos validate passed with version, compileall, unittest, metadata parse, diff check, wheel build, private-data scan, and commit-identity checks
   - validation wheel built at /tmp/speculoos-wheelhouse-v059-validate/speculoos-0.5.9-py3-none-any.whl
   - validation wheel sha256 3d7b5202eaf8a82b7991e24ae50bdd7f8440acc5aaced2ebbffb1b9e76995f88
+  - PR #114 opened at https://github.com/fr-meyer/speculoos/pull/114
+  - PR #114 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o with Status In Progress
 notes:
   - This packages the already-merged local Plancha apply/status-readback train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.
