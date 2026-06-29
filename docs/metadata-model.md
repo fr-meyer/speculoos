@@ -231,6 +231,8 @@ row is discoverable. Matching prefers a committed Vibe task id, then a
 `Speculoos task: <id>` marker in the local Vibe task description, then exact
 task title. `readback.drift` warns when task title, branch, PR, or Vibe task id
 does not line up, or when a canonical task has no matching local row.
+Merged release-closeout metadata may also appear as `readback.last_closeout_task`
+so final release bookkeeping stays visible without becoming the active task.
 
 `speculoos plancha-task` turns that read mapping into a dry-run local task plan.
 It chooses whether a future explicit write adapter would reuse or create the

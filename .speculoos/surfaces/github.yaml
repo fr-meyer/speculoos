@@ -18,6 +18,15 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
+  id: pr-118-self-closing-closeout-surfaces
+  issue: 117
+  pull_request: null
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
+  issue_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxH1tQ
+  pull_request_project_item: null
+  branch: speculoos/pr-118-self-closing-closeout-surfaces
+  status: In Progress
+last_closeout_task:
   id: pr-116-v0-5-9-release-closeout
   issue: null
   pull_request: 116
@@ -25,7 +34,7 @@ current_task:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxG8bo
   branch: speculoos/pr-116-v0-5-9-release-closeout
-  status: In Progress
+  status: Done
 pull_request:
   status: merged
   number: 115

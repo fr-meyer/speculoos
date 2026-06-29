@@ -108,6 +108,10 @@ and the matching local Vibe task row when one exists. Drift warnings call out
 mismatched task title, branch, PR, Vibe task id, or a local Vibe task that exists
 only as private run evidence.
 
+Merged release-closeout tasks are reported as `readback.last_closeout_task`
+rather than active `current_task`, so a finished release closeout does not look
+like the next task still in progress.
+
 ## Self-Managed Reviewer Evidence
 
 `self-review-evidence` validates an ignored local reviewer artifact and returns
