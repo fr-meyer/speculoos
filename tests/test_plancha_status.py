@@ -144,6 +144,96 @@ class PlanchaStatusTests(unittest.TestCase):
         connection.close()
         return db_path
 
+    def write_speculoos_metadata(
+        self,
+        repo: Path,
+        *,
+        task: str = "pr-112-plancha-status-readback",
+        title: str = "Show Plancha status readback and drift",
+        task_status: str = "local-implementation",
+        branch: str = "speculoos/pr-112-plancha-status-readback",
+        pull_request: str = "112",
+        vibe_task_id: str | None = None,
+    ) -> None:
+        speculoos_dir = repo / ".speculoos"
+        (speculoos_dir / "tasks").mkdir(parents=True)
+        (speculoos_dir / "surfaces").mkdir(parents=True)
+        (speculoos_dir / "manifest.yaml").write_text(
+            f"""schema_version: 0.1
+project: Test Plancha
+canonical_task: {task}
+repository:
+  base_branch: dev
+  working_branch: {branch}
+status:
+  phase: plancha-status-readback
+  pret_a_coder: in_progress
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "github.yaml").write_text(
+            f"""schema_version: 0.1
+repository:
+  slug: fr-meyer/speculoos
+project_v2:
+  number: 4
+current_task:
+  id: {task}
+  issue: null
+  pull_request: {pull_request}
+  project_item: null
+  branch: {branch}
+  status: local-implementation
+""",
+            encoding="utf-8",
+        )
+        vibe_id = vibe_task_id or "null"
+        (speculoos_dir / "surfaces" / "vibe-kanban.yaml").write_text(
+            f"""schema_version: 0.1
+status: local-apply-adapter-available
+current_task:
+  id: {task}
+  vibe_task_id: {vibe_id}
+  status: local-implementation
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "tasks" / f"{task}.yaml").write_text(
+            f"""id: {task}
+title: {title}
+status: {task_status}
+branch: {branch}
+base_branch: dev
+github:
+  issue: null
+  pull_request: {pull_request}
+  project_item: null
+  project_status: In Progress
+""",
+            encoding="utf-8",
+        )
+
+    def insert_plancha_task(
+        self,
+        db_path: Path,
+        *,
+        task: str = "pr-112-plancha-status-readback",
+        title: str = "Show Plancha status readback and drift",
+        branch: str = "speculoos/pr-112-plancha-status-readback",
+        pull_request: str = "112",
+        status: str = "inreview",
+    ) -> str:
+        task_id = blob("00000000000000000000000000000009")
+        description = f"Speculoos task: {task}\n\nBranch: {branch}\nGitHub PR: {pull_request}\n"
+        connection = sqlite3.connect(db_path)
+        with connection:
+            connection.execute(
+                "INSERT INTO tasks VALUES (?, ?, ?, ?, ?, ?, ?, NULL)",
+                (task_id, blob("00000000000000000000000000000001"), title, description, status, "now", "now"),
+            )
+        connection.close()
+        return "00000000-0000-0000-0000-000000000009"
+
     def test_collect_plancha_status_reads_local_vibe_db_without_writes(self) -> None:
         repo = self.make_repo()
         db_path = self.make_db(repo)
@@ -161,6 +251,79 @@ class PlanchaStatusTests(unittest.TestCase):
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["vibe_db_read_only"], "passed")
         self.assertEqual(statuses["write_boundary"], "passed")
+
+    def test_collect_plancha_status_reports_task_readback_and_missing_vibe_pointer(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo)
+        local_task_id = self.insert_plancha_task(db_path)
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["readback"]["speculoos"]["task"], "pr-112-plancha-status-readback")
+        self.assertEqual(report["readback"]["github"]["pull_request"], "112")
+        self.assertEqual(report["readback"]["local_vibe"]["id"], local_task_id)
+        self.assertEqual(report["readback"]["local_vibe"]["status"], "inreview")
+        self.assertEqual(report["facts"]["readback.local_vibe.task.description_pull_request"], "112")
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertEqual(drift_codes, {"metadata_missing_vibe_task_id"})
+        self.assertTrue(any("committed Vibe metadata has no vibe_task_id" in warning for warning in report["warnings"]))
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["readback"], "passed")
+
+    def test_collect_plancha_status_warns_on_local_task_readback_drift(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo)
+        self.insert_plancha_task(
+            db_path,
+            title="Different local title",
+            branch="speculoos/wrong-branch",
+            pull_request="999",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertIn("task_title_mismatch", drift_codes)
+        self.assertIn("task_branch_mismatch", drift_codes)
+        self.assertIn("github_pr_mismatch", drift_codes)
+        self.assertIn("metadata_missing_vibe_task_id", drift_codes)
+
+    def test_collect_plancha_status_rejects_unsafe_task_metadata_path(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        speculoos_dir = repo / ".speculoos"
+        (speculoos_dir / "surfaces").mkdir(parents=True)
+        (speculoos_dir / "manifest.yaml").write_text(
+            """schema_version: 0.1
+project: Test Plancha
+canonical_task: ../outside
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "github.yaml").write_text(
+            """schema_version: 0.1
+repository:
+  slug: fr-meyer/speculoos
+current_task:
+  id: ../outside
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["readback"]["speculoos"]["task"], "../outside")
+        self.assertFalse(report["readback"]["speculoos"]["task_file_exists"])
+        self.assertEqual(report["readback"]["speculoos"]["task_file_error"], "unsafe task id")
 
     def test_collect_plancha_status_warns_when_repo_mapping_is_missing(self) -> None:
         repo = self.make_repo()

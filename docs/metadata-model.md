@@ -224,6 +224,14 @@ The current stable read mapping is:
 - Executor run: Vibe `execution_processes`.
 - Evidence: Vibe execution logs/repo states plus pull request and merge rows.
 
+`speculoos plancha-status` also emits a structured `readback` object. It
+combines the current `.speculoos` task/manifest, GitHub surface metadata,
+committed Vibe surface metadata, and the matching local Vibe task row when the
+row is discoverable. Matching prefers a committed Vibe task id, then a
+`Speculoos task: <id>` marker in the local Vibe task description, then exact
+task title. `readback.drift` warns when task title, branch, PR, or Vibe task id
+does not line up, or when a canonical task has no matching local row.
+
 `speculoos plancha-task` turns that read mapping into a dry-run local task plan.
 It chooses whether a future explicit write adapter would reuse or create the
 local Vibe project/repo mapping, create or update a Vibe task, optionally create

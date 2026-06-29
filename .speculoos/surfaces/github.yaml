@@ -18,25 +18,25 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: null
+  id: pr-112-plancha-status-readback
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 112
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
   issue_project_item: null
-  pull_request_project_item: null
-  branch: null
-  status: idle
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
+  branch: speculoos/pr-112-plancha-status-readback
+  status: In Progress
 pull_request:
-  status: merged
-  number: 110
-  url: https://github.com/fr-meyer/speculoos/pull/110
-  task: pr-110-plancha-apply-local-task
+  status: open
+  number: 112
+  url: https://github.com/fr-meyer/speculoos/pull/112
+  task: pr-112-plancha-status-readback
   base_branch: dev
-  head_branch: speculoos/pr-110-plancha-apply-local-task
-  head_sha: 30fae3c6e2d7c63b077900fa63eb1290a466cd02
-  merge_commit: 137460489b8fe26162e180f655639278865f7daa
-  merged_by: fr-meyer
-  branch_deleted: true
+  head_branch: speculoos/pr-112-plancha-status-readback
+  head_sha: null
+  merge_commit: null
+  merged_by: null
+  branch_deleted: false
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

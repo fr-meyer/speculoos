@@ -7,9 +7,9 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: none-active
+  status: in_review
   id: null
-  speculoos_task: null
+  speculoos_task: pr-112-plancha-status-readback
   command: speculoos plancha-apply
 notes:
   - Vibe remains a local Plancha surface.
