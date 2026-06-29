@@ -10,7 +10,7 @@ repository:
   default_branch: main
 status:
   phase: plancha-status-readback
-  pret_a_coder: in_progress
+  pret_a_coder: in_review
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -80,7 +80,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: in_progress
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-112-plancha-status-readback
     default_branch: main

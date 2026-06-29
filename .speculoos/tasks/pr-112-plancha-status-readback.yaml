@@ -1,14 +1,14 @@
 id: pr-112-plancha-status-readback
 title: Show Plancha status readback and drift
-status: local-implementation
+status: in_review
 branch: speculoos/pr-112-plancha-status-readback
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 112
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
   project_status: In Progress
 scope:
   - enrich plancha-status with committed Speculoos task metadata readback
@@ -41,3 +41,5 @@ evidence:
   - speculoos validate passed for pr-112-plancha-status-readback
   - Ratelette plancha-status readback shows Speculoos task pr-044-airbnb-tip-objective, GitHub PR #93, local Vibe task status inreview, and one drift warning for the intentionally uncommitted local Vibe task id
   - local Speculoos plancha-apply created the PR-112 local Vibe task row; post-apply plancha-status readback shows the row inreview with the same private-evidence Vibe id drift warning
+  - PR #112 opened at https://github.com/fr-meyer/speculoos/pull/112
+  - PR #112 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg with Status In Progress

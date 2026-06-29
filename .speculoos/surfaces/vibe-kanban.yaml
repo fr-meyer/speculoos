@@ -7,7 +7,7 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: local-implementation
+  status: in_review
   id: null
   speculoos_task: pr-112-plancha-status-readback
   command: speculoos plancha-apply
