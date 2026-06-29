@@ -1,6 +1,6 @@
 id: pr-110-plancha-apply-local-task
 title: Apply local Plancha task rows
-status: in-progress
+status: merged
 branch: speculoos/pr-110-plancha-apply-local-task
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
-  project_status: In Progress
+  project_status: Done
 scope:
   - restore and verify local Vibe service health before touching the task surface
   - add an explicit local Plancha/Vibe task apply command behind an apply flag
@@ -43,3 +43,10 @@ evidence:
   - second live plancha-apply --apply reused project/repo/link and updated the same task row without duplication
   - PR #110 opened at https://github.com/fr-meyer/speculoos/pull/110
   - PR #110 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 with Status In Progress
+  - Mergeguez review run mergeguez-review-110-30fae3c6e2d7 approved exact head 30fae3c6e2d7c63b077900fa63eb1290a466cd02 with 1 non-blocking finding and 0 blockers
+  - Mergeguez review check run succeeded at https://github.com/fr-meyer/speculoos/runs/83962270147
+  - PR #110 merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa
+  - merged_by.login verified as fr-meyer through the strict user_api lane
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 moved to Done
+  - local and remote feature branches deleted after merge
+  - closeout-evidence passed at tmp/speculoos/closeout/pr-110-plancha-apply-local-task.json

@@ -18,23 +18,23 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-110-plancha-apply-local-task
+  id: null
   issue: null
-  pull_request: 110
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF7U8
-  branch: speculoos/pr-110-plancha-apply-local-task
-  status: in-progress
+  pull_request_project_item: null
+  branch: null
+  status: idle
 pull_request:
   status: merged
-  number: 108
-  url: https://github.com/fr-meyer/speculoos/pull/108
-  task: pr-108-plancha-task-mapping
+  number: 110
+  url: https://github.com/fr-meyer/speculoos/pull/110
+  task: pr-110-plancha-apply-local-task
   base_branch: dev
-  head_branch: speculoos/pr-108-plancha-task-mapping
-  head_sha: a7b046ed57ffff4788de69b1e201cd69169245bb
-  merge_commit: fc23e1f2e26e2f773315bd922a059aa64184708c
+  head_branch: speculoos/pr-110-plancha-apply-local-task
+  head_sha: 30fae3c6e2d7c63b077900fa63eb1290a466cd02
+  merge_commit: 137460489b8fe26162e180f655639278865f7daa
   merged_by: fr-meyer
   branch_deleted: true
 notes:
@@ -170,3 +170,6 @@ notes:
   - 2026-06-28 PR #102 promoted v0.5.8 to main with merge commit 572eb4953129a6a412d6e3aed86e532ef8be3ec8; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBstQ moved to Done.
   - 2026-06-28 v0.5.8 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.8 with annotated tag object 4ad7cc17eccec256bfb857588e7f5abafb573cd7 targeting 572eb4953129a6a412d6e3aed86e532ef8be3ec8.
   - 2026-06-28 PR #104 closes v0.5.8 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBv88 with Status In Progress.
+  - 2026-06-29 PR #110 added the local Plancha task apply adapter, merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa, moved Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 to Done, and deleted the remote branch.
+  - 2026-06-29 PR #110 closeout-evidence passed locally at tmp/speculoos/closeout/pr-110-plancha-apply-local-task.json; metadata closeout branch speculoos/pr-111-pr-110-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.
+  - 2026-06-29 PR #111 closes PR #110 metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF_7g with Status In Progress.

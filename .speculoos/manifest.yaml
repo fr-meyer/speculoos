@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-110-plancha-apply-local-task
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-110-plancha-apply-local-task
+  working_branch: null
   default_branch: main
 status:
-  phase: implementation
-  pret_a_coder: in_progress
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -80,13 +80,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
-    base_branch: dev
-    head_branch: speculoos/pr-110-plancha-apply-local-task
+    status: idle
+    base_branch: null
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned
-    status: local-apply-adapter-in-progress
+    status: local-apply-adapter-available
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:
