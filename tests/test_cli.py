@@ -65,6 +65,7 @@ class CliTests(unittest.TestCase):
             "closeout-evidence",
             "plancha-status",
             "plancha-task",
+            "plancha-apply",
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
@@ -138,6 +139,53 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.status, "inprogress")
         self.assertEqual(args.vibe_task, "vibe-108")
         self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.json)
+
+    def test_plancha_apply_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "plancha-apply",
+                "--repo",
+                ".",
+                "--task",
+                "pr-110-plancha-apply-local-task",
+                "--title",
+                "Apply local Plancha task rows",
+                "--summary",
+                "Create the local Vibe mirror rows for a Speculoos task.",
+                "--branch",
+                "speculoos/pr-110-plancha-apply-local-task",
+                "--status",
+                "inprogress",
+                "--issue",
+                "110",
+                "--pr",
+                "111",
+                "--project-item",
+                "PVTI_example",
+                "--vibe-task",
+                "vibe-110",
+                "--db",
+                "/tmp/vibe.sqlite",
+                "--repo-path",
+                "/tmp/repo",
+                "--project-name",
+                "Speculoos",
+                "--service-url",
+                "http://127.0.0.1:40141",
+                "--no-service-probe",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "plancha-apply")
+        self.assertEqual(args.task, "pr-110-plancha-apply-local-task")
+        self.assertEqual(args.title, "Apply local Plancha task rows")
+        self.assertEqual(args.status, "inprogress")
+        self.assertEqual(args.vibe_task, "vibe-110")
+        self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.apply)
         self.assertTrue(args.json)
 
     def test_cockpit_plan_arguments_are_registered(self) -> None:

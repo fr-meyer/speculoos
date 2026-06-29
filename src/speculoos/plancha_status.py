@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import sqlite3
 import subprocess
+import uuid
 from argparse import Namespace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -47,7 +49,8 @@ MAPPING = {
     "merge_evidence": "vibe.merges",
 }
 
-PLANCHA_TASK_STATUSES = ("todo", "inprogress", "inreview", "done")
+PLANCHA_TASK_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
+PLANCHA_APPLY_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
 
 
 def _repo_root(repo: Path) -> tuple[Path, str | None]:
@@ -64,6 +67,14 @@ def _repo_root(repo: Path) -> tuple[Path, str | None]:
 
 def _sqlite_readonly_uri(db_path: Path) -> str:
     return f"file:{quote(str(db_path.resolve()), safe='/:')}?mode=ro"
+
+
+def _stable_uuid(kind: str, value: str) -> uuid.UUID:
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"speculoos:plancha:{kind}:{value}")
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -119,27 +130,51 @@ def _first_repo_match(connection: sqlite3.Connection, repo_path: str) -> dict[st
     }
 
 
-def _first_project_name_match(connection: sqlite3.Connection, project_name: str) -> dict[str, Any] | None:
-    row = connection.execute(
-        """
-        SELECT id, name
-        FROM projects
-        WHERE name = ?
-        ORDER BY updated_at DESC
-        LIMIT 1
-        """,
-        (project_name,),
-    ).fetchone()
+def _first_project_name_match(
+    connection: sqlite3.Connection,
+    project_name: str,
+    repo_path: str | None = None,
+) -> dict[str, Any] | None:
+    if repo_path:
+        row = connection.execute(
+            """
+            SELECT
+              p.id,
+              p.name,
+              r.id,
+              r.path,
+              r.name,
+              r.default_target_branch
+            FROM projects p
+            LEFT JOIN project_repos pr ON pr.project_id = p.id
+            LEFT JOIN repos r ON r.id = pr.repo_id AND r.path = ?
+            WHERE p.name = ?
+            ORDER BY p.updated_at DESC
+            LIMIT 1
+            """,
+            (repo_path, project_name),
+        ).fetchone()
+    else:
+        row = connection.execute(
+            """
+            SELECT id, name, NULL, NULL, NULL, NULL
+            FROM projects
+            WHERE name = ?
+            ORDER BY updated_at DESC
+            LIMIT 1
+            """,
+            (project_name,),
+        ).fetchone()
     if row is None:
         return None
-    project_id, name = row
+    project_id, name, repo_id, matched_path, repo_name, default_target_branch = row
     return {
         "project_id": project_id,
         "project_name": name,
-        "repo_id": None,
-        "repo_path": None,
-        "repo_name": None,
-        "default_target_branch": None,
+        "repo_id": repo_id,
+        "repo_path": matched_path,
+        "repo_name": repo_name,
+        "default_target_branch": default_target_branch,
         "source": "project_name",
     }
 
@@ -331,7 +366,7 @@ def collect_plancha_status(
 
         selected = None
         if not missing_core:
-            selected = _first_project_name_match(connection, project_name) if project_name else None
+            selected = _first_project_name_match(connection, project_name, selected_repo_path) if project_name else None
             if selected is None:
                 selected = _first_repo_match(connection, selected_repo_path)
 
@@ -382,6 +417,35 @@ def _clean_optional(value: str | None) -> str | None:
     return cleaned or None
 
 
+def _description_for_task(
+    task_id: str,
+    summary: str | None,
+    branch: str | None,
+    issue: str | None,
+    pr: str | None,
+    project_item: str | None,
+) -> str:
+    lines = [f"Speculoos task: {task_id}"]
+    if summary:
+        lines.append("")
+        lines.append(summary)
+    facts = []
+    if branch:
+        facts.append(f"Branch: {branch}")
+    if issue:
+        facts.append(f"GitHub issue: {issue}")
+    if pr:
+        facts.append(f"GitHub PR: {pr}")
+    if project_item:
+        facts.append(f"GitHub Project item: {project_item}")
+    if facts:
+        lines.append("")
+        lines.extend(facts)
+    lines.append("")
+    lines.append("Local Vibe/Plancha row is a cockpit mirror; committed .speculoos metadata remains canonical.")
+    return "\n".join(lines)
+
+
 def _planned_task_actions(
     facts: dict[str, Any],
     title: str,
@@ -427,12 +491,17 @@ def _planned_task_actions(
             }
         )
 
-    task_action = "update" if vibe_task else "create"
+    task_action = "update" if vibe_task else "create_or_update"
+    task_detail = (
+        f"update local task '{title}' with status {status}"
+        if vibe_task
+        else f"create or update local task '{title}' with status {status}"
+    )
     actions.append(
         {
             "surface": "vibe.tasks",
             "action": task_action,
-            "detail": f"{task_action} local task '{title}' with status {status}",
+            "detail": task_detail,
         }
     )
     actions.append(
@@ -450,6 +519,157 @@ def _planned_task_actions(
         }
     )
     return actions
+
+
+def _ensure_plancha_project(connection: sqlite3.Connection, project_name: str) -> tuple[uuid.UUID, str]:
+    row = connection.execute("SELECT id FROM projects WHERE name = ? LIMIT 1", (project_name,)).fetchone()
+    if row is not None:
+        return uuid.UUID(bytes=row[0]), "reused"
+
+    now = _utc_now()
+    project_id = _stable_uuid("project", project_name)
+    connection.execute(
+        """
+        INSERT INTO projects (id, name, created_at, updated_at, default_agent_working_dir)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (project_id.bytes, project_name, now, now, ""),
+    )
+    return project_id, "created"
+
+
+def _ensure_plancha_repo(
+    connection: sqlite3.Connection,
+    repo_root: str,
+    repo_name: str,
+    default_branch: str,
+) -> tuple[uuid.UUID, str]:
+    row = connection.execute("SELECT id FROM repos WHERE path = ? LIMIT 1", (repo_root,)).fetchone()
+    now = _utc_now()
+    if row is not None:
+        repo_id = uuid.UUID(bytes=row[0])
+        connection.execute(
+            """
+            UPDATE repos
+            SET name = ?, display_name = ?, default_target_branch = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (repo_name, repo_name, default_branch, now, repo_id.bytes),
+        )
+        return repo_id, "reused"
+
+    repo_id = _stable_uuid("repo", repo_root)
+    connection.execute(
+        """
+        INSERT INTO repos (
+            id,
+            path,
+            name,
+            display_name,
+            created_at,
+            updated_at,
+            default_target_branch
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (repo_id.bytes, repo_root, repo_name, repo_name, now, now, default_branch),
+    )
+    return repo_id, "created"
+
+
+def _ensure_plancha_project_repo(
+    connection: sqlite3.Connection,
+    project_id: uuid.UUID,
+    repo_id: uuid.UUID,
+) -> tuple[uuid.UUID, str]:
+    row = connection.execute(
+        "SELECT id FROM project_repos WHERE project_id = ? AND repo_id = ? LIMIT 1",
+        (project_id.bytes, repo_id.bytes),
+    ).fetchone()
+    if row is not None:
+        return uuid.UUID(bytes=row[0]), "reused"
+
+    link_id = _stable_uuid("project_repo", f"{project_id}:{repo_id}")
+    connection.execute(
+        "INSERT INTO project_repos (id, project_id, repo_id) VALUES (?, ?, ?)",
+        (link_id.bytes, project_id.bytes, repo_id.bytes),
+    )
+    return link_id, "created"
+
+
+def _find_existing_task(
+    connection: sqlite3.Connection,
+    project_id: uuid.UUID,
+    title: str,
+    task_id: str,
+    vibe_task: str | None,
+) -> bytes | None:
+    if vibe_task:
+        try:
+            parsed_id = uuid.UUID(vibe_task)
+        except ValueError:
+            return None
+        row = connection.execute(
+            "SELECT id FROM tasks WHERE project_id = ? AND id = ? LIMIT 1",
+            (project_id.bytes, parsed_id.bytes),
+        ).fetchone()
+        if row is not None:
+            return row[0]
+
+    row = connection.execute(
+        "SELECT id FROM tasks WHERE project_id = ? AND title = ? LIMIT 1",
+        (project_id.bytes, title),
+    ).fetchone()
+    if row is not None:
+        return row[0]
+
+    row = connection.execute(
+        "SELECT id FROM tasks WHERE project_id = ? AND description LIKE ? LIMIT 1",
+        (project_id.bytes, f"%Speculoos task: {task_id}%"),
+    ).fetchone()
+    if row is not None:
+        return row[0]
+    return None
+
+
+def _ensure_plancha_task(
+    connection: sqlite3.Connection,
+    project_id: uuid.UUID,
+    task_id: str,
+    title: str,
+    description: str,
+    status: str,
+    vibe_task: str | None,
+) -> tuple[uuid.UUID, str]:
+    existing_id = _find_existing_task(connection, project_id, title, task_id, vibe_task)
+    now = _utc_now()
+    if existing_id is not None:
+        task_uuid = uuid.UUID(bytes=existing_id)
+        connection.execute(
+            """
+            UPDATE tasks
+            SET title = ?, description = ?, status = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (title, description, status, now, task_uuid.bytes),
+        )
+        return task_uuid, "updated"
+
+    task_uuid = _stable_uuid("task", f"{project_id}:{task_id}:{title}")
+    connection.execute(
+        """
+        INSERT INTO tasks (
+            id,
+            project_id,
+            title,
+            description,
+            status,
+            created_at,
+            updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (task_uuid.bytes, project_id.bytes, title, description, status, now, now),
+    )
+    return task_uuid, "created"
 
 
 def collect_plancha_task_plan(
@@ -565,6 +785,239 @@ def collect_plancha_task_plan(
     }
 
 
+def collect_plancha_apply(
+    repo: str | Path = ".",
+    base: str = "dev",
+    repo_slug: str | None = None,
+    db_path: str | Path | None = None,
+    repo_path: str | Path | None = None,
+    project_name: str | None = None,
+    service_url: str = DEFAULT_SERVICE_URL,
+    probe_service: bool = True,
+    task: str | None = None,
+    title: str | None = None,
+    summary: str | None = None,
+    branch: str | None = None,
+    status: str = "todo",
+    issue: str | None = None,
+    pr: str | None = None,
+    project_item: str | None = None,
+    vibe_task: str | None = None,
+    apply: bool = False,
+) -> dict[str, Any]:
+    plan = collect_plancha_task_plan(
+        repo=repo,
+        base=base,
+        repo_slug=repo_slug,
+        db_path=db_path,
+        repo_path=repo_path,
+        project_name=project_name,
+        service_url=service_url,
+        probe_service=probe_service,
+        task=task,
+        title=title,
+        summary=summary,
+        branch=branch,
+        status=status,
+        issue=issue,
+        pr=pr,
+        project_item=project_item,
+        vibe_task=vibe_task,
+    )
+    facts = dict(plan["facts"])
+    warnings = list(plan["warnings"])
+    blockers = list(plan["blockers"])
+    checks = list(plan["checks"])
+    task_report = dict(plan["plancha_task"])
+    normalized_status = task_report["status"]
+
+    facts["write_mode"] = "apply" if apply else "dry-run"
+    if normalized_status not in PLANCHA_APPLY_STATUSES:
+        blockers.append(f"--status must be one of: {', '.join(PLANCHA_APPLY_STATUSES)}")
+
+    selected_db = Path(db_path).expanduser() if db_path else DEFAULT_VIBE_DB
+    if not apply:
+        checks.append(_check("apply_service_probe", "skipped", "not required for dry-run"))
+    elif apply and probe_service and facts.get("http.root.status") != "200":
+        blockers.append("local Vibe HTTP service probe must pass before --apply")
+        checks.append(_check("apply_service_probe", "blocked", str(facts.get("http.root.status", "unknown"))))
+    elif apply and probe_service:
+        checks.append(_check("apply_service_probe", "passed", "local Vibe HTTP root returned 200"))
+    else:
+        checks.append(_check("apply_service_probe", "skipped", "disabled by --no-service-probe"))
+
+    if not apply:
+        checks.append(_check("apply_boundary", "planned", "pass --apply to write local Vibe rows"))
+        return {
+            "command": "plancha-apply",
+            "repo": plan["repo"],
+            "repo_slug": repo_slug,
+            "task": plan["task"],
+            "status": "blocked" if blockers else "ok",
+            "facts": facts,
+            "mapping": MAPPING,
+            "plancha_task": task_report,
+            "planned_actions": plan["planned_actions"],
+            "applied": False,
+            "changes": [],
+            "checks": checks,
+            "warnings": warnings,
+            "blockers": blockers,
+        }
+
+    if blockers:
+        checks.append(_check("apply_boundary", "blocked", "not writing because blockers are present"))
+        return {
+            "command": "plancha-apply",
+            "repo": plan["repo"],
+            "repo_slug": repo_slug,
+            "task": plan["task"],
+            "status": "blocked",
+            "facts": facts,
+            "mapping": MAPPING,
+            "plancha_task": task_report,
+            "planned_actions": plan["planned_actions"],
+            "applied": False,
+            "changes": [],
+            "checks": checks,
+            "warnings": warnings,
+            "blockers": blockers,
+        }
+
+    repo_root = str(Path(str(facts["target_repo_path"])).resolve())
+    repo_name = Path(repo_root).name
+    local_project_name = project_name or str(facts.get("selected.project_name") or repo_name)
+    description = _description_for_task(
+        task_id=task_report["task"],
+        summary=task_report["summary"],
+        branch=task_report["branch"],
+        issue=task_report["issue"],
+        pr=task_report["pull_request"],
+        project_item=task_report["project_item"],
+    )
+
+    changes: list[dict[str, str]] = []
+    try:
+        connection = sqlite3.connect(selected_db)
+    except sqlite3.Error as error:
+        blockers.append(f"failed to open Vibe SQLite database for writing: {error}")
+        checks.append(_check("vibe_db_write", "blocked", str(error)))
+        return {
+            "command": "plancha-apply",
+            "repo": plan["repo"],
+            "repo_slug": repo_slug,
+            "task": plan["task"],
+            "status": "blocked",
+            "facts": facts,
+            "mapping": MAPPING,
+            "plancha_task": task_report,
+            "planned_actions": plan["planned_actions"],
+            "applied": False,
+            "changes": changes,
+            "checks": checks,
+            "warnings": warnings,
+            "blockers": blockers,
+        }
+
+    try:
+        with connection:
+            project_id, project_action = _ensure_plancha_project(connection, local_project_name)
+            repo_id, repo_action = _ensure_plancha_repo(connection, repo_root, repo_name, base)
+            link_id, link_action = _ensure_plancha_project_repo(connection, project_id, repo_id)
+            task_id, task_action = _ensure_plancha_task(
+                connection,
+                project_id,
+                task_report["task"],
+                task_report["title"],
+                description,
+                normalized_status,
+                task_report["vibe_task"],
+            )
+    except sqlite3.Error as error:
+        blockers.append(f"failed to apply local Vibe rows: {error}")
+        checks.append(_check("vibe_db_write", "blocked", str(error)))
+        return {
+            "command": "plancha-apply",
+            "repo": plan["repo"],
+            "repo_slug": repo_slug,
+            "task": plan["task"],
+            "status": "blocked",
+            "facts": facts,
+            "mapping": MAPPING,
+            "plancha_task": task_report,
+            "planned_actions": plan["planned_actions"],
+            "applied": False,
+            "changes": changes,
+            "checks": checks,
+            "warnings": warnings,
+            "blockers": blockers,
+        }
+    finally:
+        connection.close()
+
+    task_report["vibe_task"] = str(task_id)
+    task_report["write_mode"] = "apply"
+    facts.update(
+        {
+            "selected.project_id": str(project_id),
+            "selected.project_name": local_project_name,
+            "selected.repo_id": str(repo_id),
+            "selected.repo_path": repo_root,
+            "selected.repo_name": repo_name,
+            "selected.project_repo_id": str(link_id),
+            "vibe_task": str(task_id),
+        }
+    )
+    post_apply = collect_plancha_status(
+        repo=repo,
+        base=base,
+        repo_slug=repo_slug,
+        db_path=selected_db,
+        repo_path=repo_root,
+        project_name=local_project_name,
+        service_url=service_url,
+        probe_service=False,
+    )
+    for key, value in post_apply["facts"].items():
+        if key.startswith(("count.", "tasks.status.", "selected.")):
+            facts[f"post_apply.{key}"] = value
+    changes.extend(
+        [
+            {"surface": "vibe.projects", "action": project_action, "id": str(project_id)},
+            {"surface": "vibe.repos", "action": repo_action, "id": str(repo_id)},
+            {"surface": "vibe.project_repos", "action": link_action, "id": str(link_id)},
+            {"surface": "vibe.tasks", "action": task_action, "id": str(task_id)},
+        ]
+    )
+    checks.append(_check("vibe_db_write", "passed", "local Vibe rows applied"))
+    checks.append(
+        _check(
+            "post_apply_readback",
+            "passed" if not post_apply["blockers"] else "warning",
+            "local Vibe rows re-read after apply",
+        )
+    )
+    checks.append(_check("apply_boundary", "passed", "local Vibe only; no GitHub or repo metadata writes"))
+    warnings.append("record returned local Vibe ids only in private run evidence unless a task explicitly sanitizes them")
+
+    return {
+        "command": "plancha-apply",
+        "repo": plan["repo"],
+        "repo_slug": repo_slug,
+        "task": plan["task"],
+        "status": "ok",
+        "facts": facts,
+        "mapping": MAPPING,
+        "plancha_task": task_report,
+        "planned_actions": plan["planned_actions"],
+        "applied": True,
+        "changes": changes,
+        "checks": checks,
+        "warnings": warnings,
+        "blockers": blockers,
+    }
+
+
 def plancha_status_command(args: Namespace) -> int:
     report = collect_plancha_status(
         repo=args.repo,
@@ -602,6 +1055,34 @@ def plancha_task_command(args: Namespace) -> int:
         pr=args.pr,
         project_item=args.project_item,
         vibe_task=args.vibe_task,
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        emit_report(report, json_output=False)
+    return 1 if report["blockers"] else 0
+
+
+def plancha_apply_command(args: Namespace) -> int:
+    report = collect_plancha_apply(
+        repo=args.repo,
+        base=args.base,
+        repo_slug=args.repo_slug,
+        db_path=args.db,
+        repo_path=args.repo_path,
+        project_name=args.project_name,
+        service_url=args.service_url,
+        probe_service=not args.no_service_probe,
+        task=args.task,
+        title=args.title,
+        summary=args.summary,
+        branch=args.branch,
+        status=args.status,
+        issue=args.issue,
+        pr=args.pr,
+        project_item=args.project_item,
+        vibe_task=args.vibe_task,
+        apply=args.apply,
     )
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))

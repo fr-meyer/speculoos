@@ -1,20 +1,21 @@
 surface: vibe-kanban
-status: local-task-mapping-available
+status: local-apply-adapter-in-progress
 runtime:
   mode: local-self-hosted
   authority: workspace-managed
   details_policy: do-not-commit-host-ports-paths-or-credentials
 project:
-  status: local-mapping-pending
+  status: local-apply-supported
 task:
-  status: none-active
+  status: planned-local-apply
   id: null
-  speculoos_task: null
-  command: speculoos plancha-task
+  speculoos_task: pr-110-plancha-apply-local-task
+  command: speculoos plancha-apply
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
   - Plancha task mapping is available as a dry-run CLI surface before a write adapter.
+  - Plancha task apply is a narrow local Vibe SQLite adapter for project/repo/task rows only.
   - Vibe task/workspace rows are a local cockpit mirror, not canonical task truth.
   - Current Plancha lane targets the local self-hosted Vibe runtime, not Vibe cloud/org OAuth.
   - Map local HTTP/API behavior first; keep local SQLite helpers as the temporary bridge where the API is not stable.

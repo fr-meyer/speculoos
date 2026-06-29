@@ -30,6 +30,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |
+| local Plancha task apply | `speculoos plancha-apply --task <id> --title <title> --apply --json` | explicit local Vibe SQLite project/repo/task write; no GitHub or repo metadata writes |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
 | user_api auth lane status | `speculoos auth status --actor user_api --json` | read-only auth/broker shape report; no credential lookup, device flow, token minting, or merge |
 | issue closeout | `speculoos close --sync-github-issue --issue <n>` | guarded live issue update through Mergeguez `issue-update` |
@@ -46,6 +47,20 @@ Future write-capable commands must follow this pattern:
 5. Verify live state and record evidence.
 
 Do not make write adapters the default behavior of the first CLI release.
+
+## Local Plancha Apply
+
+`speculoos plancha-apply` is the narrow local write adapter for the self-hosted
+Vibe cockpit surface. Without `--apply`, it reports the same kind of plan as
+`plancha-task`. With `--apply`, it creates or reuses:
+
+- a local Vibe project;
+- a local Vibe repo row and `project_repos` link;
+- a local Vibe task row for the Speculoos task.
+
+It does not create GitHub issues, PRs, Project items, branches, workspaces,
+sessions, or repo metadata. The returned local Vibe IDs are operator evidence;
+committed `.speculoos` metadata and brokered GitHub evidence remain canonical.
 
 ## Brokered Issue Closeout
 
