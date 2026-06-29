@@ -18,25 +18,25 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-112-plancha-status-readback
+  id: null
   issue: null
-  pull_request: 112
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
-  branch: speculoos/pr-112-plancha-status-readback
-  status: In Progress
+  pull_request_project_item: null
+  branch: null
+  status: idle
 pull_request:
-  status: open
+  status: merged
   number: 112
   url: https://github.com/fr-meyer/speculoos/pull/112
   task: pr-112-plancha-status-readback
   base_branch: dev
   head_branch: speculoos/pr-112-plancha-status-readback
-  head_sha: null
-  merge_commit: null
-  merged_by: null
-  branch_deleted: false
+  head_sha: 635c265eb0f25716da7bc56a271eed4c8aa6f32c
+  merge_commit: ef43b45a9bdc65443ccc34755b8f648a9adf34bc
+  merged_by: fr-meyer
+  branch_deleted: true
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -173,3 +173,7 @@ notes:
   - 2026-06-29 PR #110 added the local Plancha task apply adapter, merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa, moved Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 to Done, and deleted the remote branch.
   - 2026-06-29 PR #110 closeout-evidence passed locally at tmp/speculoos/closeout/pr-110-plancha-apply-local-task.json; metadata closeout branch speculoos/pr-111-pr-110-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.
   - 2026-06-29 PR #111 closes PR #110 metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF_7g with Status In Progress.
+  - 2026-06-29 PR #111 closed PR #110 metadata with merge commit 807c9a90765cd4443789812179e09ae1a6c9f861; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF_7g moved to Done; remote branch deleted.
+  - 2026-06-29 PR #112 enriched Plancha status readback with Speculoos, GitHub, Project, local Vibe, and drift-warning fields, then dogfooded the readback against the Ratelette PR #93 task mirror.
+  - 2026-06-29 PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc after Mergeguez review approved exact head 635c265eb0f25716da7bc56a271eed4c8aa6f32c; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg moved to Done; remote branch deleted.
+  - 2026-06-29 PR #112 closeout-evidence passed locally at tmp/speculoos/closeout/pr-112-plancha-status-readback.json; metadata closeout branch speculoos/pr-113-pr-112-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.

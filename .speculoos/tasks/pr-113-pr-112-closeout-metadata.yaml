@@ -1,0 +1,33 @@
+id: pr-113-pr-112-closeout-metadata
+title: Close PR #112 metadata
+status: self-closing
+branch: speculoos/pr-113-pr-112-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - record PR #112 merge evidence
+  - return the Speculoos manifest to idle
+  - clear active GitHub and Vibe/Plancha task surface pointers
+  - record Project, review, dogfood readback, and branch-cleanup evidence
+non_goals:
+  - changing Plancha/Vibe readback behavior
+  - starting a new product slice
+  - release preparation
+  - merging without explicit user approval
+acceptance:
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - GitHub current_task surface is idle
+  - Vibe surface has no active task pointer
+  - PR #112 task metadata records merge, review, Project, dogfood, and cleanup evidence
+  - local validation passes
+evidence:
+  - PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg moved to Done
+  - closeout-evidence passed at tmp/speculoos/closeout/pr-112-plancha-status-readback.json
