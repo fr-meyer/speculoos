@@ -1,0 +1,55 @@
+id: pr-114-v0-5-9-release-prep
+title: Prepare v0.5.9 release
+status: in_progress
+branch: speculoos/pr-114-v0-5-9-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 114
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGm8o
+  project_status: In Progress
+scope:
+  - update package version to 0.5.9
+  - update install docs to point at v0.5.9
+  - update release notes for PR #110 through PR #113 Plancha work
+  - add v0.5.9 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - creating or moving the v0.5.9 release tag
+  - package-index publication
+  - public repository switch
+  - Vibe cloud or org API migration
+  - generalized non-PR write automation
+acceptance:
+  - speculoos --version reports 0.5.9
+  - install docs reference v0.5.9
+  - release notes describe local Plancha apply/readback work
+  - release metadata records PR #110 through PR #113 as the release scope
+  - local validation passes
+  - wheel builds with version 0.5.9
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+  - release publication remains gated behind a separate dev-to-main promotion PR and release command
+evidence:
+  - branch created from dev at 132a1ab2a7f4873800999cc60d67a426cdc7145a
+  - PR #110 merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa
+  - PR #111 closed PR #110 metadata with merge commit 807c9a90765cd4443789812179e09ae1a6c9f861
+  - PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc
+  - PR #113 closed PR #112 metadata with merge commit 132a1ab2a7f4873800999cc60d67a426cdc7145a
+  - speculoos --version reports 0.5.9
+  - broad .speculoos YAML/JSON parse passed with 103 YAML and 2 JSON files
+  - python3 -m compileall src passed
+  - full unittest discovery passed with 154 tests
+  - git diff --check passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v059/speculoos-0.5.9-py3-none-any.whl
+  - primary wheel sha256 42415ad4445eae2ebe03fdcc85e4edc96a3f3e97b93db09832dfc8ec6c636424
+  - speculoos validate passed with version, compileall, unittest, metadata parse, diff check, wheel build, private-data scan, and commit-identity checks
+  - validation wheel built at /tmp/speculoos-wheelhouse-v059-validate/speculoos-0.5.9-py3-none-any.whl
+  - validation wheel sha256 3d7b5202eaf8a82b7991e24ae50bdd7f8440acc5aaced2ebbffb1b9e76995f88
+  - PR #114 opened at https://github.com/fr-meyer/speculoos/pull/114
+  - PR #114 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o with Status In Progress
+notes:
+  - This packages the already-merged local Plancha apply/status-readback train; publication still requires a separate promotion PR, tag, GitHub Release, and metadata closeout.
