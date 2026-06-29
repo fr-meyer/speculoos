@@ -39,7 +39,10 @@ shape but does not call the broker or inspect private host configuration.
 `plancha-status` is also read-only. It may probe the local self-hosted Vibe HTTP
 surface and opens the local Vibe SQLite store with SQLite URI `mode=ro`. It does
 not create or update Vibe projects, tasks, workspaces, sessions, GitHub issues,
-PRs, or repo metadata.
+PRs, or repo metadata. Its readback view lines up committed Speculoos task
+metadata, GitHub PR/Project fields, committed Vibe surface metadata, and the
+matching local Vibe task row when one exists. Drift warnings remain operator
+evidence; they do not rewrite canonical task truth.
 
 `plancha-task` is the first local task-surface planner beyond status reporting.
 It maps one Speculoos task onto the Vibe project, repository, task, and optional

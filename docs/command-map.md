@@ -62,6 +62,12 @@ It does not create GitHub issues, PRs, Project items, branches, workspaces,
 sessions, or repo metadata. The returned local Vibe IDs are operator evidence;
 committed `.speculoos` metadata and brokered GitHub evidence remain canonical.
 
+`speculoos plancha-status` is the companion readback view. It reads committed
+`.speculoos` task/GitHub/Vibe metadata, then opens local Vibe SQLite in read-only
+mode and reports the matching Vibe task row when the row can be matched by Vibe
+task id, Speculoos task id, or task title. The `readback.drift` list warns on
+mismatched task title, branch, PR, Vibe task id, or missing local task row.
+
 ## Brokered Issue Closeout
 
 `speculoos close` remains a dry-run planner by default. When explicitly called

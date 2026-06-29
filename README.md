@@ -51,6 +51,7 @@ PYTHONPATH=src python -m speculoos merge-plan --repo . --pr 72 --expected-head-s
 PYTHONPATH=src python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 PYTHONPATH=src python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
 PYTHONPATH=src python -m speculoos plancha-status --repo . --json
+PYTHONPATH=src python -m speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
 PYTHONPATH=src python -m speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
 PYTHONPATH=src python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 PYTHONPATH=src python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
@@ -97,6 +98,15 @@ writes, and no merge/publish action.
 For metadata-only closeout PRs that intentionally have no executor run artifact,
 pass `--metadata-only`. Without that explicit flag, missing `--run-evidence`
 remains a blocker.
+
+## Local Plancha Readback
+
+`plancha-status` is the read-only local Vibe/Plancha view. In addition to table
+counts and repo mapping, it now emits a `readback` section that lines up the
+current `.speculoos` task, GitHub PR/Project metadata, committed Vibe metadata,
+and the matching local Vibe task row when one exists. Drift warnings call out
+mismatched task title, branch, PR, Vibe task id, or a local Vibe task that exists
+only as private run evidence.
 
 ## Self-Managed Reviewer Evidence
 
