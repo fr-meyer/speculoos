@@ -177,3 +177,4 @@ notes:
   - 2026-06-29 PR #112 enriched Plancha status readback with Speculoos, GitHub, Project, local Vibe, and drift-warning fields, then dogfooded the readback against the Ratelette PR #93 task mirror.
   - 2026-06-29 PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc after Mergeguez review approved exact head 635c265eb0f25716da7bc56a271eed4c8aa6f32c; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg moved to Done; remote branch deleted.
   - 2026-06-29 PR #112 closeout-evidence passed locally at tmp/speculoos/closeout/pr-112-plancha-status-readback.json; metadata closeout branch speculoos/pr-113-pr-112-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.
+  - 2026-06-29 PR #113 closes PR #112 metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGXog with Status In Progress.
