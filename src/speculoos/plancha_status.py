@@ -15,6 +15,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
+import yaml
+
 from .reporting import emit_report
 
 DEFAULT_VIBE_DB = Path.home() / ".local/share/vibe-kanban/db.v2.sqlite"
@@ -53,6 +55,7 @@ MAPPING = {
 PLANCHA_TASK_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
 PLANCHA_APPLY_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
 YAML_NULLS = {"", "null", "~"}
+SAFE_TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def _repo_root(repo: Path) -> tuple[Path, str | None]:
@@ -83,35 +86,31 @@ def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
     return {"name": name, "status": status, "detail": detail}
 
 
-def _clean_yaml_scalar(value: str | None) -> str | None:
+def _clean_metadata_scalar(value: Any) -> str | None:
     if value is None:
         return None
-    cleaned = value.strip().strip("'").strip('"')
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    cleaned = str(value).strip()
     if cleaned.lower() in YAML_NULLS:
         return None
     return cleaned
 
 
-def _top_field(text: str, key: str) -> str | None:
-    match = re.search(rf"(?m)^{re.escape(key)}:[ \t]*(.*?)[ \t]*$", text)
-    return _clean_yaml_scalar(match.group(1)) if match else None
-
-
-def _block(text: str, key: str) -> str:
-    match = re.search(rf"(?ms)^{re.escape(key)}:\n(?P<body>(?:  .*\n?)*)", text)
-    return match.group("body") if match else ""
-
-
-def _field(block: str, key: str) -> str | None:
-    match = re.search(rf"(?m)^  {re.escape(key)}:[ \t]*(.*?)[ \t]*$", block)
-    return _clean_yaml_scalar(match.group(1)) if match else None
-
-
-def _read_text(path: Path) -> str:
+def _read_yaml_mapping(path: Path) -> dict[str, Any]:
     try:
-        return path.read_text(encoding="utf-8")
-    except OSError:
-        return ""
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _as_mapping(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _safe_task_id(task_id: str) -> str | None:
+    return task_id if SAFE_TASK_ID.fullmatch(task_id) else None
 
 
 def _uuid_text(value: Any) -> str:
@@ -302,23 +301,27 @@ def _probe_service(service_url: str, timeout: float = 2.0) -> tuple[dict[str, st
 def _load_task_metadata(repo_root: Path, task_id: str | None) -> dict[str, Any]:
     if not task_id:
         return {"exists": False, "path": None}
-    path = repo_root / ".speculoos" / "tasks" / f"{task_id}.yaml"
+    safe_task_id = _safe_task_id(task_id)
+    if safe_task_id is None:
+        return {"exists": False, "path": None, "error": "unsafe task id"}
+    path = repo_root / ".speculoos" / "tasks" / f"{safe_task_id}.yaml"
     if not path.exists():
         return {"exists": False, "path": str(path)}
-    text = _read_text(path)
-    github = _block(text, "github")
+    payload = _read_yaml_mapping(path)
+    github = _as_mapping(payload.get("github"))
     return {
         "exists": True,
         "path": str(path),
-        "id": _top_field(text, "id"),
-        "title": _top_field(text, "title"),
-        "status": _top_field(text, "status"),
-        "branch": _top_field(text, "branch"),
-        "base_branch": _top_field(text, "base_branch"),
-        "github_issue": _field(github, "issue"),
-        "github_pull_request": _field(github, "pull_request"),
-        "github_project_item": _field(github, "project_item") or _field(github, "pull_request_project_item"),
-        "github_project_status": _field(github, "project_status"),
+        "id": _clean_metadata_scalar(payload.get("id")),
+        "title": _clean_metadata_scalar(payload.get("title")),
+        "status": _clean_metadata_scalar(payload.get("status")),
+        "branch": _clean_metadata_scalar(payload.get("branch")),
+        "base_branch": _clean_metadata_scalar(payload.get("base_branch")),
+        "github_issue": _clean_metadata_scalar(github.get("issue")),
+        "github_pull_request": _clean_metadata_scalar(github.get("pull_request")),
+        "github_project_item": _clean_metadata_scalar(github.get("project_item"))
+        or _clean_metadata_scalar(github.get("pull_request_project_item")),
+        "github_project_status": _clean_metadata_scalar(github.get("project_status")),
     }
 
 
@@ -327,20 +330,20 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
     github_path = repo_root / ".speculoos" / "surfaces" / "github.yaml"
     vibe_path = repo_root / ".speculoos" / "surfaces" / "vibe-kanban.yaml"
 
-    manifest_text = _read_text(manifest_path)
-    github_text = _read_text(github_path)
-    vibe_text = _read_text(vibe_path)
+    manifest = _read_yaml_mapping(manifest_path)
+    github_surface = _read_yaml_mapping(github_path)
+    vibe_surface = _read_yaml_mapping(vibe_path)
 
-    manifest_repository = _block(manifest_text, "repository")
-    manifest_status = _block(manifest_text, "status")
-    github_repository = _block(github_text, "repository")
-    github_project = _block(github_text, "project_v2") or _block(github_text, "project")
-    github_current = _block(github_text, "current_task")
-    vibe_current = _block(vibe_text, "current_task") or _block(vibe_text, "task")
+    manifest_repository = _as_mapping(manifest.get("repository"))
+    manifest_status = _as_mapping(manifest.get("status"))
+    github_repository = _as_mapping(github_surface.get("repository"))
+    github_project = _as_mapping(github_surface.get("project_v2") or github_surface.get("project"))
+    github_current = _as_mapping(github_surface.get("current_task"))
+    vibe_current = _as_mapping(vibe_surface.get("current_task") or vibe_surface.get("task"))
 
-    manifest_task = _top_field(manifest_text, "canonical_task")
-    github_task = _field(github_current, "id")
-    vibe_speculoos_task = _field(vibe_current, "speculoos_task")
+    manifest_task = _clean_metadata_scalar(manifest.get("canonical_task"))
+    github_task = _clean_metadata_scalar(github_current.get("id"))
+    vibe_speculoos_task = _clean_metadata_scalar(vibe_current.get("speculoos_task"))
     task_id = manifest_task or github_task or vibe_speculoos_task
     task = _load_task_metadata(repo_root, task_id)
 
@@ -350,27 +353,32 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "task_status": task.get("status"),
         "task_file": task.get("path"),
         "task_file_exists": task["exists"],
-        "branch": task.get("branch") or _field(manifest_repository, "working_branch") or _field(github_current, "branch"),
-        "base_branch": task.get("base_branch") or _field(manifest_repository, "base_branch"),
-        "phase": _field(manifest_status, "phase"),
-        "pret_a_coder": _field(manifest_status, "pret_a_coder"),
+        "task_file_error": task.get("error"),
+        "branch": task.get("branch")
+        or _clean_metadata_scalar(manifest_repository.get("working_branch"))
+        or _clean_metadata_scalar(github_current.get("branch")),
+        "base_branch": task.get("base_branch") or _clean_metadata_scalar(manifest_repository.get("base_branch")),
+        "phase": _clean_metadata_scalar(manifest_status.get("phase")),
+        "pret_a_coder": _clean_metadata_scalar(manifest_status.get("pret_a_coder")),
     }
     github = {
-        "repository": _top_field(github_text, "repository") or _field(github_repository, "slug"),
-        "project_number": _field(github_project, "number"),
+        "repository": _clean_metadata_scalar(github_repository.get("slug"))
+        or _clean_metadata_scalar(github_surface.get("repository")),
+        "project_number": _clean_metadata_scalar(github_project.get("number")),
         "current_task": github_task,
-        "issue": _field(github_current, "issue") or task.get("github_issue"),
-        "pull_request": _field(github_current, "pull_request") or task.get("github_pull_request"),
-        "project_item": _field(github_current, "project_item") or task.get("github_project_item"),
-        "branch": _field(github_current, "branch") or task.get("branch"),
-        "current_task_status": _field(github_current, "status"),
-        "project_status": task.get("github_project_status") or _field(github_current, "status"),
+        "issue": _clean_metadata_scalar(github_current.get("issue")) or task.get("github_issue"),
+        "pull_request": _clean_metadata_scalar(github_current.get("pull_request")) or task.get("github_pull_request"),
+        "project_item": _clean_metadata_scalar(github_current.get("project_item")) or task.get("github_project_item"),
+        "branch": _clean_metadata_scalar(github_current.get("branch")) or task.get("branch"),
+        "current_task_status": _clean_metadata_scalar(github_current.get("status")),
+        "project_status": task.get("github_project_status") or _clean_metadata_scalar(github_current.get("status")),
     }
     vibe_metadata = {
-        "surface_status": _top_field(vibe_text, "status"),
-        "speculoos_task": vibe_speculoos_task or _field(vibe_current, "id"),
-        "vibe_task_id": _field(vibe_current, "vibe_task_id") or _field(vibe_current, "id"),
-        "task_status": _field(vibe_current, "status"),
+        "surface_status": _clean_metadata_scalar(vibe_surface.get("status")),
+        "speculoos_task": vibe_speculoos_task or _clean_metadata_scalar(vibe_current.get("id")),
+        "vibe_task_id": _clean_metadata_scalar(vibe_current.get("vibe_task_id"))
+        or _clean_metadata_scalar(vibe_current.get("id")),
+        "task_status": _clean_metadata_scalar(vibe_current.get("status")),
     }
     if vibe_metadata["vibe_task_id"] == vibe_metadata["speculoos_task"]:
         vibe_metadata["vibe_task_id"] = None
@@ -393,7 +401,7 @@ def _description_field(description: str | None, label: str) -> str | None:
     if not description:
         return None
     match = re.search(rf"(?m)^{re.escape(label)}:\s*(.*?)\s*$", description)
-    return _clean_yaml_scalar(match.group(1)) if match else None
+    return _clean_metadata_scalar(match.group(1)) if match else None
 
 
 def _task_row_to_readback(row: sqlite3.Row) -> dict[str, Any]:

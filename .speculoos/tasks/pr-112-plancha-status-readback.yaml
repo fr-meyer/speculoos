@@ -43,3 +43,8 @@ evidence:
   - local Speculoos plancha-apply created the PR-112 local Vibe task row; post-apply plancha-status readback shows the row inreview with the same private-evidence Vibe id drift warning
   - PR #112 opened at https://github.com/fr-meyer/speculoos/pull/112
   - PR #112 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg with Status In Progress
+  - Mergeguez review at head f65d0393182bb61a6aceab5612190e911546e847 requested changes for regex-based YAML parsing and unsafe task metadata paths
+  - review fix replaced ad hoc YAML field parsing with PyYAML safe_load and added task-id path sanitization
+  - focused Plancha/CLI tests passed with 35 tests after the parser/path fix
+  - full unittest discovery passed with 154 tests after the parser/path fix
+  - venv-backed Speculoos validation passed with PyYAML installed from the declared project dependency

@@ -291,6 +291,40 @@ github:
         self.assertIn("github_pr_mismatch", drift_codes)
         self.assertIn("metadata_missing_vibe_task_id", drift_codes)
 
+    def test_collect_plancha_status_rejects_unsafe_task_metadata_path(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        speculoos_dir = repo / ".speculoos"
+        (speculoos_dir / "surfaces").mkdir(parents=True)
+        (speculoos_dir / "manifest.yaml").write_text(
+            """schema_version: 0.1
+project: Test Plancha
+canonical_task: ../outside
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "github.yaml").write_text(
+            """schema_version: 0.1
+repository:
+  slug: fr-meyer/speculoos
+current_task:
+  id: ../outside
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["readback"]["speculoos"]["task"], "../outside")
+        self.assertFalse(report["readback"]["speculoos"]["task_file_exists"])
+        self.assertEqual(report["readback"]["speculoos"]["task_file_error"], "unsafe task id")
+
     def test_collect_plancha_status_warns_when_repo_mapping_is_missing(self) -> None:
         repo = self.make_repo()
         db_path = self.make_db()
