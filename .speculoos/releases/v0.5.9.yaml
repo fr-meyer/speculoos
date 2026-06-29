@@ -1,0 +1,50 @@
+tag: v0.5.9
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: 114
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: 132a1ab2a7f4873800999cc60d67a426cdc7145a
+scope:
+  - local Plancha task apply adapter from PR #110
+  - PR #110 metadata closeout from PR #111
+  - richer Plancha status readback and drift warnings from PR #112
+  - PR #112 metadata closeout from PR #113
+  - v0.5.9 release prep from PR #114
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - new GitHub or Vibe credential routes
+  - generalized non-PR write automation
+validation:
+  - PYTHONPATH=src python3 -m speculoos --version
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - YAML parse for all .speculoos YAML files
+  - JSON parse for all .speculoos JSON files
+  - python3 -m compileall src
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v059
+evidence:
+  - release prep branch created from dev at 132a1ab2a7f4873800999cc60d67a426cdc7145a
+  - PR #110 merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa
+  - PR #111 closed PR #110 metadata with merge commit 807c9a90765cd4443789812179e09ae1a6c9f861
+  - PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc
+  - PR #113 closed PR #112 metadata with merge commit 132a1ab2a7f4873800999cc60d67a426cdc7145a
+  - speculoos --version reports 0.5.9
+  - broad .speculoos YAML/JSON parse passed with 103 YAML and 2 JSON files
+  - python3 -m compileall src passed
+  - full unittest discovery passed with 154 tests
+  - speculoos validate passed with version, compileall, unittest, metadata parse, diff check, wheel build, private-data scan, and commit-identity checks
+  - git diff --check passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v059/speculoos-0.5.9-py3-none-any.whl
+  - primary wheel sha256 42415ad4445eae2ebe03fdcc85e4edc96a3f3e97b93db09832dfc8ec6c636424
+  - validation wheel built at /tmp/speculoos-wheelhouse-v059-validate/speculoos-0.5.9-py3-none-any.whl
+  - validation wheel sha256 3d7b5202eaf8a82b7991e24ae50bdd7f8440acc5aaced2ebbffb1b9e76995f88
