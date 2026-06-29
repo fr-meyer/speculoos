@@ -1,3 +1,39 @@
+## v0.5.9
+
+## Added
+
+- Added `speculoos plancha-apply`, a narrow local Plancha/Vibe adapter that can
+  create or reuse local project, repo, project-repo link, and task rows when
+  explicitly run with `--apply`.
+- Added richer `speculoos plancha-status` readback for committed Speculoos task
+  metadata, linked GitHub PR/Project fields, matching local Vibe task rows, and
+  drift warnings.
+
+## Changed
+
+- Kept local Plancha/Vibe state as a cockpit mirror while preserving committed
+  `.speculoos` metadata and brokered GitHub evidence as canonical task truth.
+- Documented that local Vibe row IDs remain private evidence and are not
+  committed as durable metadata.
+
+## Fixed
+
+- Replaced ad hoc YAML field parsing in Plancha status paths with `PyYAML`
+  backed parsing and declared `PyYAML>=6.0` as the runtime dependency.
+- Sanitized task-id-derived local paths used by Plancha status/readback helpers.
+- Closed the PR #110 and PR #112 Plancha metadata loops through PR #111 and
+  PR #113 before preparing this release.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No Vibe cloud/org API migration or new credential route.
+- No generalized non-PR write automation or worker-owned merge/publish
+  authority.
+- No release tag or GitHub Release is created by this release-prep PR; those
+  remain gated behind the separate dev-to-main promotion and release approval.
+
 ## v0.5.8
 
 ## Fixed

@@ -1,6 +1,6 @@
 id: pr-103-sync-main-hotfixes-to-dev
 title: Sync main hotfixes back to dev
-status: in-progress
+status: merged
 branch: speculoos/pr-103-sync-main-hotfixes-to-dev
 base_branch: dev
 github:
@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBuTg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBuTg
-  project_status: In Progress
+  project_status: Done
 scope:
   - merge main-only v0.5.7 hotfix commits back into dev
   - harden commit-identity validation for main-hotfix backmerge PRs
@@ -38,5 +38,10 @@ evidence:
   - local merge conflict resolution preserves v0.5.8 release metadata while keeping PR #96/#97 merged/Done evidence
   - PR #103 opened at https://github.com/fr-meyer/speculoos/pull/103
   - PR #103 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBuTg with Status In Progress
+  - local validation passed after first-parent commit-identity hardening; full unittest discovery passed with 142 tests
+  - live Mergeguez review run mergeguez-review-103-4737dc7aa56e approved exact head 4737dc7aa56e418eaebab1bd9dd2cb77fefa0941 with 1 non-blocking finding and 0 blockers
+  - PR #103 merged to dev with merge commit 10bc9c01108b429648a38acfadfb5fbb3f5db2dc
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBuTg moved to Done
+  - remote branch speculoos/pr-103-sync-main-hotfixes-to-dev deleted after merge
 notes:
   - This is a backmerge/sync PR so the open v0.5.8 promotion PR can continue without bypassing the PR gate.

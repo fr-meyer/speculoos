@@ -21,6 +21,8 @@ dry-run command surface needed for the current bootstrap phase.
 | Merge planning | `speculoos merge-plan` | dry-run |
 | Auth lane status | `speculoos auth status` | read-only |
 | Local Plancha status | `speculoos plancha-status` | read-only local Vibe service/SQLite status |
+| Local Plancha task mapping | `speculoos plancha-task` | dry-run Vibe task/workspace mapping plan |
+| Local Plancha task apply | `speculoos plancha-apply --apply` | explicit local Vibe project/repo/task write |
 
 ## Current Boundary
 
@@ -37,7 +39,24 @@ shape but does not call the broker or inspect private host configuration.
 `plancha-status` is also read-only. It may probe the local self-hosted Vibe HTTP
 surface and opens the local Vibe SQLite store with SQLite URI `mode=ro`. It does
 not create or update Vibe projects, tasks, workspaces, sessions, GitHub issues,
-PRs, or repo metadata.
+PRs, or repo metadata. Its readback view lines up committed Speculoos task
+metadata, GitHub PR/Project fields, committed Vibe surface metadata, and the
+matching local Vibe task row when one exists. Drift warnings remain operator
+evidence; they do not rewrite canonical task truth.
+
+`plancha-task` is the first local task-surface planner beyond status reporting.
+It maps one Speculoos task onto the Vibe project, repository, task, and optional
+workspace rows that a future write adapter would create or update. It is still a
+dry-run command: Vibe remains a local mirror/cockpit surface, while committed
+`.speculoos` metadata and brokered GitHub evidence remain the durable source of
+truth.
+
+`plancha-apply` is that first narrow write adapter. It defaults to a dry-run
+plan and writes only when `--apply` is present. The write surface is limited to
+the local self-hosted Vibe SQLite database: project, repo, project-repo link, and
+task rows. It does not create workspaces, sessions, branches, GitHub objects, or
+repo metadata. Returned local Vibe IDs are private operator evidence unless a
+later task defines a sanitized committed artifact.
 
 ## Remaining Work
 
@@ -46,6 +65,8 @@ write-capable machinery behind fresh approval gates:
 
 - host-side `user_api` auth setup and status verification;
 - live user-authenticated merge execution;
+- optional Plancha workspace/session creation after the local Vibe cockpit launch
+  contract is verified;
 - optional package-index publishing;
 - public-readiness scan and repository visibility switch.
 

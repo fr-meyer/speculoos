@@ -1,0 +1,35 @@
+id: pr-111-pr-110-closeout-metadata
+title: Close PR #110 metadata
+status: self-closing
+branch: speculoos/pr-111-pr-110-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 111
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF_7g
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxF_7g
+  project_status: In Progress
+scope:
+  - record PR #110 merge evidence
+  - return the Speculoos manifest to idle
+  - clear active GitHub and Vibe/Plancha task surface pointers
+  - record Project, review, local apply, and branch-cleanup evidence
+non_goals:
+  - changing Plancha/Vibe apply behavior
+  - starting a new product slice
+  - release preparation
+  - merging without explicit user approval
+acceptance:
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - GitHub current_task surface is idle
+  - Vibe surface has no active task pointer
+  - PR #110 task metadata records merge, review, Project, local apply, and cleanup evidence
+  - local validation passes
+evidence:
+  - PR #110 merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 moved to Done
+  - closeout-evidence passed at tmp/speculoos/closeout/pr-110-plancha-apply-local-task.json
+  - PR #111 opened at https://github.com/fr-meyer/speculoos/pull/111
+  - PR #111 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF_7g with Status In Progress

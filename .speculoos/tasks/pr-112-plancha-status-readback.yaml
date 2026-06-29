@@ -1,0 +1,57 @@
+id: pr-112-plancha-status-readback
+title: Show Plancha status readback and drift
+status: merged
+branch: speculoos/pr-112-plancha-status-readback
+base_branch: dev
+github:
+  issue: null
+  pull_request: 112
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGKCg
+  project_status: Done
+scope:
+  - enrich plancha-status with committed Speculoos task metadata readback
+  - show linked GitHub PR and Project fields from repo-local surfaces
+  - show the matching local Vibe task row when available
+  - warn when local Vibe task state drifts from committed task or GitHub metadata
+  - dogfood the readback against the Ratelette PR #93 task mirror
+non_goals:
+  - creating new Vibe workspaces, sessions, or execution rows
+  - committing local Vibe database IDs as canonical task truth
+  - adding Vibe cloud or org API calls
+  - changing GitHub Project state outside the brokered PR flow
+  - merging or releasing without explicit user_api approval
+acceptance:
+  - plancha-status JSON contains a readback section for Speculoos, GitHub, metadata Vibe, and local Vibe state
+  - plancha-status warns when a canonical task has a local Vibe row but no committed Vibe task pointer
+  - plancha-status warns on mismatched local Vibe task title, branch, or PR metadata
+  - Ratelette dogfood shows PR #93 and the local Vibe task row in one scan
+  - focused and full local validation pass
+evidence:
+  - branch created from dev at 807c9a90765cd4443789812179e09ae1a6c9f861
+  - Ratelette plancha-apply first write created local Vibe project, repo, project_repos, and task rows for PR #93
+  - Ratelette second plancha-apply reused the project, repo, and link rows and updated the same task row without duplication
+  - Ratelette worktree stayed clean after dogfood apply and idempotency checks
+  - focused Plancha/CLI tests passed with 34 tests
+  - full unittest discovery passed with 153 tests
+  - python3 -m compileall -q src tests passed
+  - metadata parse passed with 100 YAML and 2 JSON files
+  - git diff --check passed
+  - speculoos validate passed for pr-112-plancha-status-readback
+  - Ratelette plancha-status readback shows Speculoos task pr-044-airbnb-tip-objective, GitHub PR #93, local Vibe task status inreview, and one drift warning for the intentionally uncommitted local Vibe task id
+  - local Speculoos plancha-apply created the PR-112 local Vibe task row; post-apply plancha-status readback shows the row inreview with the same private-evidence Vibe id drift warning
+  - PR #112 opened at https://github.com/fr-meyer/speculoos/pull/112
+  - PR #112 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg with Status In Progress
+  - Mergeguez review at head f65d0393182bb61a6aceab5612190e911546e847 requested changes for regex-based YAML parsing and unsafe task metadata paths
+  - review fix replaced ad hoc YAML field parsing with PyYAML safe_load and added task-id path sanitization
+  - focused Plancha/CLI tests passed with 35 tests after the parser/path fix
+  - full unittest discovery passed with 154 tests after the parser/path fix
+  - venv-backed Speculoos validation passed with PyYAML installed from the declared project dependency
+  - Mergeguez review approved exact head 635c265eb0f25716da7bc56a271eed4c8aa6f32c with 0 findings and 0 blockers
+  - Mergeguez review check run succeeded at https://github.com/fr-meyer/speculoos/runs/83967904769
+  - PR #112 merged to dev with merge commit ef43b45a9bdc65443ccc34755b8f648a9adf34bc
+  - merged_by.login verified as fr-meyer through the strict user_api lane
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGKCg moved to Done
+  - local and remote feature branches deleted after merge
+  - closeout-evidence passed at tmp/speculoos/closeout/pr-112-plancha-status-readback.json

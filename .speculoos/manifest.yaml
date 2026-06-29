@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-103-sync-main-hotfixes-to-dev
+canonical_task: pr-114-v0-5-9-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-103-sync-main-hotfixes-to-dev
+  working_branch: speculoos/pr-114-v0-5-9-release-prep
   default_branch: main
 status:
   phase: implementation
@@ -23,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.7
+  latest_release_tag: v0.5.8
 review_policy:
   self_managed:
     policy: optional
@@ -80,13 +80,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: planned
     base_branch: dev
-    head_branch: speculoos/pr-103-sync-main-hotfixes-to-dev
+    head_branch: speculoos/pr-114-v0-5-9-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned
-    status: local-read-only-discovery
+    status: local-apply-adapter-available
     file: .speculoos/surfaces/vibe-kanban.yaml
 lanes:
   codex_review:

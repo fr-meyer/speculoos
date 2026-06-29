@@ -1,0 +1,41 @@
+id: pr-104-v0-5-8-release-closeout
+title: Close v0.5.8 release metadata
+status: self-closing
+branch: speculoos/pr-104-v0-5-8-release-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 104
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxBv88
+  project_status: In Progress
+scope:
+  - mark v0.5.8 as published
+  - record release prep, promotion, backmerge sync, tag, and GitHub Release evidence
+  - set latest_release_tag to v0.5.8
+  - return Speculoos manifest and GitHub surfaces to idle after publication
+non_goals:
+  - package-index publication
+  - public repository switch
+  - changing Mergeguez review policy
+  - enabling Mergeguez check-run publishing by default
+acceptance:
+  - release metadata records GitHub Release URL
+  - release metadata records tag object and target
+  - manifest canonical_task is null
+  - manifest pret_a_coder is idle
+  - local validation passes
+  - live review-evidence is satisfied by primary mergeguez_review
+evidence:
+  - PR #101 prepared v0.5.8 and merged to dev with merge commit aa33a4164a2af374aa09b0876a6f06b02108fea0
+  - PR #103 synced v0.5.7 main-hotfix commits back into dev with merge commit 10bc9c01108b429648a38acfadfb5fbb3f5db2dc
+  - PR #102 promoted v0.5.8 to main with merge commit 572eb4953129a6a412d6e3aed86e532ef8be3ec8
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.8
+  - annotated tag object 4ad7cc17eccec256bfb857588e7f5abafb573cd7
+  - tag target 572eb4953129a6a412d6e3aed86e532ef8be3ec8
+  - broker release readback confirmed tag_exists=true and release_exists=true
+  - local synced main target reports speculoos 0.5.8
+  - local closeout validation passed: metadata parse, compileall, full tests with 142 tests, git diff --check, private-data scan, and commit-identity checks
+  - PR #104 opened at https://github.com/fr-meyer/speculoos/pull/104
+  - PR #104 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBv88 with Status In Progress
