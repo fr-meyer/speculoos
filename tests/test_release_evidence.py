@@ -80,6 +80,14 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("not annotated", " ".join(report["blockers"]))
 
+    def test_blocks_non_semver_tag_names_before_git_resolution(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_release_evidence(self.args(repo, release_tag="--weird"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("stable SemVer tag", " ".join(report["blockers"]))
+
     def test_blocks_when_expected_target_differs(self) -> None:
         repo = self.make_repo()
         git(repo, "tag", "-a", "v0.6.0", "-m", "Speculoos v0.6.0")

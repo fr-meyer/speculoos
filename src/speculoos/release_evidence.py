@@ -12,6 +12,8 @@ from typing import Any
 from .reporting import emit_report
 from .status import collect_status
 
+STABLE_RELEASE_TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
     return {"name": name, "status": status, "detail": detail}
@@ -59,10 +61,15 @@ def release_evidence_command(args: Namespace) -> int:
         }
     )
 
+    tag_is_valid = False
     if not tag:
         blockers.append("release-evidence needs --release-tag")
         checks.append(_check("release_tag", "blocked", "missing"))
+    elif not STABLE_RELEASE_TAG.fullmatch(tag):
+        blockers.append("release-evidence --release-tag must be a stable SemVer tag like v0.5.10")
+        checks.append(_check("release_tag", "blocked", tag))
     else:
+        tag_is_valid = True
         checks.append(_check("release_tag", "passed", tag))
 
     if expected_target and not re.fullmatch(r"[0-9a-f]{40}", expected_target):
@@ -71,7 +78,7 @@ def release_evidence_command(args: Namespace) -> int:
 
     tag_object_sha = ""
     tag_target_sha = ""
-    if tag:
+    if tag_is_valid:
         tag_object_sha, tag_error = _git(repo, "rev-parse", "--verify", f"{tag}^{{tag}}")
         if tag_error:
             blockers.append(f"release tag {tag} is missing or is not annotated: {tag_error}")
