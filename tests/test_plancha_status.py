@@ -291,6 +291,81 @@ github:
         self.assertIn("github_pr_mismatch", drift_codes)
         self.assertIn("metadata_missing_vibe_task_id", drift_codes)
 
+    def test_collect_plancha_status_reports_cross_surface_drift_categories(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo, pull_request="120")
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            """schema_version: 0.1
+repository:
+  slug: fr-meyer/speculoos
+project_v2:
+  number: 4
+current_task:
+  id: pr-999-other-task
+  issue: 117
+  pull_request: 121
+  project_item: PVTI_example
+  branch: speculoos/pr-999-other-task
+  status: merged
+  project_status: Done
+""",
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/surfaces/vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+current_task:
+  speculoos_task: pr-998-vibe-other-task
+  vibe_task_id: null
+  status: done
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertIn("github_task_identity_mismatch", drift_codes)
+        self.assertIn("vibe_metadata_task_mismatch", drift_codes)
+        self.assertIn("github_surface_pr_mismatch", drift_codes)
+        self.assertIn("github_project_status_mismatch", drift_codes)
+        self.assertIn("terminal_task_still_active", drift_codes)
+
+    def test_collect_plancha_status_demotes_merged_closeout_from_current_task(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(
+            repo,
+            task="pr-116-v0-5-9-release-closeout",
+            title="Close v0.5.9 release metadata",
+            task_status="merged",
+            branch="speculoos/pr-116-v0-5-9-release-closeout",
+            pull_request="116",
+        )
+        task_path = repo / ".speculoos/tasks/pr-116-v0-5-9-release-closeout.yaml"
+        task_path.write_text(
+            task_path.read_text(encoding="utf-8").replace("project_status: In Progress", "project_status: Done"),
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertIsNone(report["readback"]["speculoos"]["task"])
+        self.assertIsNone(report["readback"]["github"]["current_task"])
+        self.assertEqual(report["readback"]["last_closeout_task"]["id"], "pr-116-v0-5-9-release-closeout")
+        self.assertEqual(report["readback"]["last_closeout_task"]["status"], "merged")
+        self.assertEqual(report["readback"]["last_closeout_task"]["project_status"], "Done")
+        self.assertEqual(report["readback"]["last_closeout_task"]["pull_request"], "116")
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertNotIn("missing_local_vibe_task", drift_codes)
+        self.assertNotIn("readback.github.current_task", report["facts"])
+        self.assertEqual(
+            report["facts"]["readback.last_closeout_task.id"],
+            "pr-116-v0-5-9-release-closeout",
+        )
+
     def test_collect_plancha_status_rejects_unsafe_task_metadata_path(self) -> None:
         repo = self.make_repo()
         db_path = self.make_db(repo)

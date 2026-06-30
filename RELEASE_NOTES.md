@@ -1,3 +1,37 @@
+## v0.5.10
+
+## Added
+
+- Added a `surface-sync --close-merged-task --apply` path that can clear
+  repo-local active task metadata from explicit merged-PR, Project Done, and
+  issue-closed evidence.
+- Added `speculoos release-evidence` for local post-publication verification of
+  annotated tag object SHAs and tag target commits.
+
+## Changed
+
+- Made Plancha status/readback treat merged closeout tasks as
+  `last_closeout_task` instead of active `current_task` work.
+- Made Plancha drift output more specific across committed Speculoos metadata,
+  GitHub task fields, Project status, and the local Vibe mirror.
+
+## Fixed
+
+- Prevented completed release-closeout metadata from reappearing as active
+  Plancha work after a release smoke test.
+- Preserved YAML comments, quoting, and evidence strings containing `#`
+  references when closeout sync updates repo-local metadata.
+- Closed the v0.5.9 release metadata, PR #118 metadata, PR #120 metadata, and
+  PR #121 metadata loops before preparing this release.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No Vibe cloud/org API migration or new credential route.
+- No autonomous merge, tag creation, or GitHub Release publication; those remain
+  gated behind separate approval for the dev-to-main promotion and release.
+
 ## v0.5.9
 
 ## Added

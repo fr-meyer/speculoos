@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.9")
+        self.assertEqual(__version__, "0.5.10")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -54,6 +54,7 @@ class CliTests(unittest.TestCase):
             "close",
             "debrief",
             "release-plan",
+            "release-evidence",
             "actors",
             "auth",
             "merge-plan",
@@ -69,6 +70,57 @@ class CliTests(unittest.TestCase):
         ):
             args = parser.parse_args([command])
             self.assertEqual(args.command, command)
+
+    def test_surface_sync_closeout_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "surface-sync",
+                "--repo",
+                ".",
+                "--task",
+                "pr-120-plancha-closeout-sync",
+                "--pr",
+                "120",
+                "--project-item",
+                "PVTI_example",
+                "--github-project-status",
+                "Done",
+                "--github-issue-state",
+                "closed",
+                "--merge-commit",
+                "b" * 40,
+                "--close-merged-task",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "surface-sync")
+        self.assertTrue(args.close_merged_task)
+        self.assertTrue(args.apply)
+        self.assertEqual(args.github_issue_state, "closed")
+        self.assertEqual(args.merge_commit, "b" * 40)
+
+    def test_release_evidence_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "release-evidence",
+                "--repo",
+                ".",
+                "--release-tag",
+                "v0.6.0",
+                "--expected-target",
+                "c" * 40,
+                "--output",
+                "tmp/speculoos/releases/v0.6.0.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "release-evidence")
+        self.assertEqual(args.release_tag, "v0.6.0")
+        self.assertEqual(args.expected_target, "c" * 40)
+        self.assertTrue(args.json)
 
     def test_plancha_status_arguments_are_registered(self) -> None:
         parser = build_parser()

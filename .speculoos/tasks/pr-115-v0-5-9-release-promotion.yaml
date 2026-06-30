@@ -1,0 +1,40 @@
+id: pr-115-v0-5-9-release-promotion
+title: Promote v0.5.9 to main
+status: merged
+branch: dev
+base_branch: main
+github:
+  issue: null
+  pull_request: 115
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGp8U
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxGp8U
+  project_status: Done
+scope:
+  - promote dev to main for v0.5.9
+  - publish the stable release tag after merge
+non_goals:
+  - package-index publication
+  - public repository switch
+  - deleting the dev branch
+  - Vibe cloud or org API migration
+acceptance:
+  - PR #115 is mergeable and targets main from dev
+  - live review-evidence and merge-plan pass for exact head
+  - strict release-pr merge executes as fr-meyer
+  - Project item is Done
+  - GitHub Release v0.5.9 is published at the main merge SHA
+evidence:
+  - PR #115 opened at https://github.com/fr-meyer/speculoos/pull/115
+  - PR #115 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGp8U with Status In Progress
+  - promotion validation passed with speculoos 0.5.9, metadata parse, compileall, full tests with 154 tests, git diff --check main...dev, speculoos validate, and wheel build
+  - promotion wheel sha256 9265d3235862d1a745de8a8fc0c074ea9f79a93cd2bc49d991517ead89386ab7
+  - live Mergeguez review run mergeguez-review-115-bb8087b143f8 approved exact head bb8087b143f8bc75c2828f04913bef1fb16aaa8e with 0 findings and 0 blockers
+  - PR #115 promoted v0.5.9 to main with merge commit a2064d125d77dc1cb4dfbdc6652dc64be09de873
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGp8U moved to Done
+  - dev branch was retained after release promotion
+  - GitHub Release v0.5.9 published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.9
+  - tag target a2064d125d77dc1cb4dfbdc6652dc64be09de873
+  - release readback confirmed tag_exists=true and release_exists=true
+notes:
+  - The live release command created the tag and release, then returned a transient immediate verification error; a follow-up release dry-run/readback confirmed the published tag targets the approved main SHA.

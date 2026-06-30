@@ -22,6 +22,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop close` | `speculoos close --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | dry-run planner ported |
+| release tag evidence capture | `speculoos release-evidence --release-tag <tag>` | local annotated tag object and target readback |
 | actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
@@ -31,6 +32,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |
 | local Plancha task apply | `speculoos plancha-apply --task <id> --title <title> --apply --json` | explicit local Vibe SQLite project/repo/task write; no GitHub or repo metadata writes |
+| repo-local merged task closeout | `speculoos surface-sync --close-merged-task --apply` | explicit repo metadata write after merged PR, Done Project item, and closed issue evidence |
 | live PR state check | `speculoos merge-plan --live-check --broker-repo speculoos --broker-with-project-token` | read-only GitHub PR state and checks through broker |
 | user_api auth lane status | `speculoos auth status --actor user_api --json` | read-only auth/broker shape report; no credential lookup, device flow, token minting, or merge |
 | issue closeout | `speculoos close --sync-github-issue --issue <n>` | guarded live issue update through Mergeguez `issue-update` |
@@ -67,6 +69,22 @@ committed `.speculoos` metadata and brokered GitHub evidence remain canonical.
 mode and reports the matching Vibe task row when the row can be matched by Vibe
 task id, Speculoos task id, or task title. The `readback.drift` list warns on
 mismatched task title, branch, PR, Vibe task id, or missing local task row.
+Merged release-closeout tasks are exposed separately as
+`readback.last_closeout_task` instead of active `current_task`.
+
+`speculoos surface-sync --close-merged-task` is the repo-local closeout write
+adapter for the same surfaces. It defaults to a dry-run plan. With `--apply`, it
+clears active task pointers from `.speculoos/manifest.yaml`,
+`.speculoos/surfaces/github.yaml`, and `.speculoos/surfaces/vibe-kanban.yaml`,
+then records merged/Done evidence in the task file. It requires explicit merge
+commit, Project `Done`, and closed issue evidence when the task has an issue.
+
+## Release Evidence
+
+`speculoos release-evidence` captures the local git tag facts needed for release
+metadata closeout. It requires an annotated tag, records `<tag>^{tag}` as the
+tag object SHA, records `<tag>^{}` as the target commit, and can check that
+target against `--expected-target`.
 
 ## Brokered Issue Closeout
 

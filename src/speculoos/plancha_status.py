@@ -54,6 +54,8 @@ MAPPING = {
 
 PLANCHA_TASK_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
 PLANCHA_APPLY_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
+TERMINAL_TASK_STATUSES = {"merged", "closed", "done", "cancelled"}
+TERMINAL_PROJECT_STATUSES = {"done", "closed"}
 YAML_NULLS = {"", "null", "~"}
 SAFE_TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -325,6 +327,58 @@ def _load_task_metadata(repo_root: Path, task_id: str | None) -> dict[str, Any]:
     }
 
 
+def _is_closeout_task(task_id: str | None, task: dict[str, Any]) -> bool:
+    if not task_id:
+        return False
+    task_title = str(task.get("title") or "")
+    return "closeout" in task_id.lower() or "closeout" in task_title.lower()
+
+
+def _is_terminal_closeout_task(
+    task_id: str | None,
+    task: dict[str, Any],
+    github_current: dict[str, Any],
+) -> bool:
+    if not _is_closeout_task(task_id, task):
+        return False
+    status = (_clean_metadata_scalar(task.get("status")) or "").lower()
+    task_project_status = (_clean_metadata_scalar(task.get("github_project_status")) or "").lower()
+    current_status = (_clean_metadata_scalar(github_current.get("status")) or "").lower()
+    current_project_status = (_clean_metadata_scalar(github_current.get("project_status")) or "").lower()
+    return (
+        status in TERMINAL_TASK_STATUSES
+        or task_project_status in TERMINAL_PROJECT_STATUSES
+        or current_status in TERMINAL_TASK_STATUSES
+        or current_project_status in TERMINAL_PROJECT_STATUSES
+    )
+
+
+def _closeout_task_readback(
+    task_id: str | None,
+    task: dict[str, Any],
+    surface: dict[str, Any] | None = None,
+    *,
+    source: str,
+) -> dict[str, Any] | None:
+    if not task_id:
+        return None
+    surface = surface or {}
+    return {
+        "id": task_id,
+        "title": task.get("title") or _clean_metadata_scalar(surface.get("title")),
+        "status": task.get("status") or _clean_metadata_scalar(surface.get("status")),
+        "branch": task.get("branch") or _clean_metadata_scalar(surface.get("branch")),
+        "base_branch": task.get("base_branch") or _clean_metadata_scalar(surface.get("base_branch")),
+        "issue": task.get("github_issue") or _clean_metadata_scalar(surface.get("issue")),
+        "pull_request": task.get("github_pull_request") or _clean_metadata_scalar(surface.get("pull_request")),
+        "project_item": task.get("github_project_item")
+        or _clean_metadata_scalar(surface.get("project_item"))
+        or _clean_metadata_scalar(surface.get("pull_request_project_item")),
+        "project_status": task.get("github_project_status") or _clean_metadata_scalar(surface.get("project_status")),
+        "source": source,
+    }
+
+
 def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
     manifest_path = repo_root / ".speculoos" / "manifest.yaml"
     github_path = repo_root / ".speculoos" / "surfaces" / "github.yaml"
@@ -339,6 +393,9 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
     github_repository = _as_mapping(github_surface.get("repository"))
     github_project = _as_mapping(github_surface.get("project_v2") or github_surface.get("project"))
     github_current = _as_mapping(github_surface.get("current_task"))
+    explicit_last_closeout = _as_mapping(
+        github_surface.get("last_closeout_task") or manifest.get("last_closeout_task")
+    )
     vibe_current = _as_mapping(vibe_surface.get("current_task") or vibe_surface.get("task"))
 
     manifest_task = _clean_metadata_scalar(manifest.get("canonical_task"))
@@ -346,18 +403,45 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
     vibe_speculoos_task = _clean_metadata_scalar(vibe_current.get("speculoos_task"))
     task_id = manifest_task or github_task or vibe_speculoos_task
     task = _load_task_metadata(repo_root, task_id)
+    active_task_id = task_id
+    active_task = task
+
+    explicit_last_closeout_id = _clean_metadata_scalar(explicit_last_closeout.get("id"))
+    explicit_last_closeout_task = _load_task_metadata(repo_root, explicit_last_closeout_id)
+    last_closeout_task = _closeout_task_readback(
+        explicit_last_closeout_id,
+        explicit_last_closeout_task,
+        explicit_last_closeout,
+        source="last_closeout_task",
+    )
+
+    if _is_terminal_closeout_task(task_id, task, github_current):
+        last_closeout_task = last_closeout_task or _closeout_task_readback(
+            task_id,
+            task,
+            github_current,
+            source="demoted_current_task",
+        )
+        active_task_id = None
+        active_task = {"exists": False, "path": None}
+
+    inactive_closeout = bool(last_closeout_task and not active_task_id)
+    manifest_branch = _clean_metadata_scalar(manifest_repository.get("working_branch"))
+    github_branch = _clean_metadata_scalar(github_current.get("branch"))
 
     speculoos = {
-        "task": task_id,
-        "task_title": task.get("title"),
-        "task_status": task.get("status"),
-        "task_file": task.get("path"),
-        "task_file_exists": task["exists"],
-        "task_file_error": task.get("error"),
-        "branch": task.get("branch")
-        or _clean_metadata_scalar(manifest_repository.get("working_branch"))
-        or _clean_metadata_scalar(github_current.get("branch")),
-        "base_branch": task.get("base_branch") or _clean_metadata_scalar(manifest_repository.get("base_branch")),
+        "task": active_task_id,
+        "task_title": active_task.get("title"),
+        "task_status": active_task.get("status"),
+        "task_file": active_task.get("path"),
+        "task_file_exists": active_task["exists"],
+        "task_file_error": active_task.get("error"),
+        "branch": active_task.get("branch") or (None if inactive_closeout else manifest_branch or github_branch),
+        "base_branch": active_task.get("base_branch") or _clean_metadata_scalar(manifest_repository.get("base_branch")),
+        "github_issue": active_task.get("github_issue") if active_task_id else None,
+        "github_pull_request": active_task.get("github_pull_request") if active_task_id else None,
+        "github_project_item": active_task.get("github_project_item") if active_task_id else None,
+        "github_project_status": active_task.get("github_project_status") if active_task_id else None,
         "phase": _clean_metadata_scalar(manifest_status.get("phase")),
         "pret_a_coder": _clean_metadata_scalar(manifest_status.get("pret_a_coder")),
     }
@@ -365,13 +449,28 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "repository": _clean_metadata_scalar(github_repository.get("slug"))
         or _clean_metadata_scalar(github_surface.get("repository")),
         "project_number": _clean_metadata_scalar(github_project.get("number")),
-        "current_task": github_task,
-        "issue": _clean_metadata_scalar(github_current.get("issue")) or task.get("github_issue"),
-        "pull_request": _clean_metadata_scalar(github_current.get("pull_request")) or task.get("github_pull_request"),
-        "project_item": _clean_metadata_scalar(github_current.get("project_item")) or task.get("github_project_item"),
-        "branch": _clean_metadata_scalar(github_current.get("branch")) or task.get("branch"),
-        "current_task_status": _clean_metadata_scalar(github_current.get("status")),
-        "project_status": task.get("github_project_status") or _clean_metadata_scalar(github_current.get("status")),
+        "current_task": github_task if active_task_id else None,
+        "issue": (_clean_metadata_scalar(github_current.get("issue")) or active_task.get("github_issue"))
+        if active_task_id
+        else None,
+        "pull_request": (_clean_metadata_scalar(github_current.get("pull_request")) or active_task.get("github_pull_request"))
+        if active_task_id
+        else None,
+        "project_item": (_clean_metadata_scalar(github_current.get("project_item")) or active_task.get("github_project_item"))
+        if active_task_id
+        else None,
+        "branch": (_clean_metadata_scalar(github_current.get("branch")) or active_task.get("branch"))
+        if active_task_id
+        else None,
+        "current_task_status": _clean_metadata_scalar(github_current.get("status")) if active_task_id else None,
+        "explicit_project_status": _clean_metadata_scalar(github_current.get("project_status")) if active_task_id else None,
+        "project_status": (
+            _clean_metadata_scalar(github_current.get("project_status"))
+            or _clean_metadata_scalar(github_current.get("status"))
+            or active_task.get("github_project_status")
+        )
+        if active_task_id
+        else None,
     }
     vibe_metadata = {
         "surface_status": _clean_metadata_scalar(vibe_surface.get("status")),
@@ -386,6 +485,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
     return {
         "speculoos": speculoos,
         "github": github,
+        "last_closeout_task": last_closeout_task,
         "vibe_metadata": vibe_metadata,
         "local_vibe": None,
         "drift": [],
@@ -486,6 +586,8 @@ def _add_readback_facts(facts: dict[str, Any], readback: dict[str, Any]) -> None
             if key in {"task_file", "task_file_exists"}:
                 continue
             _add_fact(facts, f"readback.{section}.{key}", value)
+    for key, value in (readback.get("last_closeout_task") or {}).items():
+        _add_fact(facts, f"readback.last_closeout_task.{key}", value)
     local_task = readback.get("local_vibe") or {}
     for key in ("id", "title", "status", "description_task", "description_branch", "description_pull_request"):
         _add_fact(facts, f"readback.local_vibe.task.{key}", local_task.get(key))
@@ -516,6 +618,67 @@ def _compare_readback(readback: dict[str, Any], warnings: list[str]) -> None:
     branch = speculoos.get("branch") or github.get("branch")
     pull_request = github.get("pull_request")
     metadata_vibe_id = vibe_metadata.get("vibe_task_id")
+    github_task = github.get("current_task")
+    vibe_task = vibe_metadata.get("speculoos_task")
+    task_file_pr = speculoos.get("github_pull_request")
+    task_project_status = speculoos.get("github_project_status")
+    github_project_status = github.get("project_status")
+    explicit_github_project_status = github.get("explicit_project_status")
+
+    if task_id and github_task and github_task != task_id:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="github_task_identity_mismatch",
+            detail=f"GitHub current_task is {github_task}, but manifest canonical task is {task_id}",
+        )
+    if task_id and vibe_task and vibe_task != task_id:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="vibe_metadata_task_mismatch",
+            detail=f"committed Vibe metadata points at {vibe_task}, but canonical task is {task_id}",
+        )
+    if task_file_pr and pull_request and task_file_pr != pull_request:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="github_surface_pr_mismatch",
+            detail=f"task file PR differs from GitHub surface PR: {task_file_pr} != {pull_request}",
+        )
+    if task_project_status and explicit_github_project_status and task_project_status != explicit_github_project_status:
+        _record_drift(
+            readback=readback,
+            warnings=warnings,
+            severity="warning",
+            code="github_project_status_mismatch",
+            detail=(
+                "task file Project status differs from GitHub surface Project status: "
+                f"{task_project_status} != {explicit_github_project_status}"
+            ),
+        )
+    if task_id:
+        task_status = str(speculoos.get("task_status") or "").lower()
+        task_file_project_status = str(task_project_status or "").lower()
+        github_surface_project_status = str(github_project_status or "").lower()
+        if (
+            task_status in TERMINAL_TASK_STATUSES
+            or task_file_project_status in TERMINAL_PROJECT_STATUSES
+            or github_surface_project_status in TERMINAL_PROJECT_STATUSES
+        ):
+            _record_drift(
+                readback=readback,
+                warnings=warnings,
+                severity="warning",
+                code="terminal_task_still_active",
+                detail=(
+                    f"task {task_id} appears complete but is still active; "
+                    "run surface-sync --close-merged-task with merge, Project, and issue evidence"
+                ),
+            )
 
     if task_id and not local_task:
         _record_drift(

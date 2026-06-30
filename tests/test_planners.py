@@ -66,6 +66,7 @@ class PlannerTests(unittest.TestCase):
             "pr": "2",
             "project_item": "item",
             "vibe_task": "task",
+            "close_merged_task": False,
             "sync_github_issue": False,
             "github_issue_state": "closed",
             "github_issue_state_reason": "completed",
@@ -77,6 +78,8 @@ class PlannerTests(unittest.TestCase):
             "previous_tag": "v0.1.0",
             "version_policy": "SemVer",
             "release_notes_source": "RELEASE_NOTES.md",
+            "merge_commit": None,
+            "apply": False,
             "dry_run": True,
             "json": True,
         }
@@ -88,6 +91,84 @@ class PlannerTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout):
             exit_code = command(args)
         return exit_code, json.loads(stdout.getvalue())
+
+    def write_active_task_metadata(self, repo: Path) -> None:
+        task = "pr-120-plancha-closeout-sync"
+        branch = "speculoos/pr-120-plancha-closeout-sync"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/manifest.yaml").write_text(
+            f"""schema_version: 0.1
+project: Test
+canonical_task: {task}
+repository:
+  base_branch: dev
+  working_branch: {branch}
+status:
+  phase: implementation
+  pret_a_coder: in_progress
+surfaces:
+  github_pull_request:
+    status: open
+    head_branch: {branch}
+""",
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            f"""surface: github
+repository: fr-meyer/speculoos
+project:
+  number: 4
+current_task:
+  id: {task}
+  issue: 119
+  pull_request: 120
+  project_item: PVTI_example
+  pull_request_project_item: PVTI_example
+  branch: {branch}
+  status: In Progress
+last_closeout_task:
+  id: pr-116-v0-5-9-release-closeout
+  pull_request: 116
+  project_item: PVTI_closeout
+  status: Done
+notes:
+  - PR #119-style closeout note must survive targeted metadata writes
+""",
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/surfaces/vibe-kanban.yaml").write_text(
+            f"""surface: vibe-kanban
+status: local-apply-adapter-available
+task:
+  status: inprogress
+  id: null
+  speculoos_task: {task}
+  command: plancha-status
+notes:
+  - PR #112 local Vibe note must survive targeted metadata writes
+""",
+            encoding="utf-8",
+        )
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Automate Plancha closeout sync
+status: implementation
+branch: {branch}
+base_branch: dev
+github:
+  issue: 119
+  pull_request: 120
+  project_item: PVTI_example
+  pull_request_project_item: PVTI_example
+  project_status: In Progress
+scope:
+  - close active task metadata after merge
+evidence:
+  - branch created for test
+  - PR #120 opened before closeout
+""",
+            encoding="utf-8",
+        )
 
     def test_start_plans_without_writes(self) -> None:
         exit_code, report = self.run_planner(start_command, self.base_args(self.make_repo()))
@@ -127,6 +208,181 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["command"], "surface-sync")
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+
+    def test_surface_sync_close_merged_task_plans_without_writes(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=True,
+            apply=False,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "surface-sync")
+        self.assertFalse(report["applied"])
+        self.assertEqual(report["facts"]["surface_sync_mode"], "close-merged-task")
+        self.assertEqual(report["facts"]["write_mode"], "dry-run")
+        self.assertEqual(report["changes"][0]["action"], "clear_active_task")
+        self.assertIn("canonical_task: pr-120-plancha-closeout-sync", (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8"))
+
+    def test_surface_sync_close_merged_task_applies_repo_metadata(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "synced")
+        self.assertTrue(report["applied"])
+        self.assertIn("canonical_task: null", (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8"))
+        self.assertIn("current_task: null", (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8"))
+        self.assertIn("status: idle", (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8"))
+        task_text = (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8")
+        self.assertIn("status: merged", task_text)
+        self.assertIn("project_status: Done", task_text)
+        self.assertIn("merge_commit: " + "b" * 40, task_text)
+
+    def test_surface_sync_close_merged_task_preserves_hash_references(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, _ = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn(
+            "PR #119-style closeout note must survive targeted metadata writes",
+            (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "PR #112 local Vibe note must survive targeted metadata writes",
+            (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "PR #120 opened before closeout",
+            (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8"),
+        )
+
+    def test_surface_sync_close_merged_task_preserves_yaml_comments_and_flow_values(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        manifest_path = repo / ".speculoos/manifest.yaml"
+        manifest_path.write_text(
+            manifest_path.read_text(encoding="utf-8").replace(
+                "repository:\n",
+                "# retained manifest comment\nrepository:\n  preserved_flow: {owner: Franck, mode: local}\n",
+            ),
+            encoding="utf-8",
+        )
+        task_path = repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml"
+        task_path.write_text(
+            task_path.read_text(encoding="utf-8").replace(
+                "scope:\n",
+                "# retained task comment\nscope:\n",
+            ),
+            encoding="utf-8",
+        )
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, _ = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        manifest_text = manifest_path.read_text(encoding="utf-8")
+        self.assertIn("# retained manifest comment", manifest_text)
+        self.assertIn("preserved_flow: {owner: Franck, mode: local}", manifest_text)
+        self.assertIn("# retained task comment", task_path.read_text(encoding="utf-8"))
+
+    def test_surface_sync_close_merged_task_blocks_without_done_project(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="In Progress",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("needs --github-project-status Done", " ".join(report["blockers"]))
+
+    def test_surface_sync_close_merged_task_blocks_ambiguous_apply_dry_run(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=True,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("cannot combine --apply and --dry-run", " ".join(report["blockers"]))
 
     def test_surface_sync_warns_when_project_item_missing(self) -> None:
         repo = self.make_repo()
