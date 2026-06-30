@@ -5,10 +5,10 @@ branch: speculoos/pr-126-v0-5-10-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 126
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   project_status: In Progress
 scope:
   - mark v0.5.10 as published
@@ -37,5 +37,7 @@ evidence:
   - tag object 626d361992db71074a14b11d43f63bc1f0a46d4f
   - tag target 9a8534160a8534bbe4f5d5b636a34147798607ec
   - broker release readback confirmed tag_exists=true and release_exists=true
+  - PR #126 opened at https://github.com/fr-meyer/speculoos/pull/126
+  - PR #126 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxQwYA with Status In Progress
 notes:
   - Release publication used the approved broker lane; no package-index publication or public repository switch was performed.
