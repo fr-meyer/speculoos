@@ -1,0 +1,56 @@
+tag: v0.5.10
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: 123
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: d2232149568064c915c097ecd256e380f7fabd69
+scope:
+  - v0.5.9 release closeout from PR #116
+  - self-closing closeout surface handling from PR #118
+  - PR #118 metadata closeout from PR #119
+  - Plancha closeout sync and release evidence capture from PR #120
+  - YAML-preserving closeout sync from PR #121
+  - PR #121 metadata closeout from PR #122
+  - v0.5.10 release prep from PR #123
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - new GitHub or Vibe credential routes
+  - autonomous merge, tag, or release publication
+validation:
+  - PYTHONPATH=src python3 -m speculoos --version
+  - PYTHONPATH=src python3 -m speculoos status --repo . --json
+  - YAML parse for all .speculoos YAML files
+  - JSON parse for all .speculoos JSON files
+  - python3 -m compileall src tests
+  - PYTHONPATH=src python3 -m unittest discover -s tests
+  - PYTHONPATH=src python3 -m speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - python3 -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v0510
+evidence:
+  - release prep branch created from dev at d2232149568064c915c097ecd256e380f7fabd69
+  - PR #116 closed v0.5.9 release metadata with merge commit 1c720dc2d91cb3e07a98cfcddf48c00639138386
+  - PR #118 merged self-closing closeout surface handling with merge commit 32be60e79c44f14ba93e7c430a7fadceb6564d1f
+  - PR #119 closed PR #118 metadata with merge commit 0caaf9ba461eaf52eef2607977e7f620b572e836
+  - PR #120 merged Plancha closeout sync and release evidence capture with merge commit 9b8553bd32933f04564306b929ff929314b172a3
+  - PR #121 merged YAML-preserving closeout sync with merge commit eb965f23f8e568dbdf2c0ae3a8c6cd0d9942c0c4
+  - PR #122 closed PR #121 metadata with merge commit d2232149568064c915c097ecd256e380f7fabd69
+  - speculoos --version reports 0.5.10
+  - broad .speculoos YAML/JSON parse passed with 110 YAML and 2 JSON files
+  - python3 -m compileall src tests passed
+  - full unittest discovery passed with 167 tests
+  - speculoos validate passed with version, compileall, unittest, diff check, wheel build, private-data scan, and commit-identity checks
+  - git diff --check origin/dev...HEAD passed
+  - primary wheel built at /tmp/speculoos-wheelhouse-v0510-1782798493/speculoos-0.5.10-py3-none-any.whl
+  - primary wheel sha256 4d674e19396acf3a603ae6c9f6652a2f118148bb502e9c3553ec7d24478f4362
+  - validation wheel built at /tmp/speculoos-wheelhouse-v0510-validate-1782798493/speculoos-0.5.10-py3-none-any.whl
+  - validation wheel sha256 2a725c7218f754da1f0d46c74c42937e4d6bb287b7357808593dece0e41c4914
+  - PR #123 opened at https://github.com/fr-meyer/speculoos/pull/123
+  - PR #123 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE with Status In Progress

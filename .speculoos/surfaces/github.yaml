@@ -17,7 +17,15 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-123-v0-5-10-release-prep
+  issue: null
+  pull_request: 123
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxPfzE
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxPfzE
+  branch: speculoos/pr-123-v0-5-10-release-prep
+  status: In Progress
 last_closeout_task:
   id: pr-121-closeout-yaml-preserve
   issue: null
@@ -28,16 +36,16 @@ last_closeout_task:
   branch: speculoos/pr-121-closeout-yaml-preserve
   status: Done
 pull_request:
-  status: merged
-  number: 115
-  url: https://github.com/fr-meyer/speculoos/pull/115
-  task: pr-115-v0-5-9-release-promotion
-  base_branch: main
-  head_branch: dev
-  head_sha: bb8087b143f8bc75c2828f04913bef1fb16aaa8e
-  merge_commit: a2064d125d77dc1cb4dfbdc6652dc64be09de873
-  merged_by: fr-meyer
-  branch_deleted: false
+  status: open
+  number: 123
+  url: https://github.com/fr-meyer/speculoos/pull/123
+  task: pr-123-v0-5-10-release-prep
+  base_branch: dev
+  head_branch: speculoos/pr-123-v0-5-10-release-prep
+  head_sha: null
+  merge_commit: null
+  merged_by: null
+  branch_deleted: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -188,3 +196,5 @@ notes:
   - 2026-06-29 PR #116 closes v0.5.9 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo with Status In Progress.
   - 2026-06-29 PR-120 automates PR-style closeout surface clearing, sharpens Plancha drift categories, and adds local release tag evidence capture for v0.5.10.
   - 2026-06-29 PR #120 opened from speculoos/pr-120-plancha-closeout-sync and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxI3OI with Status In Progress.
+  - 2026-06-30 PR-123 prepares v0.5.10 so the post-v0.5.9 closeout automation, release-evidence capture, and YAML preservation fixes can become installable from a stable tag.
+  - 2026-06-30 PR #123 opened from speculoos/pr-123-v0-5-10-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE with Status In Progress.

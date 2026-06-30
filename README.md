@@ -30,7 +30,7 @@ The current release is distributed as a GitHub Release and can be installed from
 the repository tag with `pipx`:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.9"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.10"
 speculoos --version
 ```
 
