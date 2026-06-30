@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-126-v0-5-10-release-closeout
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-126-v0-5-10-release-closeout
+  working_branch: null
   default_branch: main
 status:
-  phase: implementation
-  pret_a_coder: active
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -37,7 +37,8 @@ review_policy:
     evidence_source: historical-only
   mergeguez_review:
     policy: primary
-    evidence_source: broker pr-state reviewers/reviews/checks normalized by review-evidence and merge-plan
+    evidence_source: broker pr-state reviewers/reviews/checks normalized by
+      review-evidence and merge-plan
     protocol: docs/mergeguez-pr-command-protocol.md
   required_pr_review:
     policy: required
@@ -45,7 +46,8 @@ review_policy:
       - mergeguez_review
     fallback_any_of:
       - self_managed
-    fallback_summary: self_managed is an emergency fallback when hosted Mergeguez review is unavailable.
+    fallback_summary: self_managed is an emergency fallback when hosted
+      Mergeguez review is unavailable.
 actor_policy:
   commit_actor: human_approved_agent_assisted
   merge_actor: user_api
@@ -80,9 +82,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-126-v0-5-10-release-closeout
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned
