@@ -26,6 +26,7 @@ classifiers = [
 ]
 dependencies = [
   "PyYAML>=6.0",
+  "ruamel.yaml>=0.18",
 ]
 
 [project.scripts]

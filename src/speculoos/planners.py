@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from argparse import Namespace
 from datetime import date
@@ -9,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .preflight import collect_preflight
 from .reporting import emit_report
@@ -54,114 +57,64 @@ def _write_yaml_mapping(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
 
-_YAML_KEY_RE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_-]*):")
+def _round_trip_yaml() -> YAML:
+    def represent_none(representer: Any, data: object) -> Any:
+        return representer.represent_scalar("tag:yaml.org,2002:null", "null")
+
+    yaml_rt = YAML()
+    yaml_rt.preserve_quotes = True
+    yaml_rt.indent(mapping=2, sequence=4, offset=2)
+    yaml_rt.representer.add_representer(type(None), represent_none)
+    return yaml_rt
 
 
-def _yaml_scalar(value: object) -> str:
-    if value is None:
-        return "null"
-    if value == []:
-        return "[]"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    text = str(value)
-    if re.fullmatch(r"[A-Za-z0-9_./:@+-]+", text):
-        return text
-    return "'" + text.replace("'", "''") + "'"
+def _load_round_trip_mapping(path: Path) -> CommentedMap:
+    yaml_rt = _round_trip_yaml()
+    payload = yaml_rt.load(path.read_text(encoding="utf-8"))
+    return payload if isinstance(payload, CommentedMap) else CommentedMap()
 
 
-def _find_yaml_path_line(lines: list[str], path: list[str]) -> tuple[int, int] | None:
-    stack: list[str] = []
-    for index, line in enumerate(lines):
-        match = _YAML_KEY_RE.match(line)
-        if not match:
-            continue
-        indent = len(match.group(1))
-        if indent % 2 != 0:
-            continue
-        level = indent // 2
-        stack = stack[:level]
-        key = match.group(2)
-        current_path = stack + [key]
-        if current_path == path:
-            return index, indent
-        stack = current_path
-    return None
+def _write_round_trip_mapping(path: Path, payload: CommentedMap) -> None:
+    yaml_rt = _round_trip_yaml()
+    stream = io.StringIO()
+    yaml_rt.dump(payload, stream)
+    path.write_text(stream.getvalue(), encoding="utf-8")
 
 
-def _upsert_yaml_scalar(text: str, path: list[str], value: object) -> str:
-    lines = text.splitlines()
-    found = _find_yaml_path_line(lines, path)
-    if found is not None:
-        index, indent = found
-        lines[index] = f"{' ' * indent}{path[-1]}: {_yaml_scalar(value)}"
-        return "\n".join(lines) + "\n"
-
-    parent = _find_yaml_path_line(lines, path[:-1])
-    if parent is None:
-        return text
-    parent_index, parent_indent = parent
-    insert_at = len(lines)
-    for index in range(parent_index + 1, len(lines)):
-        line = lines[index]
-        if not line.strip():
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        if indent <= parent_indent:
-            insert_at = index
-            break
-    child_indent = parent_indent + 2
-    lines.insert(insert_at, f"{' ' * child_indent}{path[-1]}: {_yaml_scalar(value)}")
-    return "\n".join(lines) + "\n"
+def _ensure_commented_map(parent: CommentedMap, key: str) -> CommentedMap:
+    payload = parent.get(key)
+    if isinstance(payload, CommentedMap):
+        return payload
+    replacement = CommentedMap()
+    parent[key] = replacement
+    return replacement
 
 
-def _top_level_block_bounds(lines: list[str], key: str) -> tuple[int, int] | None:
-    start = None
-    for index, line in enumerate(lines):
-        if line.startswith(f"{key}:"):
-            start = index
-            break
-    if start is None:
-        return None
-    end = len(lines)
-    for index in range(start + 1, len(lines)):
-        line = lines[index]
-        if line and not line.startswith((" ", "-")):
-            end = index
-            break
-    return start, end
+def _set_yaml_path(payload: CommentedMap, path: list[str], value: object) -> None:
+    current = payload
+    for key in path[:-1]:
+        current = _ensure_commented_map(current, key)
+    current[path[-1]] = value
 
 
-def _replace_top_level_block(text: str, key: str, block: str, *, after_key: str | None = None) -> str:
-    lines = text.splitlines()
-    replacement = block.rstrip("\n").splitlines()
-    bounds = _top_level_block_bounds(lines, key)
-    if bounds is not None:
-        start, end = bounds
-        lines[start:end] = replacement
-        return "\n".join(lines) + "\n"
-    if after_key:
-        after = _top_level_block_bounds(lines, after_key)
-        if after is not None:
-            _, end = after
-            lines[end:end] = replacement
-            return "\n".join(lines) + "\n"
-    lines.extend(replacement)
-    return "\n".join(lines) + "\n"
+def _set_top_level_key(payload: CommentedMap, key: str, value: object, *, after_key: str | None = None) -> None:
+    if key in payload:
+        payload[key] = value
+        return
+    if after_key and after_key in payload:
+        index = list(payload.keys()).index(after_key) + 1
+        payload.insert(index, key, value)
+        return
+    payload[key] = value
 
 
-def _append_yaml_list_item(text: str, key: str, item: str) -> str:
-    if item in text:
-        return text
-    lines = text.splitlines()
-    bounds = _top_level_block_bounds(lines, key)
-    rendered = f"  - {_yaml_scalar(item)}"
-    if bounds is None:
-        lines.extend([f"{key}:", rendered])
-        return "\n".join(lines) + "\n"
-    _, end = bounds
-    lines.insert(end, rendered)
-    return "\n".join(lines) + "\n"
+def _append_yaml_list_value(payload: CommentedMap, key: str, item: str) -> None:
+    values = payload.get(key)
+    if not isinstance(values, CommentedSeq):
+        values = CommentedSeq()
+        payload[key] = values
+    if item not in [str(value) for value in values]:
+        values.append(item)
 
 
 def _clean_scalar(value: object) -> str:
@@ -459,73 +412,66 @@ def _close_merged_task_surface_sync(
     )
 
     if apply_changes and not blockers and task_path is not None:
-        manifest_text = manifest_path.read_text(encoding="utf-8")
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["canonical_task"], None)
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["repository", "working_branch"], None)
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["status", "phase"], "idle")
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["status", "pret_a_coder"], "idle")
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["status", "blocker_summary"], [])
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["surfaces", "github_pull_request", "status"], "none-active")
-        manifest_text = _upsert_yaml_scalar(manifest_text, ["surfaces", "github_pull_request", "head_branch"], None)
-        manifest_path.write_text(manifest_text, encoding="utf-8")
+        manifest_payload = _load_round_trip_mapping(manifest_path)
+        _set_yaml_path(manifest_payload, ["canonical_task"], None)
+        _set_yaml_path(manifest_payload, ["repository", "working_branch"], None)
+        _set_yaml_path(manifest_payload, ["status", "phase"], "idle")
+        _set_yaml_path(manifest_payload, ["status", "pret_a_coder"], "idle")
+        _set_yaml_path(manifest_payload, ["status", "blocker_summary"], [])
+        _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "status"], "none-active")
+        _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "head_branch"], None)
+        _write_round_trip_mapping(manifest_path, manifest_payload)
 
-        github_text = github_path.read_text(encoding="utf-8")
-        github_text = _replace_top_level_block(github_text, "current_task", "current_task: null\n")
+        github_payload = _load_round_trip_mapping(github_path)
+        _set_top_level_key(github_payload, "current_task", None)
         if _is_closeout_task(task_id, task_payload):
-            last_closeout_block = "\n".join(
+            last_closeout_payload = CommentedMap(
                 [
-                    "last_closeout_task:",
-                    f"  id: {_yaml_scalar(task_id)}",
-                    f"  issue: {_yaml_scalar(issue or None)}",
-                    f"  pull_request: {_yaml_scalar(int(pr) if pr.isdigit() else pr)}",
-                    f"  project_item: {_yaml_scalar(project_item or None)}",
-                    f"  issue_project_item: {_yaml_scalar(task_github.get('issue_project_item'))}",
-                    "  pull_request_project_item: "
-                    f"{_yaml_scalar(task_github.get('pull_request_project_item') or project_item or None)}",
-                    f"  branch: {_yaml_scalar(task_payload.get('branch'))}",
-                    "  status: Done",
+                    ("id", task_id),
+                    ("issue", int(issue) if issue.isdigit() else issue or None),
+                    ("pull_request", int(pr) if pr.isdigit() else pr),
+                    ("project_item", project_item or None),
+                    ("issue_project_item", task_github.get("issue_project_item")),
+                    ("pull_request_project_item", task_github.get("pull_request_project_item") or project_item or None),
+                    ("branch", task_payload.get("branch")),
+                    ("status", "Done"),
                 ]
             )
-            github_text = _replace_top_level_block(
-                github_text,
-                "last_closeout_task",
-                last_closeout_block,
-                after_key="current_task",
-            )
-        github_path.write_text(github_text, encoding="utf-8")
+            _set_top_level_key(github_payload, "last_closeout_task", last_closeout_payload, after_key="current_task")
+        _write_round_trip_mapping(github_path, github_payload)
 
-        vibe_text = vibe_path.read_text(encoding="utf-8")
-        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "status"], "idle")
-        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "id"], None)
-        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "speculoos_task"], None)
-        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "command"], None)
-        vibe_path.write_text(vibe_text, encoding="utf-8")
+        vibe_payload = _load_round_trip_mapping(vibe_path)
+        _set_yaml_path(vibe_payload, ["task", "status"], "idle")
+        _set_yaml_path(vibe_payload, ["task", "id"], None)
+        _set_yaml_path(vibe_payload, ["task", "speculoos_task"], None)
+        _set_yaml_path(vibe_payload, ["task", "command"], None)
+        _write_round_trip_mapping(vibe_path, vibe_payload)
 
-        task_text = task_path.read_text(encoding="utf-8")
-        task_text = _upsert_yaml_scalar(task_text, ["status"], "merged")
-        task_text = _upsert_yaml_scalar(task_text, ["github", "pull_request"], int(pr) if pr.isdigit() else pr)
+        task_payload_rt = _load_round_trip_mapping(task_path)
+        _set_yaml_path(task_payload_rt, ["status"], "merged")
+        _set_yaml_path(task_payload_rt, ["github", "pull_request"], int(pr) if pr.isdigit() else pr)
         if issue:
-            task_text = _upsert_yaml_scalar(task_text, ["github", "issue"], int(issue) if issue.isdigit() else issue)
-        task_text = _upsert_yaml_scalar(task_text, ["github", "project_item"], project_item or task_github.get("project_item"))
-        task_text = _upsert_yaml_scalar(
-            task_text,
+            _set_yaml_path(task_payload_rt, ["github", "issue"], int(issue) if issue.isdigit() else issue)
+        _set_yaml_path(task_payload_rt, ["github", "project_item"], project_item or task_github.get("project_item"))
+        _set_yaml_path(
+            task_payload_rt,
             ["github", "pull_request_project_item"],
             task_github.get("pull_request_project_item") or project_item or None,
         )
-        task_text = _upsert_yaml_scalar(task_text, ["github", "project_status"], "Done")
-        task_text = _upsert_yaml_scalar(task_text, ["github", "merge_commit"], merge_commit)
+        _set_yaml_path(task_payload_rt, ["github", "project_status"], "Done")
+        _set_yaml_path(task_payload_rt, ["github", "merge_commit"], merge_commit)
         if issue:
-            task_text = _upsert_yaml_scalar(task_text, ["github", "issue_state"], "closed")
-        task_text = _append_yaml_list_item(task_text, "evidence", f"PR #{pr} merged with merge commit {merge_commit}")
+            _set_yaml_path(task_payload_rt, ["github", "issue_state"], "closed")
+        _append_yaml_list_value(task_payload_rt, "evidence", f"PR #{pr} merged with merge commit {merge_commit}")
         if issue:
-            task_text = _append_yaml_list_item(task_text, "evidence", f"issue #{issue} closed as completed")
-        task_text = _append_yaml_list_item(task_text, "evidence", f"Project item {project_item} moved to Done")
-        task_text = _append_yaml_list_item(
-            task_text,
+            _append_yaml_list_value(task_payload_rt, "evidence", f"issue #{issue} closed as completed")
+        _append_yaml_list_value(task_payload_rt, "evidence", f"Project item {project_item} moved to Done")
+        _append_yaml_list_value(
+            task_payload_rt,
             "evidence",
             "surface-sync --close-merged-task cleared repo-local active task metadata",
         )
-        task_path.write_text(task_text, encoding="utf-8")
+        _write_round_trip_mapping(task_path, task_payload_rt)
 
     report = {
         "command": "surface-sync",

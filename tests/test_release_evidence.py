@@ -8,8 +8,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from speculoos.release_evidence import release_evidence_command
+from speculoos.release_evidence import _git, release_evidence_command
 
 
 def git(repo: Path, *args: str) -> str:
@@ -87,6 +88,22 @@ class ReleaseEvidenceTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 1)
         self.assertIn("stable SemVer tag", " ".join(report["blockers"]))
+
+    def test_git_invocations_use_argument_lists_without_shell(self) -> None:
+        repo = self.make_repo()
+        tag_object = "a" * 40
+        completed = subprocess.CompletedProcess(args=[], returncode=0, stdout=tag_object + "\n", stderr="")
+
+        with mock.patch("speculoos.release_evidence.subprocess.run", return_value=completed) as run_mock:
+            output, error = _git(repo, "rev-parse", "--verify", "v0.6.0^{tag}")
+
+        self.assertIsNone(error)
+        self.assertEqual(output, tag_object)
+        self.assertEqual(run_mock.call_count, 1)
+        call = run_mock.call_args_list[0]
+        self.assertIsInstance(call.args[0], list)
+        self.assertEqual(call.args[0][-3:], ["rev-parse", "--verify", "v0.6.0^{tag}"])
+        self.assertNotIn("shell", call.kwargs)
 
     def test_blocks_when_expected_target_differs(self) -> None:
         repo = self.make_repo()

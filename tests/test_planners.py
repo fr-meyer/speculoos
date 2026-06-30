@@ -299,6 +299,47 @@ evidence:
             (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8"),
         )
 
+    def test_surface_sync_close_merged_task_preserves_yaml_comments_and_flow_values(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        manifest_path = repo / ".speculoos/manifest.yaml"
+        manifest_path.write_text(
+            manifest_path.read_text(encoding="utf-8").replace(
+                "repository:\n",
+                "# retained manifest comment\nrepository:\n  preserved_flow: {owner: Franck, mode: local}\n",
+            ),
+            encoding="utf-8",
+        )
+        task_path = repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml"
+        task_path.write_text(
+            task_path.read_text(encoding="utf-8").replace(
+                "scope:\n",
+                "# retained task comment\nscope:\n",
+            ),
+            encoding="utf-8",
+        )
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, _ = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        manifest_text = manifest_path.read_text(encoding="utf-8")
+        self.assertIn("# retained manifest comment", manifest_text)
+        self.assertIn("preserved_flow: {owner: Franck, mode: local}", manifest_text)
+        self.assertIn("# retained task comment", task_path.read_text(encoding="utf-8"))
+
     def test_surface_sync_close_merged_task_blocks_without_done_project(self) -> None:
         repo = self.make_repo()
         self.write_active_task_metadata(repo)
