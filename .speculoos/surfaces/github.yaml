@@ -20,10 +20,10 @@ project:
 current_task:
   id: pr-126-v0-5-10-release-closeout
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 126
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   branch: speculoos/pr-126-v0-5-10-release-closeout
   status: In Progress
 last_closeout_task:
@@ -36,9 +36,9 @@ last_closeout_task:
   branch: speculoos/pr-121-closeout-yaml-preserve
   status: Done
 pull_request:
-  status: planned
-  number: null
-  url: null
+  status: open
+  number: 126
+  url: https://github.com/fr-meyer/speculoos/pull/126
   task: pr-126-v0-5-10-release-closeout
   base_branch: dev
   head_branch: speculoos/pr-126-v0-5-10-release-closeout
@@ -201,4 +201,5 @@ notes:
   - 2026-06-30 PR #125 fixed the release-blocking YAML closeout preservation review findings and merged to dev with merge commit ffd563b54d15fe5990dc836b30bdba22f3fcdf84.
   - 2026-06-30 PR #124 promoted v0.5.10 to main with merge commit 9a8534160a8534bbe4f5d5b636a34147798607ec.
   - 2026-06-30 v0.5.10 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.10 with annotated tag object 626d361992db71074a14b11d43f63bc1f0a46d4f targeting 9a8534160a8534bbe4f5d5b636a34147798607ec.
+  - 2026-06-30 PR #126 closes v0.5.10 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxQwYA with Status In Progress.
   - 2026-06-30 PR #123 opened from speculoos/pr-123-v0-5-10-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE with Status In Progress.
