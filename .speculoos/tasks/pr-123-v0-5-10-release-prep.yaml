@@ -1,6 +1,6 @@
 id: pr-123-v0-5-10-release-prep
 title: Prepare v0.5.10 release
-status: in_progress
+status: merged
 branch: speculoos/pr-123-v0-5-10-release-prep
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxPfzE
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxPfzE
-  project_status: In Progress
+  project_status: Done
+  merge_commit: ed447b71eed3d5b91bb90e23f751352af5f8e3a4
 scope:
   - update package version to 0.5.10
   - update install docs to point at v0.5.10
@@ -55,5 +56,7 @@ evidence:
   - plancha-status readback passed with expected missing_local_vibe_task warning for this release-prep-no-local-vibe-row branch
   - PR #123 opened at https://github.com/fr-meyer/speculoos/pull/123
   - PR #123 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE with Status In Progress
+  - PR #123 merged to dev with merge commit ed447b71eed3d5b91bb90e23f751352af5f8e3a4
+  - Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE moved to Done
 notes:
   - This packages the post-v0.5.9 closeout automation and release-evidence train; publication remains separate.
