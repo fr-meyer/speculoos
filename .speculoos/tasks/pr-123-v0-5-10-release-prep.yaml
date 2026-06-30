@@ -5,11 +5,11 @@ branch: speculoos/pr-123-v0-5-10-release-prep
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 123
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxPfzE
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxPfzE
+  project_status: In Progress
 scope:
   - update package version to 0.5.10
   - update install docs to point at v0.5.10
@@ -53,5 +53,7 @@ evidence:
   - validation wheel built at /tmp/speculoos-wheelhouse-v0510-validate-1782798493/speculoos-0.5.10-py3-none-any.whl
   - validation wheel sha256 2a725c7218f754da1f0d46c74c42937e4d6bb287b7357808593dece0e41c4914
   - plancha-status readback passed with expected missing_local_vibe_task warning for this release-prep-no-local-vibe-row branch
+  - PR #123 opened at https://github.com/fr-meyer/speculoos/pull/123
+  - PR #123 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE with Status In Progress
 notes:
   - This packages the post-v0.5.9 closeout automation and release-evidence train; publication remains separate.
