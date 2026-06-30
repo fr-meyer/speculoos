@@ -27,17 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   branch: speculoos/pr-126-v0-5-10-release-closeout
   status: Done
-pull_request:
-  status: open
-  number: 126
-  url: https://github.com/fr-meyer/speculoos/pull/126
-  task: pr-126-v0-5-10-release-closeout
-  base_branch: dev
-  head_branch: speculoos/pr-126-v0-5-10-release-closeout
-  head_sha: null
-  merge_commit: null
-  merged_by: null
-  branch_deleted: null
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
