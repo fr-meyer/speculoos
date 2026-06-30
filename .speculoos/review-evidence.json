@@ -25,9 +25,9 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-121 preserves YAML notes during closeout sync, records PR #120 closeout metadata, and passes focused/full validation.",
+      "summary": "Speculoos PR-122 clears merged PR #121 repo-local active task metadata after the YAML-preserving closeout writer landed.",
       "evidence_ref": ".speculoos/tasks/pr-121-closeout-yaml-preserve.yaml",
-      "updated_at": "pr-121-closeout-yaml-preserve"
+      "updated_at": "pr-122-pr-121-closeout-metadata"
     },
     "github_checks": {
       "kind": "github_checks",
@@ -40,22 +40,22 @@
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-121-closeout-yaml-preserve/self-managed-review.json",
-      "updated_at": "pr-121-closeout-yaml-preserve"
+      "evidence_ref": "tmp/speculoos/reviews/pr-122-pr-121-closeout-metadata/self-managed-review.json",
+      "updated_at": "pr-122-pr-121-closeout-metadata"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-121-closeout-yaml-preserve"
+      "updated_at": "pr-122-pr-121-closeout-metadata"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this narrow closeout-writer bugfix branch.",
+      "summary": "Native Ponytail review evidence is optional for this metadata-only closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-121-closeout-yaml-preserve"
+      "updated_at": "pr-122-pr-121-closeout-metadata"
     }
   }
 }

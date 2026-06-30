@@ -17,7 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
+current_task: null
+last_closeout_task:
   id: pr-121-closeout-yaml-preserve
   issue: null
   pull_request: 121
@@ -25,15 +26,6 @@ current_task:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
   branch: speculoos/pr-121-closeout-yaml-preserve
-  status: In Progress
-last_closeout_task:
-  id: pr-120-plancha-closeout-sync
-  issue: null
-  pull_request: 120
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxI3OI
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxI3OI
-  branch: speculoos/pr-120-plancha-closeout-sync
   status: Done
 pull_request:
   status: merged
