@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-120-plancha-closeout-sync
+canonical_task: pr-121-closeout-yaml-preserve
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-120-plancha-closeout-sync
+  working_branch: speculoos/pr-121-closeout-yaml-preserve
   default_branch: main
 status:
   phase: implementation
@@ -82,7 +82,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-120-plancha-closeout-sync
+    head_branch: speculoos/pr-121-closeout-yaml-preserve
     default_branch: main
   vibe_kanban:
     enabled: planned

@@ -1,0 +1,35 @@
+id: pr-121-closeout-yaml-preserve
+title: Preserve YAML notes during closeout sync
+status: implementation
+branch: speculoos/pr-121-closeout-yaml-preserve
+base_branch: dev
+github:
+  issue: null
+  pull_request: 121
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
+  project_status: In Progress
+scope:
+  - 'fix surface-sync closeout apply so it preserves existing YAML notes and evidence text containing # references'
+  - 'add a regression test covering PR # references in GitHub, Vibe, and task metadata'
+  - 'include the PR #120 repo-local closeout metadata generated with the fixed writer'
+non_goals:
+  - changing the closeout evidence contract or ProjectV2 broker behavior
+  - broad YAML formatting migration
+  - releasing v0.5.10 without the normal promotion and release gates
+acceptance:
+  - targeted closeout writes no longer safe-dump whole metadata files
+  - 'existing note/evidence strings containing # survive closeout apply'
+  - 'PR #120 metadata is closed locally with the Project item marked Done'
+  - full validation passes before merge
+evidence:
+  - 'PR #120 merged with commit 9b8553bd32933f04564306b929ff929314b172a3'
+  - 'PR #121 opened at https://github.com/fr-meyer/speculoos/pull/121'
+  - 'PR #121 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxL_7A with Status In Progress'
+  - focused planner tests passed, 23 OK
+  - full unittest passed, 167 OK
+  - compileall passed for src and tests
+  - git diff --check passed
+  - metadata parse passed, 107 YAML / 2 JSON
+  - speculoos validate passed with test, compile, and whitespace validation commands

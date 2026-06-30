@@ -54,6 +54,116 @@ def _write_yaml_mapping(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
 
+_YAML_KEY_RE = re.compile(r"^(\s*)([A-Za-z_][A-Za-z0-9_-]*):")
+
+
+def _yaml_scalar(value: object) -> str:
+    if value is None:
+        return "null"
+    if value == []:
+        return "[]"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    text = str(value)
+    if re.fullmatch(r"[A-Za-z0-9_./:@+-]+", text):
+        return text
+    return "'" + text.replace("'", "''") + "'"
+
+
+def _find_yaml_path_line(lines: list[str], path: list[str]) -> tuple[int, int] | None:
+    stack: list[str] = []
+    for index, line in enumerate(lines):
+        match = _YAML_KEY_RE.match(line)
+        if not match:
+            continue
+        indent = len(match.group(1))
+        if indent % 2 != 0:
+            continue
+        level = indent // 2
+        stack = stack[:level]
+        key = match.group(2)
+        current_path = stack + [key]
+        if current_path == path:
+            return index, indent
+        stack = current_path
+    return None
+
+
+def _upsert_yaml_scalar(text: str, path: list[str], value: object) -> str:
+    lines = text.splitlines()
+    found = _find_yaml_path_line(lines, path)
+    if found is not None:
+        index, indent = found
+        lines[index] = f"{' ' * indent}{path[-1]}: {_yaml_scalar(value)}"
+        return "\n".join(lines) + "\n"
+
+    parent = _find_yaml_path_line(lines, path[:-1])
+    if parent is None:
+        return text
+    parent_index, parent_indent = parent
+    insert_at = len(lines)
+    for index in range(parent_index + 1, len(lines)):
+        line = lines[index]
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent <= parent_indent:
+            insert_at = index
+            break
+    child_indent = parent_indent + 2
+    lines.insert(insert_at, f"{' ' * child_indent}{path[-1]}: {_yaml_scalar(value)}")
+    return "\n".join(lines) + "\n"
+
+
+def _top_level_block_bounds(lines: list[str], key: str) -> tuple[int, int] | None:
+    start = None
+    for index, line in enumerate(lines):
+        if line.startswith(f"{key}:"):
+            start = index
+            break
+    if start is None:
+        return None
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        line = lines[index]
+        if line and not line.startswith((" ", "-")):
+            end = index
+            break
+    return start, end
+
+
+def _replace_top_level_block(text: str, key: str, block: str, *, after_key: str | None = None) -> str:
+    lines = text.splitlines()
+    replacement = block.rstrip("\n").splitlines()
+    bounds = _top_level_block_bounds(lines, key)
+    if bounds is not None:
+        start, end = bounds
+        lines[start:end] = replacement
+        return "\n".join(lines) + "\n"
+    if after_key:
+        after = _top_level_block_bounds(lines, after_key)
+        if after is not None:
+            _, end = after
+            lines[end:end] = replacement
+            return "\n".join(lines) + "\n"
+    lines.extend(replacement)
+    return "\n".join(lines) + "\n"
+
+
+def _append_yaml_list_item(text: str, key: str, item: str) -> str:
+    if item in text:
+        return text
+    lines = text.splitlines()
+    bounds = _top_level_block_bounds(lines, key)
+    rendered = f"  - {_yaml_scalar(item)}"
+    if bounds is None:
+        lines.extend([f"{key}:", rendered])
+        return "\n".join(lines) + "\n"
+    _, end = bounds
+    lines.insert(end, rendered)
+    return "\n".join(lines) + "\n"
+
+
 def _clean_scalar(value: object) -> str:
     if value is None:
         return ""
@@ -349,72 +459,73 @@ def _close_merged_task_surface_sync(
     )
 
     if apply_changes and not blockers and task_path is not None:
-        repository = manifest.get("repository")
-        if not isinstance(repository, dict):
-            repository = {}
-            manifest["repository"] = repository
-        manifest["canonical_task"] = None
-        repository["working_branch"] = None
-        manifest_status = manifest.get("status")
-        if not isinstance(manifest_status, dict):
-            manifest_status = {}
-            manifest["status"] = manifest_status
-        manifest_status["phase"] = "idle"
-        manifest_status["pret_a_coder"] = "idle"
-        manifest_status["blocker_summary"] = []
-        surfaces = manifest.get("surfaces")
-        if isinstance(surfaces, dict):
-            pull_request = surfaces.get("github_pull_request")
-            if isinstance(pull_request, dict):
-                pull_request["status"] = "none-active"
-                pull_request["head_branch"] = None
+        manifest_text = manifest_path.read_text(encoding="utf-8")
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["canonical_task"], None)
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["repository", "working_branch"], None)
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["status", "phase"], "idle")
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["status", "pret_a_coder"], "idle")
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["status", "blocker_summary"], [])
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["surfaces", "github_pull_request", "status"], "none-active")
+        manifest_text = _upsert_yaml_scalar(manifest_text, ["surfaces", "github_pull_request", "head_branch"], None)
+        manifest_path.write_text(manifest_text, encoding="utf-8")
 
-        github_surface["current_task"] = None
+        github_text = github_path.read_text(encoding="utf-8")
+        github_text = _replace_top_level_block(github_text, "current_task", "current_task: null\n")
         if _is_closeout_task(task_id, task_payload):
-            github_surface["last_closeout_task"] = {
-                "id": task_id,
-                "issue": issue or None,
-                "pull_request": int(pr) if pr.isdigit() else pr,
-                "project_item": project_item or None,
-                "issue_project_item": task_github.get("issue_project_item"),
-                "pull_request_project_item": task_github.get("pull_request_project_item") or project_item or None,
-                "branch": task_payload.get("branch"),
-                "status": "Done",
-            }
+            last_closeout_block = "\n".join(
+                [
+                    "last_closeout_task:",
+                    f"  id: {_yaml_scalar(task_id)}",
+                    f"  issue: {_yaml_scalar(issue or None)}",
+                    f"  pull_request: {_yaml_scalar(int(pr) if pr.isdigit() else pr)}",
+                    f"  project_item: {_yaml_scalar(project_item or None)}",
+                    f"  issue_project_item: {_yaml_scalar(task_github.get('issue_project_item'))}",
+                    "  pull_request_project_item: "
+                    f"{_yaml_scalar(task_github.get('pull_request_project_item') or project_item or None)}",
+                    f"  branch: {_yaml_scalar(task_payload.get('branch'))}",
+                    "  status: Done",
+                ]
+            )
+            github_text = _replace_top_level_block(
+                github_text,
+                "last_closeout_task",
+                last_closeout_block,
+                after_key="current_task",
+            )
+        github_path.write_text(github_text, encoding="utf-8")
 
-        vibe_surface["status"] = vibe_surface.get("status") or "local-apply-adapter-available"
-        vibe_surface["task"] = {
-            "status": "idle",
-            "id": None,
-            "speculoos_task": None,
-            "command": None,
-        }
+        vibe_text = vibe_path.read_text(encoding="utf-8")
+        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "status"], "idle")
+        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "id"], None)
+        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "speculoos_task"], None)
+        vibe_text = _upsert_yaml_scalar(vibe_text, ["task", "command"], None)
+        vibe_path.write_text(vibe_text, encoding="utf-8")
 
-        task_payload["status"] = "merged"
-        task_github["pull_request"] = int(pr) if pr.isdigit() else pr
+        task_text = task_path.read_text(encoding="utf-8")
+        task_text = _upsert_yaml_scalar(task_text, ["status"], "merged")
+        task_text = _upsert_yaml_scalar(task_text, ["github", "pull_request"], int(pr) if pr.isdigit() else pr)
         if issue:
-            task_github["issue"] = int(issue) if issue.isdigit() else issue
-        task_github["project_item"] = project_item or task_github.get("project_item")
-        task_github["pull_request_project_item"] = task_github.get("pull_request_project_item") or project_item or None
-        task_github["project_status"] = "Done"
-        task_github["merge_commit"] = merge_commit
+            task_text = _upsert_yaml_scalar(task_text, ["github", "issue"], int(issue) if issue.isdigit() else issue)
+        task_text = _upsert_yaml_scalar(task_text, ["github", "project_item"], project_item or task_github.get("project_item"))
+        task_text = _upsert_yaml_scalar(
+            task_text,
+            ["github", "pull_request_project_item"],
+            task_github.get("pull_request_project_item") or project_item or None,
+        )
+        task_text = _upsert_yaml_scalar(task_text, ["github", "project_status"], "Done")
+        task_text = _upsert_yaml_scalar(task_text, ["github", "merge_commit"], merge_commit)
         if issue:
-            task_github["issue_state"] = "closed"
-        task_payload["github"] = task_github
-        evidence = task_payload.get("evidence")
-        if not isinstance(evidence, list):
-            evidence = []
-            task_payload["evidence"] = evidence
-        _append_unique(evidence, f"PR #{pr} merged with merge commit {merge_commit}")
+            task_text = _upsert_yaml_scalar(task_text, ["github", "issue_state"], "closed")
+        task_text = _append_yaml_list_item(task_text, "evidence", f"PR #{pr} merged with merge commit {merge_commit}")
         if issue:
-            _append_unique(evidence, f"issue #{issue} closed as completed")
-        _append_unique(evidence, f"Project item {project_item} moved to Done")
-        _append_unique(evidence, "surface-sync --close-merged-task cleared repo-local active task metadata")
-
-        _write_yaml_mapping(manifest_path, manifest)
-        _write_yaml_mapping(github_path, github_surface)
-        _write_yaml_mapping(vibe_path, vibe_surface)
-        _write_yaml_mapping(task_path, task_payload)
+            task_text = _append_yaml_list_item(task_text, "evidence", f"issue #{issue} closed as completed")
+        task_text = _append_yaml_list_item(task_text, "evidence", f"Project item {project_item} moved to Done")
+        task_text = _append_yaml_list_item(
+            task_text,
+            "evidence",
+            "surface-sync --close-merged-task cleared repo-local active task metadata",
+        )
+        task_path.write_text(task_text, encoding="utf-8")
 
     report = {
         "command": "surface-sync",

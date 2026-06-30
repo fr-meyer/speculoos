@@ -9,8 +9,8 @@ project:
 task:
   status: inprogress
   id: null
-  speculoos_task: pr-120-plancha-closeout-sync
-  command: plancha-status/plancha-apply/surface-sync
+  speculoos_task: pr-121-closeout-yaml-preserve
+  command: surface-sync/validation
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
