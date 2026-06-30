@@ -1,6 +1,6 @@
 id: pr-126-v0-5-10-release-closeout
 title: Close v0.5.10 release metadata
-status: in_progress
+status: merged
 branch: speculoos/pr-126-v0-5-10-release-closeout
 base_branch: dev
 github:
@@ -9,13 +9,15 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
-  project_status: In Progress
+  project_status: Done
+  merge_commit: ac0be5111a6f7d9f6f552670bf257424108d56e4
 scope:
   - mark v0.5.10 as published
   - record release prep, promotion, tag, and GitHub Release evidence
   - set latest_release_tag to v0.5.10
   - record the release-blocking PR #125 hardening detour in release metadata
-  - return Speculoos manifest and GitHub surfaces to the release-closeout branch until PR publication
+  - return Speculoos manifest and GitHub surfaces to the release-closeout branch
+    until PR publication
 non_goals:
   - package-index publication
   - public repository switch
@@ -33,11 +35,16 @@ evidence:
   - PR #123 prepared v0.5.10 and merged to dev with merge commit ed447b71eed3d5b91bb90e23f751352af5f8e3a4
   - PR #125 fixed release-blocking YAML closeout preservation review findings and merged to dev with merge commit ffd563b54d15fe5990dc836b30bdba22f3fcdf84
   - PR #124 promoted v0.5.10 to main with merge commit 9a8534160a8534bbe4f5d5b636a34147798607ec
-  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.10
+  - GitHub Release published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.10
   - tag object 626d361992db71074a14b11d43f63bc1f0a46d4f
   - tag target 9a8534160a8534bbe4f5d5b636a34147798607ec
   - broker release readback confirmed tag_exists=true and release_exists=true
   - PR #126 opened at https://github.com/fr-meyer/speculoos/pull/126
   - PR #126 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxQwYA with Status In Progress
+  - 'PR #126 merged with merge commit ac0be5111a6f7d9f6f552670bf257424108d56e4'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxQwYA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
-  - Release publication used the approved broker lane; no package-index publication or public repository switch was performed.
+  - Release publication used the approved broker lane; no package-index
+    publication or public repository switch was performed.

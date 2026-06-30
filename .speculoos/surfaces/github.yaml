@@ -17,7 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
+current_task: null
+last_closeout_task:
   id: pr-126-v0-5-10-release-closeout
   issue: null
   pull_request: 126
@@ -25,15 +26,6 @@ current_task:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
   branch: speculoos/pr-126-v0-5-10-release-closeout
-  status: In Progress
-last_closeout_task:
-  id: pr-121-closeout-yaml-preserve
-  issue: null
-  pull_request: 121
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
-  branch: speculoos/pr-121-closeout-yaml-preserve
   status: Done
 pull_request:
   status: open
@@ -49,23 +41,27 @@ pull_request:
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
-  - Default future merge actor is generic user_api, privately mapped outside the repository.
+  - Default future merge actor is generic user_api, privately mapped outside the
+    repository.
   - Mergeguez bot/app merge is an explicit override, not the default.
   - 2026-06-24 PR-044 issue #44 tracks brokered ProjectV2 sync ergonomics and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqL20 with Status In Progress.
   - 2026-06-24 PR #45 added brokered ProjectV2 sync and was linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqSok.
   - 2026-06-24 PR #46 prepared v0.5.2 and was linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqW9k.
   - 2026-06-24 PR #47 promoted v0.5.2 to main and was linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqZ7o.
   - 2026-06-24 PR #48 closes v0.5.2 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqbXE.
-  - 2026-06-24 v0.5.2 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.2.
+  - 2026-06-24 v0.5.2 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.2.
   - 2026-06-24 Issue #49 records the packaging decision: GitHub Release plus pipx install from Git tag for now; no PyPI/package-index publication without a later explicit approval and secret-safe credential path.
   - 2026-06-24 PR #50 documents the package install path and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrEGE.
   - 2026-06-24 Issue #51 tracks brokered issue closeout through Mergeguez issue-update and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrG1E.
   - 2026-06-24 PR #52 adds brokered issue closeout and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwrJgM.
-  - 2026-06-24 PR-053 prepares v0.5.3 after brokered issue closeout landed cleanly.
+  - 2026-06-24 PR-053 prepares v0.5.3 after brokered issue closeout landed
+    cleanly.
   - 2026-06-25 PR #53 prepares v0.5.3 and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx4IA.
   - 2026-06-25 PR #54 promoted v0.5.3 to main and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx6h0.
   - 2026-06-25 PR #55 fixed close --sync-github-issue dry-run report facts and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx8PM.
-  - 2026-06-25 v0.5.3 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3.
+  - 2026-06-25 v0.5.3 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.3.
   - 2026-06-25 PR #56 closes v0.5.3 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwx-9M.
   - 2026-06-25 Issue #57 tracks the Ponytail-backed simplicity review lane and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzE_E with Status Todo.
   - 2026-06-25 PR #58 records the Ponytail-backed simplicity review lane plan and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwzGC4.
@@ -80,61 +76,91 @@ notes:
   - 2026-06-26 PR #64 merged to dev with merge commit 71881d1b83f82b31f4dadf743a74c76fd4402645 and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2GlU moved to Done.
   - 2026-06-26 PR #65 adds the first bounded executor run adapter and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y.
   - 2026-06-26 PR #65 merged to dev with merge commit e2606921ec6b1924210408fe4507a90019b1046f; remote branch was deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2V1Y moved to Done.
-  - 2026-06-26 PR-066 wires local closeout evidence aggregation for merge result, bounded executor run evidence, validations, reviewer state, Project state, and branch cleanup evidence.
+  - 2026-06-26 PR-066 wires local closeout evidence aggregation for merge
+    result, bounded executor run evidence, validations, reviewer state, Project
+    state, and branch cleanup evidence.
   - 2026-06-26 PR #66 opened from speculoos/pr-066-closeout-evidence-wiring and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 with Status In Progress.
   - 2026-06-26 PR #66 merged to dev with merge commit a4ed58c9a361f4ebf006130b8dafa5e79053320f; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw2w70 moved to Done.
   - 2026-06-26 PR #66 closeout-evidence passed locally at tmp/speculoos/closeout/pr-066-closeout-evidence-wiring.json; metadata closeout branch speculoos/pr-066-closeout-metadata returns the manifest and GitHub current task surface to idle.
   - 2026-06-26 PR #67 closed PR #66 metadata with merge commit a7a2cdbb6ae1fdda72bf49ec242d4483315d949e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw45Yc moved to Done; local dev is clean at a7a2cdb.
-  - 2026-06-26 PR-068 prepares v0.5.4 so the post-v0.5.3 Ponytail, local Vibe / Plancha, cockpit/executor, and closeout-evidence work can become installable from a stable tag.
+  - 2026-06-26 PR-068 prepares v0.5.4 so the post-v0.5.3 Ponytail, local Vibe /
+    Plancha, cockpit/executor, and closeout-evidence work can become installable
+    from a stable tag.
   - 2026-06-26 PR #68 opened from speculoos/pr-068-v0-5-4-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ with Status In Progress.
   - 2026-06-26 PR #68 merged to dev with merge commit efa1b1f8dabaa7d6da2340b2b38718f931d5bb32; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5JeQ moved to Done.
   - 2026-06-26 PR #69 promoted v0.5.4 to main with merge commit c94bff42d9cdd213448e54a05fdf89f2154c3e57 and Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5NMY moved to Done.
-  - 2026-06-26 v0.5.4 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.4 with annotated tag object 14e3176bac51ba47b908d8c428f5842b74750bc5 targeting c94bff42d9cdd213448e54a05fdf89f2154c3e57.
+  - 2026-06-26 v0.5.4 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.4 with annotated tag
+    object 14e3176bac51ba47b908d8c428f5842b74750bc5 targeting
+    c94bff42d9cdd213448e54a05fdf89f2154c3e57.
   - 2026-06-26 PR #70 closes v0.5.4 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 with Status In Progress.
   - 2026-06-26 PR #70 merged to dev with merge commit bddea69e7ccd0996344ea850cc80bf9ae6f3e6c2; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5SP0 moved to Done; local dev is clean at bddea69.
-  - 2026-06-26 PR-071 improves closeout-evidence ergonomics by allowing explicit metadata-only closeouts without fake cockpit-run evidence.
+  - 2026-06-26 PR-071 improves closeout-evidence ergonomics by allowing explicit
+    metadata-only closeouts without fake cockpit-run evidence.
   - 2026-06-26 PR #71 opened from speculoos/pr-071-metadata-only-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5dJo with Status In Progress.
   - 2026-06-26 PR #71 merged to dev with merge commit db129776b3e6d49f23104e5f3d8038a8d71c4b37; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5dJo moved to Done.
-  - 2026-06-26 PR-072 starts the self-managed reviewer fallback after Pullfrog free runs were exhausted; hosted Pullfrog remains optional unless already available without billing.
+  - 2026-06-26 PR-072 starts the self-managed reviewer fallback after Pullfrog
+    free runs were exhausted; hosted Pullfrog remains optional unless already
+    available without billing.
   - 2026-06-26 PR #72 opened from speculoos/pr-072-self-managed-reviewer-fallback and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ with Status In Progress.
   - 2026-06-26 PR #72 merged to dev with merge commit 4fce568deb1064d2f530985cfed29fb7ab46ebf5; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw5-kQ moved to Done.
   - 2026-06-26 PR #72 closeout-evidence passed locally at tmp/speculoos/closeout/pr-072-self-managed-reviewer-fallback.json; metadata closeout branch speculoos/pr-072-closeout-metadata returns the manifest and GitHub current task surface to idle.
-  - 2026-06-26 PR-074 tightens self-managed reviewer evidence ergonomics after PR #72/#73 proved the fallback gate with Pullfrog missing/optional.
+  - '2026-06-26 PR-074 tightens self-managed reviewer evidence ergonomics after PR #72/#73 proved the fallback gate with Pullfrog missing/optional.'
   - 2026-06-26 PR #74 opened from speculoos/pr-074-self-review-evidence-ergonomics and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA with Status In Progress.
   - 2026-06-26 PR #74 merged to dev with merge commit 7ec58ea3ce5ea6db2d418be94fbb6dcac9f74723; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6ZLA moved to Done.
   - 2026-06-26 PR #74 closeout-evidence passed locally at tmp/speculoos/closeout/pr-074-self-review-evidence-ergonomics.json; metadata closeout branch speculoos/pr-074-closeout-metadata returns the manifest and GitHub current task surface to idle.
   - 2026-06-26 PR-076 fixes a historical PR #66 task YAML syntax issue before any v0.5.5 release train.
-  - 2026-06-26 PR-076 local validation passed before publication: broad .speculoos YAML/JSON parse, py_compile, git diff --check, and full tests.
+  - 2026-06-26 PR-076 local validation passed before publication: broad
+      .speculoos YAML/JSON parse, py_compile, git diff --check, and full tests.
   - 2026-06-26 PR #76 opened from speculoos/pr-076-pr-066-yaml-hygiene and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc with Status In Progress.
   - 2026-06-26 PR #76 merged to dev with merge commit f2420bf0be4f1e928b3b961d52f30d477d8362f8; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw6wzc moved to Done.
   - 2026-06-26 PR #76 closeout-evidence passed locally at tmp/speculoos/closeout/pr-076-pr-066-yaml-hygiene.json; metadata closeout branch speculoos/pr-076-closeout-metadata returns the manifest and GitHub current task surface to idle.
   - 2026-06-26 PR #77 closed PR #76 metadata with merge commit 93d6127812adb0288d8beb01dba6e507cc931d9d; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw69tY moved to Done; local dev is clean at 93d6127.
-  - 2026-06-26 PR-078 prepares v0.5.5 so metadata-only closeout, self-managed reviewer fallback, reviewer artifact ergonomics, and YAML hygiene can become installable from a stable tag.
+  - 2026-06-26 PR-078 prepares v0.5.5 so metadata-only closeout, self-managed
+    reviewer fallback, reviewer artifact ergonomics, and YAML hygiene can become
+    installable from a stable tag.
   - 2026-06-26 PR #78 opened from speculoos/pr-078-v0-5-5-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7UKE with Status In Progress.
   - 2026-06-26 PR #78 exact head SHA is enforced by live broker state and the ignored self-managed reviewer artifact; committed open-PR surface metadata avoids recording a stale self-referential head SHA.
   - 2026-06-26 PR #78 merged to dev with merge commit dd81ce11642faeb3922668442451a9db7d531f7e; merged_by.login verified as fr-meyer; remote branch deleted; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7UKE moved to Done.
   - 2026-06-26 PR #79 promoted v0.5.5 to main with merge commit b8ea283e612fdc27f004b2e36a78c1424e2c1a62; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7gMI moved to Done.
-  - 2026-06-26 v0.5.5 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.5 with annotated tag object 01c1efedaf354fe7b460d3952211ae5e7d22450f targeting b8ea283e612fdc27f004b2e36a78c1424e2c1a62.
+  - 2026-06-26 v0.5.5 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.5 with annotated tag
+    object 01c1efedaf354fe7b460d3952211ae5e7d22450f targeting
+    b8ea283e612fdc27f004b2e36a78c1424e2c1a62.
   - 2026-06-26 PR #80 closes v0.5.5 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7lmo with Status In Progress.
-  - 2026-06-26 PR-081 retires active hosted Pullfrog/CodeRabbit dependency in Speculoos policy and removes the active Pullfrog workflow; historical evidence parsing remains for old records.
+  - 2026-06-26 PR-081 retires active hosted Pullfrog/CodeRabbit dependency in
+    Speculoos policy and removes the active Pullfrog workflow; historical
+    evidence parsing remains for old records.
   - 2026-06-26 PR #81 opened from speculoos/pr-081-retire-third-party-reviewers and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g with Status In Progress.
   - 2026-06-26 PR #81 merged to dev with merge commit 4bf1c07c6fffde27740bf9148af70ed74e3d886b; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw737g moved to Done; local dev was clean and aligned after sync.
-  - 2026-06-26 PR-082 designs the @mergeguez PR-command protocol and permission boundary before the review MVP implementation.
+  - 2026-06-26 PR-082 designs the @mergeguez PR-command protocol and permission
+    boundary before the review MVP implementation.
   - 2026-06-26 PR #82 opened from speculoos/pr-082-mergeguez-pr-command-protocol and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 with Status In Progress.
   - 2026-06-26 PR #82 merged to dev with merge commit 295c9724acccd0083afe557a8ec2687a40beaecd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw7-Z0 moved to Done; local dev synced clean after merge.
-  - 2026-06-26 PR-083 implements the Speculoos-side @mergeguez review evidence consumer for broker reviewer summaries, PR reviews, check runs, and commit statuses; the hosted webhook/comment listener remains Mergeguez app-side follow-up work.
+  - 2026-06-26 PR-083 implements the Speculoos-side @mergeguez review evidence
+    consumer for broker reviewer summaries, PR reviews, check runs, and commit
+    statuses; the hosted webhook/comment listener remains Mergeguez app-side
+    follow-up work.
   - 2026-06-26 PR #83 opened from speculoos/pr-083-mergeguez-review-evidence-mvp and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY with Status In Progress.
   - 2026-06-26 PR #83 merged to dev with merge commit 9db864dfbb63e989fb82f50a9d336ef1fbbbab6c; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8GxY moved to Done; local dev synced clean after merge.
-  - 2026-06-26 PR-084 dogfoods the Mergeguez review evidence consumer on a small metadata PR by letting required_pr_review accept mergeguez_review when present and fall back to exact-head self_managed while the hosted @mergeguez listener remains app-side follow-up work.
+  - 2026-06-26 PR-084 dogfoods the Mergeguez review evidence consumer on a small
+    metadata PR by letting required_pr_review accept mergeguez_review when
+    present and fall back to exact-head self_managed while the hosted @mergeguez
+    listener remains app-side follow-up work.
   - 2026-06-26 PR #84 opened from speculoos/pr-084-mergeguez-review-dogfood-metadata and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s with Status In Progress.
   - 2026-06-26 PR #84 merged to dev with merge commit 3a0b29e633e4e35e6e9c8243d7eded22c889b7f0; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8L8s moved to Done; local dev synced clean after merge.
-  - 2026-06-26 PR-085 prepares v0.5.6 so v0.5.5 closeout, third-party reviewer retirement, the @mergeguez review protocol, the Speculoos-side mergeguez_review evidence consumer, and the PR #84 dogfood can become installable from a stable tag.
+  - '2026-06-26 PR-085 prepares v0.5.6 so v0.5.5 closeout, third-party reviewer retirement, the @mergeguez review protocol, the Speculoos-side mergeguez_review evidence consumer, and the PR #84 dogfood can become installable from a stable tag.'
   - 2026-06-26 PR #85 opened from speculoos/pr-085-v0-5-6-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 with Status In Progress.
   - 2026-06-27 PR #85 merged to dev with merge commit 42795b7ae499a30dc28390cfe4018ac406793154; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw8kw4 moved to Done.
   - 2026-06-27 PR #86 promoted v0.5.6 to main with merge commit 1844430c806d9885045fbb31f165fcef0c2bd8dd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw9gEs moved to Done.
-  - 2026-06-27 v0.5.6 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.6 with annotated tag object b315f46cda2eea60b228e042e44a7b34368fe2b0 targeting 1844430c806d9885045fbb31f165fcef0c2bd8dd.
+  - 2026-06-27 v0.5.6 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.6 with annotated tag
+    object b315f46cda2eea60b228e042e44a7b34368fe2b0 targeting
+    1844430c806d9885045fbb31f165fcef0c2bd8dd.
   - 2026-06-27 PR #87 closes v0.5.6 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_kyA with Status In Progress.
-  - 2026-06-27 PR-088 dogfoods the hosted Mergeguez-side @mergeguez review listener/runner on a real Speculoos PR before promoting mergeguez_review beyond fallback mode.
+  - 2026-06-27 PR-088 dogfoods the hosted Mergeguez-side @mergeguez review
+    listener/runner on a real Speculoos PR before promoting mergeguez_review
+    beyond fallback mode.
   - 2026-06-27 PR #88 opened from speculoos/pr-088-mergeguez-review-listener-dogfood and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM with Status In Progress.
   - 2026-06-27 PR #88 merged to dev with merge commit 052a88503cc62219cc7cc120fd4d131d9efe92cd after Mergeguez review run mergeguez-review-88-1c14b687e35b approved exact head 1c14b687e35b90798967d0447ceeb643522a5bbf with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_zIM moved to Done.
   - 2026-06-27 PR-089 closes PR #88 dogfood metadata, returns the manifest and PR surfaces to idle, and provides the second real hosted @mergeguez review dogfood run.
@@ -143,29 +169,41 @@ notes:
   - 2026-06-27 PR-090 closes PR #89 dogfood metadata and provides the third real hosted @mergeguez review dogfood run before making mergeguez_review primary.
   - 2026-06-27 PR #90 opened from speculoos/pr-090-mergeguez-listener-dogfood-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo with Status In Progress.
   - 2026-06-27 PR #90 merged to dev with merge commit 49b1861f10c8bd0babfa160779fc0e9bbf29e05d after Mergeguez review run mergeguez-review-90-b7b877d1f1f1 approved exact head b7b877d1f1f1e37e65c199e5aa463e95904e0261 with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgw_-oo moved to Done.
-  - 2026-06-27 PR-091 promotes mergeguez_review to the primary required PR-review source and keeps self_managed only as an emergency fallback.
+  - 2026-06-27 PR-091 promotes mergeguez_review to the primary required
+    PR-review source and keeps self_managed only as an emergency fallback.
   - 2026-06-27 PR #91 opened from speculoos/pr-091-mergeguez-primary-review-policy and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo with Status In Progress.
   - 2026-06-27 PR #91 merged to dev with merge commit bdbf0fdac9a6c25248bf6b78ee87a342f21f21c5 after Mergeguez review run mergeguez-review-91-ed477decc3ec approved exact head ed477decc3ecdd2d6a093d6f89a3f288cc028406 with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxABYo moved to Done.
-  - 2026-06-27 PR-092 dogfoods the scheduled Mergeguez review listener service on a low-risk metadata/docs PR after mergeguez_review became the primary required PR-review source.
+  - 2026-06-27 PR-092 dogfoods the scheduled Mergeguez review listener service
+    on a low-risk metadata/docs PR after mergeguez_review became the primary
+    required PR-review source.
   - 2026-06-27 PR #92 opened from speculoos/pr-092-scheduled-listener-dogfood and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxALZg with Status In Progress.
   - 2026-06-27 PR #92 merged to dev with merge commit 1e5e320fe418e4bc729274525d56a1e52490b673 after scheduled listener run mergeguez-review-92-3a2d46c41968 approved exact head 3a2d46c41968bbf0015cfaaea963e5a194a3326a with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxALZg moved to Done.
   - 2026-06-27 PR-093 closes PR #92 scheduled-listener dogfood metadata and provides one more scheduled listener review run before v0.5.7 release prep.
   - 2026-06-27 PR #93 opened from speculoos/pr-093-scheduled-listener-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ with Status In Progress.
   - 2026-06-27 PR #93 merged to dev with merge commit 5b02f9ea186ce3593ae2e14c9a88645f6194062e after scheduled listener run mergeguez-review-93-0746127e98b5 approved exact head 0746127e98b5e1805666b1ef53c8f5d339c93457 with 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAODQ moved to Done.
-  - 2026-06-27 PR-094 prepares v0.5.7 so hosted/scheduled Mergeguez listener dogfood, primary mergeguez_review policy, and listener closeouts can become installable from a stable tag.
+  - 2026-06-27 PR-094 prepares v0.5.7 so hosted/scheduled Mergeguez listener
+    dogfood, primary mergeguez_review policy, and listener closeouts can become
+    installable from a stable tag.
   - 2026-06-27 PR #94 opened from speculoos/pr-094-v0-5-7-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc with Status In Progress.
   - 2026-06-27 PR #94 merged to dev with merge commit 8bb9d42021edcc38429add71f404291ca71f05f2 after scheduled listener run mergeguez-review-94-63d4599a03b5 approved exact head 63d4599a03b539d0feb0edbbb7d3f7b15d847fef with 0 findings and 0 blockers; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxARkc moved to Done.
   - 2026-06-27 PR #95 promoted v0.5.7 to main with merge commit a7686615fad9e1a7fdb9d4a16085d943f8140dbd; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxATuI moved to Done.
-  - 2026-06-27 PR-096 fixes release validation whitespace found by git diff --check v0.5.6..main before publishing v0.5.7.
+  - 2026-06-27 PR-096 fixes release validation whitespace found by git diff
+    --check v0.5.6..main before publishing v0.5.7.
   - 2026-06-27 PR #96 opened from speculoos/main-hotfix-v0-5-7-release-validation-fix to main and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAbTA with Status In Progress.
   - 2026-06-27 PR #96 merged to main with merge commit c6c34084a1a646033aa8b6318385488170b95482; final validation passed before release publication.
-  - 2026-06-27 PR-097 removes the restored main-only Pullfrog workflow after Pullfrog and CodeRabbit repo app access was suspended, and accepts an empty GitHub check surface as clean when no check contexts are configured.
+  - 2026-06-27 PR-097 removes the restored main-only Pullfrog workflow after
+    Pullfrog and CodeRabbit repo app access was suspended, and accepts an empty
+    GitHub check surface as clean when no check contexts are configured.
   - 2026-06-27 PR #97 opened from speculoos/main-hotfix-remove-restored-pullfrog-workflow to main and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM with Status In Progress.
   - 2026-06-27 PR #97 merged to main with merge commit 6074d0964577331bfc2092d19f3e59cd419f1a07; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxAwHM moved to Done; remote branch deleted.
-  - 2026-06-27 v0.5.7 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.7 with annotated tag object 368abac924bf51dab1432219d989a2a2532ae798 targeting 6074d0964577331bfc2092d19f3e59cd419f1a07.
+  - 2026-06-27 v0.5.7 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.7 with annotated tag
+    object 368abac924bf51dab1432219d989a2a2532ae798 targeting
+    6074d0964577331bfc2092d19f3e59cd419f1a07.
   - 2026-06-27 PR #98 closes v0.5.7 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA46w with Status In Progress.
   - 2026-06-27 PR #98 merged to dev with merge commit 55acc2cf711bf0ce7bf3e5bd67c80f78deb644f2; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA46w moved to Done; remote branch deleted.
-  - 2026-06-27 PR-099 fixes surface-sync so --dry-run --sync-github-project never calls the Project broker.
+  - 2026-06-27 PR-099 fixes surface-sync so --dry-run --sync-github-project
+    never calls the Project broker.
   - 2026-06-27 PR #99 opened from speculoos/pr-099-surface-sync-dry-run-project-guard to dev and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 with Status In Progress.
   - 2026-06-28 PR #99 merged to dev with merge commit c99b1c94b441a7efe57669a30ac5e22f4b7ba93e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxA-38 moved to Done; remote branch deleted.
   - 2026-06-28 PR #100 closed PR #99 metadata with merge commit 3f218b90c7e061e51478518df6e61c3d3b05b41d; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBlIc moved to Done; remote branch deleted.
@@ -177,7 +215,10 @@ notes:
   - 2026-06-28 PR #103 opened from speculoos/pr-103-sync-main-hotfixes-to-dev to dev and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBuTg with Status In Progress.
   - 2026-06-28 PR #103 merged to dev with merge commit 10bc9c01108b429648a38acfadfb5fbb3f5db2dc; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBuTg moved to Done; remote branch deleted.
   - 2026-06-28 PR #102 promoted v0.5.8 to main with merge commit 572eb4953129a6a412d6e3aed86e532ef8be3ec8; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBstQ moved to Done.
-  - 2026-06-28 v0.5.8 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.8 with annotated tag object 4ad7cc17eccec256bfb857588e7f5abafb573cd7 targeting 572eb4953129a6a412d6e3aed86e532ef8be3ec8.
+  - 2026-06-28 v0.5.8 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.8 with annotated tag
+    object 4ad7cc17eccec256bfb857588e7f5abafb573cd7 targeting
+    572eb4953129a6a412d6e3aed86e532ef8be3ec8.
   - 2026-06-28 PR #104 closes v0.5.8 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxBv88 with Status In Progress.
   - 2026-06-29 PR #110 added the local Plancha task apply adapter, merged to dev with merge commit 137460489b8fe26162e180f655639278865f7daa, moved Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxF7U8 to Done, and deleted the remote branch.
   - 2026-06-29 PR #110 closeout-evidence passed locally at tmp/speculoos/closeout/pr-110-plancha-apply-local-task.json; metadata closeout branch speculoos/pr-111-pr-110-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.
@@ -188,18 +229,29 @@ notes:
   - 2026-06-29 PR #112 closeout-evidence passed locally at tmp/speculoos/closeout/pr-112-plancha-status-readback.json; metadata closeout branch speculoos/pr-113-pr-112-closeout-metadata returns the manifest and GitHub/Vibe current task surfaces to idle.
   - 2026-06-29 PR #113 closes PR #112 metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGXog with Status In Progress.
   - 2026-06-29 PR #113 closed PR #112 metadata with merge commit 132a1ab2a7f4873800999cc60d67a426cdc7145a; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGXog moved to Done; remote branch deleted.
-  - 2026-06-29 PR-114 prepares v0.5.9 so the local Plancha apply/readback work from PR #110 through PR #113 can become installable from a stable tag.
+  - '2026-06-29 PR-114 prepares v0.5.9 so the local Plancha apply/readback work from PR #110 through PR #113 can become installable from a stable tag.'
   - 2026-06-29 PR #114 opened from speculoos/pr-114-v0-5-9-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o with Status In Progress.
   - 2026-06-29 PR #114 merged to dev with merge commit bb8087b143f8bc75c2828f04913bef1fb16aaa8e; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGm8o moved to Done; remote branch deleted.
   - 2026-06-29 PR #115 promoted v0.5.9 to main with merge commit a2064d125d77dc1cb4dfbdc6652dc64be09de873; Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxGp8U moved to Done.
-  - 2026-06-29 v0.5.9 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.9 targeting a2064d125d77dc1cb4dfbdc6652dc64be09de873; tag object SHA was not returned by the live broker command after a transient immediate verification mismatch, but follow-up broker readback confirmed the tag target and release URL.
+  - 2026-06-29 v0.5.9 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.9 targeting
+    a2064d125d77dc1cb4dfbdc6652dc64be09de873; tag object SHA was not returned by
+    the live broker command after a transient immediate verification mismatch,
+    but follow-up broker readback confirmed the tag target and release URL.
   - 2026-06-29 PR #116 closes v0.5.9 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxG8bo with Status In Progress.
-  - 2026-06-29 PR-120 automates PR-style closeout surface clearing, sharpens Plancha drift categories, and adds local release tag evidence capture for v0.5.10.
+  - 2026-06-29 PR-120 automates PR-style closeout surface clearing, sharpens
+    Plancha drift categories, and adds local release tag evidence capture for
+    v0.5.10.
   - 2026-06-29 PR #120 opened from speculoos/pr-120-plancha-closeout-sync and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxI3OI with Status In Progress.
-  - 2026-06-30 PR-123 prepares v0.5.10 so the post-v0.5.9 closeout automation, release-evidence capture, and YAML preservation fixes can become installable from a stable tag.
+  - 2026-06-30 PR-123 prepares v0.5.10 so the post-v0.5.9 closeout automation,
+    release-evidence capture, and YAML preservation fixes can become installable
+    from a stable tag.
   - 2026-06-30 PR #123 prepared v0.5.10 and merged to dev with merge commit ed447b71eed3d5b91bb90e23f751352af5f8e3a4.
   - 2026-06-30 PR #125 fixed the release-blocking YAML closeout preservation review findings and merged to dev with merge commit ffd563b54d15fe5990dc836b30bdba22f3fcdf84.
   - 2026-06-30 PR #124 promoted v0.5.10 to main with merge commit 9a8534160a8534bbe4f5d5b636a34147798607ec.
-  - 2026-06-30 v0.5.10 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.10 with annotated tag object 626d361992db71074a14b11d43f63bc1f0a46d4f targeting 9a8534160a8534bbe4f5d5b636a34147798607ec.
+  - 2026-06-30 v0.5.10 was published at
+    https://github.com/fr-meyer/speculoos/releases/tag/v0.5.10 with annotated
+    tag object 626d361992db71074a14b11d43f63bc1f0a46d4f targeting
+    9a8534160a8534bbe4f5d5b636a34147798607ec.
   - 2026-06-30 PR #126 closes v0.5.10 release metadata and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxQwYA with Status In Progress.
   - 2026-06-30 PR #123 opened from speculoos/pr-123-v0-5-10-release-prep and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxPfzE with Status In Progress.
