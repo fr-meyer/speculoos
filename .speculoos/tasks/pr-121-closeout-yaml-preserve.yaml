@@ -1,6 +1,6 @@
 id: pr-121-closeout-yaml-preserve
 title: Preserve YAML notes during closeout sync
-status: implementation
+status: merged
 branch: speculoos/pr-121-closeout-yaml-preserve
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxL_7A
-  project_status: In Progress
+  project_status: Done
+  merge_commit: eb965f23f8e568dbdf2c0ae3a8c6cd0d9942c0c4
 scope:
   - 'fix surface-sync closeout apply so it preserves existing YAML notes and evidence text containing # references'
   - 'add a regression test covering PR # references in GitHub, Vibe, and task metadata'
@@ -31,5 +32,8 @@ evidence:
   - full unittest passed, 167 OK
   - compileall passed for src and tests
   - git diff --check passed
-  - metadata parse passed, 107 YAML / 2 JSON
+  - metadata parse passed, 108 YAML / 2 JSON
   - speculoos validate passed with test, compile, and whitespace validation commands
+  - 'PR #121 merged with merge commit eb965f23f8e568dbdf2c0ae3a8c6cd0d9942c0c4'
+  - 'Project item PVTI_lAHOAZY4Cs4BbaXvzgxL_7A moved to Done'
+  - 'surface-sync --close-merged-task cleared repo-local active task metadata'
