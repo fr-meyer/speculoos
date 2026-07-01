@@ -751,6 +751,84 @@ def _compare_readback(readback: dict[str, Any], warnings: list[str]) -> None:
         )
 
 
+def _operator_summary(
+    readback: dict[str, Any],
+    blockers: list[str],
+    *,
+    service_notes: list[str] | None = None,
+) -> dict[str, Any]:
+    speculoos = readback.get("speculoos", {})
+    drift = readback.get("drift", [])
+    active_task_id = speculoos.get("task")
+    active_task = {
+        "id": active_task_id,
+        "title": speculoos.get("task_title"),
+        "status": speculoos.get("task_status"),
+        "branch": speculoos.get("branch"),
+        "pull_request": readback.get("github", {}).get("pull_request"),
+        "local_vibe_status": (readback.get("local_vibe") or {}).get("status"),
+    }
+    if not active_task_id:
+        active_task = {key: None for key in active_task}
+
+    drift_codes = [str(item.get("code") or "") for item in drift if item.get("code")]
+    drift_severities = {str(item.get("severity") or "") for item in drift}
+    if blockers or "blocked" in drift_severities:
+        drift_status = "blocked"
+    elif drift:
+        drift_status = "warning"
+    else:
+        drift_status = "none"
+
+    last_closeout = readback.get("last_closeout_task") or {}
+    if blockers:
+        safe_next_action = "resolve blockers before using Plancha for the next operation"
+    elif drift:
+        if "terminal_task_still_active" in drift_codes:
+            safe_next_action = "run surface-sync --close-merged-task with merge, Project, and issue evidence"
+        else:
+            safe_next_action = "inspect Plancha drift and sync repo metadata before continuing"
+    elif active_task_id:
+        safe_next_action = "continue the active task through validation, review, merge, or closeout as appropriate"
+    elif last_closeout.get("id"):
+        safe_next_action = f"no active task; last closeout is {last_closeout.get('id')}; safe to start the next task"
+    else:
+        safe_next_action = "no active task; safe to start the next task"
+
+    return {
+        "active_task": active_task,
+        "stale_surface": {
+            "stale": bool(drift),
+            "codes": drift_codes,
+        },
+        "drift": {
+            "count": len(drift),
+            "status": drift_status,
+            "codes": drift_codes,
+        },
+        "safe_next_action": safe_next_action,
+        "notes": list(service_notes or []),
+    }
+
+
+def _emit_plancha_status_report(report: dict[str, Any]) -> None:
+    operator = report.get("operator") or {}
+    active_task = operator.get("active_task") or {}
+    drift = operator.get("drift") or {}
+    stale = operator.get("stale_surface") or {}
+    print(f"operator.active_task: {active_task.get('id') or 'none'}")
+    if active_task.get("title"):
+        print(f"operator.active_title: {active_task['title']}")
+    if active_task.get("status"):
+        print(f"operator.active_status: {active_task['status']}")
+    print(f"operator.stale_surface: {'yes' if stale.get('stale') else 'no'}")
+    print(f"operator.drift: {drift.get('status', 'unknown')} ({drift.get('count', 0)})")
+    print(f"operator.safe_next_action: {operator.get('safe_next_action') or 'unknown'}")
+    for note in operator.get("notes") or []:
+        print(f"operator.note: {note}")
+    emit_report(report, json_output=False)
+
+
 def collect_plancha_status(
     repo: str | Path = ".",
     base: str = "dev",
@@ -784,6 +862,8 @@ def collect_plancha_status(
     warnings: list[str] = []
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
+    service_warnings: list[str] = []
+    service_check: dict[str, str] | None = None
 
     if repo_error:
         blockers.append(repo_error)
@@ -794,22 +874,25 @@ def collect_plancha_status(
     if probe_service:
         service_facts, service_warnings, service_probe = _probe_service(service_url)
         facts.update(service_facts)
-        warnings.extend(service_warnings)
         service_status = "passed" if service_probe["root"] == "200" else "warning"
-        checks.append(_check("service_probe", service_status, f"/api={service_probe['api_kind']}"))
+        service_check = _check("service_probe", service_status, f"/api={service_probe['api_kind']}")
+        checks.append(service_check)
     else:
         checks.append(_check("service_probe", "skipped", "disabled by --no-service-probe"))
 
     if not selected_db.exists():
+        warnings.extend(service_warnings)
         blockers.append(f"Vibe SQLite database not found: {selected_db}")
         checks.append(_check("vibe_db_read_only", "blocked", "database missing"))
         _add_readback_facts(facts, readback)
+        operator = _operator_summary(readback, blockers)
         return {
             "command": "plancha-status",
             "repo": str(root),
             "repo_slug": repo_slug,
             "status": "blocked",
             "facts": facts,
+            "operator": operator,
             "mapping": MAPPING,
             "readback": readback,
             "checks": checks,
@@ -820,15 +903,18 @@ def collect_plancha_status(
     try:
         connection = sqlite3.connect(_sqlite_readonly_uri(selected_db), uri=True)
     except sqlite3.Error as error:
+        warnings.extend(service_warnings)
         blockers.append(f"failed to open Vibe SQLite database read-only: {error}")
         checks.append(_check("vibe_db_read_only", "blocked", str(error)))
         _add_readback_facts(facts, readback)
+        operator = _operator_summary(readback, blockers)
         return {
             "command": "plancha-status",
             "repo": str(root),
             "repo_slug": repo_slug,
             "status": "blocked",
             "facts": facts,
+            "operator": operator,
             "mapping": MAPPING,
             "readback": readback,
             "checks": checks,
@@ -836,6 +922,7 @@ def collect_plancha_status(
             "blockers": blockers,
         }
 
+    sqlite_readback_healthy = False
     with connection:
         connection.row_factory = sqlite3.Row
         checks.append(_check("vibe_db_read_only", "passed", "SQLite URI mode=ro"))
@@ -902,16 +989,27 @@ def collect_plancha_status(
             readback["local_vibe"] = local_task
             _compare_readback(readback, warnings)
             checks.append(_check("repo_mapping", "passed", f"matched by {selected['source']}"))
+            sqlite_readback_healthy = True
 
+    service_notes: list[str] = []
+    if service_warnings:
+        if sqlite_readback_healthy and service_check is not None:
+            service_check["status"] = "info"
+            service_check["detail"] = f"{service_check.get('detail', '')}; SQLite readback healthy"
+            service_notes.extend(service_warnings)
+        else:
+            warnings.extend(service_warnings)
     _add_readback_facts(facts, readback)
     checks.append(_check("readback", "passed", "Speculoos/GitHub/Vibe metadata compared with local Vibe row"))
     checks.append(_check("write_boundary", "passed", "no Vibe/GitHub/repo writes performed"))
+    operator = _operator_summary(readback, blockers, service_notes=service_notes)
     return {
         "command": "plancha-status",
         "repo": str(root),
         "repo_slug": repo_slug,
         "status": "blocked" if blockers else "ok",
         "facts": facts,
+        "operator": operator,
         "mapping": MAPPING,
         "readback": readback,
         "checks": checks,
@@ -1542,7 +1640,7 @@ def plancha_status_command(args: Namespace) -> int:
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
-        emit_report(report, json_output=False)
+        _emit_plancha_status_report(report)
     return 1 if report["blockers"] else 0
 
 

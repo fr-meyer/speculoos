@@ -104,11 +104,12 @@ remains a blocker.
 ## Local Plancha Readback
 
 `plancha-status` is the read-only local Vibe/Plancha view. In addition to table
-counts and repo mapping, it now emits a `readback` section that lines up the
-current `.speculoos` task, GitHub PR/Project metadata, committed Vibe metadata,
-and the matching local Vibe task row when one exists. Drift warnings call out
-mismatched task title, branch, PR, Vibe task id, or a local Vibe task that exists
-only as private run evidence.
+counts and repo mapping, it now leads with an `operator` section for active
+task, stale surface state, drift, and the safe next action. It also emits a
+`readback` section that lines up the current `.speculoos` task, GitHub PR/Project
+metadata, committed Vibe metadata, and the matching local Vibe task row when one
+exists. Drift warnings call out mismatched task title, branch, PR, Vibe task id,
+or a local Vibe task that exists only as private run evidence.
 
 Merged release-closeout tasks are reported as `readback.last_closeout_task`
 rather than active `current_task`, so a finished release closeout does not look

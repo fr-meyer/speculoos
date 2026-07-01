@@ -66,9 +66,11 @@ committed `.speculoos` metadata and brokered GitHub evidence remain canonical.
 
 `speculoos plancha-status` is the companion readback view. It reads committed
 `.speculoos` task/GitHub/Vibe metadata, then opens local Vibe SQLite in read-only
-mode and reports the matching Vibe task row when the row can be matched by Vibe
-task id, Speculoos task id, or task title. The `readback.drift` list warns on
-mismatched task title, branch, PR, Vibe task id, or missing local task row.
+mode and leads with an `operator` summary for active task, stale surface state,
+drift, and safe next action. It also reports the matching Vibe task row when the
+row can be matched by Vibe task id, Speculoos task id, or task title. The
+`readback.drift` list warns on mismatched task title, branch, PR, Vibe task id,
+or missing local task row.
 Merged release-closeout tasks are exposed separately as
 `readback.last_closeout_task` instead of active `current_task`.
 
