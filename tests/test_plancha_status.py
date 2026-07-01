@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from speculoos.cli import main
 from speculoos.plancha_status import collect_plancha_apply, collect_plancha_status, collect_plancha_task_plan
@@ -268,9 +269,59 @@ github:
         self.assertEqual(report["facts"]["readback.local_vibe.task.description_pull_request"], "112")
         drift_codes = {item["code"] for item in report["readback"]["drift"]}
         self.assertEqual(drift_codes, {"metadata_missing_vibe_task_id"})
+        self.assertEqual(report["operator"]["active_task"]["id"], "pr-112-plancha-status-readback")
+        self.assertEqual(report["operator"]["drift"]["status"], "warning")
+        self.assertEqual(report["operator"]["drift"]["count"], 1)
+        self.assertTrue(report["operator"]["stale_surface"]["stale"])
+        self.assertIn("sync repo metadata", report["operator"]["safe_next_action"])
         self.assertTrue(any("committed Vibe metadata has no vibe_task_id" in warning for warning in report["warnings"]))
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["readback"], "passed")
+
+    def test_collect_plancha_status_demotes_http_probe_when_sqlite_readback_is_healthy(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+
+        with patch(
+            "speculoos.plancha_status._probe_service",
+            return_value=(
+                {
+                    "service_url": "http://127.0.0.1:40141",
+                    "http.root.status": "unreachable",
+                    "http.api.kind": "URLError",
+                },
+                ["local Vibe HTTP root probe returned unreachable"],
+                {"root": "unreachable", "api_kind": "URLError"},
+            ),
+        ):
+            report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=True)
+
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["service_probe"]["status"], "info")
+        self.assertIn("SQLite readback healthy", statuses["service_probe"]["detail"])
+        self.assertFalse(any("local Vibe HTTP root probe" in warning for warning in report["warnings"]))
+        self.assertIn("local Vibe HTTP root probe returned unreachable", report["operator"]["notes"])
+
+    def test_plancha_status_text_leads_with_operator_summary(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-status",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        lines = stdout.getvalue().splitlines()
+        self.assertEqual(lines[0], "operator.active_task: none")
+        self.assertIn("operator.safe_next_action: no active task; safe to start the next task", lines)
 
     def test_collect_plancha_status_warns_on_local_task_readback_drift(self) -> None:
         repo = self.make_repo()

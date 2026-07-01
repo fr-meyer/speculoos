@@ -1,3 +1,17 @@
+## Unreleased
+
+## Changed
+
+- Made `plancha-status` lead with an operator summary for active task, stale
+  surface state, drift, and the safe next action before the detailed readback.
+- Demoted noisy local Vibe HTTP probe warnings when SQLite readback is healthy.
+
+## Fixed
+
+- Made `surface-sync --close-merged-task` clear Vibe surfaces that use
+  `current_task:` as well as legacy `task:` metadata.
+- Reduced noisy YAML rewrapping during closeout metadata writes.
+
 ## v0.5.10
 
 ## Added

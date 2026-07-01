@@ -299,6 +299,49 @@ evidence:
             (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8"),
         )
 
+    def test_surface_sync_close_merged_task_clears_current_task_shape_without_legacy_task(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        vibe_path = repo / ".speculoos/surfaces/vibe-kanban.yaml"
+        long_note = (
+            "This deliberately long Ratelette Vibe note should stay on one line during targeted closeout writes "
+            "because noisy wrapping makes metadata closeout reviews much harder than the semantic change requires."
+        )
+        vibe_path.write_text(
+            f"""schema_version: 0.1
+project: Ratelette
+status: planned
+current_task:
+  id: pr-120-plancha-closeout-sync
+  vibe_task_id: 018f4f6b-0000-7000-8000-000000000001
+notes:
+  - {long_note}
+""",
+            encoding="utf-8",
+        )
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertTrue(report["applied"])
+        vibe_text = vibe_path.read_text(encoding="utf-8")
+        self.assertIn("current_task:\n  id: null\n  vibe_task_id: null\n", vibe_text)
+        self.assertNotIn("\ntask:\n", vibe_text)
+        self.assertIn(f"  - {long_note}\n", vibe_text)
+
     def test_surface_sync_close_merged_task_preserves_yaml_comments_and_flow_values(self) -> None:
         repo = self.make_repo()
         self.write_active_task_metadata(repo)

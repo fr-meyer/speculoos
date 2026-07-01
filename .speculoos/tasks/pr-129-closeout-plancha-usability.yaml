@@ -1,0 +1,44 @@
+id: pr-129-closeout-plancha-usability
+title: Fix closeout current_task handling and Plancha operator status
+status: in_progress
+branch: speculoos/pr-129-closeout-plancha-usability
+base_branch: dev
+github:
+  issue: null
+  pull_request: 129
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
+  project_status: In Progress
+scope:
+  - make surface-sync --close-merged-task clear Vibe surfaces that use Ratelette's current_task shape
+  - reduce noisy YAML line rewrapping during closeout metadata writes
+  - make plancha-status lead with active task, stale surface, drift, and safe next action
+  - demote noisy local Vibe HTTP probe warnings when SQLite readback is healthy
+non_goals:
+  - cutting v0.5.11 during this slice
+  - switching to Vibe cloud or org APIs
+  - adding new GitHub or Vibe credential paths
+  - autonomous merge, tag, or release publication
+acceptance:
+  - closeout regression tests cover current_task-shaped Vibe metadata without creating a legacy task block
+  - closeout metadata writes preserve long existing note lines instead of wrapping them noisily
+  - plancha-status JSON includes operator answers for active task, stale surface, drift, and safe next action
+  - plancha-status text output prints the operator answers before the detailed report
+  - local Vibe HTTP probe warnings are informational when SQLite readback is healthy
+  - focused and full validation pass
+  - hosted Mergeguez review remains the primary live PR-review source
+evidence:
+  - branch created from dev at 5750260967170c8abb7bea71fbcb47785af636a2
+  - focused planner and Plancha status tests passed with 43 tests
+  - full unittest discovery passed with 172 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - speculoos validate passed with focused tests, full unittest, compileall, and whitespace checks
+  - live plancha-status readback on Speculoos reported the active task first, warned about the intentionally missing local Vibe task row, and demoted the noisy Vibe HTTP root probe
+  - PR #129 opened at https://github.com/fr-meyer/speculoos/pull/129
+  - PR #129 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxW3BU with Status In Progress
+  - PR #129 initial head is 94a5283425488d2fe255492de8e95390657d12e4 and mergeable_state is clean
+notes:
+  - v0.5.11 remains held unless this reliability slice exposes a release-worthy follow-up after another bake.
+  - Hosted Mergeguez review opt-in for Ratelette was implemented and dogfooded on Ratelette PR #95 before this Speculoos branch.
