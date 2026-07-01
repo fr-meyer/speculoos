@@ -273,10 +273,54 @@ github:
         self.assertEqual(report["operator"]["drift"]["status"], "warning")
         self.assertEqual(report["operator"]["drift"]["count"], 1)
         self.assertTrue(report["operator"]["stale_surface"]["stale"])
-        self.assertIn("sync repo metadata", report["operator"]["safe_next_action"])
+        self.assertIn("commit its id only if this task intentionally tracks local Vibe", report["operator"]["safe_next_action"])
         self.assertTrue(any("committed Vibe metadata has no vibe_task_id" in warning for warning in report["warnings"]))
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["readback"], "passed")
+
+    def test_collect_plancha_status_treats_expected_no_local_vibe_row_as_operator_note(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo)
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertIsNone(report["readback"]["local_vibe"])
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertNotIn("missing_local_vibe_task", drift_codes)
+        self.assertEqual(report["operator"]["drift"]["status"], "none")
+        self.assertFalse(report["operator"]["stale_surface"]["stale"])
+        self.assertIn("local Vibe row is optional", report["operator"]["safe_next_action"])
+        readback_notes = report["readback"].get("operator_notes") or []
+        operator_notes = report["operator"].get("notes") or []
+        self.assertTrue(readback_notes)
+        self.assertEqual(operator_notes, readback_notes)
+        self.assertIn("no local Vibe task row is recorded", operator_notes[0])
+        self.assertFalse(any("Plancha drift" in warning for warning in report["warnings"]))
+
+    def test_collect_plancha_status_warns_when_committed_vibe_task_id_is_missing(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo)
+        (repo / ".speculoos/surfaces/vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+current_task:
+  speculoos_task: pr-112-plancha-status-readback
+  vibe_task_id: 11111111-1111-1111-1111-111111111111
+  status: inreview
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertIn("missing_expected_local_vibe_task", drift_codes)
+        self.assertEqual(report["operator"]["drift"]["status"], "warning")
+        self.assertIn("clear the stale vibe_task_id", report["operator"]["safe_next_action"])
+        self.assertTrue(any("committed Vibe task id" in warning for warning in report["warnings"]))
 
     def test_collect_plancha_status_demotes_http_probe_when_sqlite_readback_is_healthy(self) -> None:
         repo = self.make_repo()
@@ -322,6 +366,29 @@ github:
         lines = stdout.getvalue().splitlines()
         self.assertEqual(lines[0], "operator.active_task: none")
         self.assertIn("operator.safe_next_action: no active task; safe to start the next task", lines)
+
+    def test_plancha_status_text_operator_only_skips_detailed_report(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-status",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                    "--operator-only",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        lines = stdout.getvalue().splitlines()
+        self.assertEqual(lines[0], "operator.active_task: none")
+        self.assertIn("operator.safe_next_action: no active task; safe to start the next task", lines)
+        self.assertFalse(any(line.startswith("command:") for line in lines))
 
     def test_collect_plancha_status_warns_on_local_task_readback_drift(self) -> None:
         repo = self.make_repo()

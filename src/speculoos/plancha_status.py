@@ -489,6 +489,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "vibe_metadata": vibe_metadata,
         "local_vibe": None,
         "drift": [],
+        "operator_notes": [],
         "files": {
             "manifest": {"path": str(manifest_path), "exists": manifest_path.exists()},
             "github": {"path": str(github_path), "exists": github_path.exists()},
@@ -592,6 +593,8 @@ def _add_readback_facts(facts: dict[str, Any], readback: dict[str, Any]) -> None
     for key in ("id", "title", "status", "description_task", "description_branch", "description_pull_request"):
         _add_fact(facts, f"readback.local_vibe.task.{key}", local_task.get(key))
     facts["readback.drift.count"] = str(len(readback.get("drift", [])))
+    if readback.get("operator_notes"):
+        facts["readback.operator_notes.count"] = str(len(readback.get("operator_notes") or []))
 
 
 def _record_drift(
@@ -681,12 +684,17 @@ def _compare_readback(readback: dict[str, Any], warnings: list[str]) -> None:
             )
 
     if task_id and not local_task:
-        _record_drift(
-            readback=readback,
-            warnings=warnings,
-            severity="warning",
-            code="missing_local_vibe_task",
-            detail=f"canonical task {task_id} has no matching local Vibe task row",
+        if metadata_vibe_id:
+            _record_drift(
+                readback=readback,
+                warnings=warnings,
+                severity="warning",
+                code="missing_expected_local_vibe_task",
+                detail=f"committed Vibe task id {metadata_vibe_id} was not found in the local Vibe database",
+            )
+            return
+        readback.setdefault("operator_notes", []).append(
+            "no local Vibe task row is recorded; this is OK for repos/tasks that intentionally use Speculoos and GitHub only"
         )
         return
 
@@ -786,10 +794,14 @@ def _operator_summary(
     elif drift:
         if "terminal_task_still_active" in drift_codes:
             safe_next_action = "run surface-sync --close-merged-task with merge, Project, and issue evidence"
+        elif "missing_expected_local_vibe_task" in drift_codes:
+            safe_next_action = "recreate the committed local Vibe row or clear the stale vibe_task_id before continuing"
+        elif drift_codes == ["metadata_missing_vibe_task_id"]:
+            safe_next_action = "local Vibe row exists but is private; commit its id only if this task intentionally tracks local Vibe"
         else:
             safe_next_action = "inspect Plancha drift and sync repo metadata before continuing"
     elif active_task_id:
-        safe_next_action = "continue the active task through validation, review, merge, or closeout as appropriate"
+        safe_next_action = "continue the active task; local Vibe row is optional unless this task explicitly uses Plancha apply"
     elif last_closeout.get("id"):
         safe_next_action = f"no active task; last closeout is {last_closeout.get('id')}; safe to start the next task"
     else:
@@ -807,11 +819,11 @@ def _operator_summary(
             "codes": drift_codes,
         },
         "safe_next_action": safe_next_action,
-        "notes": list(service_notes or []),
+        "notes": [*(readback.get("operator_notes") or []), *(service_notes or [])],
     }
 
 
-def _emit_plancha_status_report(report: dict[str, Any]) -> None:
+def _emit_plancha_status_report(report: dict[str, Any], *, operator_only: bool = False) -> None:
     operator = report.get("operator") or {}
     active_task = operator.get("active_task") or {}
     drift = operator.get("drift") or {}
@@ -826,6 +838,8 @@ def _emit_plancha_status_report(report: dict[str, Any]) -> None:
     print(f"operator.safe_next_action: {operator.get('safe_next_action') or 'unknown'}")
     for note in operator.get("notes") or []:
         print(f"operator.note: {note}")
+    if operator_only:
+        return
     emit_report(report, json_output=False)
 
 
@@ -1640,7 +1654,7 @@ def plancha_status_command(args: Namespace) -> int:
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
-        _emit_plancha_status_report(report)
+        _emit_plancha_status_report(report, operator_only=args.operator_only)
     return 1 if report["blockers"] else 0
 
 

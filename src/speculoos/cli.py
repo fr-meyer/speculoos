@@ -481,6 +481,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip local HTTP probing and read only the SQLite state.",
     )
+    plancha_parser.add_argument(
+        "--operator-only",
+        action="store_true",
+        help="Print only the concise operator summary in text mode.",
+    )
     plancha_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     plancha_task_parser = subparsers.add_parser(
