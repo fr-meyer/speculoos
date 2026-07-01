@@ -17,7 +17,14 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-133-yaml-rewrap-plancha-idle
+  issue: null
+  pull_request: 133
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
+  branch: speculoos/pr-133-yaml-rewrap-plancha-idle
+  status: In Progress
 last_closeout_task:
   id: pr-129-closeout-plancha-usability
   issue: null

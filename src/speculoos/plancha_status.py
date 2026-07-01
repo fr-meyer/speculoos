@@ -324,6 +324,7 @@ def _load_task_metadata(repo_root: Path, task_id: str | None) -> dict[str, Any]:
         "github_project_item": _clean_metadata_scalar(github.get("project_item"))
         or _clean_metadata_scalar(github.get("pull_request_project_item")),
         "github_project_status": _clean_metadata_scalar(github.get("project_status")),
+        "github_merge_commit": _clean_metadata_scalar(github.get("merge_commit")),
     }
 
 
@@ -351,6 +352,62 @@ def _is_terminal_closeout_task(
         or current_status in TERMINAL_TASK_STATUSES
         or current_project_status in TERMINAL_PROJECT_STATUSES
     )
+
+
+def _is_terminal_task(task: dict[str, Any]) -> bool:
+    status = str(task.get("status") or "").lower()
+    project_status = str(task.get("github_project_status") or "").lower()
+    return (
+        status in TERMINAL_TASK_STATUSES
+        or project_status in TERMINAL_PROJECT_STATUSES
+        or bool(task.get("github_merge_commit"))
+    )
+
+
+def _pull_request_number(value: Any) -> int | None:
+    cleaned = _clean_metadata_scalar(value)
+    if not cleaned:
+        return None
+    if cleaned.isdigit():
+        return int(cleaned)
+    match = re.search(r"/pull/(\d+)(?:\D|$)", cleaned)
+    if match:
+        return int(match.group(1))
+    return None
+
+
+def _latest_completed_task(repo_root: Path, *, exclude_task_id: str | None = None) -> dict[str, Any] | None:
+    tasks_dir = repo_root / ".speculoos" / "tasks"
+    if not tasks_dir.exists():
+        return None
+
+    latest: tuple[tuple[int, str], dict[str, Any]] | None = None
+    for path in tasks_dir.glob("*.yaml"):
+        task_id = path.stem
+        task = _load_task_metadata(repo_root, task_id)
+        canonical_id = task.get("id") or task_id
+        if canonical_id == exclude_task_id:
+            continue
+        if _is_closeout_task(canonical_id, task) or not _is_terminal_task(task):
+            continue
+        pull_request = task.get("github_pull_request")
+        sort_key = (_pull_request_number(pull_request) or -1, str(canonical_id))
+        candidate = {
+            "id": canonical_id,
+            "title": task.get("title"),
+            "status": task.get("status"),
+            "branch": task.get("branch"),
+            "base_branch": task.get("base_branch"),
+            "issue": task.get("github_issue"),
+            "pull_request": pull_request,
+            "project_item": task.get("github_project_item"),
+            "project_status": task.get("github_project_status"),
+            "merge_commit": task.get("github_merge_commit"),
+            "source": "task_history",
+        }
+        if latest is None or sort_key > latest[0]:
+            latest = (sort_key, candidate)
+    return latest[1] if latest else None
 
 
 def _closeout_task_readback(
@@ -426,6 +483,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         active_task = {"exists": False, "path": None}
 
     inactive_closeout = bool(last_closeout_task and not active_task_id)
+    last_completed_task = _latest_completed_task(repo_root, exclude_task_id=active_task_id)
     manifest_branch = _clean_metadata_scalar(manifest_repository.get("working_branch"))
     github_branch = _clean_metadata_scalar(github_current.get("branch"))
 
@@ -486,6 +544,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "speculoos": speculoos,
         "github": github,
         "last_closeout_task": last_closeout_task,
+        "last_completed_task": last_completed_task,
         "vibe_metadata": vibe_metadata,
         "local_vibe": None,
         "drift": [],
@@ -589,6 +648,8 @@ def _add_readback_facts(facts: dict[str, Any], readback: dict[str, Any]) -> None
             _add_fact(facts, f"readback.{section}.{key}", value)
     for key, value in (readback.get("last_closeout_task") or {}).items():
         _add_fact(facts, f"readback.last_closeout_task.{key}", value)
+    for key, value in (readback.get("last_completed_task") or {}).items():
+        _add_fact(facts, f"readback.last_completed_task.{key}", value)
     local_task = readback.get("local_vibe") or {}
     for key in ("id", "title", "status", "description_task", "description_branch", "description_pull_request"):
         _add_fact(facts, f"readback.local_vibe.task.{key}", local_task.get(key))
@@ -789,6 +850,7 @@ def _operator_summary(
         drift_status = "none"
 
     last_closeout = readback.get("last_closeout_task") or {}
+    last_completed = readback.get("last_completed_task") or {}
     if blockers:
         safe_next_action = "resolve blockers before using Plancha for the next operation"
     elif drift:
@@ -802,13 +864,17 @@ def _operator_summary(
             safe_next_action = "inspect Plancha drift and sync repo metadata before continuing"
     elif active_task_id:
         safe_next_action = "continue the active task; local Vibe row is optional unless this task explicitly uses Plancha apply"
+    elif last_completed.get("id"):
+        safe_next_action = f"no active task; last completed task is {last_completed.get('id')}; safe to start the next task"
     elif last_closeout.get("id"):
-        safe_next_action = f"no active task; last closeout is {last_closeout.get('id')}; safe to start the next task"
+        safe_next_action = f"no active task; last metadata closeout is {last_closeout.get('id')}; safe to start the next task"
     else:
         safe_next_action = "no active task; safe to start the next task"
 
     return {
         "active_task": active_task,
+        "last_completed_task": last_completed or None,
+        "last_closeout_task": last_closeout or None,
         "stale_surface": {
             "stale": bool(drift),
             "codes": drift_codes,
@@ -826,6 +892,8 @@ def _operator_summary(
 def _emit_plancha_status_report(report: dict[str, Any], *, operator_only: bool = False) -> None:
     operator = report.get("operator") or {}
     active_task = operator.get("active_task") or {}
+    last_completed = operator.get("last_completed_task") or {}
+    last_closeout = operator.get("last_closeout_task") or {}
     drift = operator.get("drift") or {}
     stale = operator.get("stale_surface") or {}
     print(f"operator.active_task: {active_task.get('id') or 'none'}")
@@ -833,6 +901,10 @@ def _emit_plancha_status_report(report: dict[str, Any], *, operator_only: bool =
         print(f"operator.active_title: {active_task['title']}")
     if active_task.get("status"):
         print(f"operator.active_status: {active_task['status']}")
+    if last_completed.get("id"):
+        print(f"operator.last_completed_task: {last_completed['id']}")
+    if last_closeout.get("id"):
+        print(f"operator.last_metadata_closeout: {last_closeout['id']}")
     print(f"operator.stale_surface: {'yes' if stale.get('stale') else 'no'}")
     print(f"operator.drift: {drift.get('status', 'unknown')} ({drift.get('count', 0)})")
     print(f"operator.safe_next_action: {operator.get('safe_next_action') or 'unknown'}")

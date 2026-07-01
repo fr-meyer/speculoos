@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-131 polishes Plancha operator status after the Ratelette bake.",
-      "evidence_ref": ".speculoos/tasks/pr-131-plancha-operator-polish-v2.yaml",
-      "updated_at": "pr-131-plancha-operator-polish-v2"
+      "summary": "Speculoos PR-133 preserves closeout YAML blocks and clarifies Plancha idle status.",
+      "evidence_ref": ".speculoos/tasks/pr-133-yaml-rewrap-plancha-idle.yaml",
+      "updated_at": "pr-133-yaml-rewrap-plancha-idle"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-131-plancha-operator-polish-v2"
+      "updated_at": "pr-133-yaml-rewrap-plancha-idle"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-131-plancha-operator-polish-v2/self-managed-review.json",
-      "updated_at": "pr-131-plancha-operator-polish-v2"
+      "evidence_ref": "tmp/speculoos/reviews/pr-133-yaml-rewrap-plancha-idle/self-managed-review.json",
+      "updated_at": "pr-133-yaml-rewrap-plancha-idle"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-131-plancha-operator-polish-v2"
+      "updated_at": "pr-133-yaml-rewrap-plancha-idle"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this Plancha operator polish branch.",
+      "summary": "Native Ponytail review evidence is optional for this YAML closeout and Plancha idle branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-131-plancha-operator-polish-v2"
+      "updated_at": "pr-133-yaml-rewrap-plancha-idle"
     }
   }
 }
