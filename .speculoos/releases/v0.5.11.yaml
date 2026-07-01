@@ -1,0 +1,61 @@
+tag: v0.5.11
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: 136
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: e805f895699cf70dfd225a80d158a88820c67488
+scope:
+  - v0.5.10 release closeout from PR #126
+  - PR #126 metadata closeout from PR #127
+  - stale PR surface cleanup from PR #128
+  - Plancha closeout usability from PR #129
+  - PR #129 metadata closeout from PR #130
+  - Plancha operator polish from PR #131
+  - PR #131 metadata closeout from PR #132
+  - YAML rewrap and Plancha idle fixes from PR #133
+  - PR #133 metadata closeout classifier from PR #134
+  - PR #134 metadata closeout from PR #135
+  - v0.5.11 release prep from PR #136
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - new GitHub or Vibe credential routes
+  - autonomous merge, tag, or release publication
+validation:
+  - ./.venv/bin/speculoos status --repo . --json
+  - ./.venv/bin/speculoos plancha-status --repo . --no-service-probe --json
+  - ./.venv/bin/python -m compileall src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - ./.venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v0511
+evidence:
+  - release prep branch created from dev at e805f895699cf70dfd225a80d158a88820c67488
+  - baseline status passed on dev with clean worktree and no ahead/behind drift
+  - baseline Plancha readback on dev reported no active task, drift 0, and safe to start the next task
+  - release-plan dry-run for v0.5.11 passed with no writes
+  - full venv unittest discovery on dev passed with 179 tests
+  - venv-backed speculoos validate on dev passed with unittest, compileall, diff check, and Plancha operator readback
+  - local Plancha task row created for PR #136 and recorded in Vibe surface metadata for readback drift checks
+  - speculoos --version reports 0.5.11
+  - broad .speculoos YAML/JSON parse passed with 117 YAML and 2 JSON files
+  - python compileall passed for src and tests
+  - full venv unittest discovery passed with 179 tests
+  - git diff --check passed
+  - Plancha readback passed with active task, local Vibe row, and drift 0
+  - speculoos validate passed with version, unittest, compileall, diff check, Plancha operator readback, wheel build, private-data scan, and commit-identity checks
+  - primary wheel built at /tmp/speculoos-wheelhouse-v0511-pr136-20260701/speculoos-0.5.11-py3-none-any.whl
+  - primary wheel sha256 3799e89d0205a6ff38b59b0ebe93fe50e8b1257f3f170123d7d4189327a344db
+  - validation wheel built at /tmp/speculoos-wheelhouse-v0511-pr136-validate-20260701/speculoos-0.5.11-py3-none-any.whl
+  - validation wheel sha256 eb522031f2febac697b3d3510a82eca1333bc92ae6727f9d5984f934a2742dfb
+  - PR #136 opened at https://github.com/fr-meyer/speculoos/pull/136
+  - PR #136 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxZLH0 with Status In Progress
+notes:
+  - The bake exposed environment-only failures when validation examples used a missing `python` shim or system `python3` without PyYAML; release validation uses the project venv explicitly.
