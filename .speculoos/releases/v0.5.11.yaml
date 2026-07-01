@@ -1,15 +1,15 @@
 tag: v0.5.11
-status: prepared
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
 prep_pr: 136
-promotion_pr: null
-release_url: null
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: e805f895699cf70dfd225a80d158a88820c67488
+promotion_pr: 138
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.11
+tag_object_sha: d477d655b121324a6e5331fc8a9d4b0e514f7f7d
+tag_target_sha: 9de63b18b16a36b6e9897c4dfe2118e54b1b3baa
+main_merge_sha: 9de63b18b16a36b6e9897c4dfe2118e54b1b3baa
+dev_sha: c8521bc0363e8b5f85e3152b0799815619ca6871
 scope:
   - v0.5.10 release closeout from PR #126
   - PR #126 metadata closeout from PR #127
@@ -22,6 +22,7 @@ scope:
   - PR #133 metadata closeout classifier from PR #134
   - PR #134 metadata closeout from PR #135
   - v0.5.11 release prep from PR #136
+  - dev-to-main release promotion from PR #138
 out_of_scope:
   - package-index publication
   - public repository switch
@@ -57,5 +58,12 @@ evidence:
   - validation wheel sha256 eb522031f2febac697b3d3510a82eca1333bc92ae6727f9d5984f934a2742dfb
   - PR #136 opened at https://github.com/fr-meyer/speculoos/pull/136
   - PR #136 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxZLH0 with Status In Progress
+  - PR #136 merged to dev with merge commit abe3396b83cc29e7821566ae725023d1ef6fbd25
+  - PR #137 closed PR #136 metadata with merge commit c8521bc0363e8b5f85e3152b0799815619ca6871
+  - PR #138 promoted v0.5.11 to main with merge commit 9de63b18b16a36b6e9897c4dfe2118e54b1b3baa
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.11
+  - tag object d477d655b121324a6e5331fc8a9d4b0e514f7f7d
+  - tag target 9de63b18b16a36b6e9897c4dfe2118e54b1b3baa
+  - broker release readback confirmed tag_exists=true and release_exists=true
 notes:
   - The bake exposed environment-only failures when validation examples used a missing `python` shim or system `python3` without PyYAML; release validation uses the project venv explicitly.
