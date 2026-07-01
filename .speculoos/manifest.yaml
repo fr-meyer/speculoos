@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-136-v0-5-11-release-prep
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-136-v0-5-11-release-prep
+  working_branch: null
   default_branch: main
 status:
-  phase: implementation
-  pret_a_coder: active
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -84,7 +84,7 @@ surfaces:
     enabled: true
     status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-136-v0-5-11-release-prep
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned

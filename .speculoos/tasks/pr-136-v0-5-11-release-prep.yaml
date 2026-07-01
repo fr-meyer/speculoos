@@ -1,6 +1,6 @@
 id: pr-136-v0-5-11-release-prep
 title: Prepare v0.5.11 release
-status: in_progress
+status: merged
 branch: speculoos/pr-136-v0-5-11-release-prep
 base_branch: dev
 github:
@@ -9,8 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxZLH0
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxZLH0
-  project_status: In Progress
-  merge_commit: null
+  project_status: Done
+  merge_commit: abe3396b83cc29e7821566ae725023d1ef6fbd25
 scope:
   - update package version to 0.5.11
   - update install docs to point at v0.5.11
@@ -57,6 +57,9 @@ evidence:
   - validation wheel sha256 eb522031f2febac697b3d3510a82eca1333bc92ae6727f9d5984f934a2742dfb
   - PR #136 opened at https://github.com/fr-meyer/speculoos/pull/136
   - PR #136 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxZLH0 with Status In Progress
+  - 'PR #136 merged with merge commit abe3396b83cc29e7821566ae725023d1ef6fbd25'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxZLH0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This packages the post-v0.5.10 Plancha and YAML closeout reliability work; publication remains separate.
   - The bake exposed environment-only failures when validation examples used a missing `python` shim or system `python3` without PyYAML; release validation uses the project venv explicitly.
