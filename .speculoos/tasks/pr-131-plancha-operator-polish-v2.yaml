@@ -1,6 +1,6 @@
 id: pr-131-plancha-operator-polish-v2
 title: Plancha operator polish v2
-status: in_progress
+status: merged
 branch: speculoos/pr-131-plancha-operator-polish-v2
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxXRGM
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxXRGM
-  project_status: In Progress
+  project_status: Done
+  merge_commit: e920e2b8cbb797514732d1c6986e284f453db98c
 scope:
   - make expected no-local-Vibe-row states informational instead of drift
   - keep stale committed local Vibe task ids as warnings
@@ -40,3 +41,6 @@ evidence:
   - PR #131 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxXRGM with Status In Progress
   - PR #131 initial head is e57bfae23238c2c34f681258d52d5eaaddd13086 and mergeable_state is clean
   - hosted Mergeguez review requested a less brittle notes assertion; focused Plancha/CLI tests passed after the fix
+  - 'PR #131 merged with merge commit e920e2b8cbb797514732d1c6986e284f453db98c'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxXRGM moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

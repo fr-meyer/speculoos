@@ -17,15 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-131-plancha-operator-polish-v2
-  issue: null
-  pull_request: 131
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxXRGM
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxXRGM
-  branch: speculoos/pr-131-plancha-operator-polish-v2
-  status: In Progress
+current_task: null
 last_closeout_task:
   id: pr-129-closeout-plancha-usability
   issue: null
@@ -35,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   branch: speculoos/pr-129-closeout-plancha-usability
   status: Done
-pull_request: 131
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
