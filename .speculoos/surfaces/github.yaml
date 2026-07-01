@@ -17,15 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-134-pr-133-closeout-classifier
-  issue: null
-  pull_request: 134
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q
-  branch: speculoos/pr-134-pr-133-closeout-classifier
-  status: In Progress
+current_task: null
 last_closeout_task:
   id: pr-129-closeout-plancha-usability
   issue: null

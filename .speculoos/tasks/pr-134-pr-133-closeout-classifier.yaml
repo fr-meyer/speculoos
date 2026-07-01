@@ -1,6 +1,6 @@
 id: pr-134-pr-133-closeout-classifier
 title: Close PR 133 metadata and tighten closeout classification
-status: implementation
+status: merged
 branch: speculoos/pr-134-pr-133-closeout-classifier
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q
-  project_status: In Progress
+  project_status: Done
+  merge_commit: e5d6931419b72922510e8f4724dd7572a7a4e83a
 scope:
   - close PR #133 repo-local metadata after the strict user_api merge
   - keep feature tasks that mention closeout behavior from being classified as metadata closeouts
@@ -40,3 +41,6 @@ evidence:
   - PR #134 initial head is 593c5485e221ae99514a3942d783bbaa1ef78cdd
   - PR #134 metadata refreshed after PR creation
   - Ratelette PR #98 closeout dogfood exposed manifest validation block rewrapping; regression added and fix validated
+  - 'PR #134 merged with merge commit e5d6931419b72922510e8f4724dd7572a7a4e83a'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
