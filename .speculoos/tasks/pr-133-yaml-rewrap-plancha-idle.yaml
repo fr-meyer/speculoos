@@ -1,0 +1,40 @@
+id: pr-133-yaml-rewrap-plancha-idle
+title: Preserve closeout YAML blocks and clarify Plancha idle status
+status: merged
+branch: speculoos/pr-133-yaml-rewrap-plancha-idle
+base_branch: dev
+github:
+  issue: null
+  pull_request: 133
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
+  project_status: Done
+  merge_commit: eae0742f6060569b5d7ce216dd1338e1113ff203
+scope:
+  - keep surface-sync --close-merged-task from rewrapping untouched historical notes and review policy blocks
+  - clear stale top-level GitHub pull_request metadata during merged task closeout
+  - make plancha-status idle output distinguish latest completed task from metadata closeout markers
+non_goals:
+  - cutting v0.5.11 in this slice
+  - changing GitHub merge approval policy
+  - changing local Vibe write behavior
+  - broad YAML formatting redesign outside closeout writes
+acceptance:
+  - closeout regression tests preserve PR #132-style wrapped notes and review policy blocks
+  - closeout apply writes pull_request: null at the GitHub surface top level
+  - plancha-status reports last completed task and last metadata closeout separately
+  - focused planner/Plancha tests, full unittest discovery, compileall, diff check, and speculoos validate pass
+evidence:
+  - branch created from dev at 7ab4a3eba2335df0b89c8b057e918438b4586c1c
+  - focused planner/Plancha tests passed with 49 tests
+  - full unittest discovery passed with 178 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status --operator-only dogfood reported no active task, last completed task pr-131-plancha-operator-polish-v2, last metadata closeout pr-129-closeout-plancha-usability, drift none, and safe to start the next task
+  - speculoos validate passed with focused tests, full unittest discovery, compileall, diff check, and operator-only Plancha readback
+  - PR #133 opened at https://github.com/fr-meyer/speculoos/pull/133
+  - PR #133 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxYZkY with Status In Progress
+  - 'PR #133 merged with merge commit eae0742f6060569b5d7ce216dd1338e1113ff203'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxYZkY moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

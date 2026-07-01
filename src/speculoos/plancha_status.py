@@ -324,14 +324,23 @@ def _load_task_metadata(repo_root: Path, task_id: str | None) -> dict[str, Any]:
         "github_project_item": _clean_metadata_scalar(github.get("project_item"))
         or _clean_metadata_scalar(github.get("pull_request_project_item")),
         "github_project_status": _clean_metadata_scalar(github.get("project_status")),
+        "github_merge_commit": _clean_metadata_scalar(github.get("merge_commit")),
     }
 
 
 def _is_closeout_task(task_id: str | None, task: dict[str, Any]) -> bool:
     if not task_id:
         return False
-    task_title = str(task.get("title") or "")
-    return "closeout" in task_id.lower() or "closeout" in task_title.lower()
+    task_key = task_id.lower()
+    task_title = str(task.get("title") or "").lower()
+    text = f"{task_key} {task_title}"
+    return (
+        "closeout-metadata" in text
+        or "metadata closeout" in text
+        or "closeout metadata" in text
+        or task_key.endswith("-release-closeout")
+        or "release closeout" in task_title
+    )
 
 
 def _is_terminal_closeout_task(
@@ -351,6 +360,62 @@ def _is_terminal_closeout_task(
         or current_status in TERMINAL_TASK_STATUSES
         or current_project_status in TERMINAL_PROJECT_STATUSES
     )
+
+
+def _is_terminal_task(task: dict[str, Any]) -> bool:
+    status = str(task.get("status") or "").lower()
+    project_status = str(task.get("github_project_status") or "").lower()
+    return (
+        status in TERMINAL_TASK_STATUSES
+        or project_status in TERMINAL_PROJECT_STATUSES
+        or bool(task.get("github_merge_commit"))
+    )
+
+
+def _pull_request_number(value: Any) -> int | None:
+    cleaned = _clean_metadata_scalar(value)
+    if not cleaned:
+        return None
+    if cleaned.isdigit():
+        return int(cleaned)
+    match = re.search(r"/pull/(\d+)(?:\D|$)", cleaned)
+    if match:
+        return int(match.group(1))
+    return None
+
+
+def _latest_completed_task(repo_root: Path, *, exclude_task_id: str | None = None) -> dict[str, Any] | None:
+    tasks_dir = repo_root / ".speculoos" / "tasks"
+    if not tasks_dir.exists():
+        return None
+
+    latest: tuple[tuple[int, str], dict[str, Any]] | None = None
+    for path in tasks_dir.glob("*.yaml"):
+        task_id = path.stem
+        task = _load_task_metadata(repo_root, task_id)
+        canonical_id = task.get("id") or task_id
+        if canonical_id == exclude_task_id:
+            continue
+        if _is_closeout_task(canonical_id, task) or not _is_terminal_task(task):
+            continue
+        pull_request = task.get("github_pull_request")
+        sort_key = (_pull_request_number(pull_request) or -1, str(canonical_id))
+        candidate = {
+            "id": canonical_id,
+            "title": task.get("title"),
+            "status": task.get("status"),
+            "branch": task.get("branch"),
+            "base_branch": task.get("base_branch"),
+            "issue": task.get("github_issue"),
+            "pull_request": pull_request,
+            "project_item": task.get("github_project_item"),
+            "project_status": task.get("github_project_status"),
+            "merge_commit": task.get("github_merge_commit"),
+            "source": "task_history",
+        }
+        if latest is None or sort_key > latest[0]:
+            latest = (sort_key, candidate)
+    return latest[1] if latest else None
 
 
 def _closeout_task_readback(
@@ -426,6 +491,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         active_task = {"exists": False, "path": None}
 
     inactive_closeout = bool(last_closeout_task and not active_task_id)
+    last_completed_task = _latest_completed_task(repo_root, exclude_task_id=active_task_id)
     manifest_branch = _clean_metadata_scalar(manifest_repository.get("working_branch"))
     github_branch = _clean_metadata_scalar(github_current.get("branch"))
 
@@ -486,9 +552,11 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "speculoos": speculoos,
         "github": github,
         "last_closeout_task": last_closeout_task,
+        "last_completed_task": last_completed_task,
         "vibe_metadata": vibe_metadata,
         "local_vibe": None,
         "drift": [],
+        "operator_notes": [],
         "files": {
             "manifest": {"path": str(manifest_path), "exists": manifest_path.exists()},
             "github": {"path": str(github_path), "exists": github_path.exists()},
@@ -588,10 +656,14 @@ def _add_readback_facts(facts: dict[str, Any], readback: dict[str, Any]) -> None
             _add_fact(facts, f"readback.{section}.{key}", value)
     for key, value in (readback.get("last_closeout_task") or {}).items():
         _add_fact(facts, f"readback.last_closeout_task.{key}", value)
+    for key, value in (readback.get("last_completed_task") or {}).items():
+        _add_fact(facts, f"readback.last_completed_task.{key}", value)
     local_task = readback.get("local_vibe") or {}
     for key in ("id", "title", "status", "description_task", "description_branch", "description_pull_request"):
         _add_fact(facts, f"readback.local_vibe.task.{key}", local_task.get(key))
     facts["readback.drift.count"] = str(len(readback.get("drift", [])))
+    if readback.get("operator_notes"):
+        facts["readback.operator_notes.count"] = str(len(readback.get("operator_notes") or []))
 
 
 def _record_drift(
@@ -681,12 +753,17 @@ def _compare_readback(readback: dict[str, Any], warnings: list[str]) -> None:
             )
 
     if task_id and not local_task:
-        _record_drift(
-            readback=readback,
-            warnings=warnings,
-            severity="warning",
-            code="missing_local_vibe_task",
-            detail=f"canonical task {task_id} has no matching local Vibe task row",
+        if metadata_vibe_id:
+            _record_drift(
+                readback=readback,
+                warnings=warnings,
+                severity="warning",
+                code="missing_expected_local_vibe_task",
+                detail=f"committed Vibe task id {metadata_vibe_id} was not found in the local Vibe database",
+            )
+            return
+        readback.setdefault("operator_notes", []).append(
+            "no local Vibe task row is recorded; this is OK for repos/tasks that intentionally use Speculoos and GitHub only"
         )
         return
 
@@ -751,6 +828,101 @@ def _compare_readback(readback: dict[str, Any], warnings: list[str]) -> None:
         )
 
 
+def _operator_summary(
+    readback: dict[str, Any],
+    blockers: list[str],
+    *,
+    service_notes: list[str] | None = None,
+) -> dict[str, Any]:
+    speculoos = readback.get("speculoos", {})
+    drift = readback.get("drift", [])
+    active_task_id = speculoos.get("task")
+    active_task = {
+        "id": active_task_id,
+        "title": speculoos.get("task_title"),
+        "status": speculoos.get("task_status"),
+        "branch": speculoos.get("branch"),
+        "pull_request": readback.get("github", {}).get("pull_request"),
+        "local_vibe_status": (readback.get("local_vibe") or {}).get("status"),
+    }
+    if not active_task_id:
+        active_task = {key: None for key in active_task}
+
+    drift_codes = [str(item.get("code") or "") for item in drift if item.get("code")]
+    drift_severities = {str(item.get("severity") or "") for item in drift}
+    if blockers or "blocked" in drift_severities:
+        drift_status = "blocked"
+    elif drift:
+        drift_status = "warning"
+    else:
+        drift_status = "none"
+
+    last_closeout = readback.get("last_closeout_task") or {}
+    last_completed = readback.get("last_completed_task") or {}
+    if blockers:
+        safe_next_action = "resolve blockers before using Plancha for the next operation"
+    elif drift:
+        if "terminal_task_still_active" in drift_codes:
+            safe_next_action = "run surface-sync --close-merged-task with merge, Project, and issue evidence"
+        elif "missing_expected_local_vibe_task" in drift_codes:
+            safe_next_action = "recreate the committed local Vibe row or clear the stale vibe_task_id before continuing"
+        elif drift_codes == ["metadata_missing_vibe_task_id"]:
+            safe_next_action = "local Vibe row exists but is private; commit its id only if this task intentionally tracks local Vibe"
+        else:
+            safe_next_action = "inspect Plancha drift and sync repo metadata before continuing"
+    elif active_task_id:
+        safe_next_action = "continue the active task; local Vibe row is optional unless this task explicitly uses Plancha apply"
+    elif last_completed.get("id"):
+        safe_next_action = f"no active task; last completed task is {last_completed.get('id')}; safe to start the next task"
+    elif last_closeout.get("id"):
+        safe_next_action = f"no active task; last metadata closeout is {last_closeout.get('id')}; safe to start the next task"
+    else:
+        safe_next_action = "no active task; safe to start the next task"
+
+    return {
+        "active_task": active_task,
+        "last_completed_task": last_completed or None,
+        "last_closeout_task": last_closeout or None,
+        "stale_surface": {
+            "stale": bool(drift),
+            "codes": drift_codes,
+        },
+        "drift": {
+            "count": len(drift),
+            "status": drift_status,
+            "codes": drift_codes,
+        },
+        "safe_next_action": safe_next_action,
+        "notes": [*(readback.get("operator_notes") or []), *(service_notes or [])],
+    }
+
+
+def _emit_plancha_status_report(report: dict[str, Any], *, operator_only: bool = False) -> None:
+    operator = report.get("operator") or {}
+    active_task = operator.get("active_task") or {}
+    last_completed = operator.get("last_completed_task") or {}
+    last_closeout = operator.get("last_closeout_task") or {}
+    drift = operator.get("drift") or {}
+    stale = operator.get("stale_surface") or {}
+    print(f"operator.active_task: {active_task.get('id') or 'none'}")
+    if active_task.get("title"):
+        print(f"operator.active_title: {active_task['title']}")
+    if active_task.get("status"):
+        print(f"operator.active_status: {active_task['status']}")
+    if last_completed.get("id"):
+        print(f"operator.last_completed_task: {last_completed['id']}")
+    if last_closeout.get("id"):
+        print(f"operator.last_metadata_closeout: {last_closeout['id']}")
+    print(f"operator.stale_surface: {'yes' if stale.get('stale') else 'no'}")
+    print(f"operator.drift: {drift.get('status', 'unknown')} ({drift.get('count', 0)})")
+    print(f"operator.safe_next_action: {operator.get('safe_next_action') or 'unknown'}")
+    for note in operator.get("notes") or []:
+        print(f"operator.note: {note}")
+    if operator_only:
+        return
+    emit_report(report, json_output=False)
+
+
 def collect_plancha_status(
     repo: str | Path = ".",
     base: str = "dev",
@@ -784,6 +956,8 @@ def collect_plancha_status(
     warnings: list[str] = []
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
+    service_warnings: list[str] = []
+    service_check: dict[str, str] | None = None
 
     if repo_error:
         blockers.append(repo_error)
@@ -794,22 +968,25 @@ def collect_plancha_status(
     if probe_service:
         service_facts, service_warnings, service_probe = _probe_service(service_url)
         facts.update(service_facts)
-        warnings.extend(service_warnings)
         service_status = "passed" if service_probe["root"] == "200" else "warning"
-        checks.append(_check("service_probe", service_status, f"/api={service_probe['api_kind']}"))
+        service_check = _check("service_probe", service_status, f"/api={service_probe['api_kind']}")
+        checks.append(service_check)
     else:
         checks.append(_check("service_probe", "skipped", "disabled by --no-service-probe"))
 
     if not selected_db.exists():
+        warnings.extend(service_warnings)
         blockers.append(f"Vibe SQLite database not found: {selected_db}")
         checks.append(_check("vibe_db_read_only", "blocked", "database missing"))
         _add_readback_facts(facts, readback)
+        operator = _operator_summary(readback, blockers)
         return {
             "command": "plancha-status",
             "repo": str(root),
             "repo_slug": repo_slug,
             "status": "blocked",
             "facts": facts,
+            "operator": operator,
             "mapping": MAPPING,
             "readback": readback,
             "checks": checks,
@@ -820,15 +997,18 @@ def collect_plancha_status(
     try:
         connection = sqlite3.connect(_sqlite_readonly_uri(selected_db), uri=True)
     except sqlite3.Error as error:
+        warnings.extend(service_warnings)
         blockers.append(f"failed to open Vibe SQLite database read-only: {error}")
         checks.append(_check("vibe_db_read_only", "blocked", str(error)))
         _add_readback_facts(facts, readback)
+        operator = _operator_summary(readback, blockers)
         return {
             "command": "plancha-status",
             "repo": str(root),
             "repo_slug": repo_slug,
             "status": "blocked",
             "facts": facts,
+            "operator": operator,
             "mapping": MAPPING,
             "readback": readback,
             "checks": checks,
@@ -836,6 +1016,7 @@ def collect_plancha_status(
             "blockers": blockers,
         }
 
+    sqlite_readback_healthy = False
     with connection:
         connection.row_factory = sqlite3.Row
         checks.append(_check("vibe_db_read_only", "passed", "SQLite URI mode=ro"))
@@ -902,16 +1083,27 @@ def collect_plancha_status(
             readback["local_vibe"] = local_task
             _compare_readback(readback, warnings)
             checks.append(_check("repo_mapping", "passed", f"matched by {selected['source']}"))
+            sqlite_readback_healthy = True
 
+    service_notes: list[str] = []
+    if service_warnings:
+        if sqlite_readback_healthy and service_check is not None:
+            service_check["status"] = "info"
+            service_check["detail"] = f"{service_check.get('detail', '')}; SQLite readback healthy"
+            service_notes.extend(service_warnings)
+        else:
+            warnings.extend(service_warnings)
     _add_readback_facts(facts, readback)
     checks.append(_check("readback", "passed", "Speculoos/GitHub/Vibe metadata compared with local Vibe row"))
     checks.append(_check("write_boundary", "passed", "no Vibe/GitHub/repo writes performed"))
+    operator = _operator_summary(readback, blockers, service_notes=service_notes)
     return {
         "command": "plancha-status",
         "repo": str(root),
         "repo_slug": repo_slug,
         "status": "blocked" if blockers else "ok",
         "facts": facts,
+        "operator": operator,
         "mapping": MAPPING,
         "readback": readback,
         "checks": checks,
@@ -1542,7 +1734,7 @@ def plancha_status_command(args: Namespace) -> int:
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
-        emit_report(report, json_output=False)
+        _emit_plancha_status_report(report, operator_only=args.operator_only)
     return 1 if report["blockers"] else 0
 
 

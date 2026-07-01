@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.10")
+        self.assertEqual(__version__, "0.5.11")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -138,6 +138,7 @@ class CliTests(unittest.TestCase):
                 "--service-url",
                 "http://127.0.0.1:40141",
                 "--no-service-probe",
+                "--operator-only",
                 "--json",
             ]
         )
@@ -146,6 +147,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.repo_path, "/tmp/repo")
         self.assertEqual(args.project_name, "Speculoos")
         self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.operator_only)
         self.assertTrue(args.json)
 
     def test_plancha_task_arguments_are_registered(self) -> None:

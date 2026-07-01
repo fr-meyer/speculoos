@@ -1,3 +1,32 @@
+## Unreleased
+
+## v0.5.11
+
+## Changed
+
+- Made `plancha-status` lead with an operator summary for active task, stale
+  surface state, drift, and the safe next action before the detailed readback.
+- Demoted noisy local Vibe HTTP probe warnings when SQLite readback is healthy.
+- Updated development-command examples to use the project venv explicitly.
+
+## Fixed
+
+- Made `surface-sync --close-merged-task` clear Vibe surfaces that use
+  `current_task:` as well as legacy `task:` metadata.
+- Reduced noisy YAML rewrapping during closeout metadata writes.
+- Preserved closeout YAML blocks, top-level PR surfaces, and `validation:`
+  lines when recording ordinary PR closeout metadata.
+- Kept PR-style metadata closeouts classified separately from release closeouts
+  so Plancha idle/readback stays clear after closeout trains.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No Vibe cloud/org API migration or new credential route.
+- No autonomous merge, tag creation, or GitHub Release publication; those remain
+  gated behind separate approval for the dev-to-main promotion and release.
+
 ## v0.5.10
 
 ## Added

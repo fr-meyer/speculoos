@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from speculoos.cli import main
 from speculoos.plancha_status import collect_plancha_apply, collect_plancha_status, collect_plancha_task_plan
@@ -213,6 +214,79 @@ github:
             encoding="utf-8",
         )
 
+    def write_idle_metadata_with_completed_task_history(self, repo: Path) -> None:
+        speculoos_dir = repo / ".speculoos"
+        (speculoos_dir / "tasks").mkdir(parents=True)
+        (speculoos_dir / "surfaces").mkdir(parents=True)
+        (speculoos_dir / "manifest.yaml").write_text(
+            """schema_version: 0.1
+project: Test Plancha
+canonical_task: null
+repository:
+  base_branch: dev
+  working_branch: null
+status:
+  phase: idle
+  pret_a_coder: idle
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "github.yaml").write_text(
+            """schema_version: 0.1
+repository:
+  slug: fr-meyer/speculoos
+project_v2:
+  number: 4
+current_task: null
+last_closeout_task:
+  id: pr-129-closeout-plancha-usability
+  pull_request: 129
+  project_item: PVTI_closeout
+  status: Done
+pull_request: null
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+task:
+  status: idle
+  id: null
+  speculoos_task: null
+  command: null
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "tasks" / "pr-129-closeout-plancha-usability.yaml").write_text(
+            """id: pr-129-closeout-plancha-usability
+title: Fix closeout current_task handling and Plancha operator status
+status: merged
+branch: speculoos/pr-129-closeout-plancha-usability
+base_branch: dev
+github:
+  pull_request: 129
+  project_item: PVTI_closeout
+  project_status: Done
+  merge_commit: 1111111111111111111111111111111111111111
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "tasks" / "pr-131-plancha-operator-polish-v2.yaml").write_text(
+            """id: pr-131-plancha-operator-polish-v2
+title: Plancha operator polish v2
+status: merged
+branch: speculoos/pr-131-plancha-operator-polish-v2
+base_branch: dev
+github:
+  pull_request: 131
+  project_item: PVTI_feature
+  project_status: Done
+  merge_commit: 2222222222222222222222222222222222222222
+""",
+            encoding="utf-8",
+        )
+
     def insert_plancha_task(
         self,
         db_path: Path,
@@ -268,9 +342,202 @@ github:
         self.assertEqual(report["facts"]["readback.local_vibe.task.description_pull_request"], "112")
         drift_codes = {item["code"] for item in report["readback"]["drift"]}
         self.assertEqual(drift_codes, {"metadata_missing_vibe_task_id"})
+        self.assertEqual(report["operator"]["active_task"]["id"], "pr-112-plancha-status-readback")
+        self.assertEqual(report["operator"]["drift"]["status"], "warning")
+        self.assertEqual(report["operator"]["drift"]["count"], 1)
+        self.assertTrue(report["operator"]["stale_surface"]["stale"])
+        self.assertIn("commit its id only if this task intentionally tracks local Vibe", report["operator"]["safe_next_action"])
         self.assertTrue(any("committed Vibe metadata has no vibe_task_id" in warning for warning in report["warnings"]))
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["readback"], "passed")
+
+    def test_collect_plancha_status_treats_expected_no_local_vibe_row_as_operator_note(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo)
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertIsNone(report["readback"]["local_vibe"])
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertNotIn("missing_local_vibe_task", drift_codes)
+        self.assertEqual(report["operator"]["drift"]["status"], "none")
+        self.assertFalse(report["operator"]["stale_surface"]["stale"])
+        self.assertIn("local Vibe row is optional", report["operator"]["safe_next_action"])
+        readback_notes = report["readback"].get("operator_notes") or []
+        operator_notes = report["operator"].get("notes") or []
+        self.assertTrue(readback_notes)
+        self.assertEqual(operator_notes, readback_notes)
+        self.assertIn("no local Vibe task row is recorded", operator_notes[0])
+        self.assertFalse(any("Plancha drift" in warning for warning in report["warnings"]))
+
+    def test_collect_plancha_status_warns_when_committed_vibe_task_id_is_missing(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(repo)
+        (repo / ".speculoos/surfaces/vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+current_task:
+  speculoos_task: pr-112-plancha-status-readback
+  vibe_task_id: 11111111-1111-1111-1111-111111111111
+  status: inreview
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        drift_codes = {item["code"] for item in report["readback"]["drift"]}
+        self.assertIn("missing_expected_local_vibe_task", drift_codes)
+        self.assertEqual(report["operator"]["drift"]["status"], "warning")
+        self.assertIn("clear the stale vibe_task_id", report["operator"]["safe_next_action"])
+        self.assertTrue(any("committed Vibe task id" in warning for warning in report["warnings"]))
+
+    def test_collect_plancha_status_demotes_http_probe_when_sqlite_readback_is_healthy(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+
+        with patch(
+            "speculoos.plancha_status._probe_service",
+            return_value=(
+                {
+                    "service_url": "http://127.0.0.1:40141",
+                    "http.root.status": "unreachable",
+                    "http.api.kind": "URLError",
+                },
+                ["local Vibe HTTP root probe returned unreachable"],
+                {"root": "unreachable", "api_kind": "URLError"},
+            ),
+        ):
+            report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=True)
+
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["service_probe"]["status"], "info")
+        self.assertIn("SQLite readback healthy", statuses["service_probe"]["detail"])
+        self.assertFalse(any("local Vibe HTTP root probe" in warning for warning in report["warnings"]))
+        self.assertIn("local Vibe HTTP root probe returned unreachable", report["operator"]["notes"])
+
+    def test_plancha_status_text_leads_with_operator_summary(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-status",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        lines = stdout.getvalue().splitlines()
+        self.assertEqual(lines[0], "operator.active_task: none")
+        self.assertIn("operator.safe_next_action: no active task; safe to start the next task", lines)
+
+    def test_plancha_status_text_operator_only_skips_detailed_report(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-status",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                    "--operator-only",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        lines = stdout.getvalue().splitlines()
+        self.assertEqual(lines[0], "operator.active_task: none")
+        self.assertIn("operator.safe_next_action: no active task; safe to start the next task", lines)
+        self.assertFalse(any(line.startswith("command:") for line in lines))
+
+    def test_collect_plancha_status_idle_prefers_latest_completed_task(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertIsNone(report["operator"]["active_task"]["id"])
+        self.assertEqual(report["readback"]["last_completed_task"]["id"], "pr-131-plancha-operator-polish-v2")
+        self.assertEqual(report["operator"]["last_completed_task"]["id"], "pr-131-plancha-operator-polish-v2")
+        self.assertEqual(report["operator"]["last_closeout_task"]["id"], "pr-129-closeout-plancha-usability")
+        self.assertIn(
+            "last completed task is pr-131-plancha-operator-polish-v2",
+            report["operator"]["safe_next_action"],
+        )
+        self.assertNotIn("last closeout is pr-129-closeout-plancha-usability", report["operator"]["safe_next_action"])
+        self.assertEqual(
+            report["facts"]["readback.last_completed_task.id"],
+            "pr-131-plancha-operator-polish-v2",
+        )
+
+    def test_collect_plancha_status_treats_closeout_word_feature_as_completed_task(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+        task_path = repo / ".speculoos" / "tasks" / "pr-133-yaml-rewrap-plancha-idle.yaml"
+        task_path.write_text(
+            """id: pr-133-yaml-rewrap-plancha-idle
+title: Preserve closeout YAML blocks and clarify Plancha idle status
+status: merged
+branch: speculoos/pr-133-yaml-rewrap-plancha-idle
+base_branch: dev
+github:
+  pull_request: 133
+  project_item: PVTI_feature_133
+  project_status: Done
+  merge_commit: 3333333333333333333333333333333333333333
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["readback"]["last_completed_task"]["id"], "pr-133-yaml-rewrap-plancha-idle")
+        self.assertEqual(report["operator"]["last_completed_task"]["id"], "pr-133-yaml-rewrap-plancha-idle")
+        self.assertEqual(report["operator"]["last_closeout_task"]["id"], "pr-129-closeout-plancha-usability")
+        self.assertIn("last completed task is pr-133-yaml-rewrap-plancha-idle", report["operator"]["safe_next_action"])
+
+    def test_plancha_status_text_reports_completed_task_and_metadata_closeout_separately(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-status",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                    "--operator-only",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        lines = stdout.getvalue().splitlines()
+        self.assertIn("operator.last_completed_task: pr-131-plancha-operator-polish-v2", lines)
+        self.assertIn("operator.last_metadata_closeout: pr-129-closeout-plancha-usability", lines)
+        self.assertIn(
+            "operator.safe_next_action: no active task; last completed task is pr-131-plancha-operator-polish-v2; safe to start the next task",
+            lines,
+        )
 
     def test_collect_plancha_status_warns_on_local_task_readback_drift(self) -> None:
         repo = self.make_repo()

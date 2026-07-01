@@ -1,0 +1,46 @@
+id: pr-131-plancha-operator-polish-v2
+title: Plancha operator polish v2
+status: merged
+branch: speculoos/pr-131-plancha-operator-polish-v2
+base_branch: dev
+github:
+  issue: null
+  pull_request: 131
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxXRGM
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxXRGM
+  project_status: Done
+  merge_commit: e920e2b8cbb797514732d1c6986e284f453db98c
+scope:
+  - make expected no-local-Vibe-row states informational instead of drift
+  - keep stale committed local Vibe task ids as warnings
+  - tighten safe-next-action wording for active tasks and local Vibe metadata drift
+  - add a concise operator-only text output mode for plancha-status
+non_goals:
+  - cutting v0.5.11 in this slice
+  - switching to Vibe cloud or org APIs
+  - adding new GitHub or Vibe credentials
+  - changing Plancha apply write behavior
+  - broad surface-sync YAML writer redesign
+acceptance:
+  - plancha-status active task with no committed vibe_task_id and no local Vibe row reports an operator note, no drift, and no stale surface
+  - plancha-status with a committed vibe_task_id missing from local SQLite still reports warning drift and a clear safe next action
+  - --operator-only prints only the operator summary in text mode
+  - focused Plancha/CLI tests and full validation pass
+evidence:
+  - branch created from dev at 32c5988bba92b00c4cf7eb58d8db3777993f1338
+  - v0.5.11 remains held after the Ratelette PR #96/#97 bake; this slice packages the next observed operator polish instead
+  - focused Plancha/CLI tests passed with 44 tests
+  - full unittest discovery passed with 175 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - metadata YAML/JSON parse passed
+  - plancha-status --operator-only dogfood on this branch reported active task pr-131, stale surface no, drift none, and a no-local-Vibe-row operator note
+  - speculoos validate passed with focused tests, full unittest, compileall, diff check, and operator-only Plancha readback
+  - PR #131 opened at https://github.com/fr-meyer/speculoos/pull/131
+  - PR #131 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxXRGM with Status In Progress
+  - PR #131 initial head is e57bfae23238c2c34f681258d52d5eaaddd13086 and mergeable_state is clean
+  - hosted Mergeguez review requested a less brittle notes assertion; focused Plancha/CLI tests passed after the fix
+  - 'PR #131 merged with merge commit e920e2b8cbb797514732d1c6986e284f453db98c'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxXRGM moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

@@ -1,0 +1,65 @@
+id: pr-136-v0-5-11-release-prep
+title: Prepare v0.5.11 release
+status: merged
+branch: speculoos/pr-136-v0-5-11-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 136
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxZLH0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxZLH0
+  project_status: Done
+  merge_commit: abe3396b83cc29e7821566ae725023d1ef6fbd25
+scope:
+  - update package version to 0.5.11
+  - update install docs to point at v0.5.11
+  - move the current Unreleased notes under v0.5.11
+  - add v0.5.11 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - promoting dev to main
+  - creating a GitHub Release
+  - creating or moving the v0.5.11 release tag
+  - package-index publication
+  - public repository switch
+  - Vibe cloud or org API migration
+  - new GitHub or Vibe credential routes
+  - autonomous merge, tag, or release publication
+acceptance:
+  - speculoos --version reports 0.5.11
+  - install docs reference v0.5.11
+  - release notes describe Plancha operator/readback, YAML preservation, and closeout classifier work
+  - release metadata records PR #126 through PR #136 as the release scope
+  - local Plancha readback shows the active release-prep task without drift
+  - local validation passes
+  - wheel builds with version 0.5.11
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+  - release publication remains gated behind a separate dev-to-main promotion PR and release command
+evidence:
+  - branch created from dev at e805f895699cf70dfd225a80d158a88820c67488
+  - baseline status passed on dev with clean worktree and no ahead/behind drift
+  - baseline Plancha readback on dev reported no active task, drift 0, and safe to start the next task
+  - release-plan dry-run for v0.5.11 passed with no writes
+  - full venv unittest discovery on dev passed with 179 tests
+  - venv-backed speculoos validate on dev passed with unittest, compileall, diff check, and Plancha operator readback
+  - local Plancha task row created and recorded in Vibe surface metadata for readback drift checks
+  - speculoos --version reports 0.5.11
+  - broad .speculoos YAML/JSON parse passed with 117 YAML and 2 JSON files
+  - python compileall passed for src and tests
+  - full venv unittest discovery passed with 179 tests
+  - git diff --check passed
+  - Plancha readback passed with active task, local Vibe row, and drift 0
+  - speculoos validate passed with version, unittest, compileall, diff check, Plancha operator readback, wheel build, private-data scan, and commit-identity checks
+  - primary wheel built at /tmp/speculoos-wheelhouse-v0511-pr136-20260701/speculoos-0.5.11-py3-none-any.whl
+  - primary wheel sha256 3799e89d0205a6ff38b59b0ebe93fe50e8b1257f3f170123d7d4189327a344db
+  - validation wheel built at /tmp/speculoos-wheelhouse-v0511-pr136-validate-20260701/speculoos-0.5.11-py3-none-any.whl
+  - validation wheel sha256 eb522031f2febac697b3d3510a82eca1333bc92ae6727f9d5984f934a2742dfb
+  - PR #136 opened at https://github.com/fr-meyer/speculoos/pull/136
+  - PR #136 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxZLH0 with Status In Progress
+  - 'PR #136 merged with merge commit abe3396b83cc29e7821566ae725023d1ef6fbd25'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxZLH0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This packages the post-v0.5.10 Plancha and YAML closeout reliability work; publication remains separate.
+  - The bake exposed environment-only failures when validation examples used a missing `python` shim or system `python3` without PyYAML; release validation uses the project venv explicitly.

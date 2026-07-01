@@ -10,7 +10,7 @@ explicitly approved.
 Install the current release with `pipx` from the Git tag:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.10"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.11"
 ```
 
 Verify the installed command:
@@ -24,7 +24,7 @@ Upgrade to a newer approved tag by reinstalling or forcing a pipx upgrade from
 that tag:
 
 ```bash
-pipx install --force "git+https://github.com/fr-meyer/speculoos.git@v0.5.10"
+pipx install --force "git+https://github.com/fr-meyer/speculoos.git@v0.5.11"
 ```
 
 ## Development Checkout
@@ -32,9 +32,9 @@ pipx install --force "git+https://github.com/fr-meyer/speculoos.git@v0.5.10"
 For local development from a checkout:
 
 ```bash
-python -m unittest discover -s tests
-PYTHONPATH=src python -m speculoos --version
-PYTHONPATH=src python -m speculoos --help
+./.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=src ./.venv/bin/python -m speculoos --version
+PYTHONPATH=src ./.venv/bin/python -m speculoos --help
 ```
 
 ## Package Index Policy

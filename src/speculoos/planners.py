@@ -63,6 +63,7 @@ def _round_trip_yaml() -> YAML:
 
     yaml_rt = YAML()
     yaml_rt.preserve_quotes = True
+    yaml_rt.width = 4096
     yaml_rt.indent(mapping=2, sequence=4, offset=2)
     yaml_rt.representer.add_representer(type(None), represent_none)
     return yaml_rt
@@ -74,11 +75,51 @@ def _load_round_trip_mapping(path: Path) -> CommentedMap:
     return payload if isinstance(payload, CommentedMap) else CommentedMap()
 
 
-def _write_round_trip_mapping(path: Path, payload: CommentedMap) -> None:
+def _top_level_block_ranges(text: str) -> dict[str, tuple[int, int]]:
+    keys: list[tuple[str, int]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        match = re.match(r"^([A-Za-z0-9_-]+):(?:\s|$)", line)
+        if match:
+            keys.append((match.group(1), offset))
+        offset += len(line)
+    return {
+        key: (start, keys[index + 1][1] if index + 1 < len(keys) else len(text))
+        for index, (key, start) in enumerate(keys)
+    }
+
+
+def _preserve_top_level_blocks(original: str, updated: str, keys: tuple[str, ...]) -> str:
+    original_ranges = _top_level_block_ranges(original)
+    updated_ranges = _top_level_block_ranges(updated)
+    replacements: list[tuple[int, int, str]] = []
+    for key in keys:
+        original_range = original_ranges.get(key)
+        updated_range = updated_ranges.get(key)
+        if original_range is None or updated_range is None:
+            continue
+        original_start, original_end = original_range
+        updated_start, updated_end = updated_range
+        replacements.append((updated_start, updated_end, original[original_start:original_end]))
+    for start, end, replacement in sorted(replacements, reverse=True):
+        updated = f"{updated[:start]}{replacement}{updated[end:]}"
+    return updated
+
+
+def _write_round_trip_mapping(
+    path: Path,
+    payload: CommentedMap,
+    *,
+    preserve_top_level_keys: tuple[str, ...] = (),
+) -> None:
+    original = path.read_text(encoding="utf-8") if preserve_top_level_keys and path.exists() else ""
     yaml_rt = _round_trip_yaml()
     stream = io.StringIO()
     yaml_rt.dump(payload, stream)
-    path.write_text(stream.getvalue(), encoding="utf-8")
+    text = stream.getvalue()
+    if original and preserve_top_level_keys:
+        text = _preserve_top_level_blocks(original, text, preserve_top_level_keys)
+    path.write_text(text, encoding="utf-8")
 
 
 def _ensure_commented_map(parent: CommentedMap, key: str) -> CommentedMap:
@@ -134,8 +175,16 @@ def _append_unique(lines: list[Any], text: str) -> None:
 
 
 def _is_closeout_task(task_id: str, task_payload: dict[str, Any]) -> bool:
-    title = str(task_payload.get("title") or "")
-    return "closeout" in task_id.lower() or "closeout" in title.lower()
+    task_key = task_id.lower()
+    title = str(task_payload.get("title") or "").lower()
+    text = f"{task_key} {title}"
+    return (
+        "closeout-metadata" in text
+        or "metadata closeout" in text
+        or "closeout metadata" in text
+        or task_key.endswith("-release-closeout")
+        or "release closeout" in title
+    )
 
 
 def _plan_report(
@@ -300,7 +349,8 @@ def _close_merged_task_surface_sync(
     github_current = github_surface.get("current_task")
     if not isinstance(github_current, dict):
         github_current = {}
-    vibe_task = vibe_surface.get("task")
+    vibe_task_key = "current_task" if isinstance(vibe_surface.get("current_task"), dict) else "task"
+    vibe_task = vibe_surface.get(vibe_task_key)
     if not isinstance(vibe_task, dict):
         vibe_task = {}
 
@@ -309,6 +359,7 @@ def _close_merged_task_surface_sync(
         or _clean_scalar(manifest.get("canonical_task"))
         or _clean_scalar(github_current.get("id"))
         or _clean_scalar(vibe_task.get("speculoos_task"))
+        or _clean_scalar(vibe_task.get("id"))
     )
     task_path = root / ".speculoos" / "tasks" / f"{task_id}.yaml" if task_id and _task_id_is_safe(task_id) else None
     task_payload = _read_yaml_mapping(task_path) if task_path else {}
@@ -420,7 +471,20 @@ def _close_merged_task_surface_sync(
         _set_yaml_path(manifest_payload, ["status", "blocker_summary"], [])
         _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "status"], "none-active")
         _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "head_branch"], None)
-        _write_round_trip_mapping(manifest_path, manifest_payload)
+        _write_round_trip_mapping(
+            manifest_path,
+            manifest_payload,
+            preserve_top_level_keys=(
+                "publication_policy",
+                "release_policy",
+                "review_policy",
+                "actor_policy",
+                "commit_identity",
+                "validation",
+                "lanes",
+                "gates",
+            ),
+        )
 
         github_payload = _load_round_trip_mapping(github_path)
         _set_top_level_key(github_payload, "current_task", None)
@@ -438,14 +502,31 @@ def _close_merged_task_surface_sync(
                 ]
             )
             _set_top_level_key(github_payload, "last_closeout_task", last_closeout_payload, after_key="current_task")
-        _write_round_trip_mapping(github_path, github_payload)
+        _set_top_level_key(github_payload, "pull_request", None, after_key="last_closeout_task")
+        _write_round_trip_mapping(github_path, github_payload, preserve_top_level_keys=("notes",))
 
         vibe_payload = _load_round_trip_mapping(vibe_path)
-        _set_yaml_path(vibe_payload, ["task", "status"], "idle")
-        _set_yaml_path(vibe_payload, ["task", "id"], None)
-        _set_yaml_path(vibe_payload, ["task", "speculoos_task"], None)
-        _set_yaml_path(vibe_payload, ["task", "command"], None)
-        _write_round_trip_mapping(vibe_path, vibe_payload)
+        if isinstance(vibe_payload.get("current_task"), CommentedMap):
+            current_task = vibe_payload["current_task"]
+            current_task["id"] = None
+            current_task["vibe_task_id"] = None
+            for optional_key in ("speculoos_task", "command"):
+                if optional_key in current_task:
+                    current_task[optional_key] = None
+            if "status" in current_task:
+                current_task["status"] = "idle"
+            if "task" in vibe_payload and isinstance(vibe_payload.get("task"), CommentedMap):
+                stale_task = vibe_payload["task"]
+                stale_task["status"] = "idle"
+                for optional_key in ("id", "speculoos_task", "command"):
+                    if optional_key in stale_task:
+                        stale_task[optional_key] = None
+        else:
+            _set_yaml_path(vibe_payload, ["task", "status"], "idle")
+            _set_yaml_path(vibe_payload, ["task", "id"], None)
+            _set_yaml_path(vibe_payload, ["task", "speculoos_task"], None)
+            _set_yaml_path(vibe_payload, ["task", "command"], None)
+        _write_round_trip_mapping(vibe_path, vibe_payload, preserve_top_level_keys=("notes",))
 
         task_payload_rt = _load_round_trip_mapping(task_path)
         _set_yaml_path(task_payload_rt, ["status"], "merged")
