@@ -138,6 +138,7 @@ class CliTests(unittest.TestCase):
                 "--service-url",
                 "http://127.0.0.1:40141",
                 "--no-service-probe",
+                "--operator-only",
                 "--json",
             ]
         )
@@ -146,6 +147,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.repo_path, "/tmp/repo")
         self.assertEqual(args.project_name, "Speculoos")
         self.assertTrue(args.no_service_probe)
+        self.assertTrue(args.operator_only)
         self.assertTrue(args.json)
 
     def test_plancha_task_arguments_are_registered(self) -> None:
