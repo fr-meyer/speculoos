@@ -75,11 +75,51 @@ def _load_round_trip_mapping(path: Path) -> CommentedMap:
     return payload if isinstance(payload, CommentedMap) else CommentedMap()
 
 
-def _write_round_trip_mapping(path: Path, payload: CommentedMap) -> None:
+def _top_level_block_ranges(text: str) -> dict[str, tuple[int, int]]:
+    keys: list[tuple[str, int]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        match = re.match(r"^([A-Za-z0-9_-]+):(?:\s|$)", line)
+        if match:
+            keys.append((match.group(1), offset))
+        offset += len(line)
+    return {
+        key: (start, keys[index + 1][1] if index + 1 < len(keys) else len(text))
+        for index, (key, start) in enumerate(keys)
+    }
+
+
+def _preserve_top_level_blocks(original: str, updated: str, keys: tuple[str, ...]) -> str:
+    original_ranges = _top_level_block_ranges(original)
+    updated_ranges = _top_level_block_ranges(updated)
+    replacements: list[tuple[int, int, str]] = []
+    for key in keys:
+        original_range = original_ranges.get(key)
+        updated_range = updated_ranges.get(key)
+        if original_range is None or updated_range is None:
+            continue
+        original_start, original_end = original_range
+        updated_start, updated_end = updated_range
+        replacements.append((updated_start, updated_end, original[original_start:original_end]))
+    for start, end, replacement in sorted(replacements, reverse=True):
+        updated = f"{updated[:start]}{replacement}{updated[end:]}"
+    return updated
+
+
+def _write_round_trip_mapping(
+    path: Path,
+    payload: CommentedMap,
+    *,
+    preserve_top_level_keys: tuple[str, ...] = (),
+) -> None:
+    original = path.read_text(encoding="utf-8") if preserve_top_level_keys and path.exists() else ""
     yaml_rt = _round_trip_yaml()
     stream = io.StringIO()
     yaml_rt.dump(payload, stream)
-    path.write_text(stream.getvalue(), encoding="utf-8")
+    text = stream.getvalue()
+    if original and preserve_top_level_keys:
+        text = _preserve_top_level_blocks(original, text, preserve_top_level_keys)
+    path.write_text(text, encoding="utf-8")
 
 
 def _ensure_commented_map(parent: CommentedMap, key: str) -> CommentedMap:
@@ -423,7 +463,19 @@ def _close_merged_task_surface_sync(
         _set_yaml_path(manifest_payload, ["status", "blocker_summary"], [])
         _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "status"], "none-active")
         _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "head_branch"], None)
-        _write_round_trip_mapping(manifest_path, manifest_payload)
+        _write_round_trip_mapping(
+            manifest_path,
+            manifest_payload,
+            preserve_top_level_keys=(
+                "publication_policy",
+                "release_policy",
+                "review_policy",
+                "actor_policy",
+                "commit_identity",
+                "lanes",
+                "gates",
+            ),
+        )
 
         github_payload = _load_round_trip_mapping(github_path)
         _set_top_level_key(github_payload, "current_task", None)
@@ -441,7 +493,8 @@ def _close_merged_task_surface_sync(
                 ]
             )
             _set_top_level_key(github_payload, "last_closeout_task", last_closeout_payload, after_key="current_task")
-        _write_round_trip_mapping(github_path, github_payload)
+        _set_top_level_key(github_payload, "pull_request", None, after_key="last_closeout_task")
+        _write_round_trip_mapping(github_path, github_payload, preserve_top_level_keys=("notes",))
 
         vibe_payload = _load_round_trip_mapping(vibe_path)
         if isinstance(vibe_payload.get("current_task"), CommentedMap):
@@ -464,7 +517,7 @@ def _close_merged_task_surface_sync(
             _set_yaml_path(vibe_payload, ["task", "id"], None)
             _set_yaml_path(vibe_payload, ["task", "speculoos_task"], None)
             _set_yaml_path(vibe_payload, ["task", "command"], None)
-        _write_round_trip_mapping(vibe_path, vibe_payload)
+        _write_round_trip_mapping(vibe_path, vibe_payload, preserve_top_level_keys=("notes",))
 
         task_payload_rt = _load_round_trip_mapping(task_path)
         _set_yaml_path(task_payload_rt, ["status"], "merged")

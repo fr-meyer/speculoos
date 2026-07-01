@@ -131,6 +131,7 @@ last_closeout_task:
   pull_request: 116
   project_item: PVTI_closeout
   status: Done
+pull_request: 120
 notes:
   - PR #119-style closeout note must survive targeted metadata writes
 """,
@@ -259,7 +260,9 @@ evidence:
         self.assertEqual(report["status"], "synced")
         self.assertTrue(report["applied"])
         self.assertIn("canonical_task: null", (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8"))
-        self.assertIn("current_task: null", (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8"))
+        github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
+        self.assertIn("current_task: null", github_text)
+        self.assertIn("pull_request: null", github_text)
         self.assertIn("status: idle", (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8"))
         task_text = (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8")
         self.assertIn("status: merged", task_text)
@@ -382,6 +385,98 @@ notes:
         self.assertIn("# retained manifest comment", manifest_text)
         self.assertIn("preserved_flow: {owner: Franck, mode: local}", manifest_text)
         self.assertIn("# retained task comment", task_path.read_text(encoding="utf-8"))
+
+    def test_surface_sync_close_merged_task_preserves_pr132_style_wrapped_blocks(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        manifest_path = repo / ".speculoos/manifest.yaml"
+        manifest_path.write_text(
+            manifest_path.read_text(encoding="utf-8").replace(
+                "surfaces:\n",
+                """review_policy:
+  mergeguez_review:
+    evidence_source: broker pr-state reviewers/reviews/checks normalized by
+      review-evidence and merge-plan
+surfaces:
+""",
+            ),
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            """surface: github
+repository: fr-meyer/speculoos
+project:
+  number: 4
+current_task:
+  id: pr-120-plancha-closeout-sync
+  issue: 119
+  pull_request: 120
+  project_item: PVTI_example
+  pull_request_project_item: PVTI_example
+  branch: speculoos/pr-120-plancha-closeout-sync
+  status: In Progress
+last_closeout_task:
+  id: pr-116-v0-5-9-release-closeout
+  pull_request: 116
+  project_item: PVTI_closeout
+  status: Done
+pull_request: 120
+notes:
+  - Default future merge actor is generic user_api, privately mapped outside the
+    repository.
+""",
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/surfaces/vibe-kanban.yaml").write_text(
+            """surface: vibe-kanban
+status: local-apply-adapter-available
+current_task:
+  id: pr-120-plancha-closeout-sync
+  vibe_task_id: null
+  status: local-implementation
+notes:
+  - Plancha task mapping is available as a dry-run CLI surface before a write
+    adapter.
+""",
+            encoding="utf-8",
+        )
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertTrue(report["applied"])
+        manifest_text = manifest_path.read_text(encoding="utf-8")
+        github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
+        vibe_text = (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8")
+        self.assertIn(
+            "    evidence_source: broker pr-state reviewers/reviews/checks normalized by\n"
+            "      review-evidence and merge-plan\n",
+            manifest_text,
+        )
+        self.assertIn(
+            "  - Default future merge actor is generic user_api, privately mapped outside the\n"
+            "    repository.\n",
+            github_text,
+        )
+        self.assertIn("pull_request: null\n", github_text)
+        self.assertIn(
+            "  - Plancha task mapping is available as a dry-run CLI surface before a write\n"
+            "    adapter.\n",
+            vibe_text,
+        )
 
     def test_surface_sync_close_merged_task_blocks_without_done_project(self) -> None:
         repo = self.make_repo()

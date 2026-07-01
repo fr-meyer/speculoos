@@ -214,6 +214,79 @@ github:
             encoding="utf-8",
         )
 
+    def write_idle_metadata_with_completed_task_history(self, repo: Path) -> None:
+        speculoos_dir = repo / ".speculoos"
+        (speculoos_dir / "tasks").mkdir(parents=True)
+        (speculoos_dir / "surfaces").mkdir(parents=True)
+        (speculoos_dir / "manifest.yaml").write_text(
+            """schema_version: 0.1
+project: Test Plancha
+canonical_task: null
+repository:
+  base_branch: dev
+  working_branch: null
+status:
+  phase: idle
+  pret_a_coder: idle
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "github.yaml").write_text(
+            """schema_version: 0.1
+repository:
+  slug: fr-meyer/speculoos
+project_v2:
+  number: 4
+current_task: null
+last_closeout_task:
+  id: pr-129-closeout-plancha-usability
+  pull_request: 129
+  project_item: PVTI_closeout
+  status: Done
+pull_request: null
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "surfaces" / "vibe-kanban.yaml").write_text(
+            """schema_version: 0.1
+status: local-apply-adapter-available
+task:
+  status: idle
+  id: null
+  speculoos_task: null
+  command: null
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "tasks" / "pr-129-closeout-plancha-usability.yaml").write_text(
+            """id: pr-129-closeout-plancha-usability
+title: Fix closeout current_task handling and Plancha operator status
+status: merged
+branch: speculoos/pr-129-closeout-plancha-usability
+base_branch: dev
+github:
+  pull_request: 129
+  project_item: PVTI_closeout
+  project_status: Done
+  merge_commit: 1111111111111111111111111111111111111111
+""",
+            encoding="utf-8",
+        )
+        (speculoos_dir / "tasks" / "pr-131-plancha-operator-polish-v2.yaml").write_text(
+            """id: pr-131-plancha-operator-polish-v2
+title: Plancha operator polish v2
+status: merged
+branch: speculoos/pr-131-plancha-operator-polish-v2
+base_branch: dev
+github:
+  pull_request: 131
+  project_item: PVTI_feature
+  project_status: Done
+  merge_commit: 2222222222222222222222222222222222222222
+""",
+            encoding="utf-8",
+        )
+
     def insert_plancha_task(
         self,
         db_path: Path,
@@ -389,6 +462,55 @@ current_task:
         self.assertEqual(lines[0], "operator.active_task: none")
         self.assertIn("operator.safe_next_action: no active task; safe to start the next task", lines)
         self.assertFalse(any(line.startswith("command:") for line in lines))
+
+    def test_collect_plancha_status_idle_prefers_latest_completed_task(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertIsNone(report["operator"]["active_task"]["id"])
+        self.assertEqual(report["readback"]["last_completed_task"]["id"], "pr-131-plancha-operator-polish-v2")
+        self.assertEqual(report["operator"]["last_completed_task"]["id"], "pr-131-plancha-operator-polish-v2")
+        self.assertEqual(report["operator"]["last_closeout_task"]["id"], "pr-129-closeout-plancha-usability")
+        self.assertIn(
+            "last completed task is pr-131-plancha-operator-polish-v2",
+            report["operator"]["safe_next_action"],
+        )
+        self.assertNotIn("last closeout is pr-129-closeout-plancha-usability", report["operator"]["safe_next_action"])
+        self.assertEqual(
+            report["facts"]["readback.last_completed_task.id"],
+            "pr-131-plancha-operator-polish-v2",
+        )
+
+    def test_plancha_status_text_reports_completed_task_and_metadata_closeout_separately(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = main(
+                [
+                    "plancha-status",
+                    "--repo",
+                    str(repo),
+                    "--db",
+                    str(db_path),
+                    "--no-service-probe",
+                    "--operator-only",
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        lines = stdout.getvalue().splitlines()
+        self.assertIn("operator.last_completed_task: pr-131-plancha-operator-polish-v2", lines)
+        self.assertIn("operator.last_metadata_closeout: pr-129-closeout-plancha-usability", lines)
+        self.assertIn(
+            "operator.safe_next_action: no active task; last completed task is pr-131-plancha-operator-polish-v2; safe to start the next task",
+            lines,
+        )
 
     def test_collect_plancha_status_warns_on_local_task_readback_drift(self) -> None:
         repo = self.make_repo()
