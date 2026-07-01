@@ -1,6 +1,6 @@
 id: pr-129-closeout-plancha-usability
 title: Fix closeout current_task handling and Plancha operator status
-status: in_progress
+status: merged
 branch: speculoos/pr-129-closeout-plancha-usability
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
-  project_status: In Progress
+  project_status: Done
+  merge_commit: 54eb6792f3a54da9091ecea2a3df41551e3238e7
 scope:
   - make surface-sync --close-merged-task clear Vibe surfaces that use Ratelette's current_task shape
   - reduce noisy YAML line rewrapping during closeout metadata writes
@@ -39,6 +40,9 @@ evidence:
   - PR #129 opened at https://github.com/fr-meyer/speculoos/pull/129
   - PR #129 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxW3BU with Status In Progress
   - PR #129 initial head is 94a5283425488d2fe255492de8e95390657d12e4 and mergeable_state is clean
+  - 'PR #129 merged with merge commit 54eb6792f3a54da9091ecea2a3df41551e3238e7'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxW3BU moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - v0.5.11 remains held unless this reliability slice exposes a release-worthy follow-up after another bake.
   - Hosted Mergeguez review opt-in for Ratelette was implemented and dogfooded on Ratelette PR #95 before this Speculoos branch.

@@ -17,7 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
+current_task: null
+last_closeout_task:
   id: pr-129-closeout-plancha-usability
   issue: null
   pull_request: 129
@@ -25,15 +26,6 @@ current_task:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   branch: speculoos/pr-129-closeout-plancha-usability
-  status: In Progress
-last_closeout_task:
-  id: pr-126-v0-5-10-release-closeout
-  issue: null
-  pull_request: 126
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxQwYA
-  branch: speculoos/pr-126-v0-5-10-release-closeout
   status: Done
 pull_request: null
 notes:
