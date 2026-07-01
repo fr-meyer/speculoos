@@ -175,8 +175,16 @@ def _append_unique(lines: list[Any], text: str) -> None:
 
 
 def _is_closeout_task(task_id: str, task_payload: dict[str, Any]) -> bool:
-    title = str(task_payload.get("title") or "")
-    return "closeout" in task_id.lower() or "closeout" in title.lower()
+    task_key = task_id.lower()
+    title = str(task_payload.get("title") or "").lower()
+    text = f"{task_key} {title}"
+    return (
+        "closeout-metadata" in text
+        or "metadata closeout" in text
+        or "closeout metadata" in text
+        or task_key.endswith("-release-closeout")
+        or "release closeout" in title
+    )
 
 
 def _plan_report(
@@ -472,6 +480,7 @@ def _close_merged_task_surface_sync(
                 "review_policy",
                 "actor_policy",
                 "commit_identity",
+                "validation",
                 "lanes",
                 "gates",
             ),
