@@ -18,12 +18,13 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-133-yaml-rewrap-plancha-idle
+  id: pr-134-pr-133-closeout-classifier
   issue: null
-  pull_request: 133
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
-  branch: speculoos/pr-133-yaml-rewrap-plancha-idle
+  pull_request: 134
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYs1Q
+  branch: speculoos/pr-134-pr-133-closeout-classifier
   status: In Progress
 last_closeout_task:
   id: pr-129-closeout-plancha-usability

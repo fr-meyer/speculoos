@@ -262,6 +262,8 @@ evidence:
         self.assertIn("canonical_task: null", (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8"))
         github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
         self.assertIn("current_task: null", github_text)
+        self.assertIn("id: pr-116-v0-5-9-release-closeout", github_text)
+        self.assertNotIn("id: pr-120-plancha-closeout-sync", github_text)
         self.assertIn("pull_request: null", github_text)
         self.assertIn("status: idle", (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8"))
         task_text = (repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml").read_text(encoding="utf-8")
@@ -397,6 +399,11 @@ notes:
   mergeguez_review:
     evidence_source: broker pr-state reviewers/reviews/checks normalized by
       review-evidence and merge-plan
+validation:
+  private_data_check:
+    status: passed
+    command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/ratelette
+    result: passed for PR-041 closeout; 179 tests, compileall, diff check, and repo-level Speculoos validation passed
 surfaces:
 """,
             ),
@@ -464,6 +471,11 @@ notes:
         self.assertIn(
             "    evidence_source: broker pr-state reviewers/reviews/checks normalized by\n"
             "      review-evidence and merge-plan\n",
+            manifest_text,
+        )
+        self.assertIn(
+            "    command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/ratelette\n"
+            "    result: passed for PR-041 closeout; 179 tests, compileall, diff check, and repo-level Speculoos validation passed\n",
             manifest_text,
         )
         self.assertIn(

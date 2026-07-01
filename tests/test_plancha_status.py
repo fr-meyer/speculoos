@@ -485,6 +485,33 @@ current_task:
             "pr-131-plancha-operator-polish-v2",
         )
 
+    def test_collect_plancha_status_treats_closeout_word_feature_as_completed_task(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+        task_path = repo / ".speculoos" / "tasks" / "pr-133-yaml-rewrap-plancha-idle.yaml"
+        task_path.write_text(
+            """id: pr-133-yaml-rewrap-plancha-idle
+title: Preserve closeout YAML blocks and clarify Plancha idle status
+status: merged
+branch: speculoos/pr-133-yaml-rewrap-plancha-idle
+base_branch: dev
+github:
+  pull_request: 133
+  project_item: PVTI_feature_133
+  project_status: Done
+  merge_commit: 3333333333333333333333333333333333333333
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["readback"]["last_completed_task"]["id"], "pr-133-yaml-rewrap-plancha-idle")
+        self.assertEqual(report["operator"]["last_completed_task"]["id"], "pr-133-yaml-rewrap-plancha-idle")
+        self.assertEqual(report["operator"]["last_closeout_task"]["id"], "pr-129-closeout-plancha-usability")
+        self.assertIn("last completed task is pr-133-yaml-rewrap-plancha-idle", report["operator"]["safe_next_action"])
+
     def test_plancha_status_text_reports_completed_task_and_metadata_closeout_separately(self) -> None:
         repo = self.make_repo()
         db_path = self.make_db(repo)

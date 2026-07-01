@@ -9,7 +9,7 @@ project:
 task:
   status: inprogress
   id: null
-  speculoos_task: pr-133-yaml-rewrap-plancha-idle
+  speculoos_task: pr-134-pr-133-closeout-classifier
   command: plancha-status
 notes:
   - Vibe remains a local Plancha surface.

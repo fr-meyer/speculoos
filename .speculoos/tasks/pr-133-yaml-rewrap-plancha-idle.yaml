@@ -1,6 +1,6 @@
 id: pr-133-yaml-rewrap-plancha-idle
 title: Preserve closeout YAML blocks and clarify Plancha idle status
-status: implementation
+status: merged
 branch: speculoos/pr-133-yaml-rewrap-plancha-idle
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxYZkY
-  project_status: In Progress
+  project_status: Done
+  merge_commit: eae0742f6060569b5d7ce216dd1338e1113ff203
 scope:
   - keep surface-sync --close-merged-task from rewrapping untouched historical notes and review policy blocks
   - clear stale top-level GitHub pull_request metadata during merged task closeout
@@ -34,3 +35,6 @@ evidence:
   - speculoos validate passed with focused tests, full unittest discovery, compileall, diff check, and operator-only Plancha readback
   - PR #133 opened at https://github.com/fr-meyer/speculoos/pull/133
   - PR #133 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxYZkY with Status In Progress
+  - 'PR #133 merged with merge commit eae0742f6060569b5d7ce216dd1338e1113ff203'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxYZkY moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

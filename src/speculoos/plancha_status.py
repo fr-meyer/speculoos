@@ -331,8 +331,16 @@ def _load_task_metadata(repo_root: Path, task_id: str | None) -> dict[str, Any]:
 def _is_closeout_task(task_id: str | None, task: dict[str, Any]) -> bool:
     if not task_id:
         return False
-    task_title = str(task.get("title") or "")
-    return "closeout" in task_id.lower() or "closeout" in task_title.lower()
+    task_key = task_id.lower()
+    task_title = str(task.get("title") or "").lower()
+    text = f"{task_key} {task_title}"
+    return (
+        "closeout-metadata" in text
+        or "metadata closeout" in text
+        or "closeout metadata" in text
+        or task_key.endswith("-release-closeout")
+        or "release closeout" in task_title
+    )
 
 
 def _is_terminal_closeout_task(
