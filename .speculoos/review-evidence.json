@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-129 fixes Ratelette-shaped closeout metadata and makes plancha-status lead with operator-ready status.",
+      "summary": "Speculoos PR-130 closes PR #129 repo-local metadata and returns Plancha surfaces to idle.",
       "evidence_ref": ".speculoos/tasks/pr-129-closeout-plancha-usability.yaml",
-      "updated_at": "pr-129-closeout-plancha-usability"
+      "updated_at": "pr-130-pr-129-closeout-metadata"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-129-closeout-plancha-usability"
+      "updated_at": "pr-130-pr-129-closeout-metadata"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-129-closeout-plancha-usability/self-managed-review.json",
-      "updated_at": "pr-129-closeout-plancha-usability"
+      "evidence_ref": "tmp/speculoos/reviews/pr-130-pr-129-closeout-metadata/self-managed-review.json",
+      "updated_at": "pr-130-pr-129-closeout-metadata"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-129-closeout-plancha-usability"
+      "updated_at": "pr-130-pr-129-closeout-metadata"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this closeout/Plancha usability branch.",
+      "summary": "Native Ponytail review evidence is optional for this metadata-only closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-129-closeout-plancha-usability"
+      "updated_at": "pr-130-pr-129-closeout-metadata"
     }
   }
 }
