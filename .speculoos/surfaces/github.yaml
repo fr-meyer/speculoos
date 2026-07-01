@@ -20,10 +20,10 @@ project:
 current_task:
   id: pr-129-closeout-plancha-usability
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 129
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   branch: speculoos/pr-129-closeout-plancha-usability
   status: In Progress
 last_closeout_task:
