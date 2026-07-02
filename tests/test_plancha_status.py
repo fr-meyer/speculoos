@@ -633,6 +633,31 @@ current_task:
             "pr-116-v0-5-9-release-closeout",
         )
 
+    def test_collect_plancha_status_demotes_clean_base_closeout_residue(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_speculoos_metadata(
+            repo,
+            task="pr-139-v0-5-11-release-closeout",
+            title="Close v0.5.11 release metadata",
+            task_status="in_progress",
+            branch="speculoos/pr-139-v0-5-11-release-closeout",
+            pull_request="139",
+        )
+        git(repo, "add", ".speculoos")
+        git(repo, "commit", "-m", "record closeout residue")
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["status"], "ok")
+        self.assertIsNone(report["operator"]["active_task"]["id"])
+        self.assertEqual(report["operator"]["last_closeout_task"]["id"], "pr-139-v0-5-11-release-closeout")
+        self.assertEqual(report["readback"]["last_closeout_task"]["source"], "demoted_current_task")
+        self.assertEqual(report["facts"]["readback.local_git.current_branch"], "dev")
+        self.assertEqual(report["facts"]["readback.local_git.clean_base_without_recorded_branch"], "True")
+        self.assertFalse(report["operator"]["stale_surface"]["stale"])
+        self.assertIn("last metadata closeout is pr-139-v0-5-11-release-closeout", report["operator"]["safe_next_action"])
+
     def test_collect_plancha_status_rejects_unsafe_task_metadata_path(self) -> None:
         repo = self.make_repo()
         db_path = self.make_db(repo)

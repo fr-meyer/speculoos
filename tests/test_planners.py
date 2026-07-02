@@ -14,6 +14,7 @@ from speculoos.planners import (
     close_command,
     cockpit_plan_command,
     debrief_command,
+    pr_sync_command,
     release_plan_command,
     start_command,
     surface_sync_command,
@@ -167,6 +168,70 @@ scope:
 evidence:
   - branch created for test
   - PR #120 opened before closeout
+""",
+            encoding="utf-8",
+        )
+
+    def write_pr_sync_task_metadata(self, repo: Path) -> None:
+        task = "pr-140-pr-project-metadata-helper"
+        branch = "speculoos/pr-140-pr-project-metadata-helper"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/manifest.yaml").write_text(
+            f"""schema_version: 0.1
+project: Test
+canonical_task: {task}
+repository:
+  base_branch: dev
+  working_branch: {branch}
+status:
+  phase: implementation
+  pret_a_coder: in_progress
+review_policy:
+  mergeguez_review:
+    evidence_source: broker pr-state reviewers/reviews/checks normalized by
+      review-evidence and merge-plan
+surfaces:
+  github_pull_request:
+    status: none-active
+    head_branch: {branch}
+""",
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/surfaces/github.yaml").write_text(
+            f"""surface: github
+repository: fr-meyer/speculoos
+project:
+  number: 4
+current_task:
+  id: {task}
+  issue: null
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  branch: {branch}
+  status: In Progress
+notes:
+  - Default future merge actor is generic user_api, privately mapped outside the
+    repository.
+""",
+            encoding="utf-8",
+        )
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Add PR metadata helper
+status: implementation
+branch: {branch}
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+scope:
+  - reduce the post-PR metadata sync dance
+evidence:
+  - branch created for test
 """,
             encoding="utf-8",
         )
@@ -750,6 +815,113 @@ notes:
         check = next(check for check in report["checks"] if check["name"] == "github_project_pr_sync")
         self.assertEqual(check["status"], "planned")
         add.assert_not_called()
+
+    def test_pr_sync_plans_without_writes_or_broker_call(self) -> None:
+        repo = self.make_repo()
+        self.write_pr_sync_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            task="pr-140-pr-project-metadata-helper",
+            pr="140",
+            branch="speculoos/pr-140-pr-project-metadata-helper",
+            project_item=None,
+            sync_github_project=True,
+            github_project_number=None,
+            github_project_status="In Progress",
+            dry_run=True,
+            apply=False,
+        )
+        with mock.patch("speculoos.planners.add_project_content") as add:
+            exit_code, report = self.run_planner(pr_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "pr-sync")
+        self.assertFalse(report["applied"])
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["dry_run"], "true")
+        self.assertEqual(report["sync_results"], [])
+        check = next(check for check in report["checks"] if check["name"] == "github_project_pr_sync")
+        self.assertEqual(check["status"], "planned")
+        add.assert_not_called()
+        self.assertIn(
+            "pull_request: null",
+            (repo / ".speculoos/tasks/pr-140-pr-project-metadata-helper.yaml").read_text(encoding="utf-8"),
+        )
+
+    def test_pr_sync_applies_project_and_repo_metadata(self) -> None:
+        repo = self.make_repo()
+        self.write_pr_sync_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            task="pr-140-pr-project-metadata-helper",
+            pr="140",
+            branch="speculoos/pr-140-pr-project-metadata-helper",
+            head_sha="a" * 40,
+            project_item=None,
+            sync_github_project=True,
+            github_project_number=None,
+            github_project_status="In Progress",
+            dry_run=False,
+            apply=True,
+        )
+        with mock.patch("speculoos.planners.add_project_content") as add:
+            add.return_value = (
+                {
+                    "project_number": 4,
+                    "item_id": "PVTI_pr_sync",
+                    "content_url": "https://github.com/fr-meyer/speculoos/pull/140",
+                    "status": "In Progress",
+                },
+                None,
+            )
+            exit_code, report = self.run_planner(pr_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "synced")
+        self.assertTrue(report["applied"])
+        self.assertEqual(report["sync_results"][0]["item_id"], "PVTI_pr_sync")
+        add.assert_called_once()
+        self.assertEqual(add.call_args.kwargs["content_kind"], "pr")
+        self.assertEqual(add.call_args.kwargs["content_number"], "140")
+        task_text = (repo / ".speculoos/tasks/pr-140-pr-project-metadata-helper.yaml").read_text(encoding="utf-8")
+        github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
+        manifest_text = (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8")
+        self.assertIn("pull_request: 140", task_text)
+        self.assertIn("project_item: PVTI_pr_sync", task_text)
+        self.assertIn("head_sha: " + "a" * 40, task_text)
+        self.assertIn("pull_request: 140", github_text)
+        self.assertIn("pull_request_project_item: PVTI_pr_sync", github_text)
+        self.assertIn("status: open", manifest_text)
+        self.assertIn("phase: in_review", manifest_text)
+        self.assertIn(
+            "    evidence_source: broker pr-state reviewers/reviews/checks normalized by\n"
+            "      review-evidence and merge-plan\n",
+            manifest_text,
+        )
+        self.assertIn(
+            "  - Default future merge actor is generic user_api, privately mapped outside the\n"
+            "    repository.\n",
+            github_text,
+        )
+
+    def test_pr_sync_blocks_mismatched_branch(self) -> None:
+        repo = self.make_repo()
+        self.write_pr_sync_task_metadata(repo)
+        args = self.base_args(
+            repo,
+            task="pr-140-pr-project-metadata-helper",
+            pr="140",
+            branch="speculoos/wrong-branch",
+            project_item="PVTI_known",
+            sync_github_project=False,
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(pr_sync_command, args)
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("does not match --branch", " ".join(report["blockers"]))
 
     def test_close_blocks_without_pr(self) -> None:
         exit_code, report = self.run_planner(close_command, self.base_args(self.make_repo(), pr=None))

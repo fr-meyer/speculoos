@@ -22,6 +22,7 @@ from .planners import (
     close_command,
     cockpit_plan_command,
     debrief_command,
+    pr_sync_command,
     release_plan_command,
     start_command,
     surface_sync_command,
@@ -200,6 +201,37 @@ def build_parser() -> argparse.ArgumentParser:
     )
     surface_parser.add_argument("--dry-run", action="store_true")
     surface_parser.add_argument("--json", action="store_true")
+
+    pr_sync_parser = subparsers.add_parser(
+        "pr-sync",
+        help="Sync already-open PR and Project metadata back into repo-local Speculoos files.",
+    )
+    add_common_repo_options(pr_sync_parser)
+    pr_sync_parser.add_argument("--task", help="Speculoos task id.")
+    pr_sync_parser.add_argument("--pr", help="GitHub pull request number.")
+    pr_sync_parser.add_argument("--branch", help="Expected PR head branch.")
+    pr_sync_parser.add_argument("--head-sha", help="Optional expected 40-character PR head SHA.")
+    pr_sync_parser.add_argument("--project-item", help="GitHub Project item id, if already known.")
+    pr_sync_parser.add_argument("--github-project-number", help="GitHub ProjectV2 number. Defaults from surfaces/github.yaml.")
+    pr_sync_parser.add_argument("--github-project-status", help="Project status to record or request.")
+    pr_sync_parser.add_argument(
+        "--sync-github-project",
+        action="store_true",
+        help="Add the PR to the GitHub Project through the host-side broker before writing metadata.",
+    )
+    pr_sync_parser.add_argument(
+        "--broker-command",
+        default=default_broker_command(),
+        help="Broker command for ProjectV2 sync. Defaults to the OpenClaw host-side wrapper when present.",
+    )
+    pr_sync_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    pr_sync_parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Actually write repo-local metadata. Without this flag, only prints the plan.",
+    )
+    pr_sync_parser.add_argument("--dry-run", action="store_true")
+    pr_sync_parser.add_argument("--json", action="store_true")
 
     close_parser = subparsers.add_parser("close", help="Plan post-merge closure or brokered issue closeout.")
     add_common_repo_options(close_parser)
@@ -615,6 +647,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cockpit_run_command(args)
     if args.command == "surface-sync":
         return surface_sync_command(args)
+    if args.command == "pr-sync":
+        return pr_sync_command(args)
     if args.command == "close":
         return close_command(args)
     if args.command == "debrief":

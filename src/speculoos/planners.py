@@ -165,6 +165,11 @@ def _clean_scalar(value: object) -> str:
     return "" if text.lower() in {"", "null", "~"} else text
 
 
+def _clean_sha(value: object) -> str:
+    text = _clean_scalar(value).lower()
+    return text if re.fullmatch(r"[0-9a-f]{40}", text) else ""
+
+
 def _task_id_is_safe(task: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", task))
 
@@ -172,6 +177,12 @@ def _task_id_is_safe(task: str) -> bool:
 def _append_unique(lines: list[Any], text: str) -> None:
     if text not in [str(line) for line in lines]:
         lines.append(text)
+
+
+def _int_if_digits(value: str) -> int | str | None:
+    if not value:
+        return None
+    return int(value) if value.isdigit() else value
 
 
 def _is_closeout_task(task_id: str, task_payload: dict[str, Any]) -> bool:
@@ -706,6 +717,273 @@ def surface_sync_command(args: Namespace) -> int:
     if needs_project_sync(github_metadata):
         warnings.append("GitHub Project item appears unsynced; rerun with --sync-github-project")
     report = _plan_report("surface-sync", args, facts, checks, blockers, warnings, planned)
+    emit_report(report, args.json)
+    return 1 if report["blockers"] else 0
+
+
+def pr_sync_command(args: Namespace) -> int:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    facts = dict(status["facts"])
+    blockers = list(status["blockers"])
+    warnings = list(status["warnings"])
+    checks: list[dict[str, str]] = []
+    root = Path(status["repo"])
+
+    task = _clean_scalar(getattr(args, "task", None))
+    pr = _clean_scalar(getattr(args, "pr", None))
+    branch_arg = _clean_scalar(getattr(args, "branch", None))
+    head_sha = _clean_sha(getattr(args, "head_sha", None))
+    project_item_arg = _clean_scalar(getattr(args, "project_item", None))
+    project_status = _clean_scalar(getattr(args, "github_project_status", None))
+    apply_changes = bool(getattr(args, "apply", False))
+    dry_run_requested = bool(getattr(args, "dry_run", False))
+    sync_project = bool(getattr(args, "sync_github_project", False))
+
+    manifest_path = root / ".speculoos" / "manifest.yaml"
+    github_path = root / ".speculoos" / "surfaces" / "github.yaml"
+    task_path = root / ".speculoos" / "tasks" / f"{task}.yaml" if task and _task_id_is_safe(task) else None
+
+    manifest = _read_yaml_mapping(manifest_path)
+    github_surface = _read_yaml_mapping(github_path)
+    github_current = github_surface.get("current_task")
+    if not isinstance(github_current, dict):
+        github_current = {}
+    task_payload = _read_yaml_mapping(task_path) if task_path else {}
+    task_github = task_payload.get("github")
+    if not isinstance(task_github, dict):
+        task_github = {}
+
+    manifest_repository = manifest.get("repository")
+    if not isinstance(manifest_repository, dict):
+        manifest_repository = {}
+    manifest_status = manifest.get("status")
+    if not isinstance(manifest_status, dict):
+        manifest_status = {}
+
+    github_surface_report = load_github_surface(root)
+    github_metadata = dict(github_surface_report.get("metadata", {}))
+    project_number = str(
+        getattr(args, "github_project_number", None) or github_metadata.get("project_number") or ""
+    ).strip()
+    broker_repo = broker_repo_alias(root, args.repo_slug, getattr(args, "broker_repo", None))
+    broker_command = getattr(args, "broker_command", None) or "mergeguez"
+
+    recorded_task_ids = [
+        _clean_scalar(manifest.get("canonical_task")),
+        _clean_scalar(github_current.get("id")),
+    ]
+    recorded_prs = [
+        _clean_scalar(task_github.get("pull_request")),
+        _clean_scalar(github_current.get("pull_request")),
+    ]
+    recorded_branches = [
+        _clean_scalar(task_payload.get("branch")),
+        _clean_scalar(manifest_repository.get("working_branch")),
+        _clean_scalar(github_current.get("branch")),
+    ]
+    recorded_head_sha = (
+        _clean_sha(task_github.get("head_sha"))
+        or _clean_sha(github_current.get("head_sha"))
+        or _clean_sha(task_payload.get("head_sha"))
+    )
+    branch = branch_arg or next((value for value in recorded_branches if value), "")
+    project_item = (
+        project_item_arg
+        or _clean_scalar(github_current.get("project_item"))
+        or _clean_scalar(github_current.get("pull_request_project_item"))
+        or _clean_scalar(task_github.get("project_item"))
+        or _clean_scalar(task_github.get("pull_request_project_item"))
+    )
+    sync_results: list[dict[str, Any]] = []
+
+    facts.update(
+        {
+            "pr_sync_mode": "apply" if apply_changes else "dry-run",
+            "task": task or "missing",
+            "pull_request": pr or "missing",
+            "branch": branch or "missing",
+            "head_sha": head_sha or "none",
+            "project_item": project_item or "missing",
+            "github_project_number": project_number or "missing",
+            "github_project_status": project_status or "none",
+            "broker_command": broker_command,
+            "broker_repo": broker_repo,
+            "dry_run": "true" if dry_run_requested or not apply_changes else "false",
+        }
+    )
+
+    if not task:
+        blockers.append("pr-sync needs --task")
+    elif not _task_id_is_safe(task):
+        blockers.append("pr-sync got an unsafe task id")
+    elif task_path is not None and not task_path.exists():
+        blockers.append(f"missing task metadata: {task_path.relative_to(root)}")
+
+    if not pr:
+        blockers.append("pr-sync needs --pr")
+    elif not pr.isdigit() or int(pr) <= 0:
+        blockers.append("pr-sync needs a positive numeric --pr")
+    if getattr(args, "head_sha", None) and not head_sha:
+        blockers.append("pr-sync --head-sha must be a full 40-character hex SHA")
+    if apply_changes and dry_run_requested:
+        blockers.append("pr-sync cannot combine --apply and --dry-run")
+    if apply_changes and not sync_project and not project_item:
+        blockers.append("pr-sync --apply needs --project-item or --sync-github-project")
+
+    for recorded_task in recorded_task_ids:
+        if recorded_task and task and recorded_task != task:
+            blockers.append(f"recorded active task {recorded_task} does not match --task {task}")
+    for recorded_pr in recorded_prs:
+        if recorded_pr and pr and recorded_pr != pr:
+            blockers.append(f"recorded pull request {recorded_pr} does not match --pr {pr}")
+    if branch_arg:
+        for recorded_branch in recorded_branches:
+            if recorded_branch and recorded_branch != branch_arg:
+                blockers.append(f"recorded branch {recorded_branch} does not match --branch {branch_arg}")
+    if recorded_head_sha and head_sha and recorded_head_sha != head_sha:
+        blockers.append(f"recorded head SHA {recorded_head_sha} does not match --head-sha {head_sha}")
+
+    if sync_project:
+        if not project_number:
+            blockers.append("pr-sync --sync-github-project needs a ProjectV2 number")
+            checks.append(_check("github_project_number", "blocked", "missing"))
+        else:
+            checks.append(_check("github_project_number", "passed", project_number))
+
+        if project_item:
+            checks.append(_check("github_project_pr_sync", "passed", f"already recorded as {project_item}"))
+        elif dry_run_requested or not apply_changes:
+            checks.append(_check("github_project_pr_sync", "planned", "dry-run"))
+        elif not blockers:
+            result, error = add_project_content(
+                broker_command=broker_command,
+                broker_repo=broker_repo,
+                content_kind="pr",
+                project_number=project_number,
+                content_number=pr,
+                status=project_status or None,
+            )
+            if error:
+                blockers.append(error)
+                checks.append(_check("github_project_pr_sync", "blocked", error))
+            else:
+                sync_results.append({"kind": "pr", **result})
+                project_item = _clean_scalar(result.get("item_id")) or project_item
+                facts["project_item"] = project_item or "missing"
+                checks.append(_check("github_project_pr_sync", "passed", project_item or "unknown"))
+
+    if apply_changes and not project_item:
+        blockers.append("pr-sync --apply did not obtain a GitHub Project item")
+
+    changes = [
+        {
+            "path": ".speculoos/tasks/<task>.yaml",
+            "action": "record_pr_metadata",
+            "detail": "record PR number, Project item/status, branch, and optional head SHA",
+        },
+        {
+            "path": ".speculoos/surfaces/github.yaml",
+            "action": "sync_current_task_pr",
+            "detail": "record current task PR and Project item readback",
+        },
+        {
+            "path": ".speculoos/manifest.yaml",
+            "action": "mark_pr_review_state",
+            "detail": "keep canonical task active and mark pull request surface open",
+        },
+    ]
+    planned = [
+        "verify task, branch, PR number, Project item, and optional head SHA agree with recorded metadata",
+        "optionally add the PR to GitHub Project through the host-side broker",
+        "patch repo-local Speculoos metadata only when --apply is passed",
+        "preserve long YAML policy/notes blocks during metadata writes",
+    ]
+    checks.extend(
+        [
+            _check("pr_sync_task_identity", "blocked" if not task else "passed", task or "missing"),
+            _check("pr_sync_pr_identity", "blocked" if not pr else "passed", pr or "missing"),
+            _check("pr_sync_branch_identity", "passed" if branch else "warning", branch or "not-recorded"),
+            _check("pr_sync_head_identity", "passed" if not getattr(args, "head_sha", None) or head_sha else "blocked", head_sha or "not-supplied"),
+            _check("repo_metadata_write_boundary", "passed" if apply_changes else "planned", "explicit --apply" if apply_changes else "dry-run"),
+            _check(
+                "credential_boundary",
+                "passed",
+                "dry-run; host-side broker not called"
+                if not sync_results
+                else "used host-side broker; no tokens in CLI output",
+            ),
+        ]
+    )
+
+    if apply_changes and not blockers and task_path is not None:
+        task_payload_rt = _load_round_trip_mapping(task_path)
+        _set_yaml_path(task_payload_rt, ["github", "pull_request"], _int_if_digits(pr))
+        _set_yaml_path(task_payload_rt, ["github", "project_item"], project_item or None)
+        _set_yaml_path(task_payload_rt, ["github", "pull_request_project_item"], project_item or None)
+        if project_status:
+            _set_yaml_path(task_payload_rt, ["github", "project_status"], project_status)
+        if branch:
+            _set_yaml_path(task_payload_rt, ["branch"], branch)
+        if head_sha:
+            _set_yaml_path(task_payload_rt, ["github", "head_sha"], head_sha)
+        _append_yaml_list_value(task_payload_rt, "evidence", f"PR #{pr} opened for {task}")
+        if project_item:
+            _append_yaml_list_value(task_payload_rt, "evidence", f"PR #{pr} linked to Project item {project_item}")
+        _write_round_trip_mapping(task_path, task_payload_rt)
+
+        github_payload = _load_round_trip_mapping(github_path)
+        current_task = _ensure_commented_map(github_payload, "current_task")
+        current_task["id"] = task
+        current_task["pull_request"] = _int_if_digits(pr)
+        current_task["project_item"] = project_item or None
+        current_task["pull_request_project_item"] = project_item or None
+        if branch:
+            current_task["branch"] = branch
+        if project_status:
+            current_task["status"] = project_status
+            current_task["project_status"] = project_status
+        if head_sha:
+            current_task["head_sha"] = head_sha
+        _set_top_level_key(github_payload, "pull_request", _int_if_digits(pr), after_key="last_closeout_task")
+        _write_round_trip_mapping(github_path, github_payload, preserve_top_level_keys=("notes",))
+
+        manifest_payload = _load_round_trip_mapping(manifest_path)
+        _set_yaml_path(manifest_payload, ["canonical_task"], task)
+        if branch:
+            _set_yaml_path(manifest_payload, ["repository", "working_branch"], branch)
+            _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "head_branch"], branch)
+        _set_yaml_path(manifest_payload, ["status", "phase"], "in_review")
+        _set_yaml_path(manifest_payload, ["surfaces", "github_pull_request", "status"], "open")
+        _write_round_trip_mapping(
+            manifest_path,
+            manifest_payload,
+            preserve_top_level_keys=(
+                "publication_policy",
+                "release_policy",
+                "review_policy",
+                "actor_policy",
+                "commit_identity",
+                "validation",
+                "lanes",
+                "gates",
+            ),
+        )
+
+    report = {
+        "command": "pr-sync",
+        "repo": status["repo"],
+        "repo_slug": args.repo_slug,
+        "task": task or None,
+        "status": "blocked" if blockers else "synced" if apply_changes else "ok",
+        "applied": bool(apply_changes and not blockers),
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+        "planned_actions": planned,
+        "changes": changes,
+        "sync_results": sync_results,
+    }
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0
 
