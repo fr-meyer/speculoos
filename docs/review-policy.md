@@ -22,6 +22,10 @@ reviewer owns merge authority.
   is operational glue around the same review-only broker command; it should
   provide locking, logs, and alerts without granting push, merge, release,
   secret, app-admin, or ProjectV2 authority.
+- This polling listener is the private, low-volume MVP. The scalable
+  multi-repository public/private architecture is documented in
+  `docs/scalable-pr-bot-architecture.md` and requires webhook ingress,
+  idempotent claims, explicit policy, and budget controls before broad rollout.
 
 ## Review Evidence
 
@@ -104,6 +108,11 @@ The `@mergeguez review` surface is review-only. It may publish comments,
 reviews, checks, and sanitized broker evidence; it must not push commits,
 merge, release, update secrets, administer GitHub Apps, or update ProjectV2
 state through the review command.
+
+For multi-repository or public-repository use, `@mergeguez review` must be
+guarded by the policy, idempotency, queue, and cost controls described in
+`docs/scalable-pr-bot-architecture.md`; outside-contributor activity should not
+trigger paid review by default.
 
 ## Ponytail Simplicity Evidence
 
