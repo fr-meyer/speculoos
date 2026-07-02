@@ -1,6 +1,6 @@
 id: pr-140-pr-sync-plancha-runtime-ops
 title: Add PR sync helper and runtime status polish
-status: implementation
+status: merged
 branch: speculoos/pr-140-pr-sync-plancha-runtime-ops
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxfYUU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxfYUU
-  project_status: In Progress
+  project_status: Done
+  merge_commit: c69306f3fedbe2d96f6c83835412f6bc0075502f
 scope:
   - add a pr-sync command for already-open PR and Project metadata reconciliation
   - demote clean-base closeout residue in Plancha readback instead of showing it as active work
@@ -49,3 +50,6 @@ evidence:
   - publication-pass speculoos validate passed with no blockers and expected local warnings for dirty worktree/no upstream
   - 'PR #140 opened for pr-140-pr-sync-plancha-runtime-ops'
   - 'PR #140 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgxfYUU'
+  - 'PR #140 merged with merge commit c69306f3fedbe2d96f6c83835412f6bc0075502f'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxfYUU moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
