@@ -179,6 +179,11 @@ lock, local logs, and failure alerts without adding new PR write authority.
 Speculoos still consumes only the sanitized `mergeguez_review` evidence exposed
 through broker `pr-state`.
 
+That polling listener is a private, low-volume MVP. The target architecture for
+larger private and public repository fleets is documented in
+`docs/scalable-pr-bot-architecture.md` and centers on webhook ingress, policy,
+durable queueing, idempotent claims, and budget controls.
+
 After three clean hosted dogfood runs, Speculoos treats `mergeguez_review` as
 the primary PR-review source and keeps ignored local `self_managed` review
 evidence only as an emergency fallback:
