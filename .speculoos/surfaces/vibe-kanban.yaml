@@ -9,7 +9,7 @@ project:
 task:
   status: inprogress
   id: null
-  speculoos_task: pr-139-v0-5-11-release-closeout
+  speculoos_task: pr-140-pr-sync-plancha-runtime-ops
   command: null
 notes:
   - Vibe remains a local Plancha surface.

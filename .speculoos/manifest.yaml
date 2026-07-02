@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-139-v0-5-11-release-closeout
+canonical_task: pr-140-pr-sync-plancha-runtime-ops
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-139-v0-5-11-release-closeout
+  working_branch: speculoos/pr-140-pr-sync-plancha-runtime-ops
   default_branch: main
 status:
-  phase: in_progress
+  phase: in_review
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -82,9 +82,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: active
+    status: open
     base_branch: dev
-    head_branch: speculoos/pr-139-v0-5-11-release-closeout
+    head_branch: speculoos/pr-140-pr-sync-plancha-runtime-ops
     default_branch: main
   vibe_kanban:
     enabled: planned
