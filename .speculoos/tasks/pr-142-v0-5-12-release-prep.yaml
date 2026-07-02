@@ -1,6 +1,6 @@
 id: pr-142-v0-5-12-release-prep
 title: Prepare v0.5.12 release
-status: implementation
+status: merged
 branch: speculoos/pr-142-v0-5-12-release-prep
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxf4MU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxf4MU
-  project_status: In Progress
+  project_status: Done
+  merge_commit: edac67b265a6daa2130d5d41537296b8c9cf2205
 scope:
   - update package version to 0.5.12
   - update install docs to point at v0.5.12
@@ -55,6 +56,8 @@ evidence:
   - validation wheel sha256 131a91ebb7cc34d3e712dfc16929706c9859ae33ddf0aecc3df963bfc9a8d2ab
   - 'PR #142 opened for pr-142-v0-5-12-release-prep'
   - 'PR #142 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgxf4MU'
+  - PR #142 merged with merge commit edac67b265a6daa2130d5d41537296b8c9cf2205
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxf4MU moved to Done
 notes:
   - This packages the post-v0.5.11 pr-sync and Plancha readback usability work; publication remains separate.
   - Mergeguez host sync/fetch and listener idempotency follow-ups remain OpenClaw operations work, not Speculoos package release scope.
