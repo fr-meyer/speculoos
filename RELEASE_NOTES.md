@@ -1,5 +1,35 @@
 ## Unreleased
 
+## v0.5.12
+
+## Added
+
+- Added `speculoos pr-sync` to reconcile already-open PR metadata, GitHub
+  Project item state, and repo-local `.speculoos` YAML through one dry-run/apply
+  flow.
+
+## Changed
+
+- Made Plancha readback demote clean-base merged closeout residue into last
+  completed/closeout context instead of showing stale active work.
+- Kept PR publication metadata updates minimal enough to dogfood on PR #140
+  without rewrapping unrelated YAML.
+
+## Fixed
+
+- Closed the PR #140 metadata loop through PR #141 so `plancha-status` returns
+  to idle before the next release train starts.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No Vibe cloud/org API migration or new credential route.
+- No autonomous merge, tag creation, or GitHub Release publication; those remain
+  gated behind separate approval for the dev-to-main promotion and release.
+- Cross-repo runtime wrappers and Mergeguez listener host hardening remain
+  OpenClaw/Mergeguez operations, not packaged Speculoos runtime code.
+
 ## v0.5.11
 
 ## Changed

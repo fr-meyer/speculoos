@@ -1,0 +1,54 @@
+tag: v0.5.12
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: 142
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: 40dbc11fd22ffaa723d22d8e09a70b41c4f2390a
+scope:
+  - v0.5.11 release closeout from PR #139
+  - PR sync helper and Plancha closeout readback from PR #140
+  - PR #140 metadata closeout from PR #141
+  - v0.5.12 release prep from PR #142
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - new GitHub or Vibe credential routes
+  - autonomous merge, tag, or release publication
+  - Mergeguez host sync/fetch and listener idempotency operations follow-ups
+validation:
+  - ./.venv/bin/speculoos status --repo . --json
+  - ./.venv/bin/speculoos plancha-status --repo . --no-service-probe --json
+  - ./.venv/bin/python -m compileall src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/speculoos validate ...
+  - git diff --check origin/dev...HEAD
+  - ./.venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v0512
+evidence:
+  - release prep branch created from dev at 40dbc11fd22ffaa723d22d8e09a70b41c4f2390a
+  - baseline status passed on dev with clean worktree and no ahead/behind drift
+  - baseline Plancha readback on dev reported no active task, drift 0, and safe to start the next task
+  - release-plan dry-run for v0.5.12 passed with no writes
+  - local Plancha task row created for PR #142 and recorded in Vibe surface metadata for readback drift checks
+  - speculoos --version reports 0.5.12
+  - broad .speculoos YAML/JSON parse passed with 121 YAML and 2 JSON files
+  - python compileall passed for src and tests
+  - full venv unittest discovery passed with 184 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.5.12 passed on the release-prep branch
+  - Plancha readback passed with active task, local Vibe row, and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v0512-pr142-20260702/speculoos-0.5.12-py3-none-any.whl
+  - primary wheel sha256 7586922490e21342eb08354f054aa4dfef58f25d7dd02ee6ef4987a297d3d5f3
+  - speculoos validate passed with version, unittest, compileall, diff check, release-plan, Plancha readback, wheel build, private-data scan, and commit-identity checks
+  - validation wheel built at /tmp/speculoos-wheelhouse-v0512-pr142-validate-20260702/speculoos-0.5.12-py3-none-any.whl
+  - validation wheel sha256 131a91ebb7cc34d3e712dfc16929706c9859ae33ddf0aecc3df963bfc9a8d2ab
+  - PR #142 opened at https://github.com/fr-meyer/speculoos/pull/142
+  - PR #142 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxf4MU with Status In Progress
+notes:
+  - v0.5.12 is justified by pr-sync being a real operator ergonomics feature that was dogfooded on PR #140.
