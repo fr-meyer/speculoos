@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.11")
+        self.assertEqual(__version__, "0.5.12")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -51,6 +51,7 @@ class CliTests(unittest.TestCase):
             "cockpit-plan",
             "cockpit-run",
             "surface-sync",
+            "pr-sync",
             "close",
             "debrief",
             "release-plan",
@@ -100,6 +101,35 @@ class CliTests(unittest.TestCase):
         self.assertTrue(args.apply)
         self.assertEqual(args.github_issue_state, "closed")
         self.assertEqual(args.merge_commit, "b" * 40)
+
+    def test_pr_sync_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "pr-sync",
+                "--repo",
+                ".",
+                "--task",
+                "pr-140-pr-project-metadata-helper",
+                "--pr",
+                "140",
+                "--branch",
+                "speculoos/pr-140-pr-project-metadata-helper",
+                "--head-sha",
+                "a" * 40,
+                "--sync-github-project",
+                "--github-project-status",
+                "In Progress",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "pr-sync")
+        self.assertEqual(args.task, "pr-140-pr-project-metadata-helper")
+        self.assertEqual(args.pr, "140")
+        self.assertEqual(args.head_sha, "a" * 40)
+        self.assertTrue(args.sync_github_project)
+        self.assertTrue(args.apply)
 
     def test_release_evidence_arguments_are_registered(self) -> None:
         parser = build_parser()

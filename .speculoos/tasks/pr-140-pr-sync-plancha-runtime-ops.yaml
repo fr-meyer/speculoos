@@ -1,0 +1,55 @@
+id: pr-140-pr-sync-plancha-runtime-ops
+title: Add PR sync helper and runtime status polish
+status: merged
+branch: speculoos/pr-140-pr-sync-plancha-runtime-ops
+base_branch: dev
+github:
+  issue: null
+  pull_request: 140
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxfYUU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxfYUU
+  project_status: Done
+  merge_commit: c69306f3fedbe2d96f6c83835412f6bc0075502f
+scope:
+  - add a pr-sync command for already-open PR and Project metadata reconciliation
+  - demote clean-base closeout residue in Plancha readback instead of showing it as active work
+  - install a local cross-repo Speculoos wrapper for the pinned venv
+  - add redacted Mergeguez listener service status summary in the local broker wrapper
+non_goals:
+  - opening, merging, or publishing a PR without fresh approval
+  - reading raw Mergeguez listener logs
+  - exposing host paths, prompts, raw model output, token material, or private runtime details
+  - cutting v0.5.12 in this local implementation pass
+acceptance:
+  - pr-sync dry-run shows planned Project and repo-local metadata changes without broker writes
+  - pr-sync apply records PR number, Project item/status, branch, and optional head SHA with minimal YAML churn
+  - Plancha readback demotes PR #139-style clean-base closeout residue into last metadata closeout
+  - speculoos status works from Ratelette and Model a la Carte through the local wrapper
+  - Mergeguez listener redacted status omits host paths and raw logs while reporting service/timer state plus dry-run counts
+  - focused tests, full unittest discovery, compileall, diff check, shell syntax, and Speculoos validate pass
+evidence:
+  - local branch created from dev for implementation
+  - no raw Mergeguez listener logs were read or committed
+  - initial leak check found no tracked tmp/log/private artifacts in Speculoos
+  - focused CLI/planner tests passed with 53 tests
+  - focused Plancha tests passed with 25 tests
+  - full unittest discovery passed with 184 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - wrapper shell syntax passed for local Speculoos and Mergeguez wrappers
+  - pr-sync dry-run smoke passed without broker writes
+  - cross-repo wrapper smoke passed from Ratelette and Model a la Carte
+  - redacted Mergeguez listener status smoke passed for Speculoos and Ratelette without host paths or raw logs
+  - speculoos validate passed for pr-140-pr-sync-plancha-runtime-ops with focused tests, full tests, compileall, diff check, and wrapper syntax
+  - local Mergeguez wrapper now defaults review-listener-service status to the redacted summary and blocks the old raw host-path status payload
+  - publication-pass focused CLI/planner tests passed with 53 tests
+  - publication-pass focused Plancha tests passed with 25 tests
+  - publication-pass full unittest discovery passed with 184 tests using discover -s tests
+  - publication-pass compileall and git diff --check passed
+  - publication-pass speculoos validate passed with no blockers and expected local warnings for dirty worktree/no upstream
+  - 'PR #140 opened for pr-140-pr-sync-plancha-runtime-ops'
+  - 'PR #140 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgxfYUU'
+  - 'PR #140 merged with merge commit c69306f3fedbe2d96f6c83835412f6bc0075502f'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxfYUU moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

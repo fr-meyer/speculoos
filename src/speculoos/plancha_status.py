@@ -72,6 +72,28 @@ def _repo_root(repo: Path) -> tuple[Path, str | None]:
     return Path(result.stdout.strip()).resolve(), None
 
 
+def _git_text(repo: Path, *args: str) -> str | None:
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def _git_ref_exists(repo: Path, ref: str) -> bool:
+    result = subprocess.run(
+        ["git", "-C", str(repo), "show-ref", "--verify", "--quiet", ref],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    return result.returncode == 0
+
+
 def _sqlite_readonly_uri(db_path: Path) -> str:
     return f"file:{quote(str(db_path.resolve()), safe='/:')}?mode=ro"
 
@@ -347,6 +369,7 @@ def _is_terminal_closeout_task(
     task_id: str | None,
     task: dict[str, Any],
     github_current: dict[str, Any],
+    local_git: dict[str, Any] | None = None,
 ) -> bool:
     if not _is_closeout_task(task_id, task):
         return False
@@ -354,11 +377,13 @@ def _is_terminal_closeout_task(
     task_project_status = (_clean_metadata_scalar(task.get("github_project_status")) or "").lower()
     current_status = (_clean_metadata_scalar(github_current.get("status")) or "").lower()
     current_project_status = (_clean_metadata_scalar(github_current.get("project_status")) or "").lower()
+    local_git = local_git or {}
     return (
         status in TERMINAL_TASK_STATUSES
         or task_project_status in TERMINAL_PROJECT_STATUSES
         or current_status in TERMINAL_TASK_STATUSES
         or current_project_status in TERMINAL_PROJECT_STATUSES
+        or bool(local_git.get("clean_base_without_recorded_branch"))
     )
 
 
@@ -444,6 +469,32 @@ def _closeout_task_readback(
     }
 
 
+def _local_git_readback(repo_root: Path, *, base_branch: str | None, recorded_branch: str | None) -> dict[str, Any]:
+    current_branch = _git_text(repo_root, "rev-parse", "--abbrev-ref", "HEAD") or ""
+    dirty = bool(_git_text(repo_root, "status", "--porcelain"))
+    local_ref_missing = False
+    remote_ref_missing = False
+    if recorded_branch:
+        local_ref_missing = not _git_ref_exists(repo_root, f"refs/heads/{recorded_branch}")
+        remote_ref_missing = not _git_ref_exists(repo_root, f"refs/remotes/origin/{recorded_branch}")
+    return {
+        "current_branch": current_branch or None,
+        "base_branch": base_branch or None,
+        "worktree_clean": not dirty,
+        "recorded_branch": recorded_branch or None,
+        "recorded_branch_local_missing": local_ref_missing,
+        "recorded_branch_remote_missing": remote_ref_missing,
+        "clean_base_without_recorded_branch": bool(
+            recorded_branch
+            and base_branch
+            and current_branch == base_branch
+            and not dirty
+            and local_ref_missing
+            and remote_ref_missing
+        ),
+    }
+
+
 def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
     manifest_path = repo_root / ".speculoos" / "manifest.yaml"
     github_path = repo_root / ".speculoos" / "surfaces" / "github.yaml"
@@ -480,7 +531,16 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         source="last_closeout_task",
     )
 
-    if _is_terminal_closeout_task(task_id, task, github_current):
+    manifest_branch = _clean_metadata_scalar(manifest_repository.get("working_branch"))
+    github_branch = _clean_metadata_scalar(github_current.get("branch"))
+    recorded_branch = task.get("branch") or github_branch or manifest_branch
+    local_git = _local_git_readback(
+        repo_root,
+        base_branch=task.get("base_branch") or _clean_metadata_scalar(manifest_repository.get("base_branch")),
+        recorded_branch=recorded_branch,
+    )
+
+    if _is_terminal_closeout_task(task_id, task, github_current, local_git):
         last_closeout_task = last_closeout_task or _closeout_task_readback(
             task_id,
             task,
@@ -492,9 +552,6 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
 
     inactive_closeout = bool(last_closeout_task and not active_task_id)
     last_completed_task = _latest_completed_task(repo_root, exclude_task_id=active_task_id)
-    manifest_branch = _clean_metadata_scalar(manifest_repository.get("working_branch"))
-    github_branch = _clean_metadata_scalar(github_current.get("branch"))
-
     speculoos = {
         "task": active_task_id,
         "task_title": active_task.get("title"),
@@ -554,6 +611,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "last_closeout_task": last_closeout_task,
         "last_completed_task": last_completed_task,
         "vibe_metadata": vibe_metadata,
+        "local_git": local_git,
         "local_vibe": None,
         "drift": [],
         "operator_notes": [],
@@ -649,7 +707,7 @@ def _add_fact(facts: dict[str, Any], key: str, value: Any) -> None:
 
 
 def _add_readback_facts(facts: dict[str, Any], readback: dict[str, Any]) -> None:
-    for section in ("speculoos", "github", "vibe_metadata"):
+    for section in ("speculoos", "github", "vibe_metadata", "local_git"):
         for key, value in readback.get(section, {}).items():
             if key in {"task_file", "task_file_exists"}:
                 continue
