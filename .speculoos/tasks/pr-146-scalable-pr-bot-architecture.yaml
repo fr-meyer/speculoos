@@ -1,6 +1,6 @@
 id: pr-146-scalable-pr-bot-architecture
 title: Document scalable PR bot architecture
-status: in_progress
+status: merged
 branch: speculoos/pr-146-scalable-pr-bot-architecture
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxhbfw
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxhbfw
-  project_status: In Progress
+  project_status: Done
+  merge_commit: e893f1e157f9a9fd0c63d8197e6a7a3be261e97d
 scope:
   - record that the current polling Mergeguez listener is a private low-volume MVP
   - define the target webhook, queue, policy, idempotency, and budget architecture for public and private multi-repo use
@@ -33,3 +34,6 @@ evidence:
   - venv compileall, full unittest discovery with 184 tests, YAML/JSON parse, git diff check, Plancha readback, and speculoos validate passed
   - 'PR #146 opened for pr-146-scalable-pr-bot-architecture'
   - 'PR #146 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgxhbfw'
+  - 'PR #146 merged with merge commit e893f1e157f9a9fd0c63d8197e6a7a3be261e97d'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgxhbfw moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
