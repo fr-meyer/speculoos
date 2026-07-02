@@ -20,13 +20,14 @@ project:
 current_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 144
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: In Progress
   project_status: In Progress
+  head_sha: 8bf26dbcdf36538aec9506b96b3f0aec0e0a6e6b
 last_closeout_task:
   id: pr-129-closeout-plancha-usability
   issue: null
@@ -36,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   branch: speculoos/pr-129-closeout-plancha-usability
   status: Done
-pull_request: null
+pull_request: 144
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

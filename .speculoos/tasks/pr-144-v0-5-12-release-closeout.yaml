@@ -5,12 +5,13 @@ branch: speculoos/pr-144-v0-5-12-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 144
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   project_status: In Progress
   merge_commit: null
+  head_sha: 8bf26dbcdf36538aec9506b96b3f0aec0e0a6e6b
 scope:
   - mark v0.5.12 as published
   - record release prep, promotion, tag, and GitHub Release evidence
@@ -39,6 +40,8 @@ evidence:
   - broker release readback confirmed tag_exists=true and release_exists=true
   - PR #142 Project item PVTI_lAHOAZY4Cs4BbaXvzgxf4MU moved to Done
   - PR #143 Project item PVTI_lAHOAZY4Cs4BbaXvzgxgE5k moved to Done
+  - 'PR #144 opened for pr-144-v0-5-12-release-closeout'
+  - 'PR #144 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgxgJkc'
 notes:
   - Release publication used the approved broker lane; no package-index publication or public repository switch was performed.
   - Local unauthenticated tag fetch is not the approved auth lane for this private repo; release evidence uses broker readback plus the live broker returned tag object SHA.

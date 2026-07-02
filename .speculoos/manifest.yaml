@@ -82,7 +82,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-144-v0-5-12-release-closeout
     default_branch: main
