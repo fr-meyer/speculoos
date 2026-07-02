@@ -17,7 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-142-v0-5-12-release-prep
+  issue: null
+  pull_request: 142
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgxf4MU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxf4MU
+  branch: speculoos/pr-142-v0-5-12-release-prep
+  status: In Progress
+  project_status: In Progress
 last_closeout_task:
   id: pr-129-closeout-plancha-usability
   issue: null
@@ -27,7 +36,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxW3BU
   branch: speculoos/pr-129-closeout-plancha-usability
   status: Done
-pull_request: null
+pull_request: 142
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

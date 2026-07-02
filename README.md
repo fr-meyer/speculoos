@@ -30,7 +30,7 @@ The current release is distributed as a GitHub Release and can be installed from
 the repository tag with `pipx`:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.11"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.12"
 speculoos --version
 ```
 
@@ -54,7 +54,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos simplicity-check --repo . --base 
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo . --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.5.11 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.5.11.json --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.5.12 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.5.12.json --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
