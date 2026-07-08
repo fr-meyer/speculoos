@@ -1,6 +1,6 @@
 id: pr-152-fixer-lane-planning
 title: Plan separate fixer lane
-status: implementation
+status: merged
 branch: speculoos/pr-152-fixer-lane-planning
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyGH8w
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyGH8w
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 65eed9dbdfd671832b0107ae9b19db28a48cd614
 scope:
   - update the Carte Blanche roadmap so review and code-fixing authority stay separate
   - record Reprise as the explicit one-pass fixer lane fed by selected Epingles
@@ -30,3 +31,6 @@ evidence:
   - branch created from dev without modifying the reviewed PR #151 head
   - 'PR #152 opened for pr-152-fixer-lane-planning'
   - 'PR #152 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyGH8w'
+  - 'PR #152 merged with merge commit 65eed9dbdfd671832b0107ae9b19db28a48cd614'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyGH8w moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
