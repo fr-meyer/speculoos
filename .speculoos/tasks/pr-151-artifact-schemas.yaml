@@ -10,7 +10,7 @@ github:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyF5UI
   project_status: In Progress
-  head_sha: 5d0d4d9e3ee5c788c620914d3588d2cbdd1e46cf
+  head_sha: null
 scope:
   - add a read-only artifact validate command for committed Speculoos YAML artifacts
   - validate the shared artifact envelope, kind matching, slug-safe ids, and repo-relative paths
@@ -37,3 +37,4 @@ evidence:
   - implementation follows the saved artifact schema sketch dated 2026-07-07
   - 'PR #151 opened for pr-151-artifact-schemas'
   - 'PR #151 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyF5UI'
+  - exact PR head is verified through live review-evidence and merge-plan readback, not stored as self-referential committed metadata

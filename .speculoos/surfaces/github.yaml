@@ -27,7 +27,7 @@ current_task:
   branch: speculoos/pr-151-artifact-schemas
   status: In Progress
   project_status: In Progress
-  head_sha: 5d0d4d9e3ee5c788c620914d3588d2cbdd1e46cf
+  head_sha: null
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
