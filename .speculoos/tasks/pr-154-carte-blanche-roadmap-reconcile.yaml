@@ -5,12 +5,12 @@ branch: speculoos/pr-154-carte-blanche-roadmap-reconcile
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 154
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyI3PY
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyI3PY
+  project_status: In Progress
+  head_sha: 033577fccdb8ea79fef4bbdcd12fcd93f831bf1f
 scope:
   - reconcile the Carte Blanche implementation order after PR numbers #149-#153 were used by real groundwork and closeout work
   - mark the landed publish-check, Mergeguez review-gate, artifact-schema, Reprise-planning, and closeout slices as completed groundwork
@@ -32,3 +32,5 @@ acceptance:
 evidence:
   - branch created from dev at PR #153 merge commit 7dc36806bccd05d61f07a791722709b096a26fa6
   - roadmap reconciliation follows the 2026-07-08 post-PR-153 closeout state
+  - 'PR #154 opened for pr-154-carte-blanche-roadmap-reconcile'
+  - 'PR #154 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyI3PY'

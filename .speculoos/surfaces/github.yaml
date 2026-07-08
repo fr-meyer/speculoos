@@ -21,11 +21,13 @@ current_task:
   id: pr-154-carte-blanche-roadmap-reconcile
   title: Reconcile Carte Blanche roadmap numbering
   branch: speculoos/pr-154-carte-blanche-roadmap-reconcile
-  pull_request: null
-  project_item: null
+  pull_request: 154
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyI3PY
   issue_project_item: null
-  pull_request_project_item: null
-  status: planned
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyI3PY
+  status: In Progress
+  project_status: In Progress
+  head_sha: 033577fccdb8ea79fef4bbdcd12fcd93f831bf1f
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -35,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: null
+pull_request: 154
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
