@@ -1,0 +1,34 @@
+id: pr-149-publish-check-gate
+title: Add publish-check gate
+status: implementation
+branch: speculoos/pr-149-publish-check-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - add a narrow publish-check command for PR wording and packet checks
+  - add repo-local publish policy metadata for Speculoos-specific phrases
+  - require changed-file lists in future PR publish packets
+  - validate canonical release-flow wording and publication-boundary wording
+  - keep GitHub, Vibe/Plancha, release, credential, model-route, and autonomous-loop writes outside the command
+non_goals:
+  - artifact schema validators
+  - LLM calls or PR body generation
+  - GitHub issue, Project, PR, Vibe/Plancha, release, credential, or model-route writes
+  - autonomous execution
+acceptance:
+  - speculoos publish-check parses PR body and commit-message files
+  - changed-files section is compared with the actual branch diff
+  - release-flow wording is checked against canonical policy phrases
+  - publication-boundary terms are required by policy
+  - planning-only overclaim wording is blocked
+  - scrub patterns catch forbidden public references without committing direct forbidden terms
+  - tests cover pass and blocker cases
+evidence:
+  - created as the tooling follow-up before artifact schema work
+  - PR-148 remains a planning/docs packet and is not modified by this branch
