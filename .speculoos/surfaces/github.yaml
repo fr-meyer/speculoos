@@ -20,12 +20,13 @@ project:
 current_task:
   id: pr-149-publish-check-gate
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 149
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFEso
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFEso
   branch: speculoos/pr-149-publish-check-gate
-  status: local-implementation
+  status: In Progress
+  project_status: In Progress
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -35,7 +36,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: null
+pull_request: 149
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

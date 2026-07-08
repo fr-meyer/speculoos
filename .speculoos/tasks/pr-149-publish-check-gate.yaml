@@ -5,11 +5,11 @@ branch: speculoos/pr-149-publish-check-gate
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 149
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFEso
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFEso
+  project_status: In Progress
 scope:
   - add a narrow publish-check command for PR wording and packet checks
   - add repo-local publish policy metadata for Speculoos-specific phrases
@@ -32,3 +32,5 @@ acceptance:
 evidence:
   - created as the tooling follow-up before artifact schema work
   - PR-148 remains a planning/docs packet and is not modified by this branch
+  - 'PR #149 opened for pr-149-publish-check-gate'
+  - 'PR #149 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyFEso'
