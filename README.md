@@ -46,6 +46,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos --help
 PYTHONPATH=src ./.venv/bin/python -m speculoos actors select --role merge_actor --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --broker-status-check --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
@@ -171,3 +172,12 @@ approval with unresolved blocking findings is treated as failed. If
 Older `0.1` artifacts remain accepted. Token and cost aliases such as
 `prompt_tokens`, `completion_tokens`, `total_tokens`, `cost.usd`, `duration_ms`,
 `usage.*`, `tokens.*`, and `token_usage.*` are normalized when present.
+
+## Artifact Schema Validation
+
+`artifact validate` checks committed YAML planning artifacts without writing,
+calling models, touching GitHub or Plancha, creating worktrees, or running
+executors. The first `0.1` schemas cover `fresque` and `embranchements`
+artifacts, including orchestration ownership, structured questions/answers,
+ready-state checks, safe private evidence pointers, and release-flow policy.
+See `docs/artifact-schemas.md` for field details.

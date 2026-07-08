@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from . import __version__
 from .actors import actors_command
+from .artifacts import artifact_command
 from .auth_status import auth_command
 from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
@@ -103,6 +104,21 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--task", help="Task id.")
     validate_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
     validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    artifact_parser = subparsers.add_parser(
+        "artifact",
+        help="Validate committed Speculoos artifact YAML without writing.",
+    )
+    add_common_repo_options(artifact_parser)
+    artifact_subparsers = artifact_parser.add_subparsers(dest="artifact_command")
+    artifact_validate_parser = artifact_subparsers.add_parser(
+        "validate",
+        help="Validate one committed artifact file.",
+    )
+    add_common_repo_options(artifact_validate_parser)
+    artifact_validate_parser.add_argument("--kind", choices=("fresque", "embranchements"), required=True)
+    artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
+    artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     publish_check_parser = subparsers.add_parser(
         "publish-check",
@@ -678,6 +694,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return preflight_command(args)
     if args.command == "validate":
         return validate_command(args)
+    if args.command == "artifact":
+        return artifact_command(args)
     if args.command == "publish-check":
         return publish_check_command(args)
     if args.command == "start":

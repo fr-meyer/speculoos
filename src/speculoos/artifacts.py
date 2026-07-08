@@ -1,0 +1,589 @@
+"""Read-only validation for committed Speculoos artifacts."""
+
+from __future__ import annotations
+
+import re
+from argparse import Namespace
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import yaml
+
+from .reporting import emit_report
+from .status import collect_status
+
+SUPPORTED_KINDS = {"fresque", "embranchements"}
+SUPPORTED_SCHEMA_VERSIONS = {"0.1"}
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
+SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+WINDOWS_ABSOLUTE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+SECRET_RE = re.compile(
+    r"(BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|"
+    r"\bsk-[A-Za-z0-9_-]{8,}|"
+    r"\bgh[pousr]_[A-Za-z0-9_]{8,}|"
+    r"\bxox[baprs]-[A-Za-z0-9-]{8,}|"
+    r"\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]|"
+    r"\bSecretRef\b)",
+    re.IGNORECASE,
+)
+
+QUESTION_STATUSES = {"open", "answered", "deferred", "obsolete"}
+READY_STATUSES = {"blocked", "ready", "not_evaluated"}
+SAFE_CONVERSATION_OWNERS = {"openclaw", "cli", "plancha-ui"}
+UNSAFE_KEYS = {
+    "access_token",
+    "api_key",
+    "db_path",
+    "executor_log",
+    "executor_logs",
+    "host_path",
+    "local_path",
+    "model_output",
+    "password",
+    "private_key",
+    "prompt",
+    "prompts",
+    "raw_model_output",
+    "raw_prompt",
+    "raw_transcript",
+    "refresh_token",
+    "secret",
+    "secret_ref",
+    "secretref",
+    "sqlite_path",
+    "stderr",
+    "stdout",
+    "token",
+    "tokens",
+    "transcript",
+}
+SAFE_KEY_EXCEPTIONS = {"private_transcript_ref", "transcript_ref", "transcript_sha256"}
+FRESQUE_FIELDS = (
+    "objective",
+    "context",
+    "assumptions",
+    "questions",
+    "answers",
+    "decisions",
+    "risks",
+    "acceptance_criteria",
+    "allowed_paths",
+    "blocked_paths",
+    "validation",
+    "artifacts_to_create",
+    "tasks",
+    "ready_state",
+)
+EMBRANCHEMENTS_FIELDS = (
+    "strategy",
+    "base_branch",
+    "target_branch",
+    "worktree_policy",
+    "carry_uncommitted",
+    "cleanup_policy",
+    "release_flow",
+)
+
+
+def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
+    return {"name": name, "status": status, "detail": detail}
+
+
+def _text(value: object) -> str:
+    return str(value).strip() if value is not None else ""
+
+
+def _key_name(value: object) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(value).strip().lower()).strip("_")
+
+
+def _is_url(value: str) -> bool:
+    return value.startswith(("http://", "https://"))
+
+
+def _is_private_ref(value: str) -> bool:
+    return value.startswith("openclaw-private://") and len(value) > len("openclaw-private://")
+
+
+def _is_host_path(value: str) -> bool:
+    text = value.strip()
+    if not text or _is_url(text) or _is_private_ref(text):
+        return False
+    if text.startswith(("/", "~/", "\\\\")):
+        return True
+    return bool(WINDOWS_ABSOLUTE_RE.match(text))
+
+
+def _is_local_sqlite(value: str) -> bool:
+    text = value.strip().lower()
+    return text.startswith("sqlite:///") or text.endswith((".sqlite", ".sqlite3"))
+
+
+def _looks_like_path_field(key: object) -> bool:
+    name = _key_name(key)
+    return name in {
+        "allowed_paths",
+        "artifact_paths",
+        "artifacts_to_create",
+        "blocked_paths",
+        "file",
+        "files",
+        "path",
+        "paths",
+    } or name.endswith(("_file", "_files", "_path", "_paths"))
+
+
+def _validate_repo_path(value: object, label: str, blockers: list[str]) -> None:
+    text = _text(value)
+    if not text or _is_url(text) or _is_private_ref(text):
+        return
+    if _is_host_path(text):
+        blockers.append(f"{label} must be a relative repo path, not a host path")
+        return
+    path = PurePosixPath(text)
+    if path.is_absolute() or text == ".." or text.startswith("../") or "/../" in text:
+        blockers.append(f"{label} must stay inside the repository")
+
+
+def _validate_path_value(value: object, label: str, blockers: list[str]) -> None:
+    if isinstance(value, str):
+        _validate_repo_path(value, label, blockers)
+        return
+    if isinstance(value, list):
+        for index, item in enumerate(value, start=1):
+            _validate_path_value(item, f"{label}[{index}]", blockers)
+        return
+    if isinstance(value, dict):
+        for key in ("path", "file"):
+            if key in value:
+                _validate_repo_path(value[key], f"{label}.{key}", blockers)
+
+
+def _scan_safety(value: object, path: str, blockers: list[str]) -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            key_name = _key_name(key)
+            child_path = f"{path}.{key}" if path else str(key)
+            if key_name not in SAFE_KEY_EXCEPTIONS:
+                if key_name in UNSAFE_KEYS or key_name.endswith(("_token", "_secret", "_api_key")):
+                    blockers.append(f"{child_path} must not embed raw private content or credentials")
+            if _looks_like_path_field(key):
+                _validate_path_value(item, child_path, blockers)
+            _scan_safety(item, child_path, blockers)
+        return
+    if isinstance(value, list):
+        for index, item in enumerate(value, start=1):
+            _scan_safety(item, f"{path}[{index}]", blockers)
+        return
+    if isinstance(value, str):
+        if SECRET_RE.search(value):
+            blockers.append(f"{path} contains secret-like content")
+        if _is_host_path(value):
+            blockers.append(f"{path} contains a host-local path")
+        if _is_local_sqlite(value):
+            blockers.append(f"{path} contains a local SQLite path")
+
+
+def _load_yaml(path: Path) -> tuple[dict[str, Any] | None, list[str], list[dict[str, str]]]:
+    blockers: list[str] = []
+    checks: list[dict[str, str]] = []
+    if not path.exists():
+        message = f"missing artifact file: {path}"
+        return None, [message], [_check("artifact_file", "blocked", message)]
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        message = f"cannot read artifact file {path}: {exc}"
+        return None, [message], [_check("artifact_file", "blocked", message)]
+    except yaml.YAMLError as exc:
+        message = f"invalid artifact YAML: {exc}"
+        return None, [message], [_check("artifact_yaml", "blocked", str(exc))]
+    if not isinstance(payload, dict):
+        message = "artifact YAML must contain a mapping"
+        return None, [message], [_check("artifact_mapping", "blocked", message)]
+    checks.append(_check("artifact_file", "passed", str(path)))
+    checks.append(_check("artifact_mapping", "passed", "mapping"))
+    return payload, blockers, checks
+
+
+def _validate_required_fields(
+    data: dict[str, Any],
+    fields: tuple[str, ...],
+    context: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    missing = [field for field in fields if field not in data]
+    status = "passed" if not missing else "blocked"
+    detail = " ".join(missing) if missing else "all required fields present"
+    checks.append(_check(f"{context}_required_fields", status, detail))
+    for field in missing:
+        blockers.append(f"{context} artifact is missing required field {field}")
+
+
+def _validate_slug(value: object, label: str, blockers: list[str], checks: list[dict[str, str]]) -> None:
+    text = _text(value)
+    if ID_RE.fullmatch(text):
+        checks.append(_check(label, "passed", text))
+    else:
+        blockers.append(f"{label} must be a non-empty slug-safe id")
+        checks.append(_check(label, "blocked", text or "missing"))
+
+
+def _validate_orchestration(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if value is None:
+        return
+    if not isinstance(value, dict):
+        blockers.append("orchestration must be an object")
+        checks.append(_check("artifact_orchestration", "blocked", "not object"))
+        return
+    checks.append(_check("artifact_orchestration", "passed", "present"))
+    workflow_owner = _text(value.get("workflow_owner"))
+    if workflow_owner != "speculoos":
+        blockers.append("orchestration.workflow_owner must be speculoos")
+        checks.append(_check("artifact_workflow_owner", "blocked", workflow_owner or "missing"))
+    else:
+        checks.append(_check("artifact_workflow_owner", "passed", workflow_owner))
+
+    owner_value: object | None = None
+    owner_count = 0
+    if "conversation_owner" in value:
+        raw_owner = value.get("conversation_owner")
+        if isinstance(raw_owner, list):
+            owner_count += len(raw_owner)
+            owner_value = raw_owner[0] if len(raw_owner) == 1 else None
+        else:
+            owner_count += 1
+            owner_value = raw_owner
+    if "conversation_owners" in value:
+        raw_owners = value.get("conversation_owners")
+        if isinstance(raw_owners, list):
+            owner_count += len(raw_owners)
+            owner_value = raw_owners[0] if len(raw_owners) == 1 and owner_value is None else owner_value
+        else:
+            owner_count += 1
+            owner_value = raw_owners if owner_value is None else owner_value
+    owner_text = _text(owner_value)
+    owner_is_safe = owner_text in SAFE_CONVERSATION_OWNERS or bool(OWNER_SESSION_RE.fullmatch(owner_text))
+    if owner_count != 1 or not owner_is_safe:
+        blockers.append("orchestration must declare exactly one safe conversation_owner")
+        checks.append(_check("artifact_conversation_owner", "blocked", owner_text or "missing"))
+    else:
+        checks.append(_check("artifact_conversation_owner", "passed", owner_text))
+
+    adapter = _text(value.get("agent_adapter"))
+    if adapter and not SAFE_ALIAS_RE.fullmatch(adapter):
+        blockers.append("orchestration.agent_adapter must be a safe adapter alias")
+        checks.append(_check("artifact_agent_adapter", "blocked", adapter))
+    elif adapter:
+        checks.append(_check("artifact_agent_adapter", "passed", adapter))
+
+    model_profile = _text(value.get("model_profile"))
+    if model_profile:
+        if "://" in model_profile or "@" in model_profile or not SAFE_ALIAS_RE.fullmatch(model_profile):
+            blockers.append("orchestration.model_profile must be a safe route/profile alias")
+            checks.append(_check("artifact_model_profile", "blocked", model_profile))
+        else:
+            checks.append(_check("artifact_model_profile", "passed", model_profile))
+
+
+def _iter_fil_ariane_refs(value: object, blockers: list[str]) -> list[object]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        refs = value.get("refs")
+        if refs is None:
+            return [value]
+        if isinstance(refs, list):
+            return refs
+    blockers.append("fil_ariane must be a ref object, refs object, or list")
+    return []
+
+
+def _validate_ref_string(value: object, label: str, blockers: list[str]) -> None:
+    text = _text(value)
+    if not text:
+        blockers.append(f"{label} must not be empty")
+        return
+    if _is_url(text) or _is_private_ref(text):
+        return
+    _validate_repo_path(text, label, blockers)
+
+
+def _validate_fil_ariane(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    refs = _iter_fil_ariane_refs(value, blockers)
+    for index, ref in enumerate(refs, start=1):
+        label = f"fil_ariane[{index}]"
+        if isinstance(ref, str):
+            _validate_ref_string(ref, label, blockers)
+            continue
+        if not isinstance(ref, dict):
+            blockers.append(f"{label} must be a string or object")
+            continue
+        if "private_transcript_ref" in ref and not _is_private_ref(_text(ref.get("private_transcript_ref"))):
+            blockers.append(f"{label}.private_transcript_ref must use openclaw-private://")
+        for key in ("ref", "path", "url"):
+            if key in ref:
+                _validate_ref_string(ref[key], f"{label}.{key}", blockers)
+        if "transcript_sha256" in ref and not HEX64_RE.fullmatch(_text(ref.get("transcript_sha256"))):
+            blockers.append(f"{label}.transcript_sha256 must be a 64-character lowercase hex digest")
+    if value is not None:
+        status = "passed" if len(blockers) == starting_blockers else "blocked"
+        checks.append(_check("artifact_fil_ariane", status, str(len(refs))))
+
+
+def _validate_questions(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    questions = data.get("questions")
+    answers = data.get("answers")
+    question_ids: set[str] = set()
+    if not isinstance(questions, list):
+        blockers.append("questions must be a list")
+        checks.append(_check("artifact_questions", "blocked", "not list"))
+    else:
+        for index, question in enumerate(questions, start=1):
+            if not isinstance(question, dict):
+                blockers.append(f"questions[{index}] must be an object")
+                continue
+            qid = _text(question.get("id"))
+            if not ID_RE.fullmatch(qid):
+                blockers.append(f"questions[{index}].id must be a slug-safe id")
+            elif qid in question_ids:
+                blockers.append(f"questions[{index}].id duplicates {qid}")
+            else:
+                question_ids.add(qid)
+            for field in ("field", "reason", "required_for_ready", "status"):
+                if field not in question:
+                    blockers.append(f"questions[{index}] is missing {field}")
+            if "required_for_ready" in question and not isinstance(question.get("required_for_ready"), bool):
+                blockers.append(f"questions[{index}].required_for_ready must be boolean")
+            status = _text(question.get("status"))
+            if status and status not in QUESTION_STATUSES:
+                blockers.append(f"questions[{index}].status must be one of {sorted(QUESTION_STATUSES)}")
+        checks.append(_check("artifact_questions", "passed" if question_ids else "blocked", str(len(question_ids))))
+
+    if not isinstance(answers, dict):
+        blockers.append("answers must be an object keyed by question id")
+        checks.append(_check("artifact_answers", "blocked", "not object"))
+        return
+    for key, answer in answers.items():
+        if str(key) not in question_ids:
+            blockers.append(f"answers.{key} does not match a declared question id")
+        if not isinstance(answer, dict):
+            blockers.append(f"answers.{key} must be an object")
+    checks.append(_check("artifact_answers", "passed" if isinstance(answers, dict) else "blocked", str(len(answers))))
+
+
+def _validate_ready_state(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if not isinstance(value, dict):
+        blockers.append("ready_state must be an object")
+        checks.append(_check("artifact_ready_state", "blocked", "not object"))
+        return
+    status = _text(value.get("status"))
+    if status not in READY_STATUSES:
+        blockers.append("ready_state.status must be blocked, ready, or not_evaluated")
+        checks.append(_check("artifact_ready_state", "blocked", status or "missing"))
+        return
+    if status == "blocked" and not isinstance(value.get("missing"), list):
+        blockers.append("ready_state.missing must be a list when ready_state.status is blocked")
+        checks.append(_check("artifact_ready_state_missing", "blocked", "missing"))
+    checks.append(_check("artifact_ready_state", "passed", status))
+
+
+def _validate_fresque(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, FRESQUE_FIELDS, "fresque", blockers, checks)
+    _validate_questions(data, blockers, checks)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+    for key in ("allowed_paths", "blocked_paths", "artifacts_to_create"):
+        _validate_path_value(data.get(key), key, blockers)
+
+
+def _release_value(flow: dict[str, Any], *keys: str) -> str:
+    for key in keys:
+        text = _text(flow.get(key))
+        if text:
+            return text
+    return ""
+
+
+def _validate_release_flow(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, dict):
+        blockers.append("release_flow must be an object")
+        checks.append(_check("artifact_release_flow", "blocked", "not object"))
+        return
+    feature_target = _release_value(value, "feature_pr_target", "feature_prs_target")
+    release_target = _release_value(value, "release_pr_target", "release_prs_target", "promotion_pr_target")
+    tag_source = _release_value(value, "tag_source", "tags_from", "release_tag_source")
+    review_unit = _release_value(value, "review_unit", "code_review_unit")
+    if feature_target != "dev":
+        blockers.append("release_flow.feature_pr_target must be dev")
+    if release_target != "main":
+        blockers.append("release_flow.release_pr_target must be main")
+    if tag_source != "main":
+        blockers.append("release_flow.tag_source must be main")
+    if review_unit not in {"pull_request", "pr", "github_pr"}:
+        blockers.append("release_flow.review_unit must be pull_request")
+    if value.get("worktree_review_unit") is True:
+        blockers.append("release_flow.worktree_review_unit must not be true")
+    detail = f"feature={feature_target or 'missing'} release={release_target or 'missing'} tags={tag_source or 'missing'}"
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("artifact_release_flow", status, detail))
+
+
+def _validate_embranchements(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, EMBRANCHEMENTS_FIELDS, "embranchements", blockers, checks)
+    _validate_release_flow(data.get("release_flow"), blockers, checks)
+
+
+def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, Any]:
+    warnings: list[str] = []
+    blockers: list[str] = []
+    checks: list[dict[str, str]] = []
+    facts: dict[str, str] = {"artifact_kind": requested_kind}
+
+    _scan_safety(data, "artifact", blockers)
+    _validate_required_fields(data, ("schema_version", "kind", "id", "task_id", "status"), "artifact", blockers, checks)
+    schema_version = _text(data.get("schema_version"))
+    facts["artifact_schema_version"] = schema_version or "missing"
+    if schema_version and schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        warnings.append(f"artifact schema_version {schema_version} is not explicitly supported")
+        checks.append(_check("artifact_schema_version", "warning", schema_version))
+    elif schema_version:
+        checks.append(_check("artifact_schema_version", "passed", schema_version))
+
+    kind = _text(data.get("kind"))
+    facts["artifact_declared_kind"] = kind or "missing"
+    if kind != requested_kind:
+        blockers.append("artifact kind does not match --kind")
+        checks.append(_check("artifact_kind", "blocked", kind or "missing"))
+    else:
+        checks.append(_check("artifact_kind", "passed", kind))
+
+    facts["artifact_id"] = _text(data.get("id")) or "missing"
+    facts["artifact_task_id"] = _text(data.get("task_id")) or "missing"
+    _validate_slug(data.get("id"), "artifact_id", blockers, checks)
+    _validate_slug(data.get("task_id"), "artifact_task_id", blockers, checks)
+
+    status = _text(data.get("status"))
+    facts["artifact_status"] = status or "missing"
+    if not status:
+        blockers.append("artifact status must be non-empty")
+        checks.append(_check("artifact_status", "blocked", "missing"))
+    else:
+        checks.append(_check("artifact_status", "passed", status))
+
+    _validate_orchestration(data.get("orchestration"), blockers, checks)
+    _validate_fil_ariane(data.get("fil_ariane"), blockers, checks)
+    if requested_kind == "fresque":
+        _validate_fresque(data, blockers, checks)
+    elif requested_kind == "embranchements":
+        _validate_embranchements(data, blockers, checks)
+    else:
+        blockers.append(f"unsupported artifact kind: {requested_kind}")
+        checks.append(_check("artifact_supported_kind", "blocked", requested_kind or "missing"))
+
+    return {"warnings": warnings, "blockers": blockers, "checks": checks, "facts": facts}
+
+
+def collect_artifact_validation(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    warnings = list(status["warnings"])
+    blockers = list(status["blockers"])
+    checks: list[dict[str, str]] = list(status["checks"])
+    requested_kind = _text(getattr(args, "kind", None))
+    artifact_file = _text(getattr(args, "artifact_file", None))
+    facts.update(
+        {
+            "artifact_kind": requested_kind or "missing",
+            "artifact_file": artifact_file or "missing",
+        }
+    )
+
+    if requested_kind not in SUPPORTED_KINDS:
+        blockers.append("--kind must be fresque or embranchements")
+        checks.append(_check("artifact_requested_kind", "blocked", requested_kind or "missing"))
+    else:
+        checks.append(_check("artifact_requested_kind", "passed", requested_kind))
+
+    data: dict[str, Any] | None = None
+    if not artifact_file:
+        blockers.append("artifact validate needs --file")
+        checks.append(_check("artifact_file", "blocked", "missing"))
+    else:
+        path = Path(artifact_file)
+        if not path.is_absolute():
+            path = repo / path
+        data, load_blockers, load_checks = _load_yaml(path)
+        blockers.extend(load_blockers)
+        checks.extend(load_checks)
+
+    if data is not None and requested_kind in SUPPORTED_KINDS:
+        validation = validate_artifact(data, requested_kind)
+        warnings.extend(validation["warnings"])
+        blockers.extend(validation["blockers"])
+        checks.extend(validation["checks"])
+        facts.update(validation["facts"])
+
+    return {
+        "command": "artifact validate",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+    }
+
+
+def artifact_command(args: Namespace) -> int:
+    if getattr(args, "artifact_command", None) != "validate":
+        report = {
+            "command": "artifact",
+            "repo": str(Path(getattr(args, "repo", ".")).resolve()),
+            "status": "blocked",
+            "facts": {},
+            "warnings": [],
+            "blockers": ["artifact command needs a subcommand such as validate"],
+            "checks": [_check("artifact_subcommand", "blocked", "missing")],
+        }
+        emit_report(report, bool(getattr(args, "json", False)))
+        return 1
+    report = collect_artifact_validation(args)
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if report["blockers"] else 0

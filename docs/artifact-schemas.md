@@ -1,0 +1,103 @@
+# Artifact Schemas
+
+Speculoos artifact validation is a read-only gate for committed YAML planning
+artifacts. It checks shape and safety only. It does not draft artifacts, call
+models, touch GitHub or Plancha, create worktrees, run executors, or publish.
+
+```bash
+speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
+speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
+```
+
+The first supported `schema_version` is `0.1`.
+
+## Shared Envelope
+
+Every artifact needs:
+
+- `schema_version`
+- `kind`
+- `id`
+- `task_id`
+- `status`
+
+Optional `orchestration` records ownership without credentials:
+
+```yaml
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: openkb-qwen-review
+```
+
+`conversation_owner` must be exactly one safe owner: `openclaw`, `cli`,
+`plancha-ui`, or `openclaw-session:<id>`.
+
+## Safety Rules
+
+Committed artifacts must not embed raw transcripts, prompts, model output,
+executor logs, tokens, SecretRefs, host-local paths, or local SQLite paths. Use
+safe pointers instead.
+
+Private transcript evidence belongs in `fil_ariane` as a private pointer plus an
+optional digest:
+
+```yaml
+fil_ariane:
+  - private_transcript_ref: openclaw-private://sessions/speculoos/pr-151
+    transcript_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - path: docs/artifact-schemas.md
+```
+
+The digest must be a lowercase 64-character SHA-256 hex string.
+
+## Fresque
+
+`fresque` artifacts require:
+
+- `objective`
+- `context`
+- `assumptions`
+- `questions`
+- `answers`
+- `decisions`
+- `risks`
+- `acceptance_criteria`
+- `allowed_paths`
+- `blocked_paths`
+- `validation`
+- `artifacts_to_create`
+- `tasks`
+- `ready_state`
+
+Questions must include `id`, `field`, `reason`, `required_for_ready`, and
+`status`. Answers are keyed by question id. `ready_state.status` is `blocked`,
+`ready`, or `not_evaluated`; blocked artifacts must include
+`ready_state.missing`.
+
+## Embranchements
+
+`embranchements` artifacts require:
+
+- `strategy`
+- `base_branch`
+- `target_branch`
+- `worktree_policy`
+- `carry_uncommitted`
+- `cleanup_policy`
+- `release_flow`
+
+Release flow is intentionally strict:
+
+```yaml
+release_flow:
+  feature_pr_target: dev
+  release_pr_target: main
+  tag_source: main
+  review_unit: pull_request
+  worktree_review_unit: false
+```
+
+Feature PRs target `dev`; release and promotion PRs target `main`; tags and
+releases come from `main`; worktrees are execution isolation, not review units.
