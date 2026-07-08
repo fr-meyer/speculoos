@@ -181,7 +181,10 @@ repositories that have not removed the workflow, but new Speculoos PRs should
 not depend on hosted Pullfrog or CodeRabbit. Current reviewer readiness can
 come from exact-head `mergeguez_review` evidence produced by the hosted
 Mergeguez listener/runner, with exact-head self-managed evidence retained as a
-dogfood fallback.
+diagnostic emergency fallback. A required reviewer group whose primary reviewer
+is `mergeguez_review` blocks `merge-plan --live-check` and `merge-execute`
+until that primary evidence is clean for the exact PR head; fallback-only
+evidence is not merge-authorizing.
 
 Current execution command:
 

@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-149-publish-check-gate
+canonical_task: pr-150-mergeguez-review-gate-hardening
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-149-publish-check-gate
+  working_branch: speculoos/pr-150-mergeguez-review-gate-hardening
   default_branch: main
 status:
-  phase: in_review
+  phase: implementation
   pret_a_coder: in_progress
   blocker_summary: []
 publication_policy:
@@ -82,9 +82,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: planned
     base_branch: dev
-    head_branch: speculoos/pr-149-publish-check-gate
+    head_branch: speculoos/pr-150-mergeguez-review-gate-hardening
     default_branch: main
   vibe_kanban:
     enabled: planned

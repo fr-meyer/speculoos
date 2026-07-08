@@ -54,6 +54,50 @@ def _required_reviewers(evidence_sources: list[dict[str, Any]]) -> list[str]:
     return reviewers
 
 
+def _required_primary_reviewers(reviewer_groups: list[dict[str, Any]]) -> list[str]:
+    reviewers: list[str] = []
+    for group in reviewer_groups:
+        if not group.get("required"):
+            continue
+        primary = group.get("primary", [])
+        if not isinstance(primary, list):
+            continue
+        for reviewer in primary:
+            name = str(reviewer).strip()
+            if name == "mergeguez_review" and name not in reviewers:
+                reviewers.append(name)
+    return reviewers
+
+
+def _primary_reviewer_group_gate(reviewer_groups: list[dict[str, Any]]) -> tuple[list[str], list[dict[str, str]]]:
+    blockers: list[str] = []
+    checks: list[dict[str, str]] = []
+    for group in reviewer_groups:
+        if not group.get("required"):
+            continue
+        primary = group.get("primary", [])
+        if not isinstance(primary, list) or "mergeguez_review" not in primary:
+            continue
+        group_name = str(group.get("name", "unknown"))
+        primary_ready = group.get("primary_ready_sources", [])
+        if isinstance(primary_ready, list) and "mergeguez_review" in primary_ready:
+            checks.append(_check(f"reviewer_group_primary:{group_name}", "passed", "mergeguez_review"))
+            continue
+        member_statuses = group.get("member_statuses", {})
+        if not isinstance(member_statuses, dict):
+            member_statuses = {}
+        mergeguez_status = str(member_statuses.get("mergeguez_review", "missing")).strip().lower()
+        detail = f"mergeguez_review={mergeguez_status or 'missing'}"
+        fallback_ready = group.get("fallback_ready_sources", [])
+        if isinstance(fallback_ready, list) and fallback_ready:
+            detail = f"{detail}; fallback_ready={','.join(str(item) for item in fallback_ready)}"
+        blockers.append(
+            f"required reviewer group {group_name} needs primary mergeguez_review evidence before merge: {detail}"
+        )
+        checks.append(_check(f"reviewer_group_primary:{group_name}", "blocked", detail))
+    return blockers, checks
+
+
 def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     status = collect_status(args.repo, args.base, args.repo_slug)
     repo = Path(status["repo"])
@@ -123,12 +167,17 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         self_review_artifacts=getattr(args, "self_review_artifact", None),
     )
     required_reviewers = _required_reviewers(evidence["sources"])
-    if required_reviewers and not args.live_check:
-        reviewers = ", ".join(required_reviewers)
+    required_primary_reviewers = _required_primary_reviewers(evidence.get("reviewer_groups", []))
+    live_required_reviewers = list(dict.fromkeys(required_reviewers + required_primary_reviewers))
+    if live_required_reviewers and not args.live_check:
+        reviewers = ", ".join(live_required_reviewers)
         blockers.append(f"required reviewer evidence needs --live-check: {reviewers}")
         checks.append(_check("required_reviewer_live_check", "blocked", reviewers))
-    elif required_reviewers:
-        checks.append(_check("required_reviewer_live_check", "passed", ", ".join(required_reviewers)))
+    elif live_required_reviewers:
+        checks.append(_check("required_reviewer_live_check", "passed", ", ".join(live_required_reviewers)))
+    primary_group_blockers, primary_group_checks = _primary_reviewer_group_gate(evidence.get("reviewer_groups", []))
+    blockers.extend(primary_group_blockers)
+    checks.extend(primary_group_checks)
     blockers.extend(evidence["blockers"])
     warnings.extend(evidence["warnings"])
     checks.extend(evidence["checks"])
@@ -147,6 +196,9 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "review_evidence_optional_count": evidence["facts"]["review_evidence_optional_count"],
             "reviewer_group_required_count": evidence["facts"].get("reviewer_group_required_count", "0"),
             "required_reviewers": ",".join(required_reviewers) if required_reviewers else "none",
+            "required_primary_reviewers": ",".join(required_primary_reviewers)
+            if required_primary_reviewers
+            else "none",
             "required_reviewer_groups": ",".join(
                 group["name"] for group in evidence.get("reviewer_groups", []) if group.get("required")
             )

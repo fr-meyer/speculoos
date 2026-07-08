@@ -27,8 +27,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
-| legacy reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | legacy guarded Pullfrog trigger for repos that still install that workflow; not active for Speculoos |
-| app-bot review evidence | `@mergeguez review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes broker `mergeguez_review` evidence from the hosted Mergeguez polling listener/runner during dogfood |
+| legacy reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | disabled placeholder; active Pullfrog and CodeRabbit triggers are refused |
+| app-bot review request | `speculoos request-review --reviewer mergeguez --pr <n> --expected-head-sha <sha>` | exact-head Mergeguez request path through the approved broker; posts only with `--confirm-request` |
+| app-bot review evidence | `@mergeguez review` / `mergeguez_review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes exact-head broker evidence from hosted Mergeguez reviews, check runs, or statuses |
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |

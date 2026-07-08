@@ -9,8 +9,8 @@ project:
 task:
   status: not-applied
   id: null
-  speculoos_task: pr-149-publish-check-gate
-  command: "speculoos plancha-task --task pr-149-publish-check-gate --title 'Add publish-check gate' --json"
+  speculoos_task: pr-150-mergeguez-review-gate-hardening
+  command: "speculoos plancha-task --task pr-150-mergeguez-review-gate-hardening --title 'Harden Mergeguez review gate' --json"
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
