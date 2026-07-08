@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from speculoos.artifacts import artifact_command
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+
+
+class ArtifactValidationTests(unittest.TestCase):
+    def make_repo(self) -> Path:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = Path(temp.name)
+        subprocess.run(["git", "init", "-b", "dev", str(repo)], check=True, stdout=subprocess.PIPE)
+        git(repo, "config", "user.name", "Franck MEYER")
+        git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")
+        (repo / ".speculoos").mkdir()
+        (repo / "README.md").write_text("# Test\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "initial")
+        return repo
+
+    def write_artifact(self, repo: Path, relative: str, payload: dict[str, Any]) -> Path:
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        return path
+
+    def args(self, repo: Path, path: Path, kind: str) -> argparse.Namespace:
+        return argparse.Namespace(
+            command="artifact",
+            artifact_command="validate",
+            repo=str(repo),
+            base="dev",
+            repo_slug="fr-meyer/speculoos",
+            kind=kind,
+            artifact_file=str(path.relative_to(repo)),
+            json=True,
+        )
+
+    def run_artifact(self, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = artifact_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
+    def fresque_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "fresque",
+            "id": "pr-151-fresque",
+            "task_id": "pr-151-artifact-schemas",
+            "status": "ready",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "openkb-qwen-review",
+            },
+            "fil_ariane": [
+                {
+                    "private_transcript_ref": "openclaw-private://sessions/speculoos/pr-151",
+                    "transcript_sha256": "a" * 64,
+                },
+                {"path": "docs/artifact-schemas.md"},
+            ],
+            "objective": "Validate committed planning artifacts.",
+            "context": "Read-only local YAML validation.",
+            "assumptions": ["Artifacts are committed in the repository."],
+            "questions": [
+                {
+                    "id": "scope",
+                    "field": "scope",
+                    "reason": "Confirm the first slice stays read-only.",
+                    "required_for_ready": True,
+                    "status": "answered",
+                }
+            ],
+            "answers": {
+                "scope": {
+                    "summary": "Only validation is in scope.",
+                    "value": {"paths": ["src/speculoos/artifacts.py", "tests/test_artifacts.py"]},
+                }
+            },
+            "decisions": ["Use explicit Python validators first."],
+            "risks": ["Schema drift may need later versioning."],
+            "acceptance_criteria": ["Valid artifacts produce status ok."],
+            "allowed_paths": ["src/speculoos/artifacts.py", "tests/test_artifacts.py"],
+            "blocked_paths": ["tmp/private"],
+            "validation": ["python -m unittest discover -s tests"],
+            "artifacts_to_create": [".speculoos/fresques/pr-151.yaml"],
+            "tasks": [{"id": "validator", "summary": "Add validator."}],
+            "ready_state": {"status": "ready"},
+        }
+
+    def embranchements_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "embranchements",
+            "id": "pr-151-branching",
+            "task_id": "pr-151-artifact-schemas",
+            "status": "ready",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "cli",
+                "agent_adapter": "codex",
+                "model_profile": "openkb-qwen-review",
+            },
+            "strategy": "Feature branches target dev; releases promote main.",
+            "base_branch": "dev",
+            "target_branch": "speculoos/pr-151-artifact-schemas",
+            "worktree_policy": "Worktrees isolate execution only.",
+            "carry_uncommitted": False,
+            "cleanup_policy": "Delete merged remote branches.",
+            "release_flow": {
+                "feature_pr_target": "dev",
+                "release_pr_target": "main",
+                "tag_source": "main",
+                "review_unit": "pull_request",
+                "worktree_review_unit": False,
+            },
+        }
+
+    def test_validates_fresque_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", self.fresque_payload())
+        exit_code, report = self.run_artifact(self.args(repo, path, "fresque"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "artifact validate")
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "fresque")
+        self.assertEqual(report["facts"]["artifact_schema_version"], "0.1")
+        self.assertEqual(report["facts"]["artifact_task_id"], "pr-151-artifact-schemas")
+
+    def test_blocks_raw_transcript_content(self) -> None:
+        repo = self.make_repo()
+        payload = self.fresque_payload()
+        payload["answers"]["scope"]["transcript"] = "raw chat transcript should not be committed"
+        path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fresque"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("must not embed raw private content", " ".join(report["blockers"]))
+
+    def test_blocks_invalid_private_transcript_checksum(self) -> None:
+        repo = self.make_repo()
+        payload = self.fresque_payload()
+        payload["fil_ariane"][0]["transcript_sha256"] = "abc"
+        path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fresque"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("transcript_sha256 must be a 64-character lowercase hex digest", " ".join(report["blockers"]))
+
+    def test_validates_embranchements_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(
+            repo,
+            ".speculoos/embranchements/pr-151.yaml",
+            self.embranchements_payload(),
+        )
+        exit_code, report = self.run_artifact(self.args(repo, path, "embranchements"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "embranchements")
+
+    def test_blocks_feature_prs_that_do_not_target_dev(self) -> None:
+        repo = self.make_repo()
+        payload = self.embranchements_payload()
+        payload["release_flow"]["feature_pr_target"] = "main"
+        path = self.write_artifact(
+            repo,
+            ".speculoos/embranchements/pr-151.yaml",
+            payload,
+        )
+        exit_code, report = self.run_artifact(self.args(repo, path, "embranchements"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("release_flow.feature_pr_target must be dev", " ".join(report["blockers"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

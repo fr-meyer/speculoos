@@ -44,6 +44,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "validate")
         self.assertEqual(args.validations, ["python3 --version"])
 
+    def test_artifact_validate_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "fresque",
+                "--file",
+                ".speculoos/fresques/pr-151.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "artifact")
+        self.assertEqual(args.artifact_command, "validate")
+        self.assertEqual(args.kind, "fresque")
+        self.assertEqual(args.artifact_file, ".speculoos/fresques/pr-151.yaml")
+        self.assertTrue(args.json)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -72,6 +91,7 @@ class CliTests(unittest.TestCase):
         parser = build_parser()
         for command in (
             "publish-check",
+            "artifact",
             "start",
             "cockpit-plan",
             "cockpit-run",
