@@ -1,0 +1,55 @@
+id: pr-148-carte-blanche-product-modes
+title: Define Carte Blanche product modes
+status: local-planning
+branch: speculoos/pr-148-carte-blanche-product-modes
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+scope:
+  - define the Carte Blanche product-mode family for Speculoos
+  - define Fresque, Croquis, Feuilleton, Loupe, Enchaînements,
+    Embranchements, Boussole, Compagnonnage, Fil d'Ariane, Épingles, and
+    Moulinette
+  - define the conversational bridge contract, ownership metadata, and safe
+    conversation storage rules
+  - define the Embranchements release-flow rule for feature PRs into dev and
+    release/promotion PRs into main
+  - create a roadmap, spec, plan, and future PR task breakdown
+  - record the current task in repo-local Speculoos metadata
+  - keep the change planning-only with no live GitHub, Project, Vibe, release,
+    or package-index write
+non_goals:
+  - implementing new CLI commands
+  - creating GitHub issues, Project items, PRs, or Vibe rows
+  - cutting v0.5.13
+  - enabling autonomous execution
+  - adding provider credentials, model routes, or package-index publication
+acceptance:
+  - docs/carte-blanche-roadmap.md records the product capability gaps and
+    target names
+  - specs/pr-148-carte-blanche-product-modes/spec.md defines requirements,
+    non-goals, metadata families, and safety gates
+  - specs/pr-148-carte-blanche-product-modes/spec.md defines workflow_owner,
+    conversation_owner, agent_adapter, and model_profile metadata
+  - specs/pr-148-carte-blanche-product-modes/spec.md records the safe storage
+    split between sanitized repo artifacts and optional private transcripts
+  - specs/pr-148-carte-blanche-product-modes/plan.md defines implementation
+    order, dogfood order, risks, and validation
+  - specs/pr-148-carte-blanche-product-modes/tasks.md decomposes future PR
+    slices
+  - repo-local Speculoos metadata points at this planning task
+  - public PR-148 artifacts have no direct competitor-reference wording
+  - local validation passes
+evidence:
+  - task created from clean dev at 7f2fd8f
+  - local feature branch renamed to speculoos/pr-148-carte-blanche-product-modes
+  - planning packet renamed into Carte Blanche vocabulary before publication
+  - conversational bridge, storage, and release-flow contract added before
+    publication
+  - no commit, push, GitHub PR, Project, Vibe, release, credential, or model
+    route was created during the rename/scrub pass

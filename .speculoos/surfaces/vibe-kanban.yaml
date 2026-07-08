@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
+  status: not-applied
   id: null
-  speculoos_task: null
-  command: null
+  speculoos_task: pr-148-carte-blanche-product-modes
+  command: "speculoos plancha-task --task pr-148-carte-blanche-product-modes --title 'Define Carte Blanche product modes' --json"
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
