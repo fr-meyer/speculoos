@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-151-artifact-schemas
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: in_progress
   blocker_summary: []
 publication_policy:
@@ -82,7 +82,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-151-artifact-schemas
     default_branch: main
