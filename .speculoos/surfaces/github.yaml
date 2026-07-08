@@ -18,13 +18,13 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-151-artifact-schemas
+  id: pr-152-fixer-lane-planning
   issue: null
-  pull_request: 151
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyF5UI
+  pull_request: 152
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyGH8w
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyF5UI
-  branch: speculoos/pr-151-artifact-schemas
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyGH8w
+  branch: speculoos/pr-152-fixer-lane-planning
   status: In Progress
   project_status: In Progress
   head_sha: null
@@ -37,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: 151
+pull_request: 152
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
