@@ -1,0 +1,34 @@
+id: pr-154-carte-blanche-roadmap-reconcile
+title: Reconcile Carte Blanche roadmap numbering
+status: implementation
+branch: speculoos/pr-154-carte-blanche-roadmap-reconcile
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+  head_sha: null
+scope:
+  - reconcile the Carte Blanche implementation order after PR numbers #149-#153 were used by real groundwork and closeout work
+  - mark the landed publish-check, Mergeguez review-gate, artifact-schema, Reprise-planning, and closeout slices as completed groundwork
+  - reset future slices so the next real implementation PR starts with a no-write Fresque command lane
+  - keep publish-check from treating historical task ids inside Changed Files paths as task-reference drift
+  - update active repo-local Speculoos metadata for this low-risk roadmap PR
+non_goals:
+  - implementing Fresque, Boussole, Embranchements, Croquis, Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette commands
+  - changing Mergeguez, GitHub rulesets, branch protection, releases, credentials, model routes, or automation behavior
+  - deleting branches or closing historical Project items
+  - publishing package artifacts or cutting v0.5.13
+acceptance:
+  - docs/carte-blanche-roadmap.md reflects the landed #148-#153 groundwork and the next implementation order
+  - specs/pr-148-carte-blanche-product-modes/tasks.md no longer assigns future command work to already-used PR numbers #149-#153
+  - the next no-manual Speculoos work is a real no-write Fresque slice rather than dummy dogfood
+  - repo-local Speculoos metadata points at pr-154-carte-blanche-roadmap-reconcile until PR publication metadata is synced
+  - standard validation, publish-check, private-data scrub, and diff checks pass
+  - publish-check still validates task references outside the Changed Files section
+evidence:
+  - branch created from dev at PR #153 merge commit 7dc36806bccd05d61f07a791722709b096a26fa6
+  - roadmap reconciliation follows the 2026-07-08 post-PR-153 closeout state

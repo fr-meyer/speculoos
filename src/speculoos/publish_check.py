@@ -208,6 +208,25 @@ def _listed_changed_files(markdown: str, headings: list[str]) -> list[str] | Non
     return sorted(dict.fromkeys(files))
 
 
+def _without_changed_files_section(markdown: str, headings: list[str]) -> str:
+    wanted = {_normalize_heading(heading) for heading in headings}
+    if not wanted:
+        return markdown
+
+    kept: list[str] = []
+    skipping = False
+    for line in markdown.splitlines():
+        if line.startswith("#"):
+            heading = _normalize_heading(line)
+            if heading in wanted:
+                skipping = True
+                continue
+            skipping = False
+        if not skipping:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def _contains_casefold(haystack: str, needle: str) -> bool:
     return needle.casefold() in haystack.casefold()
 
@@ -422,6 +441,11 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
     task_text = yaml.safe_dump(task_payload, sort_keys=True, allow_unicode=True) if task_payload else ""
 
     corpus = "\n".join([pr_body, commit_message])
+    changed_file_headings = [str(item) for item in _as_list(policy.get("changed_files", {}).get("headings"))]
+    task_identity_corpus = "\n".join([
+        _without_changed_files_section(pr_body, changed_file_headings),
+        commit_message,
+    ])
 
     if not blockers:
         _check_changed_files(
@@ -441,7 +465,7 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
             task_payload=task_payload,
             pr_body=pr_body,
             commit_message=commit_message,
-            corpus=corpus,
+            corpus=task_identity_corpus,
             checks=checks,
             blockers=blockers,
         )

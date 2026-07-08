@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-151 adds read-only artifact schema validation for Fresque and Embranchements YAML artifacts.",
-      "evidence_ref": ".speculoos/tasks/pr-151-artifact-schemas.yaml",
-      "updated_at": "pr-151-artifact-schemas"
+      "summary": "Speculoos PR-154 reconciles the Carte Blanche roadmap and future task numbering after PRs #149-#153 landed as real groundwork.",
+      "evidence_ref": ".speculoos/tasks/pr-154-carte-blanche-roadmap-reconcile.yaml",
+      "updated_at": "pr-154-carte-blanche-roadmap-reconcile"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-151-artifact-schemas"
+      "updated_at": "pr-154-carte-blanche-roadmap-reconcile"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-151-artifact-schemas/self-managed-review.json",
-      "updated_at": "pr-151-artifact-schemas"
+      "evidence_ref": "tmp/speculoos/reviews/pr-154-carte-blanche-roadmap-reconcile/self-managed-review.json",
+      "updated_at": "pr-154-carte-blanche-roadmap-reconcile"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-151-artifact-schemas"
+      "updated_at": "pr-154-carte-blanche-roadmap-reconcile"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this artifact schema validation branch.",
+      "summary": "Native Ponytail review evidence is optional for this roadmap reconciliation branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-151-artifact-schemas"
+      "updated_at": "pr-154-carte-blanche-roadmap-reconcile"
     }
   }
 }
