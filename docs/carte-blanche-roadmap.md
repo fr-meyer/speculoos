@@ -1,0 +1,407 @@
+# Carte Blanche Roadmap
+
+## Purpose
+
+Carte Blanche is the next Speculoos product expansion after `v0.5.12`.
+Speculoos already has useful PR-gated workflow mechanics: repo status,
+preflight gates, validation, dry-run planners, Plancha readback, review
+evidence, merge gates, release gates, and closeout evidence.
+
+It does not yet provide the higher-level planning and execution surface needed
+for large agent-assisted engineering work: broad objective refinement, small
+implementation sketches, serialized phases, first-class review tasks, reusable
+workflow sequences, model-selection policy, explicit branch/worktree routing,
+executor rosters, traceable evidence, findings, and bounded automation.
+
+Carte Blanche names those missing product modes in Speculoos' own vocabulary.
+The terms are French-forward but deliberately readable to English-speaking
+users.
+
+## Public Vocabulary
+
+Use display names in documentation and UI copy. Use ASCII slugs in commands,
+YAML fields, and filenames.
+
+| Area | Display name | Slug |
+|---|---|---|
+| Product expansion umbrella | Carte Blanche | `carte-blanche` |
+| Big objective / epic | Fresque | `fresque` |
+| Single-PR planning | Croquis | `croquis` |
+| Readiness gate | PRêt-à-Coder | `pret-a-coder` |
+| Multi-step phases | Feuilleton | `feuilleton` |
+| Review task | Loupe | `loupe` |
+| Workflow commands | Enchaînements | `enchainements` |
+| Branch/worktree/run location | Embranchements | `embranchements` |
+| Model profiles / model choice | Boussole | `boussole` |
+| One executor profile | Compagnon | `compagnon` |
+| Executor registry / lane system | Compagnonnage | `compagnonnage` |
+| Evidence / trace log | Fil d'Ariane | `fil-ariane` |
+| Findings / verification comments | Épingles | `epingles` |
+| Guarded autonomous loop | Moulinette | `moulinette` |
+| Retry / fix pass | Reprise | `reprise` |
+| Parallel loop pattern | Manège | `manege` |
+| Queue / gate variant | Tourniquet | `tourniquet` |
+| Recurring scheduled loop | Ritournelle | `ritournelle` |
+
+## Current Speculoos Gap
+
+Speculoos currently has:
+
+- `status`, `preflight`, `ready`, and `validate`
+- `start`, `cockpit-plan`, and `cockpit-run`
+- surface sync, PR sync, Plancha status/apply/readback
+- review evidence, Mergeguez review evidence, self-managed fallback evidence
+- merge planning/execution gates
+- release planning/evidence/closeout gates
+
+Speculoos lacks:
+
+- Fresque artifacts for broad-objective refinement and task splitting
+- Croquis artifacts for single-PR planning and verification
+- Feuilleton artifacts for ordered multi-PR work and adaptation
+- Loupe as a review task type, separate from merge-gate evidence
+- Enchaînements as reusable workflow-command files
+- Boussole as per-step model-selection metadata
+- Embranchements as first-class branch/worktree run-location contracts
+- Compagnonnage as an executor registry and handoff system
+- Fil d'Ariane evidence trails tied to artifacts and runs
+- Épingles with severity, state, and selected-fix handoff
+- Moulinette as a bounded run/review/fix/verify automation loop
+- Manège coordination for safe parallel worktrees
+
+## Product Principles
+
+1. **No-write first.** New modes start as read-only or proposal-writing
+   commands before they can affect branches, worktrees, external surfaces, or
+   commits.
+2. **Artifact before execution.** Automated work cannot start until a Fresque,
+   Croquis, Feuilleton, or Loupe artifact has acceptance criteria, allowed
+   paths, validation, Boussole policy, Compagnon policy, Embranchements, and
+   stop conditions.
+3. **Run location is explicit.** A task must say whether it runs in the current
+   branch, a new branch, a new worktree, or an existing worktree.
+4. **Model choice is step-specific.** Planning, critique, review, verification,
+   orchestration, and implementation handoff may use different models.
+   Selection should be profile-backed and may delegate ranking to
+   `model-a-la-carte`.
+5. **Worker output is evidence, not truth.** Executors can propose code and
+   evidence. Speculoos validates and records; the human-approved lane decides
+   publish, merge, release, and external writes.
+6. **Conversation is owned explicitly.** Speculoos owns workflow state,
+   artifacts, gates, and structured blockers. Exactly one conversation owner
+   owns human questions for a run and writes sanitized answers back into the
+   artifact.
+7. **Autonomy is bounded.** A Moulinette run must have max iterations, max
+   parallel runs, allowed paths, shell policy, model/cost budget, timeout,
+   auto-commit policy, and no auto-push/merge by default.
+8. **Private facts stay private.** Do not commit tokens, SecretRefs, host paths,
+   raw prompts, raw model output, local Vibe SQLite facts, or raw executor logs.
+
+## Mode Targets
+
+### Conversational Bridge
+
+Goal: let a human conversation feel natural without making chat history the
+source of truth.
+
+Speculoos should emit structured blockers, questions, and prompt/context
+packets. A conversation owner, initially OpenClaw, asks the human in natural
+language, interprets the answer, and writes sanitized structured answers back
+to the artifact. The LLM or coding agent is an adapter used by the conversation
+owner; it is not the authority for workflow state.
+
+Default orchestration metadata:
+
+```yaml
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: boussole/planning
+```
+
+Only one `conversation_owner` may be active for a run. Other surfaces may read
+the artifact, but they must not ask parallel duplicate questions unless
+ownership is handed off explicitly.
+
+Repo-safe artifacts may store sanitized questions, answers, decisions,
+assumptions, risks, readiness state, and evidence refs. Raw chat transcripts,
+raw prompts, raw model output, executor logs, private host paths, and local
+surface details stay outside the repo. If raw conversation evidence is needed,
+the committed artifact may include only a sanitized private reference and
+checksum.
+
+### Fresque
+
+Goal: preserve broad intent across specs, tickets, plans, executions, and
+review comments.
+
+Proposed commands:
+
+- `speculoos fresque draft`
+- `speculoos fresque critique`
+- `speculoos fresque revise`
+- `speculoos fresque ready`
+- `speculoos fresque split`
+- `speculoos fresque status`
+
+Outputs:
+
+- living mini-specs
+- tickets with acceptance criteria
+- ticket dependency graph
+- execution records
+- Épingles and verification state
+- implementation-discovery updates
+- PRêt-à-Coder report
+
+### Croquis
+
+Goal: convert a bounded user objective into a single-PR implementation sketch.
+
+Proposed commands:
+
+- `speculoos croquis draft`
+- `speculoos croquis critique`
+- `speculoos croquis revise`
+- `speculoos croquis ready`
+- `speculoos croquis verify`
+
+Outputs:
+
+- file/symbol/context inventory
+- exact scope and non-goals
+- implementation steps
+- expected tests/validation
+- allowed paths
+- risks and weak points
+- readiness report for Compagnon handoff
+
+### Feuilleton
+
+Goal: split larger work into ordered episodes with verification between them.
+
+Proposed commands:
+
+- `speculoos feuilleton draft`
+- `speculoos feuilleton critique`
+- `speculoos feuilleton revise`
+- `speculoos feuilleton ready`
+- `speculoos feuilleton advance`
+
+Outputs:
+
+- episode list with dependencies
+- per-episode objective, acceptance, allowed paths, validation, and run
+  location
+- carry-forward decisions from completed episodes
+- adaptation history
+
+### Loupe
+
+Goal: make review a first-class task, not only a merge gate.
+
+Proposed commands:
+
+- `speculoos loupe draft`
+- `speculoos loupe run`
+- `speculoos loupe handoff`
+- `speculoos loupe verify-fixes`
+
+Outputs:
+
+- reviewed target: diff, branch, PR, commit range, or paths
+- findings categorized as bug, performance, security, clarity, and
+  maintainability
+- severity, affected paths, and evidence
+- selected Épingles for fixer handoff
+- resolved, outdated, accepted-risk, or still-failing status after fixes
+
+### Enchaînements
+
+Goal: allow reusable processes without hard-coding one workflow.
+
+Proposed committed layout:
+
+```text
+.speculoos/enchainements/<workflow-id>/workflow.yaml
+.speculoos/enchainements/<workflow-id>/commands/<command-id>.md
+```
+
+Command metadata should include:
+
+- description
+- argument hints
+- next-step suggestions
+- allowed modes
+- default Boussole profile
+- output artifact type
+- safety policy
+
+### Embranchements
+
+Goal: make execution location an explicit, inspectable contract.
+
+Proposed strategies:
+
+- `current-branch`
+- `new-branch`
+- `new-worktree`
+- `existing-worktree`
+- `carry-uncommitted-to-new-worktree`
+
+Proposed commands:
+
+- `speculoos embranchements plan`
+- `speculoos embranchements prepare`
+- `speculoos embranchements status`
+- `speculoos embranchements cleanup-plan`
+
+Default policy:
+
+- do not carry uncommitted changes unless explicitly requested
+- do not delete worktrees automatically
+- do not commit host-specific absolute paths
+- record public branch names and relative repo paths only when safe
+- keep setup/teardown output in private run evidence unless sanitized
+- feature PRs target `dev`
+- `main` is the stable release branch
+- only release/promotion PRs target `main`
+- tags and GitHub Releases are cut from `main`
+
+### Boussole
+
+Goal: specify the model or model-selection policy per workflow step.
+
+Proposed committed layout:
+
+```text
+.speculoos/boussole.yaml
+```
+
+Profile modes:
+
+- `profile`: use a named profile such as `balanced`, `frontier`, `cheap`, or a
+  project-defined profile
+- `custom-profile`: inherit from a profile and override selected steps
+- `single-model`: use one model route for all steps
+- `advisory`: ask `model-a-la-carte` for ranked recommendations before
+  resolving the step
+
+Required step keys:
+
+- `orchestration`
+- `planning`
+- `critique`
+- `review`
+- `verification`
+- `summarization`
+- `implementation_handoff`
+- `fallback`
+
+### Compagnonnage
+
+Goal: describe available executors without putting private command details in
+committed metadata.
+
+Proposed committed layout:
+
+```text
+.speculoos/compagnonnage.yaml
+```
+
+Each Compagnon can describe:
+
+- executor id
+- supported modes
+- compatible Boussole profiles
+- permission tier
+- shell policy
+- timeout policy
+- evidence expectations
+- private command adapter key, if needed
+
+### Fil d'Ariane
+
+Goal: keep reviewable evidence trails without committing raw private logs.
+
+Fil d'Ariane records should link artifacts, validations, Épingles, Compagnons,
+Moulinette runs, and closeout evidence with sanitized paths or private evidence
+references.
+
+### Épingles
+
+Goal: normalize findings and verification comments.
+
+State model:
+
+- `open`
+- `selected-for-fix`
+- `fixed-pending-verify`
+- `resolved`
+- `outdated`
+- `accepted-risk`
+
+### Moulinette
+
+Goal: add automation only after artifacts, Boussole, Embranchements,
+Compagnonnage, and verification exist.
+
+Proposed commands:
+
+- `speculoos moulinette plan`
+- `speculoos moulinette run`
+- `speculoos moulinette resume`
+- `speculoos moulinette pause`
+- `speculoos moulinette status`
+
+Hard gates:
+
+- no active Moulinette without a Fresque, Croquis, Feuilleton, or Loupe
+  artifact
+- max iterations required
+- max parallelism required
+- allowed paths required
+- shell policy required
+- validation commands required
+- Boussole profile required
+- Compagnon profile required
+- Embranchements strategy required
+- stop conditions required
+- no auto-push or auto-merge by default
+
+Related future patterns:
+
+- `reprise`: one retry or fix pass
+- `manege`: parallel worktree pattern
+- `tourniquet`: queue or admission gate variant
+- `ritournelle`: recurring scheduled loop
+
+## Implementation Order
+
+1. **This planning PR.** Add the Carte Blanche roadmap, spec, plan, and tasks.
+2. **Artifact and metadata schemas.** Add parsers/validators for Fresque,
+   Croquis, Feuilleton, Loupe, conversational ownership metadata, safe
+   question/answer storage, Boussole, Enchaînements, Embranchements,
+   Compagnonnage, Épingles, Fil d'Ariane, and Moulinette state.
+3. **Fresque no-write lane.** Implement `fresque draft`, `critique`, `revise`,
+   `ready`, and `split` as proposal commands.
+4. **Boussole.** Implement model-profile read/resolve/report commands and a
+   future `model-a-la-carte` advisory bridge.
+5. **Embranchements.** Implement read-only and prepare-plan commands for branch
+   and worktree strategy.
+6. **Croquis and Loupe.** Add single-PR planning and first-class review task
+   commands.
+7. **Feuilleton.** Add phase split/adapt/advance commands.
+8. **Compagnonnage.** Generalize `cockpit-run` beyond one local command while
+   keeping strict evidence boundaries.
+9. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
+   resolved/outdated status, re-verification, and evidence trails.
+10. **Moulinette.** Add loop planning first, then bounded loop execution.
+11. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
+    `zotero-docai-pipeline` / Millefeuille repo onboarding.
+
+## Release Policy
+
+Do not cut `v0.5.13` only for this roadmap. Cut the next release only after at
+least one implementation slice lands and passes real dogfood.
