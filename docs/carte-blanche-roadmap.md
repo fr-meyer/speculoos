@@ -66,6 +66,8 @@ Speculoos lacks:
 - Compagnonnage as an executor registry and handoff system
 - Fil d'Ariane evidence trails tied to artifacts and runs
 - Épingles with severity, state, and selected-fix handoff
+- Reprise as an explicit fixer lane after review, separate from Mergeguez
+  review authority
 - Moulinette as a bounded run/review/fix/verify automation loop
 - Manège coordination for safe parallel worktrees
 
@@ -87,14 +89,18 @@ Speculoos lacks:
 5. **Worker output is evidence, not truth.** Executors can propose code and
    evidence. Speculoos validates and records; the human-approved lane decides
    publish, merge, release, and external writes.
-6. **Conversation is owned explicitly.** Speculoos owns workflow state,
+6. **Reviewer and fixer authority are separate.** Mergeguez review evidence can
+   block or clear a merge gate, but it does not grant code-writing authority.
+   Fixes are a separate Reprise or Moulinette lane with explicit scope,
+   validation, commit policy, and fresh review on the new head.
+7. **Conversation is owned explicitly.** Speculoos owns workflow state,
    artifacts, gates, and structured blockers. Exactly one conversation owner
    owns human questions for a run and writes sanitized answers back into the
    artifact.
-7. **Autonomy is bounded.** A Moulinette run must have max iterations, max
+8. **Autonomy is bounded.** A Moulinette run must have max iterations, max
    parallel runs, allowed paths, shell policy, model/cost budget, timeout,
    auto-commit policy, and no auto-push/merge by default.
-8. **Private facts stay private.** Do not commit tokens, SecretRefs, host paths,
+9. **Private facts stay private.** Do not commit tokens, SecretRefs, host paths,
    raw prompts, raw model output, local Vibe SQLite facts, or raw executor logs.
 
 ## Mode Targets
@@ -216,6 +222,10 @@ Outputs:
 - severity, affected paths, and evidence
 - selected Épingles for fixer handoff
 - resolved, outdated, accepted-risk, or still-failing status after fixes
+
+Loupe and Mergeguez review should never directly push fixes. They produce
+findings and review evidence. A human or policy-approved workflow must select
+which Épingles enter a fixer lane.
 
 ### Enchaînements
 
@@ -342,10 +352,48 @@ State model:
 - `outdated`
 - `accepted-risk`
 
+Selected Épingles are the handoff unit between review and fixing. Each selected
+finding should record the target branch/head, proposed fix scope, allowed paths,
+validation commands, and whether the fix should be attempted by a human, a
+local coding agent, or a bounded executor.
+
+### Reprise
+
+Goal: make a single fix pass explicit, reviewable, and separate from
+Mergeguez review authority.
+
+Proposed commands:
+
+- `speculoos reprise plan`
+- `speculoos reprise apply`
+- `speculoos reprise verify`
+- `speculoos reprise request-review`
+
+Default flow:
+
+1. Select one or more Épingles for fix.
+2. Build a Reprise plan with target branch/head, allowed paths, validation,
+   Boussole profile, Compagnon profile, and stop conditions.
+3. Apply fixes only with explicit approval and a declared branch/worktree
+   strategy.
+4. Run validation and update Épingle state to `fixed-pending-verify`,
+   `resolved`, `accepted-risk`, or `still-failing`.
+5. Request fresh exact-head Mergeguez review after any fix commit.
+
+Safety policy:
+
+- Mergeguez review jobs do not push fix commits.
+- Reprise can create commits only when its apply command is explicitly
+  approved.
+- Reprise does not auto-push, auto-merge, release, update secrets, or mutate
+  GitHub Projects by default.
+- Any fix commit invalidates previous review evidence until a fresh exact-head
+  review is ready.
+
 ### Moulinette
 
 Goal: add automation only after artifacts, Boussole, Embranchements,
-Compagnonnage, and verification exist.
+Compagnonnage, Reprise, and verification exist.
 
 Proposed commands:
 
@@ -359,6 +407,7 @@ Hard gates:
 
 - no active Moulinette without a Fresque, Croquis, Feuilleton, or Loupe
   artifact
+- selected Épingles or an explicit fix objective required for fix loops
 - max iterations required
 - max parallelism required
 - allowed paths required
@@ -372,7 +421,6 @@ Hard gates:
 
 Related future patterns:
 
-- `reprise`: one retry or fix pass
 - `manege`: parallel worktree pattern
 - `tourniquet`: queue or admission gate variant
 - `ritournelle`: recurring scheduled loop
@@ -397,8 +445,11 @@ Related future patterns:
    keeping strict evidence boundaries.
 9. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
    resolved/outdated status, re-verification, and evidence trails.
-10. **Moulinette.** Add loop planning first, then bounded loop execution.
-11. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
+10. **Reprise.** Add explicit fix-plan/apply/verify/request-review commands
+    that consume selected Épingles while keeping review and code-writing
+    authority separate.
+11. **Moulinette.** Add loop planning first, then bounded loop execution.
+12. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
     `zotero-docai-pipeline` / Millefeuille repo onboarding.
 
 ## Release Policy
