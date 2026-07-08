@@ -17,7 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-148-carte-blanche-product-modes
+  issue: null
+  pull_request: 148
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyE9JU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyE9JU
+  branch: speculoos/pr-148-carte-blanche-product-modes
+  status: In Progress
+  project_status: In Progress
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -27,7 +36,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: null
+pull_request: 148
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
