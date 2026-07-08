@@ -5,11 +5,12 @@ branch: speculoos/pr-150-mergeguez-review-gate-hardening
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 150
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFqsY
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFqsY
   project_status: In Progress
+  head_sha: 279fe3f04abb9b858dfe2e7a47f54efe456bfbcd
 scope:
   - add a first-class request-review command for exact-head Mergeguez review requests
   - make merge-plan and merge-execute fail closed when required primary Mergeguez review evidence is missing, stale, pending, blocked, or fallback-only
@@ -33,3 +34,5 @@ acceptance:
 evidence:
   - PR #149 merged before this branch started
   - branch created from dev at PR #149 merge commit
+  - 'PR #150 opened for pr-150-mergeguez-review-gate-hardening'
+  - 'PR #150 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyFqsY'
