@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: not-applied
+  status: idle
   id: null
-  speculoos_task: pr-152-fixer-lane-planning
-  command: "speculoos plancha-task --task pr-152-fixer-lane-planning --title 'Plan separate fixer lane' --json"
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
