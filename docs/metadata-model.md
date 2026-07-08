@@ -183,8 +183,9 @@ fallback. Prefer this shape for new Speculoos PRs:
 ```
 
 If `mergeguez_review` is unavailable and `self_managed` is the only ready
-source, `review-evidence` and `merge-plan` should still be able to proceed, but
-they must report that the emergency fallback was used.
+source, `review-evidence` should still report that fallback state for
+diagnosis. `merge-plan --live-check` and `merge-execute` must fail closed until
+the primary `mergeguez_review` source is clean for the exact head.
 
 GitHub checks evidence should normalize modern check runs, not only legacy
 commit statuses. A PR can have successful GitHub Actions check runs while the

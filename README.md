@@ -47,6 +47,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos actors select --role merge_actor 
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --broker-status-check --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo . --close-merged-task --pr 120 --merge-commit <merge-sha> --project-item <project-item-id> --github-project-status Done --github-issue-state closed --apply --json

@@ -30,6 +30,7 @@ from .planners import (
 from .preflight import preflight_command
 from .publish_check import publish_check_command
 from .release_evidence import release_evidence_command
+from .request_review import request_review_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
 from .self_review import self_review_evidence_command
@@ -423,10 +424,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     review_trigger_parser = subparsers.add_parser(
         "review-trigger",
-        help="Trigger a configured PR reviewer after exact live PR checks.",
+        help="Legacy reviewer trigger placeholder; active Pullfrog/CodeRabbit triggers are disabled.",
     )
     add_common_repo_options(review_trigger_parser)
-    review_trigger_parser.add_argument("--reviewer", choices=("pullfrog",), default="pullfrog")
+    review_trigger_parser.add_argument("--reviewer", choices=("pullfrog",), default=None)
     review_trigger_parser.add_argument("--method", choices=("dispatch", "comment"), default="dispatch")
     review_trigger_parser.add_argument("--pr", help="GitHub pull request number.")
     review_trigger_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
@@ -444,6 +445,28 @@ def build_parser() -> argparse.ArgumentParser:
     review_trigger_parser.add_argument("--confirm-trigger", action="store_true", help="Perform the live reviewer trigger.")
     review_trigger_parser.add_argument("--dry-run", action="store_true")
     review_trigger_parser.add_argument("--json", action="store_true")
+
+    request_review_parser = subparsers.add_parser(
+        "request-review",
+        help="Request exact-head Mergeguez PR review through the approved broker path.",
+    )
+    add_common_repo_options(request_review_parser)
+    request_review_parser.add_argument("--reviewer", choices=("mergeguez",), default="mergeguez")
+    request_review_parser.add_argument("--pr", help="GitHub pull request number.")
+    request_review_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    request_review_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    request_review_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    request_review_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads.")
+    request_review_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    request_review_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    request_review_parser.add_argument("--force", action="store_true", help="Request even if reviewer evidence is current.")
+    request_review_parser.add_argument("--confirm-request", action="store_true", help="Perform the live review request.")
+    request_review_parser.add_argument("--dry-run", action="store_true")
+    request_review_parser.add_argument("--json", action="store_true")
 
     simplicity_parser = subparsers.add_parser(
         "simplicity-check",
@@ -689,6 +712,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return self_review_evidence_command(args)
     if args.command == "review-trigger":
         return review_trigger_command(args)
+    if args.command == "request-review":
+        return request_review_command(args)
     if args.command == "simplicity-check":
         return simplicity_check_command(args)
     if args.command == "closeout-evidence":

@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-149 adds a publish-check gate for PR wording, changed-file lists, release-flow wording, publication-boundary wording, planning-only overclaim checks, and scrub patterns.",
-      "evidence_ref": ".speculoos/tasks/pr-149-publish-check-gate.yaml",
-      "updated_at": "pr-149-publish-check-gate"
+      "summary": "Speculoos PR-150 hardens the Mergeguez review gate with first-class request-review, fail-closed merge planning, disabled legacy reviewer triggers, and cleaner Mergeguez review output policy.",
+      "evidence_ref": ".speculoos/tasks/pr-150-mergeguez-review-gate-hardening.yaml",
+      "updated_at": "pr-150-mergeguez-review-gate-hardening"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-149-publish-check-gate"
+      "updated_at": "pr-150-mergeguez-review-gate-hardening"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-149-publish-check-gate/self-managed-review.json",
-      "updated_at": "pr-149-publish-check-gate"
+      "evidence_ref": "tmp/speculoos/reviews/pr-150-mergeguez-review-gate-hardening/self-managed-review.json",
+      "updated_at": "pr-150-mergeguez-review-gate-hardening"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-149-publish-check-gate"
+      "updated_at": "pr-150-mergeguez-review-gate-hardening"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this publish-check gate branch.",
+      "summary": "Native Ponytail review evidence is optional for this Mergeguez review-gate hardening branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-149-publish-check-gate"
+      "updated_at": "pr-150-mergeguez-review-gate-hardening"
     }
   }
 }

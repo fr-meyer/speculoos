@@ -18,15 +18,16 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-149-publish-check-gate
+  id: pr-150-mergeguez-review-gate-hardening
   issue: null
-  pull_request: 149
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFEso
+  pull_request: 150
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFqsY
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFEso
-  branch: speculoos/pr-149-publish-check-gate
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFqsY
+  branch: speculoos/pr-150-mergeguez-review-gate-hardening
   status: In Progress
   project_status: In Progress
+  head_sha: 279fe3f04abb9b858dfe2e7a47f54efe456bfbcd
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -36,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: 149
+pull_request: 150
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

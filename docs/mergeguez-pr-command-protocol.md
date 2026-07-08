@@ -194,10 +194,23 @@ evidence only as an emergency fallback:
 ```
 
 When the primary source is missing and an emergency fallback is used,
-`review-evidence` and `merge-plan` should report that fallback state as a
-warning so the merge path remains visible. After a few more boringly clean real
-`@mergeguez review` runs, the fallback can be removed or gated behind explicit
-emergency wording.
+`review-evidence` should report that fallback state as a warning so the
+operator can see why the review lane is degraded. `merge-plan --live-check` and
+`merge-execute` must fail closed until clean exact-head `mergeguez_review`
+evidence is present.
+
+The human-facing GitHub review body should stay compact:
+
+- verdict: approved or changes requested;
+- reviewed head SHA;
+- blocking and non-blocking finding counts;
+- findings grouped by severity, each with file/line, short problem, and
+  recommended fix;
+- a tiny evidence footer with run URL, model route class, command comment URL,
+  and check-run URL when available.
+
+Raw model chatter, duplicated summaries, and bulky machine-readable details
+belong in broker JSON or the check run, not in the PR review body.
 
 The merge actor remains `user_api`. Review evidence does not grant merge
 authority.

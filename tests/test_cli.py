@@ -88,6 +88,7 @@ class CliTests(unittest.TestCase):
             "review-evidence",
             "self-review-evidence",
             "review-trigger",
+            "request-review",
             "simplicity-check",
             "closeout-evidence",
             "plancha-status",
@@ -506,6 +507,36 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.pr, "41")
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.confirm_trigger)
+
+    def test_request_review_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "request-review",
+                "--reviewer",
+                "mergeguez",
+                "--pr",
+                "150",
+                "--expected-head-sha",
+                "a" * 40,
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-150-mergeguez-review-gate-hardening",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--confirm-request",
+            ]
+        )
+        self.assertEqual(args.command, "request-review")
+        self.assertEqual(args.reviewer, "mergeguez")
+        self.assertEqual(args.pr, "150")
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertTrue(args.confirm_request)
 
     def test_merge_execute_arguments_are_registered(self) -> None:
         parser = build_parser()
