@@ -28,6 +28,7 @@ from .planners import (
     surface_sync_command,
 )
 from .preflight import preflight_command
+from .publish_check import publish_check_command
 from .release_evidence import release_evidence_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
@@ -101,6 +102,21 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--task", help="Task id.")
     validate_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
     validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    publish_check_parser = subparsers.add_parser(
+        "publish-check",
+        help="Check PR publish wording, changed files, and safety boundary.",
+    )
+    add_common_repo_options(publish_check_parser)
+    publish_check_parser.add_argument("--task", help="Task id.")
+    publish_check_parser.add_argument("--pr-body", help="Path to the proposed PR body markdown.")
+    publish_check_parser.add_argument("--commit-message", help="Path to the proposed commit message text.")
+    publish_check_parser.add_argument(
+        "--policy",
+        default=".speculoos/publish-policy.yaml",
+        help="Path to the publish policy YAML. Defaults to .speculoos/publish-policy.yaml.",
+    )
+    publish_check_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     start_parser = subparsers.add_parser("start", help="Plan a task start without writing.")
     add_common_repo_options(start_parser)
@@ -639,6 +655,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return preflight_command(args)
     if args.command == "validate":
         return validate_command(args)
+    if args.command == "publish-check":
+        return publish_check_command(args)
     if args.command == "start":
         return start_command(args)
     if args.command == "cockpit-plan":

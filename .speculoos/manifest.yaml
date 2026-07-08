@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-148-carte-blanche-product-modes
+canonical_task: pr-149-publish-check-gate
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-148-carte-blanche-product-modes
+  working_branch: speculoos/pr-149-publish-check-gate
   default_branch: main
 status:
   phase: in_review
-  pret_a_coder: planning-only
+  pret_a_coder: in_progress
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -84,7 +84,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-148-carte-blanche-product-modes
+    head_branch: speculoos/pr-149-publish-check-gate
     default_branch: main
   vibe_kanban:
     enabled: planned

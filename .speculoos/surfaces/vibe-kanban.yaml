@@ -9,8 +9,8 @@ project:
 task:
   status: not-applied
   id: null
-  speculoos_task: pr-148-carte-blanche-product-modes
-  command: "speculoos plancha-task --task pr-148-carte-blanche-product-modes --title 'Define Carte Blanche product modes' --json"
+  speculoos_task: pr-149-publish-check-gate
+  command: "speculoos plancha-task --task pr-149-publish-check-gate --title 'Add publish-check gate' --json"
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-148 planning packet validates the Carte Blanche roadmap, conversational bridge, safe storage rules, release-flow policy, spec, plan, tasks, and active metadata.",
-      "evidence_ref": ".speculoos/tasks/pr-148-carte-blanche-product-modes.yaml",
-      "updated_at": "pr-148-carte-blanche-product-modes"
+      "summary": "Speculoos PR-149 adds a publish-check gate for PR wording, changed-file lists, release-flow wording, publication-boundary wording, planning-only overclaim checks, and scrub patterns.",
+      "evidence_ref": ".speculoos/tasks/pr-149-publish-check-gate.yaml",
+      "updated_at": "pr-149-publish-check-gate"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-148-carte-blanche-product-modes"
+      "updated_at": "pr-149-publish-check-gate"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-148-carte-blanche-product-modes/self-managed-review.json",
-      "updated_at": "pr-148-carte-blanche-product-modes"
+      "evidence_ref": "tmp/speculoos/reviews/pr-149-publish-check-gate/self-managed-review.json",
+      "updated_at": "pr-149-publish-check-gate"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-148-carte-blanche-product-modes"
+      "updated_at": "pr-149-publish-check-gate"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this planning-only product-spec branch.",
+      "summary": "Native Ponytail review evidence is optional for this publish-check gate branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-148-carte-blanche-product-modes"
+      "updated_at": "pr-149-publish-check-gate"
     }
   }
 }

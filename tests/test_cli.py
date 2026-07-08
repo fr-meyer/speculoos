@@ -44,9 +44,34 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "validate")
         self.assertEqual(args.validations, ["python3 --version"])
 
+    def test_publish_check_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "publish-check",
+                "--repo",
+                ".",
+                "--task",
+                "pr-149-publish-check-gate",
+                "--pr-body",
+                "tmp/pr-body.md",
+                "--commit-message",
+                "tmp/commit-message.txt",
+                "--policy",
+                ".speculoos/publish-policy.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "publish-check")
+        self.assertEqual(args.task, "pr-149-publish-check-gate")
+        self.assertEqual(args.pr_body, "tmp/pr-body.md")
+        self.assertEqual(args.commit_message, "tmp/commit-message.txt")
+        self.assertTrue(args.json)
+
     def test_planner_subcommands_are_registered(self) -> None:
         parser = build_parser()
         for command in (
+            "publish-check",
             "start",
             "cockpit-plan",
             "cockpit-run",
