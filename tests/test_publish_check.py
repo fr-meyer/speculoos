@@ -130,6 +130,24 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         self.assertEqual(report["status"], "blocked")
         self.assertIn("changed-files section does not match git diff", report["blockers"])
 
+    def test_publish_check_ignores_historical_task_ids_in_changed_file_paths(self) -> None:
+        repo = self.make_repo()
+        historical_spec = repo / "specs/pr-148-carte-blanche-product-modes/tasks.md"
+        historical_spec.parent.mkdir(parents=True)
+        historical_spec.write_text("# Historical task list\n", encoding="utf-8")
+        body = self.valid_body().replace(
+            "- `feature.txt`",
+            "- `feature.txt`\n- `specs/pr-148-carte-blanche-product-modes/tasks.md`",
+        )
+        body_path, commit_path = self.write_packet(body=body)
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "ok")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["changed_files_match"], "passed")
+        self.assertEqual(statuses["task_reference_consistency"], "passed")
+
     def test_publish_check_blocks_scrub_hit(self) -> None:
         repo = self.make_repo()
         scrub_hit = "t" + "raycer"

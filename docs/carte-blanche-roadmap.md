@@ -427,13 +427,38 @@ Related future patterns:
 
 ## Implementation Order
 
-1. **This planning PR.** Add the Carte Blanche roadmap, spec, plan, and tasks.
-2. **Artifact and metadata schemas.** Add parsers/validators for Fresque,
-   Croquis, Feuilleton, Loupe, conversational ownership metadata, safe
-   question/answer storage, Boussole, Enchaînements, Embranchements,
-   Compagnonnage, Épingles, Fil d'Ariane, and Moulinette state.
-3. **Fresque no-write lane.** Implement `fresque draft`, `critique`, `revise`,
-   `ready`, and `split` as proposal commands.
+Completed groundwork:
+
+1. **PR #148: planning.** Added the Carte Blanche roadmap, spec, plan, task
+   breakdown, conversational bridge contract, and safe conversation storage
+   rules.
+2. **PR #149: publish-check.** Added the recurrent PR packet wording and
+   changed-files guard.
+3. **PR #150: review-gate hardening.** Added first-class Mergeguez review
+   requests, fail-closed exact-head merge gates, and disabled active
+   Pullfrog/CodeRabbit triggers.
+4. **PR #151: initial artifact schemas.** Added read-only validation for the
+   first Fresque and Embranchements artifact shapes.
+5. **PR #152: Reprise planning.** Recorded the separate fixer-lane boundary so
+   review authority and code-writing authority stay separate.
+6. **PR #153: closeout metadata.** Closed the PR #152 metadata loop.
+7. **PR #154: closed reconciliation attempt.** The first reconciliation PR was
+   closed unmerged after it was superseded by actor-policy work.
+8. **PRs #155-#165: Mergeguez automation interlude.** These PRs were not Carte
+   Blanche product-command slices, but they established the user-authored PR
+   lane, exact-head Mergeguez review evidence, policy-gated `dev` auto-merge,
+   and configured branch cleanup that future Carte Blanche slices can now use.
+9. **PR #166: roadmap reconciliation.** Reconcile this roadmap and the task
+   breakdown after the real PR sequence diverged from the original sketch.
+
+Next implementation order:
+
+1. **Fresque no-write MVP.** Implement the smallest useful `fresque draft` and
+   `fresque status` proposal commands.
+2. **Fresque critique/revise/ready.** Add structured weak-point questions,
+   sanitized answers, readiness blockers, and PRêt-à-Coder state.
+3. **Fresque split.** Produce bounded candidate tasks/PRs only after readiness
+   is explicit.
 4. **Boussole.** Implement model-profile read/resolve/report commands and a
    future `model-a-la-carte` advisory bridge.
 5. **Embranchements.** Implement read-only and prepare-plan commands for branch
@@ -445,14 +470,15 @@ Related future patterns:
    keeping strict evidence boundaries.
 9. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
    resolved/outdated status, re-verification, and evidence trails.
-10. **Reprise.** Add explicit fix-plan/apply/verify/request-review commands
-    that consume selected Épingles while keeping review and code-writing
-    authority separate.
+10. **Reprise commands.** Add explicit fix-plan/apply/verify/request-review
+    commands that consume selected Épingles while keeping review and
+    code-writing authority separate.
 11. **Moulinette.** Add loop planning first, then bounded loop execution.
 12. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
     `zotero-docai-pipeline` / Millefeuille repo onboarding.
 
 ## Release Policy
 
-Do not cut `v0.5.13` only for this roadmap. Cut the next release only after at
-least one implementation slice lands and passes real dogfood.
+Do not cut `v0.5.13` only for this roadmap or this reconciliation PR. Cut the
+next release only after at least one post-reconciliation command slice lands and
+passes real dogfood.

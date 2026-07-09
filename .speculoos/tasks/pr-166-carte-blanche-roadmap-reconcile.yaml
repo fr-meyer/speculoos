@@ -1,0 +1,38 @@
+id: pr-166-carte-blanche-roadmap-reconcile
+title: Reconcile Carte Blanche roadmap numbering
+status: implementation
+branch: speculoos/pr-166-carte-blanche-roadmap-reconcile
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+scope:
+  - reconcile the Carte Blanche implementation order after PR #154 was closed unmerged and PR numbers #155-#165 were used by real Mergeguez automation work
+  - mark the landed publish-check, Mergeguez review-gate, artifact-schema, Reprise-planning, and closeout slices as completed groundwork
+  - record the #155-#165 automation interlude separately from Carte Blanche product-command work
+  - reset future slices so the next real implementation PR after this reconciliation starts with a no-write Fresque command lane
+  - keep publish-check from treating historical task ids inside Changed Files paths as task-reference drift
+  - update active repo-local Speculoos metadata for this low-risk roadmap PR
+non_goals:
+  - implementing Fresque, Boussole, Embranchements, Croquis, Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette commands
+  - changing Mergeguez, GitHub rulesets, branch protection, releases, credentials, model routes, or automation behavior
+  - deleting branches or closing historical Project items
+  - publishing package artifacts or cutting v0.5.13
+acceptance:
+  - docs/carte-blanche-roadmap.md reflects the landed #148-#153 groundwork, closed #154 attempt, #155-#165 automation interlude, and next implementation order
+  - specs/pr-148-carte-blanche-product-modes/tasks.md no longer assigns future command work to already-used PR numbers #149-#166
+  - the next no-manual Speculoos work is a real no-write Fresque slice rather than dummy dogfood
+  - repo-local Speculoos metadata points at pr-166-carte-blanche-roadmap-reconcile until PR publication metadata is synced
+  - standard validation, publish-check, private-data scrub, and diff checks pass
+  - publish-check still validates task references outside the Changed Files section
+evidence:
+  - branch created from dev at PR #165 merge commit 54cf804259ed79b9b02d4257799b3a08033cb665
+  - roadmap reconciliation supersedes closed-unmerged PR #154 and follows the 2026-07-09 post-PR-165 dev-lane autonomy state
+  - focused publish-check/CLI/planner tests passed with 65 tests
+  - full unittest discovery passed with 231 tests
+  - compileall, metadata parse, git diff --check, and publish-check passed locally
