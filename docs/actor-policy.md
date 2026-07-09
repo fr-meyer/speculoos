@@ -92,10 +92,11 @@ credentials or perform a live merge.
 
 ## Auto-Merge Policy
 
-`auto_merge` is an additive branch-policy field, not a global default. It must
-remain `enabled: false` unless a branch policy deliberately opts in.
+`auto_merge` is an additive branch-policy field, not a global default. Branch
+policies opt in only when their base/head route is narrow enough for exact live
+readback.
 
-The first live dogfood used two PRs:
+The first live dogfood used three slices:
 
 - PR #158 landed the `auto-merge-execute` command and proved that it refused to
   merge while `feature_to_dev.auto_merge.enabled=false`.
@@ -103,25 +104,26 @@ The first live dogfood used two PRs:
   `1f095f745a2acf008085ee00c66a00b74aa9b3bb`, and was merged by
   `mergeguez[bot]` at merge commit
   `81aee4794feb24c1abbab85d84708ad5de1ff818` with branch deletion disabled.
+- PR #163 proved the same lane with post-merge branch cleanup deferred to
+  `branch-cleanup-execute`, then deleted only the expected merged PR branch.
 
-That proves the exact-head app merge lane for one integration-branch opt-in. It
-does not justify enabling auto-merge for every `speculoos/pr-*` branch.
+After that proof, Franck approved routine Speculoos feature branches targeting
+`dev` to continue through push, PR creation, exact-head Mergeguez review,
+policy-gated app merge, and branch-policy-configured cleanup when every live
+gate passes. The committed `feature_to_dev` policy is the repo-local expression
+of that approval.
 
-Before broadening, choose and implement an explicit opt-in surface. Current
-preferred direction is a repo-local manifest/task opt-in or approval ledger,
-because raw branch patterns are easy to overmatch and GitHub labels add another
-remote mutable surface to verify.
-
-Any broader policy must still require exact current head, `dev` or another
-approved integration base, clean mergeability, ready checks, native
-`APPROVED`, no later `REQUEST_CHANGES`, zero blocking Mergeguez findings, and
-`delete_branch_after_merge=false` unless branch deletion is separately opted in.
+Auto-merge still requires exact current head, `dev` as the integration base,
+clean mergeability, ready checks, native `APPROVED`, no later
+`REQUEST_CHANGES`, zero blocking Mergeguez findings, and the
+`mergeguez_dev_merge` actor. `main`, `master`, release, promotion, stable,
+protected, fork, and cross-repo routes remain blocked.
 
 ## Branch Cleanup Policy
 
 Branch cleanup is separate from merge execution. The schema/default posture is
-`delete_branch_after_merge: false`; ephemeral auto-merge policies may opt in
-explicitly only after the cleanup execution slice exists.
+`delete_branch_after_merge: false`; the Speculoos `feature_to_dev` policy opts
+in after PR #163 proved the cleanup execution slice end to end.
 
 The current read-only report does not delete anything. It only reports whether
 cleanup would be disabled, eligible, or blocked. Eligibility requires post-merge
@@ -134,8 +136,9 @@ and merge actor. Cleanup is hard-denied for protected or stable heads including
 `--confirm-branch-cleanup`, it performs no deletion. With confirmation, it calls
 only the bounded broker `delete-merged-pr-branch` path after the
 `branch_cleanup` report is eligible, then records sanitized cleanup evidence.
-Existing branch policies keep `delete_branch_after_merge: false`; a later
-dogfood must opt in one ephemeral branch policy explicitly.
+Stable, release, promotion, and `dev_to_stable` policies must keep
+`delete_branch_after_merge: false` unless Franck explicitly approves a separate
+stable-lane policy change.
 
 ## Explicit Overrides
 

@@ -1,0 +1,35 @@
+id: pr-164-dev-lane-autonomy-policy
+title: Enable policy-gated dev-lane autonomy
+status: implementation
+branch: speculoos/pr-164-dev-lane-autonomy-policy
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - remove the now-stale exact PR #163 branch cleanup dogfood policy
+  - enable feature_to_dev auto_merge for speculoos/pr-* branches targeting dev
+  - enable delete_branch_after_merge for the same feature_to_dev policy
+  - keep dev_to_stable and release/stable promotion lanes manual/user-gated
+  - update actor-policy documentation to match Franck's dev-lane autonomy rule
+non_goals:
+  - changing main, master, release, promotion, stable, hotfix, or production behavior
+  - changing rulesets, branch protection, credentials, model routes, or GitHub App permissions
+  - setting up or installing Le Commis App
+  - broad branch deletion outside branch-policy-configured merged PR cleanup
+  - changing auto-merge or cleanup execution code paths
+acceptance:
+  - feature_to_dev reports auto_merge enabled and delete_branch_after_merge enabled
+  - dev_to_stable remains auto_merge disabled and delete_branch_after_merge disabled
+  - the PR #163 one-off branch cleanup policy is absent
+  - validation passes locally
+evidence:
+  - branch created from dev after PR #163 merge commit 91bbf7062d447cb8348e19526837b1f2e6296d3c
+  - focused actor/auto-merge/branch-cleanup policy tests passed with 14 tests
+  - full unittest discovery passed with 230 tests
+  - compileall, JSON/YAML parse, actors list, git diff --check, private scan, commit identity, and speculoos validate passed locally

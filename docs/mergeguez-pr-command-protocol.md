@@ -222,14 +222,15 @@ belong in broker JSON or the check run, not in the PR review body.
 
 Review evidence alone does not grant merge authority. Merge execution is a
 separate actor-policy decision: the default promotion/user lane remains
-`user_api`, while integration-branch app merges require an explicit
-`auto_merge` branch-policy opt-in, exact-head live gates, and the
-`auto-merge-execute --confirm-auto-merge` command.
+`user_api`, while integration-branch app merges require the explicit
+`feature_to_dev.auto_merge` branch-policy opt-in, exact-head live gates, and
+the `auto-merge-execute --confirm-auto-merge` command.
 
 Branch deletion is not part of merge authority. Speculoos reports
-`delete_branch_after_merge` separately and keeps it disabled by default; future
-cleanup execution must require post-merge exact PR/base/head/SHA/actor readback
-and must hard-deny stable/protected or fork head branches.
+`delete_branch_after_merge` separately. The Speculoos `feature_to_dev` policy
+opts in only for merged `speculoos/pr-*` branches targeting `dev`; cleanup
+execution must require post-merge exact PR/base/head/SHA/actor readback and must
+hard-deny stable/protected or fork head branches.
 
 Cleanup execution uses `branch-cleanup-execute --confirm-branch-cleanup`, not
 the merge command. The command delegates only to broker
