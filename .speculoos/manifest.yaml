@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-158-auto-merge-execution-local
+canonical_task: pr-159-auto-merge-dogfood-opt-in
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-158-auto-merge-execution-local
+  working_branch: speculoos/pr-159-auto-merge-dogfood-opt-in
   default_branch: main
 status:
   phase: implementation
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: local-only
     base_branch: dev
-    head_branch: speculoos/pr-158-auto-merge-execution-local
+    head_branch: speculoos/pr-159-auto-merge-dogfood-opt-in
     default_branch: main
   vibe_kanban:
     enabled: planned
