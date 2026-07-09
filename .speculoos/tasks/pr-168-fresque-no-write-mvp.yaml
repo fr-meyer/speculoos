@@ -5,12 +5,12 @@ branch: speculoos/pr-168-fresque-no-write-mvp
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 168
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVYjA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVYjA
   project_status: In Progress
-  head_sha: null
+  head_sha: 58255661b9a0d9983db761b421aa34bde6a2b46d
 scope:
   - add a no-write `speculoos fresque draft` command that emits a valid Fresque artifact proposal
   - add a read-only `speculoos fresque status` command for committed Fresque artifacts
@@ -31,3 +31,5 @@ acceptance:
   - full test suite, compileall, publish-check, validate, and diff checks pass before publication
 evidence:
   - branch created from dev at PR #167 merge commit 6810a1a91896c9db3fe691b0f51045adfabe6f35
+  - 'PR #168 opened for pr-168-fresque-no-write-mvp'
+  - 'PR #168 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVYjA'
