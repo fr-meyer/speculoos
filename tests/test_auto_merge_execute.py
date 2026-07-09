@@ -198,11 +198,43 @@ class AutoMergeExecuteTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("auto_merge.enabled=true", " ".join(report["blockers"]))
 
-    def test_blocks_branch_deletion_policy(self) -> None:
+    def test_branch_deletion_policy_does_not_block_merge(self) -> None:
         with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
-            exit_code, report = self.run_auto_merge_execute(self.args(self.make_repo(delete_branch=True)))
-        self.assertEqual(exit_code, 1)
-        self.assertIn("does not delete branches", " ".join(report["blockers"]))
+            with patch("speculoos.auto_merge_execute._run_app_merge") as merge:
+                exit_code, report = self.run_auto_merge_execute(self.args(self.make_repo(delete_branch=True)))
+        self.assertEqual(exit_code, 0)
+        merge.assert_not_called()
+        self.assertEqual(report["status"], "ok")
+        self.assertTrue(report["auto_merge"]["eligible"])
+        self.assertEqual(report["auto_merge"]["delete_branch"], True)
+        self.assertEqual(report["facts"]["auto_merge_execution"], "not-performed")
+        checks = {item["name"]: item for item in report["checks"]}
+        self.assertEqual(checks["auto_merge_branch_deletion"]["status"], "passed")
+        self.assertIn("deferred", checks["auto_merge_branch_deletion"]["detail"])
+
+    def test_confirm_merges_when_branch_cleanup_is_opted_in(self) -> None:
+        repo = self.make_repo(delete_branch=True)
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 158,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": "c" * 40,
+            "base": "dev",
+            "head_ref": "speculoos/pr-158-auto-merge-execution-local",
+            "head_sha": "a" * 40,
+            "expected_actor_login": "mergeguez[bot]",
+            "merged_by": {"login": "mergeguez[bot]"},
+            "actor_verification": "passed",
+        }
+        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+            with patch("speculoos.auto_merge_execute._run_app_merge", return_value=(merge_payload, None)) as merge:
+                exit_code, report = self.run_auto_merge_execute(self.args(repo, confirm_auto_merge=True))
+        self.assertEqual(exit_code, 0)
+        merge.assert_called_once()
+        self.assertEqual(report["status"], "merged")
+        self.assertEqual(report["facts"]["auto_merge_execution"], "performed")
+        self.assertTrue(report["auto_merge"]["delete_branch_after_merge"])
 
     def test_blocks_user_lane_actor_even_when_confirmed(self) -> None:
         repo = self.make_repo(merge_actor="user_api")

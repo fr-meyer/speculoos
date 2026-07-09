@@ -31,4 +31,6 @@ evidence:
   - local policy selection confirmed only speculoos/pr-163-branch-cleanup-dogfood-policy uses branch_cleanup_dogfood_pr_163
   - ordinary speculoos/pr-* branches still use disabled feature_to_dev policy
   - local merge-plan reports auto_merge and branch_cleanup enabled for this branch but blocked until live PR review/merge readback exists
-  - metadata parse, actors list, compileall, git diff --check, focused policy tests with 37 tests, and full tests with 228 tests passed locally
+  - local patch lets auto-merge execution merge when delete_branch_after_merge is true while deferring deletion to branch-cleanup-execute
+  - PR #163 live dry-run reports auto_merge eligible and no blockers, with auto_merge_execution=not-performed and branch cleanup deferred
+  - metadata parse, actors list, compileall, git diff --check, focused policy tests with 74 tests, and full tests with 229 tests passed locally

@@ -113,8 +113,7 @@ def collect_auto_merge_execute(args: Namespace) -> dict[str, Any]:
         checks.append(_check("auto_merge_eligible", "passed", actor_name))
 
     if auto_merge.get("delete_branch") is True:
-        blockers.append("auto-merge execution does not delete branches in this slice")
-        checks.append(_check("auto_merge_branch_deletion", "blocked", "delete_branch=true"))
+        checks.append(_check("auto_merge_branch_deletion", "passed", "branch cleanup deferred to branch-cleanup-execute"))
 
     if actor_name != "mergeguez_dev_merge":
         blockers.append("auto-merge execution currently supports only mergeguez_dev_merge")
