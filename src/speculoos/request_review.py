@@ -6,12 +6,15 @@ import json
 import re
 import subprocess
 from argparse import Namespace
+from pathlib import Path
 from typing import Any
 
+from .actors import load_actor_profiles
 from .github_pr_state import _author_payload, _broker_repo_alias, _mergeguez_evidence, _run_broker
 from .reporting import emit_report
 
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+DEFAULT_FORBIDDEN_NATIVE_REVIEW_AUTHOR_LOGINS = {"mergeguez[bot]"}
 READY_TO_REQUEST_STATUSES = {
     "missing",
     "stale",
@@ -38,6 +41,39 @@ def _positive_int(value: object) -> bool:
         return int(str(value).strip()) > 0
     except (TypeError, ValueError):
         return False
+
+
+def _as_login_set(value: object) -> set[str]:
+    if isinstance(value, list):
+        return {str(item).strip().lower() for item in value if str(item).strip()}
+    if isinstance(value, str) and value.strip():
+        return {value.strip().lower()}
+    return set()
+
+
+def _reviewer_profile_name(reviewer: str) -> str:
+    if reviewer in {"mergeguez", "mergeguez_review"}:
+        return "mergeguez_review"
+    return reviewer
+
+
+def _forbidden_native_review_author_logins(
+    args: Namespace,
+    reviewer: str,
+) -> tuple[set[str], str, str | None]:
+    data, error = load_actor_profiles(Path(_safe_text(getattr(args, "repo", ".")) or "."))
+    if error or not data:
+        return set(DEFAULT_FORBIDDEN_NATIVE_REVIEW_AUTHOR_LOGINS), "fallback_default", error
+    profiles = data.get("profiles") if isinstance(data.get("profiles"), dict) else {}
+    profile_name = _reviewer_profile_name(reviewer)
+    profile = profiles.get(profile_name) if isinstance(profiles.get(profile_name), dict) else {}
+    if "forbidden_pr_author_logins_for_native_review" in profile:
+        return (
+            _as_login_set(profile.get("forbidden_pr_author_logins_for_native_review")),
+            profile_name,
+            None,
+        )
+    return set(DEFAULT_FORBIDDEN_NATIVE_REVIEW_AUTHOR_LOGINS), "fallback_default", None
 
 
 def _sanitized_request_result(payload: dict[str, Any]) -> dict[str, Any]:
@@ -103,6 +139,11 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
     request_result: dict[str, Any] = {}
+    forbidden_author_logins, forbidden_source, forbidden_error = _forbidden_native_review_author_logins(args, reviewer)
+    facts["forbidden_native_review_author_logins"] = ",".join(sorted(forbidden_author_logins))
+    facts["forbidden_native_review_author_source"] = forbidden_source
+    if forbidden_error:
+        warnings.append(f"could not read actor forbidden author policy; using default: {forbidden_error}")
 
     if reviewer not in {"mergeguez", "mergeguez_review"}:
         blockers.append("request-review supports only --reviewer mergeguez")
@@ -204,8 +245,8 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
             if not author_login:
                 blockers.append("broker pr-state did not report PR author; cannot verify native Mergeguez review is allowed")
                 checks.append(_check("live_pr_author", "blocked", "missing"))
-            elif author_login.lower() == "mergeguez[bot]":
-                blockers.append("Mergeguez cannot submit native approval on a PR authored by mergeguez[bot]")
+            elif author_login.lower() in forbidden_author_logins:
+                blockers.append(f"Mergeguez cannot submit native approval on a PR authored by {author_login}")
                 checks.append(_check("live_pr_author", "blocked", author_login))
             else:
                 checks.append(_check("live_pr_author", "passed", author_login))
