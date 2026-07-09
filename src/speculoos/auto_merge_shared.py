@@ -29,18 +29,44 @@ def auto_merge_config(policy: dict[str, Any] | None) -> tuple[dict[str, Any], li
     actor = str((policy or {}).get("merge_actor", ""))
     raw = (policy or {}).get("auto_merge")
     if raw is None:
-        return {"enabled": False, "delete_branch": False, "actor": actor}, []
+        return {
+            "enabled": False,
+            "delete_branch": False,
+            "delete_branch_after_merge": False,
+            "actor": actor,
+        }, []
     if isinstance(raw, bool):
-        return {"enabled": raw, "delete_branch": False, "actor": actor}, []
+        return {
+            "enabled": raw,
+            "delete_branch": False,
+            "delete_branch_after_merge": False,
+            "actor": actor,
+        }, []
     if not isinstance(raw, dict):
-        return {"enabled": False, "delete_branch": False, "actor": actor}, [
-            "branch policy auto_merge must be an object or boolean"
-        ]
+        return {
+            "enabled": False,
+            "delete_branch": False,
+            "delete_branch_after_merge": False,
+            "actor": actor,
+        }, ["branch policy auto_merge must be an object or boolean"]
+    blockers: list[str] = []
+    legacy_delete = raw.get("delete_branch")
+    explicit_delete = raw.get("delete_branch_after_merge")
+    if isinstance(legacy_delete, bool) and isinstance(explicit_delete, bool) and legacy_delete != explicit_delete:
+        blockers.append("auto_merge delete_branch and delete_branch_after_merge disagree")
+    delete_branch_after_merge = bool_value(explicit_delete, bool_value(legacy_delete))
     return {
         "enabled": bool_value(raw.get("enabled")),
-        "delete_branch": bool_value(raw.get("delete_branch")),
+        "delete_branch": delete_branch_after_merge,
+        "delete_branch_after_merge": delete_branch_after_merge,
         "actor": str(raw.get("actor") or actor),
-    }, []
+    }, blockers
+
+
+def stable_or_protected_ref(ref: str) -> bool:
+    return ref in {"dev", "main", "master", "stable", "production"} or ref.startswith(
+        ("release/", "stable/", "production/", "hotfix/")
+    )
 
 
 def release_like_base(base_ref: str) -> bool:

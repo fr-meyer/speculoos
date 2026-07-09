@@ -228,6 +228,8 @@ class MergePlanTests(unittest.TestCase):
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
         self.assertEqual(report["facts"]["auto_merge_enabled"], "false")
         self.assertEqual(report["auto_merge"]["status"], "disabled")
+        self.assertEqual(report["facts"]["branch_cleanup_enabled"], "false")
+        self.assertEqual(report["branch_cleanup"]["status"], "disabled")
         self.assertIn("planned_actions", report)
 
     def test_uses_default_merge_actor(self) -> None:

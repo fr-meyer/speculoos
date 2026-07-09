@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-160-auto-merge-dogfood-closeout
+canonical_task: pr-161-branch-cleanup-policy-report
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-160-auto-merge-dogfood-closeout
+  working_branch: speculoos/pr-161-branch-cleanup-policy-report
   default_branch: main
 status:
   phase: implementation
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: local-only
     base_branch: dev
-    head_branch: speculoos/pr-160-auto-merge-dogfood-closeout
+    head_branch: speculoos/pr-161-branch-cleanup-policy-report
     default_branch: main
   vibe_kanban:
     enabled: planned

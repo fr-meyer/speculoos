@@ -1,0 +1,37 @@
+id: pr-161-branch-cleanup-policy-report
+title: Report branch cleanup policy eligibility
+status: implementation
+branch: speculoos/pr-161-branch-cleanup-policy-report
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - add delete_branch_after_merge as the branch cleanup policy field under auto_merge
+  - keep branch cleanup disabled by default
+  - make merge-plan report branch cleanup enabled, eligible, status, target branch, blockers, and checks without writing
+  - require post-merge exact PR/base/head branch/head SHA/merge actor readback before cleanup can be eligible
+  - hard-deny cleanup for protected or stable heads and fork/cross-repo heads
+non_goals:
+  - deleting any local or remote branch
+  - adding cleanup execution
+  - enabling delete_branch_after_merge for any live branch policy
+  - deploying broker changes
+  - pushing this branch or opening a PR without explicit approval
+  - changing rulesets, branch protection, credentials, model routes, or Le Commis App setup
+acceptance:
+  - delete_branch_after_merge is parsed with the global/default false posture
+  - merge-plan includes a read-only branch_cleanup report and facts
+  - cleanup remains disabled for the existing feature_to_dev and dev_to_stable policies
+  - cleanup eligibility is blocked for unmerged PRs, protected/stable heads, fork heads, head SHA mismatches, and merge actor mismatches
+  - validation passes locally
+evidence:
+  - local-only slice started from origin/dev at PR #160 merge commit 6e7ef541f48961e7b28ff27d7709ab8e8fd8e0b5
+  - focused tests passed with 39 tests
+  - full unittest discovery passed with 222 tests
+  - compileall, metadata parse, actors list, merge-plan smoke, git diff --check, private scan, and speculoos validate passed locally

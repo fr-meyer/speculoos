@@ -22,7 +22,7 @@
       "exact_pr_base_head_sha_required": true,
       "auto_merge": {
         "enabled": false,
-        "delete_branch": false
+        "delete_branch_after_merge": false
       }
     },
     {
@@ -37,7 +37,7 @@
       "exact_pr_base_head_sha_required": true,
       "auto_merge": {
         "enabled": false,
-        "delete_branch": false
+        "delete_branch_after_merge": false
       }
     }
   ],
