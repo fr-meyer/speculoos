@@ -4,6 +4,8 @@ import argparse
 import contextlib
 import io
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -151,6 +153,41 @@ class RequestReviewTests(unittest.TestCase):
         request.assert_not_called()
         self.assertIn("cannot submit native approval", " ".join(report["blockers"]))
         self.assertEqual(report["facts"]["live_pr_author_login"], "mergeguez[bot]")
+
+    def test_blocks_actor_policy_configured_native_review_author(self) -> None:
+        payload = self.broker_payload()
+        payload["author"] = {"login": "reviewer-bot[bot]", "type": "Bot"}
+        with tempfile.TemporaryDirectory() as tmp:
+            speculoos_dir = Path(tmp) / ".speculoos"
+            speculoos_dir.mkdir()
+            (speculoos_dir / "actors.json").write_text(
+                json.dumps(
+                    {
+                        "defaults": {},
+                        "profiles": {
+                            "mergeguez_review": {
+                                "forbidden_pr_author_logins_for_native_review": [
+                                    "reviewer-bot[bot]"
+                                ]
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with patch("speculoos.request_review._run_broker", return_value=(payload, None)):
+                with patch("speculoos.request_review._run_mergeguez_review_request") as request:
+                    exit_code, report = self.run_request_review(
+                        self.args(repo=tmp, confirm_request=True)
+                    )
+        self.assertEqual(exit_code, 1)
+        request.assert_not_called()
+        self.assertIn("reviewer-bot[bot]", " ".join(report["blockers"]))
+        self.assertEqual(
+            report["facts"]["forbidden_native_review_author_logins"],
+            "reviewer-bot[bot]",
+        )
+        self.assertEqual(report["facts"]["forbidden_native_review_author_source"], "mergeguez_review")
 
 
 if __name__ == "__main__":
