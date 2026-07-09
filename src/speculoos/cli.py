@@ -224,6 +224,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Clear repo-local active task metadata when merged PR, Done Project, and closed issue evidence is supplied.",
     )
     surface_parser.add_argument(
+        "--project-item-unavailable",
+        action="store_true",
+        help=(
+            "Allow --close-merged-task to record a deliberate no-Project-item closeout "
+            "when ProjectV2 writes/readback are out of scope."
+        ),
+    )
+    surface_parser.add_argument(
         "--broker-command",
         default=default_broker_command(),
         help="Broker command for ProjectV2 sync. Defaults to the OpenClaw host-side wrapper when present.",

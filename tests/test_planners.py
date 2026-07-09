@@ -66,6 +66,7 @@ class PlannerTests(unittest.TestCase):
             "issue": "1",
             "pr": "2",
             "project_item": "item",
+            "project_item_unavailable": False,
             "vibe_task": "task",
             "close_merged_task": False,
             "sync_github_issue": False,
@@ -328,6 +329,71 @@ evidence:
         github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
         self.assertIn("current_task: null", github_text)
         self.assertIn("id: pr-116-v0-5-9-release-closeout", github_text)
+
+    def test_surface_sync_close_merged_task_blocks_without_project_item_by_default(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        for path in [
+            repo / ".speculoos/surfaces/github.yaml",
+            repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml",
+        ]:
+            text = path.read_text(encoding="utf-8").replace("PVTI_example", "null")
+            path.write_text(text, encoding="utf-8")
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=True,
+            apply=False,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("--project-item-unavailable", " ".join(report["blockers"]))
+        check = next(check for check in report["checks"] if check["name"] == "closeout_project_item")
+        self.assertEqual(check["status"], "blocked")
+
+    def test_surface_sync_close_merged_task_allows_explicit_unavailable_project_item(self) -> None:
+        repo = self.make_repo()
+        self.write_active_task_metadata(repo)
+        task_path = repo / ".speculoos/tasks/pr-120-plancha-closeout-sync.yaml"
+        for path in [repo / ".speculoos/surfaces/github.yaml", task_path]:
+            text = path.read_text(encoding="utf-8").replace("PVTI_example", "null")
+            path.write_text(text, encoding="utf-8")
+        args = self.base_args(
+            repo,
+            close_merged_task=True,
+            task=None,
+            pr=None,
+            issue=None,
+            project_item=None,
+            project_item_unavailable=True,
+            merge_commit="b" * 40,
+            github_project_status="Done",
+            github_issue_state="closed",
+            dry_run=False,
+            apply=True,
+        )
+
+        exit_code, report = self.run_planner(surface_sync_command, args)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "synced")
+        self.assertTrue(report["applied"])
+        self.assertEqual(report["facts"]["project_item_unavailable"], "true")
+        self.assertIn("canonical_task: null", (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8"))
+        task_text = task_path.read_text(encoding="utf-8")
+        self.assertIn("status: merged", task_text)
+        self.assertIn("project_item: null", task_text)
+        self.assertIn("Project item unavailable; closeout recorded without ProjectV2 mutation", task_text)
+        github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
         self.assertNotIn("id: pr-120-plancha-closeout-sync", github_text)
         self.assertIn("pull_request: null", github_text)
         self.assertIn("status: idle", (repo / ".speculoos/surfaces/vibe-kanban.yaml").read_text(encoding="utf-8"))

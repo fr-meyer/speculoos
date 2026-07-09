@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-166 reconciles the Carte Blanche roadmap and future task numbering after PR #154 closed unmerged and PRs #155-#165 landed as real Mergeguez automation work.",
-      "evidence_ref": ".speculoos/tasks/pr-166-carte-blanche-roadmap-reconcile.yaml",
-      "updated_at": "pr-166-carte-blanche-roadmap-reconcile"
+      "summary": "Speculoos PR-167 lets repo-local closeout record an explicit no-Project-item path when ProjectV2 writes are out of scope.",
+      "evidence_ref": ".speculoos/tasks/pr-167-projectless-closeout-metadata.yaml",
+      "updated_at": "pr-167-projectless-closeout-metadata"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-166-carte-blanche-roadmap-reconcile"
+      "updated_at": "pr-167-projectless-closeout-metadata"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-166-carte-blanche-roadmap-reconcile/self-managed-review.json",
-      "updated_at": "pr-166-carte-blanche-roadmap-reconcile"
+      "evidence_ref": "tmp/speculoos/reviews/pr-167-projectless-closeout-metadata/self-managed-review.json",
+      "updated_at": "pr-167-projectless-closeout-metadata"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-166-carte-blanche-roadmap-reconcile"
+      "updated_at": "pr-167-projectless-closeout-metadata"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this roadmap reconciliation branch.",
+      "summary": "Native Ponytail review evidence is optional for this closeout ergonomics branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-166-carte-blanche-roadmap-reconcile"
+      "updated_at": "pr-167-projectless-closeout-metadata"
     }
   }
 }
