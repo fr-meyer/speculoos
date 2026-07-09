@@ -113,6 +113,47 @@ class ActorTests(unittest.TestCase):
         self.assertEqual(policy["name"], "feature_to_dev")
         self.assertIsNone(select_branch_policy(loaded, base_ref="main", head_ref="speculoos/pr-155-actor-policy"))
 
+    def test_committed_dev_lane_policy_enables_auto_merge_and_cleanup(self) -> None:
+        repo = Path(__file__).resolve().parents[1]
+        loaded, error = load_actor_profiles(repo)
+        self.assertIsNone(error)
+        self.assertIsNotNone(loaded)
+        assert loaded is not None
+
+        policy_names = [
+            policy.get("name")
+            for policy in loaded.get("branch_policies", [])
+            if isinstance(policy, dict)
+        ]
+        self.assertNotIn("branch_cleanup_dogfood_pr_163", policy_names)
+
+        feature_policy = select_branch_policy(
+            loaded,
+            base_ref="dev",
+            head_ref="speculoos/pr-164-dev-lane-autonomy-policy",
+        )
+        self.assertIsNotNone(feature_policy)
+        assert feature_policy is not None
+        self.assertEqual(feature_policy["name"], "feature_to_dev")
+        self.assertEqual(feature_policy["merge_actor"], "mergeguez_dev_merge")
+        self.assertEqual(
+            feature_policy["auto_merge"],
+            {"enabled": True, "delete_branch_after_merge": True},
+        )
+
+        stable_policy = select_branch_policy(
+            loaded,
+            base_ref="main",
+            head_ref="dev",
+        )
+        self.assertIsNotNone(stable_policy)
+        assert stable_policy is not None
+        self.assertEqual(stable_policy["name"], "dev_to_stable")
+        self.assertEqual(
+            stable_policy["auto_merge"],
+            {"enabled": False, "delete_branch_after_merge": False},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

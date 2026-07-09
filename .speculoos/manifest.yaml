@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-163-branch-cleanup-dogfood-policy
+canonical_task: pr-164-dev-lane-autonomy-policy
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-163-branch-cleanup-dogfood-policy
+  working_branch: speculoos/pr-164-dev-lane-autonomy-policy
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: local-only
+    status: open
     base_branch: dev
-    head_branch: speculoos/pr-163-branch-cleanup-dogfood-policy
+    head_branch: speculoos/pr-164-dev-lane-autonomy-policy
     default_branch: main
   vibe_kanban:
     enabled: planned
