@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
+from .auto_merge_policy import auto_merge_report
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
@@ -187,6 +188,14 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     blockers.extend(evidence["blockers"])
     warnings.extend(evidence["warnings"])
     checks.extend(evidence["checks"])
+    auto_merge = auto_merge_report(
+        branch_policy=branch_policy,
+        profiles=profiles,
+        expected_base=expected_base,
+        expected_head_sha=expected_head_sha,
+        live_state=live_state,
+        evidence=evidence,
+    )
 
     facts.update(
         {
@@ -213,6 +222,11 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
                 group["name"] for group in evidence.get("reviewer_groups", []) if group.get("required")
             )
             or "none",
+            "auto_merge_enabled": "true" if auto_merge["enabled"] else "false",
+            "auto_merge_eligible": "true" if auto_merge["eligible"] else "false",
+            "auto_merge_status": str(auto_merge["status"]),
+            "auto_merge_actor": str(auto_merge.get("actor") or "none"),
+            "auto_merge_delete_branch": "true" if auto_merge.get("delete_branch") else "false",
             "auth_setup": "not-performed",
             "dry_run": "true",
         }
@@ -256,6 +270,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         },
         "review_evidence": evidence["sources"],
         "reviewer_groups": evidence.get("reviewer_groups", []),
+        "auto_merge": auto_merge,
         "live_pr_state": live_state["state"],
         "planned_actions": planned_actions,
     }
