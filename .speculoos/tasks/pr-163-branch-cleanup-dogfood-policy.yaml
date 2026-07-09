@@ -1,0 +1,36 @@
+id: pr-163-branch-cleanup-dogfood-policy
+title: Dogfood narrow branch cleanup policy opt-in
+status: implementation
+branch: speculoos/pr-163-branch-cleanup-dogfood-policy
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - add a one-branch auto_merge policy for the dogfood branch only
+  - set delete_branch_after_merge true only on that dogfood policy
+  - keep the broad feature_to_dev policy disabled
+  - use mergeguez_dev_merge as the exact-head merge actor
+non_goals:
+  - enabling auto_merge or branch cleanup for all speculoos/pr-* branches
+  - changing main, master, release, promotion, or stable branch behavior
+  - executing auto-merge or branch cleanup
+  - deleting branches
+  - changing rulesets, branch protection, credentials, model routes, or Le Commis App setup
+acceptance:
+  - branch policy selection reports auto_merge and branch cleanup enabled only for this dogfood branch
+  - feature_to_dev remains default-disabled for ordinary Speculoos PR branches
+  - validation passes locally
+evidence:
+  - branch created from dev after PR #162 merge commit 098ed88f627bac9ca6c89c8de91a3fed7d0cdc48
+  - local policy selection confirmed only speculoos/pr-163-branch-cleanup-dogfood-policy uses branch_cleanup_dogfood_pr_163
+  - ordinary speculoos/pr-* branches still use disabled feature_to_dev policy
+  - local merge-plan reports auto_merge and branch_cleanup enabled for this branch but blocked until live PR review/merge readback exists
+  - local patch lets auto-merge execution merge when delete_branch_after_merge is true while deferring deletion to branch-cleanup-execute
+  - PR #163 live dry-run reports auto_merge eligible and no blockers, with auto_merge_execution=not-performed and branch cleanup deferred
+  - metadata parse, actors list, compileall, git diff --check, focused policy tests with 74 tests, and full tests with 229 tests passed locally
