@@ -11,6 +11,21 @@
   },
   "branch_policies": [
     {
+      "name": "auto_merge_dogfood_pr_159",
+      "base_refs": ["dev"],
+      "head_patterns": ["speculoos/pr-159-auto-merge-dogfood-opt-in"],
+      "pr_actor": "franck_user_pr_author",
+      "future_pr_actor": "le_commis_app",
+      "review_actor": "mergeguez_review",
+      "merge_actor": "mergeguez_dev_merge",
+      "native_review_requires_distinct_author": true,
+      "exact_pr_base_head_sha_required": true,
+      "auto_merge": {
+        "enabled": true,
+        "delete_branch": false
+      }
+    },
+    {
       "name": "feature_to_dev",
       "base_refs": ["dev"],
       "head_patterns": ["speculoos/pr-*"],
