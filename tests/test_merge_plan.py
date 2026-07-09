@@ -167,6 +167,7 @@ class MergePlanTests(unittest.TestCase):
             "repo": "fr-meyer/speculoos",
             "number": 17,
             "html_url": "https://github.com/fr-meyer/speculoos/pull/17",
+            "author": {"login": "fr-meyer", "type": "User"},
             "state": "open",
             "draft": False,
             "mergeable": True,
@@ -285,6 +286,7 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["facts"]["live_pr_state"], "read")
         self.assertEqual(report["facts"]["live_pr_checks"], "ready")
+        self.assertEqual(report["facts"]["live_pr_author_login"], "fr-meyer")
         self.assertEqual(report["facts"]["review_evidence"], "ready")
         self.assertEqual(report["facts"]["live_pullfrog_status"], "missing")
 
@@ -397,6 +399,28 @@ class MergePlanTests(unittest.TestCase):
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor="pullfrog_optional"))
         self.assertEqual(exit_code, 1)
         self.assertIn("does not support merge_actor", " ".join(report["blockers"]))
+
+    def test_reports_matching_branch_policy_without_switching_actor(self) -> None:
+        repo = self.make_repo()
+        path = repo / ".speculoos/actors.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["branch_policies"] = [
+            {
+                "name": "feature_to_dev",
+                "base_refs": ["dev"],
+                "head_patterns": ["speculoos/pr-*"],
+                "pr_actor": "franck_user_pr_author",
+                "review_actor": "mergeguez_review",
+                "merge_actor": "mergeguez_dev_merge",
+            }
+        ]
+        data["profiles"]["mergeguez_dev_merge"] = {"roles": ["merge_actor"]}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["branch_policy"], "feature_to_dev")
+        self.assertEqual(report["facts"]["branch_policy_merge_actor"], "mergeguez_dev_merge")
+        self.assertEqual(report["facts"]["merge_actor"], "user_api")
 
     def test_required_reviewer_group_can_use_self_managed_evidence_without_pullfrog_live_check(self) -> None:
         repo = self.make_repo()

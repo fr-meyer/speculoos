@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from fnmatch import fnmatchcase
 from argparse import Namespace
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,50 @@ def load_actor_profiles(repo: Path) -> tuple[dict[str, Any] | None, str | None]:
         return None, f"{ACTORS_FILE} must contain an object"
     if not isinstance(data.get("defaults"), dict) or not isinstance(data.get("profiles"), dict):
         return None, f"{ACTORS_FILE} needs defaults and profiles objects"
+    branch_policies = data.get("branch_policies", [])
+    if not isinstance(branch_policies, list):
+        return None, f"{ACTORS_FILE} branch_policies must be a list when present"
+    for index, policy in enumerate(branch_policies):
+        if not isinstance(policy, dict):
+            return None, f"{ACTORS_FILE} branch_policies[{index}] must be an object"
     return data, None
+
+
+def _as_text_list(value: Any) -> list[str]:
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    if isinstance(value, str) and value.strip():
+        return [value.strip()]
+    return []
+
+
+def _matches_any(value: str, exact_values: list[str], patterns: list[str]) -> bool:
+    if exact_values and value in exact_values:
+        return True
+    return any(fnmatchcase(value, pattern) for pattern in patterns)
+
+
+def select_branch_policy(
+    actor_data: dict[str, Any],
+    *,
+    base_ref: str,
+    head_ref: str,
+) -> dict[str, Any] | None:
+    policies = actor_data.get("branch_policies")
+    if not isinstance(policies, list):
+        return None
+    for policy in policies:
+        if not isinstance(policy, dict):
+            continue
+        base_refs = _as_text_list(policy.get("base_refs"))
+        base_patterns = _as_text_list(policy.get("base_patterns"))
+        head_refs = _as_text_list(policy.get("head_refs"))
+        head_patterns = _as_text_list(policy.get("head_patterns"))
+        base_matches = _matches_any(base_ref, base_refs, base_patterns) if base_ref else False
+        head_matches = _matches_any(head_ref, head_refs, head_patterns) if head_ref else False
+        if base_matches and head_matches:
+            return policy
+    return None
 
 
 def collect_actors(args: Namespace) -> dict[str, Any]:
@@ -50,9 +94,11 @@ def collect_actors(args: Namespace) -> dict[str, Any]:
 
     defaults = data["defaults"]
     profiles = data["profiles"]
+    branch_policies = data.get("branch_policies", [])
     action = args.action or "list"
     facts["actor_action"] = action
     facts["actor_profile_count"] = str(len(profiles))
+    facts["branch_policy_count"] = str(len(branch_policies) if isinstance(branch_policies, list) else 0)
 
     selected_profile: dict[str, Any] | None = None
     profile_name = args.profile
@@ -95,6 +141,7 @@ def collect_actors(args: Namespace) -> dict[str, Any]:
         "blockers": blockers,
         "checks": checks,
         "defaults": defaults,
+        "branch_policies": branch_policies if action == "list" and isinstance(branch_policies, list) else [],
         "profiles": profiles if action == "list" else {},
         "selection": {
             "role": role,

@@ -48,6 +48,7 @@ class RequestReviewTests(unittest.TestCase):
             "repo": "fr-meyer/speculoos",
             "number": 41,
             "html_url": "https://github.com/fr-meyer/speculoos/pull/41",
+            "author": {"login": "fr-meyer", "type": "User"},
             "state": "open",
             "draft": False,
             "mergeable": True,
@@ -139,6 +140,17 @@ class RequestReviewTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         request.assert_not_called()
         self.assertIn("blocking findings", " ".join(report["blockers"]))
+
+    def test_blocks_mergeguez_request_on_mergeguez_authored_pr(self) -> None:
+        payload = self.broker_payload()
+        payload["author"] = {"login": "mergeguez[bot]", "type": "Bot"}
+        with patch("speculoos.request_review._run_broker", return_value=(payload, None)):
+            with patch("speculoos.request_review._run_mergeguez_review_request") as request:
+                exit_code, report = self.run_request_review(self.args(confirm_request=True))
+        self.assertEqual(exit_code, 1)
+        request.assert_not_called()
+        self.assertIn("cannot submit native approval", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["live_pr_author_login"], "mergeguez[bot]")
 
 
 if __name__ == "__main__":

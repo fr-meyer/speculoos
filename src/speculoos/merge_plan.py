@@ -7,7 +7,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
-from .actors import ACTORS_FILE, load_actor_profiles
+from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
@@ -159,6 +159,12 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     blockers.extend(live_state["blockers"])
     warnings.extend(live_state["warnings"])
     checks.extend(live_state["checks"])
+    policy_head_branch = (
+        live_state["facts"].get("live_pr_head_branch")
+        if isinstance(live_state.get("facts"), dict)
+        else None
+    ) or args.expected_head_branch or ""
+    branch_policy = select_branch_policy(data, base_ref=expected_base, head_ref=str(policy_head_branch))
 
     evidence = collect_review_evidence(
         repo,
@@ -190,6 +196,10 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "expected_head_sha": expected_head_sha or "unknown",
             "merge_actor": actor_name or "unknown",
             "merge_actor_source": actor_source,
+            "branch_policy": str(branch_policy.get("name", "")) if branch_policy else "none",
+            "branch_policy_pr_actor": str(branch_policy.get("pr_actor", "")) if branch_policy else "none",
+            "branch_policy_review_actor": str(branch_policy.get("review_actor", "")) if branch_policy else "none",
+            "branch_policy_merge_actor": str(branch_policy.get("merge_actor", "")) if branch_policy else "none",
             "merge_method": args.merge_method,
             "review_evidence": evidence["facts"]["review_evidence_status"],
             "review_evidence_required_count": evidence["facts"]["review_evidence_required_count"],

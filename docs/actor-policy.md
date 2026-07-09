@@ -10,6 +10,24 @@ Speculoos separates workflow roles from concrete credentials.
 - `merge_actor`: merges pull requests.
 - `release_actor`: publishes tags and releases.
 - `review_actor`: provides review evidence.
+- `promotion_merge_actor`: merges integration branches to stable branches.
+
+## Branch Policies
+
+`.speculoos/actors.json` may include additive `branch_policies` for branch-pair
+routing. A policy matches a PR by base ref and head ref, then records the
+expected PR author, reviewer, and merge actor for that lane.
+
+Current intended routes:
+
+- feature or task branches such as `speculoos/pr-*` target `dev`;
+- stable promotion PRs use `dev` as the head and `main` or `master` as the
+  base.
+
+Native GitHub reviews require the reviewer app to be distinct from the PR
+author. For Mergeguez native approval, `mergeguez[bot]` must not be the PR
+author. Until a separate Le Commis author app is installed, Speculoos records
+`franck_user_pr_author` as the interim PR author lane.
 
 ## Committed Profiles
 
@@ -42,13 +60,20 @@ email address.
 Default committed policy:
 
 ```yaml
-merge_actor: user_api
+default_merge_actor: user_api
+feature_to_dev_merge_actor: mergeguez_dev_merge
+stable_promotion_merge_actor: user_api
 ```
 
 `user_api` is generic. The concrete GitHub user and credential are resolved by
 private local config. In a concrete workspace, `user_api` maps to the approving
 GitHub account through a host-held GitHub App user access token when
 implemented.
+
+`mergeguez_dev_merge` is planned, not active execution authority in the first
+actor-split slice. It should remain blocked until the broker app merge command
+has the same exact PR/base/head/SHA contract as the existing `user_api` merge
+lane.
 
 The default merge flow should be:
 
@@ -70,6 +95,8 @@ credentials or perform a live merge.
 - `mergeguez`: bot/app brokered merge; explicit override only.
 - `local_human_authored_merge`: local merge commit with controlled Git metadata;
   higher risk and not a default v0 path.
+- `le_commis_app`: future PR author/publisher app; no review or merge
+  authority.
 
 Mergeguez may add `Co-authored-by:` trailers to a merge commit message when it
 is explicitly selected, but those trailers do not change the real GitHub merge
