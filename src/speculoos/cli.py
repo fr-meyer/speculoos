@@ -9,6 +9,7 @@ from . import __version__
 from .actors import actors_command
 from .artifacts import artifact_command
 from .auth_status import auth_command
+from .auto_merge_execute import auto_merge_execute_command
 from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
 from .merge_execute import merge_execute_command
@@ -404,6 +405,47 @@ def build_parser() -> argparse.ArgumentParser:
     merge_execute_parser.add_argument("--dry-run", action="store_true")
     merge_execute_parser.add_argument("--json", action="store_true")
 
+    auto_merge_execute_parser = subparsers.add_parser(
+        "auto-merge-execute",
+        help="Execute a policy-gated mergeguez_dev_merge PR merge after live checks.",
+    )
+    add_common_repo_options(auto_merge_execute_parser)
+    auto_merge_execute_parser.add_argument("--pr", help="GitHub pull request number.")
+    auto_merge_execute_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    auto_merge_execute_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    auto_merge_execute_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    auto_merge_execute_parser.add_argument(
+        "--actor",
+        default="mergeguez_dev_merge",
+        help="Auto-merge actor profile. Defaults to mergeguez_dev_merge.",
+    )
+    auto_merge_execute_parser.add_argument("--expected-actor-login", help="Expected post-merge GitHub actor login.")
+    auto_merge_execute_parser.add_argument("--merge-method", choices=("merge", "squash", "rebase"), default="merge")
+    auto_merge_execute_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
+    auto_merge_execute_parser.add_argument(
+        "--broker-command",
+        default="mergeguez",
+        help="Broker command for live reads and app merge.",
+    )
+    auto_merge_execute_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    auto_merge_execute_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    auto_merge_execute_parser.add_argument("--evidence-file", help="Write sanitized merge evidence JSON.")
+    auto_merge_execute_parser.add_argument(
+        "--confirm-auto-merge",
+        action="store_true",
+        help="Perform the brokered app merge when all auto_merge gates pass.",
+    )
+    auto_merge_execute_parser.add_argument("--json", action="store_true")
+
     review_evidence_parser = subparsers.add_parser(
         "review-evidence",
         help="Report normalized local review evidence readiness.",
@@ -724,6 +766,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return merge_plan_command(args)
     if args.command in {"merge-execute", "merge"}:
         return merge_execute_command(args)
+    if args.command == "auto-merge-execute":
+        return auto_merge_execute_command(args)
     if args.command == "review-evidence":
         return review_evidence_command(args)
     if args.command == "self-review-evidence":

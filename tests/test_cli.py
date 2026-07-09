@@ -105,6 +105,7 @@ class CliTests(unittest.TestCase):
             "auth",
             "merge-plan",
             "merge-execute",
+            "auto-merge-execute",
             "review-evidence",
             "self-review-evidence",
             "review-trigger",
@@ -606,6 +607,33 @@ class CliTests(unittest.TestCase):
             ]
         )
         self.assertIn(args.command, {"merge", "merge-execute"})
+
+    def test_auto_merge_execute_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "auto-merge-execute",
+                "--pr",
+                "158",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-158-auto-merge-execution-local",
+                "--expected-head-sha",
+                "a" * 40,
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--confirm-auto-merge",
+            ]
+        )
+        self.assertEqual(args.command, "auto-merge-execute")
+        self.assertEqual(args.actor, "mergeguez_dev_merge")
+        self.assertEqual(args.pr, "158")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertTrue(args.confirm_auto_merge)
 
     def test_review_evidence_live_arguments_are_registered(self) -> None:
         parser = build_parser()
