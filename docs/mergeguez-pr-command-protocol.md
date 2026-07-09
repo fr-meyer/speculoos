@@ -231,6 +231,12 @@ Branch deletion is not part of merge authority. Speculoos reports
 cleanup execution must require post-merge exact PR/base/head/SHA/actor readback
 and must hard-deny stable/protected or fork head branches.
 
+Cleanup execution uses `branch-cleanup-execute --confirm-branch-cleanup`, not
+the merge command. The command delegates only to broker
+`delete-merged-pr-branch`, which re-reads the merged PR and expected remote ref
+before deleting. The cleanup evidence is recorded separately from merge
+evidence.
+
 ## Operational Revocation Note
 
 Pullfrog and CodeRabbit should remain uninstalled or ungranted for Speculoos

@@ -1,0 +1,38 @@
+id: pr-162-branch-cleanup-execution-local
+title: Add branch cleanup execution gate
+status: implementation
+branch: speculoos/pr-162-branch-cleanup-execution-local
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - add a branch-cleanup-execute command behind --confirm-branch-cleanup
+  - require eligible branch_cleanup policy/readback before any broker cleanup call
+  - keep delete_branch_after_merge disabled in existing branch policies
+  - sanitize and record cleanup evidence without token material
+  - extend broker pr-state source to expose sanitized merged/merged_by/merge_commit_sha readback
+non_goals:
+  - deleting any local or remote branch
+  - enabling delete_branch_after_merge for any live branch policy
+  - deploying broker source to the host
+  - pushing this branch or opening a PR without explicit approval
+  - changing rulesets, branch protection, credentials, model routes, release behavior, or Le Commis App setup
+acceptance:
+  - branch-cleanup-execute dry-run performs no deletion when --confirm-branch-cleanup is absent
+  - confirmed execution calls only the bounded delete-merged-pr-branch broker command after eligible branch_cleanup report
+  - default-disabled policy blocks cleanup execution
+  - unmerged PR readback blocks cleanup execution
+  - already-absent branch cleanup is treated as an idempotent clean state
+  - validation passes locally
+evidence:
+  - local-only slice started from origin/dev at PR #161 merge commit 8a14a01b979536c67ae459a8d7a8d3c845505e17
+  - focused Speculoos tests passed with 45 tests
+  - full unittest discovery passed with 228 tests
+  - compileall, metadata parse, actors list, branch-cleanup CLI help smoke, git diff --check, private scan, and speculoos validate passed locally
+  - broker source compile, wrapper bash -n, and broker guard tests passed locally

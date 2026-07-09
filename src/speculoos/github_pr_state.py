@@ -501,6 +501,14 @@ def collect_github_pr_state(
             "live_pr_state": "read",
             "live_pr_url": _safe_text(payload.get("html_url")),
             "live_pr_number": number,
+            "live_pr_merged": str(payload.get("merged")).lower(),
+            "live_pr_merged_at": _safe_text(payload.get("merged_at")),
+            "live_pr_merge_commit_sha": _safe_text(payload.get("merge_commit_sha")).lower(),
+            "live_pr_merged_by_login": _safe_text(
+                payload.get("merged_by", {}).get("login")
+                if isinstance(payload.get("merged_by"), dict)
+                else ""
+            ),
             "live_pr_base_branch": base_ref,
             "live_pr_head_branch": head_ref,
             "live_pr_head_sha": head_sha,
