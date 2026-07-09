@@ -145,19 +145,12 @@ class MergePlanTests(unittest.TestCase):
     def broker_payload(
         self,
         head_sha: str = "a" * 40,
-        base_ref: str = "dev",
-        head_ref: str = "speculoos/pr-017-merge-plan-dry-run",
         pullfrog_status: str | None = None,
         include_pullfrog_reviewer: bool = False,
         include_pullfrog_check: bool = False,
         include_pullfrog_comment_review: bool = False,
         pullfrog_review_commit_sha: str | None = None,
         include_mergeguez_reviewer: bool = False,
-        mergeguez_blocking_findings_count: str = "0",
-        include_mergeguez_native_review: bool = False,
-        mergeguez_native_state: str = "APPROVED",
-        later_native_state: str | None = None,
-        later_native_user_login: str = "mergeguez[bot]",
     ) -> dict[str, object]:
         check_runs: list[dict[str, object]] = []
         if include_pullfrog_check:
@@ -179,9 +172,9 @@ class MergePlanTests(unittest.TestCase):
             "draft": False,
             "mergeable": True,
             "mergeable_state": "clean",
-            "base": {"ref": base_ref, "sha": "b" * 40, "repo": "fr-meyer/speculoos"},
+            "base": {"ref": "dev", "sha": "b" * 40, "repo": "fr-meyer/speculoos"},
             "head": {
-                "ref": head_ref,
+                "ref": "speculoos/pr-017-merge-plan-dry-run",
                 "sha": head_sha,
                 "repo": "fr-meyer/speculoos",
             },
@@ -205,101 +198,24 @@ class MergePlanTests(unittest.TestCase):
                 "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/17#mergeguez",
                 "updated_at": "2026-06-26T12:00:00Z",
                 "reviewed_head_sha": head_sha,
-                "blocking_finding_count": mergeguez_blocking_findings_count,
+                "blocking_finding_count": "0",
             }
         if reviewers:
             payload["reviewers"] = reviewers
-        review_items: list[dict[str, object]] = []
         if include_pullfrog_comment_review:
-            review_items.append(
-                {
-                    "state": "COMMENTED",
-                    "body": "> ✅ No new issues found.",
-                    "html_url": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
-                    "submitted_at": "2026-06-23T11:00:00Z",
-                    "user_login": "pullfrog[bot]",
-                    "commit_id": pullfrog_review_commit_sha or head_sha,
-                }
-            )
-        if include_mergeguez_native_review:
-            review_items.append(
-                {
-                    "state": mergeguez_native_state,
-                    "html_url": "https://github.com/fr-meyer/speculoos/pull/17#mergeguez-review",
-                    "submitted_at": "2026-06-26T12:00:00Z",
-                    "user_login": "mergeguez[bot]",
-                    "commit_id": head_sha,
-                }
-            )
-        if later_native_state:
-            review_items.append(
-                {
-                    "state": later_native_state,
-                    "html_url": "https://github.com/fr-meyer/speculoos/pull/17#later-review",
-                    "submitted_at": "2026-06-26T12:30:00Z",
-                    "user_login": later_native_user_login,
-                    "commit_id": head_sha,
-                }
-            )
-        if review_items:
-            payload["reviews"] = {"pull_request_reviews": review_items}
+            payload["reviews"] = {
+                "pull_request_reviews": [
+                    {
+                        "state": "COMMENTED",
+                        "body": "> ✅ No new issues found.",
+                        "html_url": "https://github.com/fr-meyer/speculoos/pull/17#pullfrog",
+                        "submitted_at": "2026-06-23T11:00:00Z",
+                        "user_login": "pullfrog[bot]",
+                        "commit_id": pullfrog_review_commit_sha or head_sha,
+                    }
+                ]
+            }
         return payload
-
-    def configure_auto_merge_policy(
-        self,
-        repo: Path,
-        *,
-        base_refs: list[str] | None = None,
-        head_patterns: list[str] | None = None,
-        head_refs: list[str] | None = None,
-        merge_actor: str = "mergeguez_dev_merge",
-        enabled: bool = True,
-    ) -> None:
-        path = repo / ".speculoos/actors.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-        policy: dict[str, object] = {
-            "name": "feature_to_dev",
-            "base_refs": base_refs or ["dev"],
-            "pr_actor": "franck_user_pr_author",
-            "review_actor": "mergeguez_review",
-            "merge_actor": merge_actor,
-            "auto_merge": {
-                "enabled": enabled,
-                "delete_branch": False,
-            },
-        }
-        if head_refs is not None:
-            policy["head_refs"] = head_refs
-        else:
-            policy["head_patterns"] = head_patterns or ["speculoos/pr-*"]
-        data["branch_policies"] = [policy]
-        data["profiles"]["mergeguez_review"] = {
-            "roles": ["review_actor"],
-            "bot_login": "mergeguez[bot]",
-        }
-        data["profiles"]["mergeguez_dev_merge"] = {
-            "roles": ["merge_actor"],
-            "kind": "github_app_installation_broker",
-        }
-        path.write_text(json.dumps(data), encoding="utf-8")
-
-    def write_mergeguez_review_evidence(self, repo: Path) -> None:
-        self.write_review_evidence(repo, github_status="pending-live-read", reviewer_group=True)
-        path = repo / ".speculoos/review-evidence.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
-        data["requirements"]["reviewers"] = {
-            "mergeguez_review": {"policy": "optional"},
-            "self_managed": {"policy": "optional"},
-        }
-        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = [
-            "mergeguez_review",
-            "self_managed",
-        ]
-        data["requirements"]["reviewer_groups"]["required_pr_review"]["primary"] = ["mergeguez_review"]
-        data["sources"].pop("pullfrog", None)
-        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
-        path.write_text(json.dumps(data), encoding="utf-8")
 
     def test_plans_merge_without_writes(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo()))
@@ -310,6 +226,8 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["review_evidence"], "ready")
         self.assertIn("no credential lookup", " ".join(report["warnings"]))
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+        self.assertEqual(report["facts"]["auto_merge_enabled"], "false")
+        self.assertEqual(report["auto_merge"]["status"], "disabled")
         self.assertIn("planned_actions", report)
 
     def test_uses_default_merge_actor(self) -> None:
@@ -505,126 +423,6 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["branch_policy"], "feature_to_dev")
         self.assertEqual(report["facts"]["branch_policy_merge_actor"], "mergeguez_dev_merge")
         self.assertEqual(report["facts"]["merge_actor"], "user_api")
-
-    def test_auto_merge_defaults_disabled_without_blocking_manual_merge_plan(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(repo, enabled=False)
-        exit_code, report = self.run_merge_plan(self.args(repo))
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(report["facts"]["auto_merge_enabled"], "false")
-        self.assertEqual(report["facts"]["auto_merge_eligible"], "false")
-        self.assertEqual(report["auto_merge"]["status"], "disabled")
-
-    def test_auto_merge_reports_eligible_for_dev_with_exact_head_native_approval(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(repo)
-        self.write_mergeguez_review_evidence(repo)
-        payload = self.broker_payload(
-            include_mergeguez_reviewer=True,
-            include_mergeguez_native_review=True,
-        )
-        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
-            exit_code, report = self.run_merge_plan(
-                self.args(repo, live_check=True, broker_with_project_token=True)
-            )
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(report["facts"]["auto_merge_enabled"], "true")
-        self.assertEqual(report["facts"]["auto_merge_eligible"], "true")
-        self.assertEqual(report["auto_merge"]["status"], "eligible")
-        self.assertEqual(report["auto_merge"]["actor"], "mergeguez_dev_merge")
-
-    def test_auto_merge_hard_denies_main_even_when_enabled(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(
-            repo,
-            base_refs=["main"],
-            head_refs=["dev"],
-        )
-        self.write_mergeguez_review_evidence(repo)
-        payload = self.broker_payload(
-            base_ref="main",
-            head_ref="dev",
-            include_mergeguez_reviewer=True,
-            include_mergeguez_native_review=True,
-        )
-        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
-            exit_code, report = self.run_merge_plan(
-                self.args(
-                    repo,
-                    base="main",
-                    expected_base="main",
-                    expected_head_branch="dev",
-                    live_check=True,
-                    broker_with_project_token=True,
-                )
-            )
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(report["auto_merge"]["status"], "blocked")
-        self.assertIn("hard-denied", " ".join(report["auto_merge"]["blockers"]))
-
-    def test_auto_merge_blocks_user_api_actor(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(repo, merge_actor="user_api")
-        self.write_mergeguez_review_evidence(repo)
-        payload = self.broker_payload(
-            include_mergeguez_reviewer=True,
-            include_mergeguez_native_review=True,
-        )
-        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
-            exit_code, report = self.run_merge_plan(
-                self.args(repo, live_check=True, broker_with_project_token=True)
-            )
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(report["auto_merge"]["status"], "blocked")
-        self.assertIn("user/manual promotion lane", " ".join(report["auto_merge"]["blockers"]))
-
-    def test_auto_merge_blocks_blocking_mergeguez_findings(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(repo)
-        self.write_mergeguez_review_evidence(repo)
-        payload = self.broker_payload(
-            include_mergeguez_reviewer=True,
-            include_mergeguez_native_review=True,
-            mergeguez_blocking_findings_count="1",
-        )
-        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
-            exit_code, report = self.run_merge_plan(
-                self.args(repo, live_check=True, broker_with_project_token=True)
-            )
-        self.assertEqual(exit_code, 1)
-        self.assertEqual(report["facts"]["review_evidence"], "blocked")
-        self.assertEqual(report["auto_merge"]["status"], "blocked")
-        self.assertIn("blocking findings: 1", " ".join(report["auto_merge"]["blockers"]))
-
-    def test_auto_merge_blocks_without_native_approved_review(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(repo)
-        self.write_mergeguez_review_evidence(repo)
-        payload = self.broker_payload(include_mergeguez_reviewer=True)
-        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
-            exit_code, report = self.run_merge_plan(
-                self.args(repo, live_check=True, broker_with_project_token=True)
-            )
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(report["auto_merge"]["status"], "blocked")
-        self.assertIn("native Mergeguez APPROVED", " ".join(report["auto_merge"]["blockers"]))
-
-    def test_auto_merge_blocks_later_request_changes_review(self) -> None:
-        repo = self.make_repo()
-        self.configure_auto_merge_policy(repo)
-        self.write_mergeguez_review_evidence(repo)
-        payload = self.broker_payload(
-            include_mergeguez_reviewer=True,
-            include_mergeguez_native_review=True,
-            later_native_state="CHANGES_REQUESTED",
-        )
-        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
-            exit_code, report = self.run_merge_plan(
-                self.args(repo, live_check=True, broker_with_project_token=True)
-            )
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(report["auto_merge"]["status"], "blocked")
-        self.assertIn("later REQUEST_CHANGES", " ".join(report["auto_merge"]["blockers"]))
 
     def test_required_reviewer_group_can_use_self_managed_evidence_without_pullfrog_live_check(self) -> None:
         repo = self.make_repo()

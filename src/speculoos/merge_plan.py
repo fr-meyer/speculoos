@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
+from .auto_merge_policy import auto_merge_report
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
@@ -16,8 +17,6 @@ from .status import collect_status
 MERGE_ACTOR_ROLE = "merge_actor"
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
 REQUIRED_REVIEWER_NAMES = {"mergeguez_review", "pullfrog"}
-AUTO_MERGE_HARD_DENY_BASE_REFS = {"main", "master"}
-AUTO_MERGE_USER_LANE_ACTORS = {"user_api", "human_web"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -98,268 +97,6 @@ def _primary_reviewer_group_gate(reviewer_groups: list[dict[str, Any]]) -> tuple
         )
         checks.append(_check(f"reviewer_group_primary:{group_name}", "blocked", detail))
     return blockers, checks
-
-
-def _bool_value(value: Any, default: bool = False) -> bool:
-    if isinstance(value, bool):
-        return value
-    return default
-
-
-def _int_value(value: Any) -> int | None:
-    try:
-        text = str(value).strip()
-        if not text:
-            return None
-        return int(text)
-    except (TypeError, ValueError):
-        return None
-
-
-def _auto_merge_config(branch_policy: dict[str, Any] | None) -> tuple[dict[str, Any], list[str]]:
-    errors: list[str] = []
-    if not branch_policy:
-        return {"enabled": False, "delete_branch": False, "actor": ""}, errors
-    raw = branch_policy.get("auto_merge")
-    if raw is None:
-        return {"enabled": False, "delete_branch": False, "actor": str(branch_policy.get("merge_actor", ""))}, errors
-    if isinstance(raw, bool):
-        return {
-            "enabled": raw,
-            "delete_branch": False,
-            "actor": str(branch_policy.get("merge_actor", "")),
-        }, errors
-    if not isinstance(raw, dict):
-        errors.append("branch policy auto_merge must be an object or boolean")
-        return {"enabled": False, "delete_branch": False, "actor": str(branch_policy.get("merge_actor", ""))}, errors
-    return {
-        "enabled": _bool_value(raw.get("enabled"), False),
-        "delete_branch": _bool_value(raw.get("delete_branch"), False),
-        "actor": str(raw.get("actor") or branch_policy.get("merge_actor", "")),
-    }, errors
-
-
-def _release_like_base(ref: str) -> bool:
-    return ref in AUTO_MERGE_HARD_DENY_BASE_REFS or ref.startswith("release/")
-
-
-def _source_named(sources: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    for source in sources:
-        if str(source.get("name", "")).strip() == name:
-            return source
-    return {}
-
-
-def _blocking_finding_count(source: dict[str, Any]) -> int | None:
-    if "blocking_findings_count" in source:
-        return _int_value(source.get("blocking_findings_count"))
-    return _int_value(source.get("blocking_finding_count"))
-
-
-def _live_reviews(live_state: dict[str, Any]) -> list[dict[str, Any]]:
-    reviews = live_state.get("reviews")
-    if isinstance(reviews, list):
-        return [item for item in reviews if isinstance(item, dict)]
-    if isinstance(reviews, dict):
-        raw_items = reviews.get("pull_request_reviews", reviews.get("items", []))
-        if isinstance(raw_items, list):
-            return [item for item in raw_items if isinstance(item, dict)]
-    return []
-
-
-def _review_login(review: dict[str, Any]) -> str:
-    user = review.get("user")
-    if isinstance(user, dict):
-        return str(user.get("login", "")).strip()
-    return str(review.get("user_login", "")).strip()
-
-
-def _matches_review_actor(review: dict[str, Any], actor_name: str, actor_profile: dict[str, Any]) -> bool:
-    login = _review_login(review).lower()
-    bot_login = str(actor_profile.get("bot_login", "")).strip().lower()
-    if bot_login and login == bot_login:
-        return True
-    actor_label = actor_name.replace("_", "").lower()
-    return bool(actor_label and actor_label in login.replace("_", ""))
-
-
-def _native_review_gate(
-    *,
-    live_state: dict[str, Any],
-    expected_head_sha: str | None,
-    review_actor_name: str,
-    review_actor_profile: dict[str, Any],
-) -> tuple[list[str], list[dict[str, str]]]:
-    blockers: list[str] = []
-    checks: list[dict[str, str]] = []
-    reviews = _live_reviews(live_state)
-    if not reviews:
-        blockers.append("auto_merge needs native Mergeguez APPROVED review for the exact head")
-        checks.append(_check("auto_merge_native_review", "blocked", "missing"))
-        return blockers, checks
-
-    expected = (expected_head_sha or "").lower()
-    latest_actor_approval_index: int | None = None
-    later_request_changes: list[str] = []
-    for index, review in enumerate(reviews):
-        state = str(review.get("state", "")).strip().upper()
-        commit_id = str(review.get("commit_id", "")).strip().lower()
-        if expected and commit_id and commit_id != expected:
-            continue
-        if _matches_review_actor(review, review_actor_name, review_actor_profile) and state == "APPROVED":
-            latest_actor_approval_index = index
-
-    if latest_actor_approval_index is None:
-        blockers.append("auto_merge needs native Mergeguez APPROVED review for the exact head")
-        checks.append(_check("auto_merge_native_review", "blocked", "missing APPROVED"))
-        return blockers, checks
-
-    for index, review in enumerate(reviews):
-        if index <= latest_actor_approval_index:
-            continue
-        state = str(review.get("state", "")).strip().upper()
-        commit_id = str(review.get("commit_id", "")).strip().lower()
-        if expected and commit_id and commit_id != expected:
-            continue
-        if state in {"CHANGES_REQUESTED", "REQUEST_CHANGES"}:
-            later_request_changes.append(_review_login(review) or "unknown reviewer")
-
-    if later_request_changes:
-        reviewers = ", ".join(later_request_changes)
-        blockers.append(f"auto_merge blocked by later REQUEST_CHANGES review: {reviewers}")
-        checks.append(_check("auto_merge_native_review", "blocked", f"later REQUEST_CHANGES: {reviewers}"))
-    else:
-        checks.append(_check("auto_merge_native_review", "passed", "native APPROVED with no later REQUEST_CHANGES"))
-    return blockers, checks
-
-
-def _auto_merge_report(
-    *,
-    branch_policy: dict[str, Any] | None,
-    profiles: dict[str, Any],
-    expected_base: str,
-    expected_head_sha: str | None,
-    live_state: dict[str, Any],
-    evidence: dict[str, Any],
-) -> dict[str, Any]:
-    config, config_errors = _auto_merge_config(branch_policy)
-    policy_name = str(branch_policy.get("name", "")) if branch_policy else "none"
-    actor_name = str(config.get("actor", "")).strip()
-    checks: list[dict[str, str]] = []
-    blockers: list[str] = list(config_errors)
-    enabled = bool(config.get("enabled"))
-    delete_branch = bool(config.get("delete_branch"))
-    status = "blocked" if blockers else "disabled"
-
-    if not enabled:
-        if not blockers:
-            checks.append(_check("auto_merge_enabled", "passed", "disabled by policy"))
-        return {
-            "policy": policy_name,
-            "enabled": False,
-            "eligible": False,
-            "status": status,
-            "actor": actor_name,
-            "delete_branch": delete_branch,
-            "blockers": blockers or ["auto_merge disabled by policy"],
-            "checks": checks,
-        }
-
-    checks.append(_check("auto_merge_enabled", "passed", "enabled by branch policy"))
-    status = "blocked"
-
-    if _release_like_base(expected_base):
-        blockers.append(f"auto_merge is hard-denied for target branch {expected_base}")
-        checks.append(_check("auto_merge_target_branch", "blocked", expected_base))
-    else:
-        checks.append(_check("auto_merge_target_branch", "passed", expected_base))
-
-    if delete_branch:
-        checks.append(_check("auto_merge_branch_deletion", "warning", "delete_branch requested separately"))
-    else:
-        checks.append(_check("auto_merge_branch_deletion", "passed", "delete_branch=false"))
-
-    actor_profile = profiles.get(actor_name)
-    if not actor_name:
-        blockers.append("auto_merge needs a merge actor")
-        checks.append(_check("auto_merge_actor", "blocked", "missing"))
-        actor_profile = {}
-    elif actor_name in AUTO_MERGE_USER_LANE_ACTORS:
-        blockers.append(f"auto_merge actor must not use the user/manual promotion lane: {actor_name}")
-        checks.append(_check("auto_merge_actor", "blocked", actor_name))
-        actor_profile = actor_profile if isinstance(actor_profile, dict) else {}
-    elif not isinstance(actor_profile, dict):
-        blockers.append(f"unknown auto_merge actor profile: {actor_name}")
-        checks.append(_check("auto_merge_actor", "blocked", actor_name))
-        actor_profile = {}
-    elif MERGE_ACTOR_ROLE not in actor_profile.get("roles", []):
-        blockers.append(f"auto_merge actor profile {actor_name} does not support {MERGE_ACTOR_ROLE}")
-        checks.append(_check("auto_merge_actor", "blocked", actor_name))
-    else:
-        checks.append(_check("auto_merge_actor", "passed", actor_name))
-
-    live_facts = live_state.get("facts", {}) if isinstance(live_state.get("facts"), dict) else {}
-    if live_facts.get("live_pr_state") != "read":
-        blockers.append("auto_merge needs --live-check PR state")
-        checks.append(_check("auto_merge_live_pr_state", "blocked", str(live_facts.get("live_pr_state", "missing"))))
-    elif live_state.get("status") != "ok":
-        blockers.append("auto_merge needs clean exact-head live PR state")
-        checks.append(_check("auto_merge_live_pr_state", "blocked", "live PR blockers present"))
-    else:
-        checks.append(_check("auto_merge_live_pr_state", "passed", "exact-head live PR state is clean"))
-
-    if live_facts.get("live_pr_checks") != "ready":
-        blockers.append("auto_merge needs ready live PR checks")
-        checks.append(_check("auto_merge_required_checks", "blocked", str(live_facts.get("live_pr_checks", "missing"))))
-    else:
-        checks.append(_check("auto_merge_required_checks", "passed", "ready"))
-
-    if evidence["facts"].get("review_evidence_status") != "ready":
-        blockers.append("auto_merge needs ready review evidence")
-        checks.append(
-            _check("auto_merge_review_evidence", "blocked", str(evidence["facts"].get("review_evidence_status")))
-        )
-    else:
-        checks.append(_check("auto_merge_review_evidence", "passed", "ready"))
-
-    mergeguez_source = _source_named(evidence["sources"], "mergeguez_review")
-    blocking_count = _blocking_finding_count(mergeguez_source)
-    if not mergeguez_source:
-        blockers.append("auto_merge needs Mergeguez review evidence")
-        checks.append(_check("auto_merge_blocking_findings", "blocked", "missing mergeguez_review"))
-    elif blocking_count is None:
-        blockers.append("auto_merge needs explicit Mergeguez blocking finding count")
-        checks.append(_check("auto_merge_blocking_findings", "blocked", "missing count"))
-    elif blocking_count != 0:
-        blockers.append(f"auto_merge blocked by Mergeguez blocking findings: {blocking_count}")
-        checks.append(_check("auto_merge_blocking_findings", "blocked", str(blocking_count)))
-    else:
-        checks.append(_check("auto_merge_blocking_findings", "passed", "0"))
-
-    review_actor_name = str(branch_policy.get("review_actor", "")) if branch_policy else ""
-    review_actor_profile = profiles.get(review_actor_name)
-    if not isinstance(review_actor_profile, dict):
-        review_actor_profile = {}
-    native_blockers, native_checks = _native_review_gate(
-        live_state=live_state.get("state", {}) if isinstance(live_state.get("state"), dict) else {},
-        expected_head_sha=expected_head_sha,
-        review_actor_name=review_actor_name,
-        review_actor_profile=review_actor_profile,
-    )
-    blockers.extend(native_blockers)
-    checks.extend(native_checks)
-
-    eligible = not blockers
-    return {
-        "policy": policy_name,
-        "enabled": True,
-        "eligible": eligible,
-        "status": "eligible" if eligible else "blocked",
-        "actor": actor_name,
-        "delete_branch": delete_branch,
-        "blockers": blockers,
-        "checks": checks,
-    }
 
 
 def collect_merge_plan(args: Namespace) -> dict[str, Any]:
@@ -451,7 +188,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     blockers.extend(evidence["blockers"])
     warnings.extend(evidence["warnings"])
     checks.extend(evidence["checks"])
-    auto_merge = _auto_merge_report(
+    auto_merge = auto_merge_report(
         branch_policy=branch_policy,
         profiles=profiles,
         expected_base=expected_base,
