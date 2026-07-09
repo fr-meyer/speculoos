@@ -11,21 +11,6 @@
   },
   "branch_policies": [
     {
-      "name": "auto_merge_dogfood_pr_159",
-      "base_refs": ["dev"],
-      "head_patterns": ["speculoos/pr-159-auto-merge-dogfood-opt-in"],
-      "pr_actor": "franck_user_pr_author",
-      "future_pr_actor": "le_commis_app",
-      "review_actor": "mergeguez_review",
-      "merge_actor": "mergeguez_dev_merge",
-      "native_review_requires_distinct_author": true,
-      "exact_pr_base_head_sha_required": true,
-      "auto_merge": {
-        "enabled": true,
-        "delete_branch": false
-      }
-    },
-    {
       "name": "feature_to_dev",
       "base_refs": ["dev"],
       "head_patterns": ["speculoos/pr-*"],
@@ -100,7 +85,7 @@
     "mergeguez_dev_merge": {
       "kind": "github_app_installation_broker",
       "roles": ["merge_actor"],
-      "status": "planned_exact_head_app_merge",
+      "status": "available_policy_gated_exact_head_app_merge",
       "bot_login": "mergeguez[bot]",
       "allowed_base_refs": ["dev"],
       "allowed_head_patterns": ["speculoos/pr-*"],
@@ -108,7 +93,7 @@
       "requires_explicit_approval": true,
       "exact_pr_base_head_sha_required": true,
       "secrets_in_repo": false,
-      "attribution": "future exact-head Mergeguez app merge to dev after explicit human approval"
+      "attribution": "policy-gated exact-head Mergeguez app merge to dev after explicit human approval or enabled auto_merge policy"
     },
     "user_api": {
       "kind": "github_app_user_access_token",

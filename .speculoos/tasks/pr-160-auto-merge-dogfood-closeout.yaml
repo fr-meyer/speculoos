@@ -1,0 +1,33 @@
+id: pr-160-auto-merge-dogfood-closeout
+title: Close auto-merge dogfood proof
+status: implementation
+branch: speculoos/pr-160-auto-merge-dogfood-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - record the PR #158 and PR #159 auto-merge dogfood evidence
+  - remove the exact PR #159 dogfood auto_merge policy after it served its purpose
+  - mark mergeguez_dev_merge as available only through policy-gated exact-head execution
+  - keep broad feature_to_dev auto_merge disabled
+  - record the next policy decision point before any broadening
+non_goals:
+  - enabling auto_merge for all speculoos/pr-* branches
+  - adding label, manifest, approval-ledger, or ruleset integration
+  - changing main, master, release, or branch deletion behavior
+  - changing credentials, model routes, GitHub App setup, or Le Commis App setup
+acceptance:
+  - auto_merge has no enabled branch policy left after dogfood closeout
+  - docs record the proven app merge lane and the remaining policy decision
+  - validation passes locally
+evidence:
+  - PR #158 landed user-merged with merge commit 3db3c42e3278ab19acb2be2b6aa423a704642260
+  - PR #159 was auto-merged by mergeguez[bot] with merge commit 81aee4794feb24c1abbab85d84708ad5de1ff818
+  - local validation confirmed no enabled auto_merge policies remain after closeout
+  - compileall, metadata parse, git diff --check, actors list, full tests with 217 tests, and speculoos validate passed locally
