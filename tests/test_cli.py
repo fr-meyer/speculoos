@@ -106,6 +106,7 @@ class CliTests(unittest.TestCase):
             "merge-plan",
             "merge-execute",
             "auto-merge-execute",
+            "branch-cleanup-execute",
             "review-evidence",
             "self-review-evidence",
             "review-trigger",
@@ -634,6 +635,33 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.pr, "158")
         self.assertTrue(args.broker_with_project_token)
         self.assertTrue(args.confirm_auto_merge)
+
+    def test_branch_cleanup_execute_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "branch-cleanup-execute",
+                "--pr",
+                "162",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-162-branch-cleanup-execution-local",
+                "--expected-head-sha",
+                "a" * 40,
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--confirm-branch-cleanup",
+            ]
+        )
+        self.assertEqual(args.command, "branch-cleanup-execute")
+        self.assertEqual(args.actor, "mergeguez_dev_merge")
+        self.assertEqual(args.pr, "162")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertTrue(args.confirm_branch_cleanup)
 
     def test_review_evidence_live_arguments_are_registered(self) -> None:
         parser = build_parser()

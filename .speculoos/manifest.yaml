@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-161-branch-cleanup-policy-report
+canonical_task: pr-162-branch-cleanup-execution-local
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-161-branch-cleanup-policy-report
+  working_branch: speculoos/pr-162-branch-cleanup-execution-local
   default_branch: main
 status:
   phase: implementation
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: local-only
     base_branch: dev
-    head_branch: speculoos/pr-161-branch-cleanup-policy-report
+    head_branch: speculoos/pr-162-branch-cleanup-execution-local
     default_branch: main
   vibe_kanban:
     enabled: planned

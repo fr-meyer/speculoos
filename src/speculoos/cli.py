@@ -10,6 +10,7 @@ from .actors import actors_command
 from .artifacts import artifact_command
 from .auth_status import auth_command
 from .auto_merge_execute import auto_merge_execute_command
+from .branch_cleanup_execute import branch_cleanup_execute_command
 from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
 from .merge_execute import merge_execute_command
@@ -446,6 +447,45 @@ def build_parser() -> argparse.ArgumentParser:
     )
     auto_merge_execute_parser.add_argument("--json", action="store_true")
 
+    branch_cleanup_execute_parser = subparsers.add_parser(
+        "branch-cleanup-execute",
+        help="Execute policy-gated cleanup of an already-merged PR head branch.",
+    )
+    add_common_repo_options(branch_cleanup_execute_parser)
+    branch_cleanup_execute_parser.add_argument("--pr", help="GitHub pull request number.")
+    branch_cleanup_execute_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    branch_cleanup_execute_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    branch_cleanup_execute_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    branch_cleanup_execute_parser.add_argument(
+        "--actor",
+        default="mergeguez_dev_merge",
+        help="Cleanup policy actor profile. Defaults to mergeguez_dev_merge.",
+    )
+    branch_cleanup_execute_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
+    branch_cleanup_execute_parser.add_argument(
+        "--broker-command",
+        default="mergeguez",
+        help="Broker command for live reads and branch cleanup.",
+    )
+    branch_cleanup_execute_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    branch_cleanup_execute_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    branch_cleanup_execute_parser.add_argument("--evidence-file", help="Write sanitized cleanup evidence JSON.")
+    branch_cleanup_execute_parser.add_argument(
+        "--confirm-branch-cleanup",
+        action="store_true",
+        help="Delete the merged PR head branch when all cleanup gates pass.",
+    )
+    branch_cleanup_execute_parser.add_argument("--json", action="store_true")
+
     review_evidence_parser = subparsers.add_parser(
         "review-evidence",
         help="Report normalized local review evidence readiness.",
@@ -768,6 +808,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return merge_execute_command(args)
     if args.command == "auto-merge-execute":
         return auto_merge_execute_command(args)
+    if args.command == "branch-cleanup-execute":
+        return branch_cleanup_execute_command(args)
     if args.command == "review-evidence":
         return review_evidence_command(args)
     if args.command == "self-review-evidence":

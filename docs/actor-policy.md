@@ -130,6 +130,13 @@ and merge actor. Cleanup is hard-denied for protected or stable heads including
 `dev`, `main`, `master`, `stable`, `production`, `release/*`, `stable/*`,
 `production/*`, and `hotfix/*`, and for fork or cross-repo head branches.
 
+`branch-cleanup-execute` is the execution surface. Without
+`--confirm-branch-cleanup`, it performs no deletion. With confirmation, it calls
+only the bounded broker `delete-merged-pr-branch` path after the
+`branch_cleanup` report is eligible, then records sanitized cleanup evidence.
+Existing branch policies keep `delete_branch_after_merge: false`; a later
+dogfood must opt in one ephemeral branch policy explicitly.
+
 ## Explicit Overrides
 
 - `human_web`: Franck merges in GitHub UI, then Speculoos verifies evidence.
