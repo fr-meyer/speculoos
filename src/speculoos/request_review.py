@@ -8,7 +8,7 @@ import subprocess
 from argparse import Namespace
 from typing import Any
 
-from .github_pr_state import _broker_repo_alias, _mergeguez_evidence, _run_broker
+from .github_pr_state import _author_payload, _broker_repo_alias, _mergeguez_evidence, _run_broker
 from .reporting import emit_report
 
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
@@ -141,10 +141,13 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
     if payload:
         base = payload.get("base") if isinstance(payload.get("base"), dict) else {}
         head = payload.get("head") if isinstance(payload.get("head"), dict) else {}
+        author = _author_payload(payload)
         checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
         base_ref = _safe_text(base.get("ref"))
         head_ref = _safe_text(head.get("ref"))
         head_sha = _safe_text(head.get("sha")).lower()
+        author_login = _safe_text(author.get("login"))
+        author_type = _safe_text(author.get("type"))
         evidence = _mergeguez_evidence(payload, checks_payload, head_sha)
         evidence_status = _safe_text(evidence.get("status")).lower() or "missing"
         blocking_count = evidence.get("blocking_finding_count", evidence.get("blocking_findings_count"))
@@ -157,6 +160,8 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
                 "live_pr_base_branch": base_ref,
                 "live_pr_head_branch": head_ref,
                 "live_pr_head_sha": head_sha,
+                "live_pr_author_login": author_login,
+                "live_pr_author_type": author_type,
                 "live_mergeguez_review_status": evidence_status,
                 "live_mergeguez_review_evidence_ref": _safe_text(evidence.get("evidence_ref")),
                 "live_mergeguez_review_reviewed_head_sha": _safe_text(evidence.get("reviewed_head_sha")),
@@ -195,6 +200,15 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
             checks.append(_check("live_pr_head_sha", "blocked", head_sha or "unknown"))
         else:
             checks.append(_check("live_pr_head_sha", "passed", head_sha))
+        if reviewer in {"mergeguez", "mergeguez_review"}:
+            if not author_login:
+                blockers.append("broker pr-state did not report PR author; cannot verify native Mergeguez review is allowed")
+                checks.append(_check("live_pr_author", "blocked", "missing"))
+            elif author_login.lower() == "mergeguez[bot]":
+                blockers.append("Mergeguez cannot submit native approval on a PR authored by mergeguez[bot]")
+                checks.append(_check("live_pr_author", "blocked", author_login))
+            else:
+                checks.append(_check("live_pr_author", "passed", author_login))
 
         if evidence_status in CURRENT_PASSED_STATUSES and _positive_int(blocking_count):
             blockers.append("Mergeguez evidence has unresolved blocking findings for this head")

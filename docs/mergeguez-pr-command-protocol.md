@@ -67,11 +67,19 @@ Mergeguez should accept review commands only when all of these are true:
 - the commenter has repository `write`, `maintain`, or `admin` permission, or
   appears in a repo-local allowlist;
 - the PR base branch is allowlisted for review, such as `dev` or `main`;
-- the PR head SHA is readable and, when `--sha` is supplied, exactly matches.
+- the PR head SHA is readable and, when `--sha` is supplied, exactly matches;
+- the PR author is not `mergeguez[bot]` when Mergeguez will submit a native
+  GitHub approval review.
 
 Unauthorized commands should be acknowledged without leaking permission details.
 The bot should not disclose private allowlists, token state, host paths, model
 keys, prompts, or raw provider errors.
+
+GitHub Apps cannot approve their own pull requests. Speculoos therefore treats
+PR author readback as a required preflight for native Mergeguez reviews. The
+broker `pr-state` payload should expose sanitized author identity so
+`request-review` can fail closed before posting a review request that GitHub
+will reject.
 
 ## GitHub Permissions
 

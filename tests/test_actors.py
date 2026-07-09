@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from speculoos.actors import actors_command
+from speculoos.actors import actors_command, load_actor_profiles, select_branch_policy
 
 
 def git(repo: Path, *args: str) -> None:
@@ -83,6 +83,35 @@ class ActorTests(unittest.TestCase):
         )
         self.assertEqual(exit_code, 1)
         self.assertIn("does not support role", " ".join(report["blockers"]))
+
+    def test_selects_branch_policy_by_base_and_head(self) -> None:
+        repo = self.make_repo()
+        path = repo / ".speculoos/actors.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["branch_policies"] = [
+            {
+                "name": "feature_to_dev",
+                "base_refs": ["dev"],
+                "head_patterns": ["speculoos/pr-*"],
+                "merge_actor": "mergeguez_dev_merge",
+            }
+        ]
+        data["profiles"]["mergeguez_dev_merge"] = {"roles": ["merge_actor"]}
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+        loaded, error = load_actor_profiles(repo)
+        self.assertIsNone(error)
+        self.assertIsNotNone(loaded)
+        assert loaded is not None
+        policy = select_branch_policy(
+            loaded,
+            base_ref="dev",
+            head_ref="speculoos/pr-155-actor-policy",
+        )
+        self.assertIsNotNone(policy)
+        assert policy is not None
+        self.assertEqual(policy["name"], "feature_to_dev")
+        self.assertIsNone(select_branch_policy(loaded, base_ref="main", head_ref="speculoos/pr-155-actor-policy"))
 
 
 if __name__ == "__main__":
