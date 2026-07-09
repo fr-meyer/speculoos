@@ -5,12 +5,12 @@ branch: speculoos/pr-164-dev-lane-autonomy-policy
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 164
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgySD7M
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: local-only
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgySD7M
+  project_status: In Progress
+  head_sha: 196c9f948572e771daa62e0a499e6dfca3509340
 scope:
   - remove the now-stale exact PR #163 branch cleanup dogfood policy
   - enable feature_to_dev auto_merge for speculoos/pr-* branches targeting dev
@@ -33,3 +33,5 @@ evidence:
   - focused actor/auto-merge/branch-cleanup policy tests passed with 14 tests
   - full unittest discovery passed with 230 tests
   - compileall, JSON/YAML parse, actors list, git diff --check, private scan, commit identity, and speculoos validate passed locally
+  - 'PR #164 opened for pr-164-dev-lane-autonomy-policy'
+  - 'PR #164 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgySD7M'
