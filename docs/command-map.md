@@ -14,6 +14,8 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
 | committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque and Embranchements artifacts |
+| broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
+| broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
 
 ## Dry-Run Planners
 

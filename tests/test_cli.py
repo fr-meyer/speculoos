@@ -63,6 +63,45 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.artifact_file, ".speculoos/fresques/pr-151.yaml")
         self.assertTrue(args.json)
 
+    def test_fresque_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "fresque",
+                "draft",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--objective",
+                "Draft broad-objective artifacts.",
+                "--context",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "src/",
+                "--validation",
+                "python -m unittest discover -s tests",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "fresque")
+        self.assertEqual(draft.fresque_command, "draft")
+        self.assertEqual(draft.task, "pr-168-fresque-no-write-mvp")
+        self.assertEqual(draft.allowed_paths, ["src/"])
+        self.assertTrue(draft.json)
+
+        status = parser.parse_args(
+            [
+                "fresque",
+                "status",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(status.command, "fresque")
+        self.assertEqual(status.fresque_command, "status")
+        self.assertEqual(status.task, "pr-168-fresque-no-write-mvp")
+        self.assertTrue(status.json)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -92,6 +131,7 @@ class CliTests(unittest.TestCase):
         for command in (
             "publish-check",
             "artifact",
+            "fresque",
             "start",
             "cockpit-plan",
             "cockpit-run",

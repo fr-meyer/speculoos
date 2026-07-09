@@ -17,7 +17,17 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-168-fresque-no-write-mvp
+  issue: null
+  pull_request: 168
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVYjA
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVYjA
+  branch: speculoos/pr-168-fresque-no-write-mvp
+  status: In Progress
+  project_status: In Progress
+  head_sha: 58255661b9a0d9983db761b421aa34bde6a2b46d
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -27,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: null
+pull_request: 168
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

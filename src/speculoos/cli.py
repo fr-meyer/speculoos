@@ -13,6 +13,7 @@ from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
 from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
+from .fresque import fresque_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
 from .plancha_status import (
@@ -121,6 +122,68 @@ def build_parser() -> argparse.ArgumentParser:
     artifact_validate_parser.add_argument("--kind", choices=("fresque", "embranchements"), required=True)
     artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
     artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_parser = subparsers.add_parser(
+        "fresque",
+        help="Draft or inspect no-write Fresque planning artifacts.",
+    )
+    fresque_subparsers = fresque_parser.add_subparsers(dest="fresque_command")
+    fresque_draft_parser = fresque_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Fresque artifact without writing it.",
+    )
+    add_common_repo_options(fresque_draft_parser)
+    fresque_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    fresque_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    fresque_draft_parser.add_argument("--objective", help="Broad objective to preserve.")
+    fresque_draft_parser.add_argument("--context", action="append", default=[], help="Context note or repo path. Repeatable.")
+    fresque_draft_parser.add_argument("--assumption", dest="assumptions", action="append", default=[])
+    fresque_draft_parser.add_argument("--risk", dest="risks", action="append", default=[])
+    fresque_draft_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion. Repeatable.")
+    fresque_draft_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path future tasks may touch. Repeatable.",
+    )
+    fresque_draft_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path future tasks must not touch. Repeatable.",
+    )
+    fresque_draft_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    fresque_draft_parser.add_argument(
+        "--candidate-task",
+        action="append",
+        default=[],
+        dest="candidate_tasks",
+        help="Optional candidate task summary to include in the draft.",
+    )
+    fresque_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    fresque_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    fresque_draft_parser.add_argument("--agent-adapter", default="codex")
+    fresque_draft_parser.add_argument("--model-profile", default="boussole/planning")
+    fresque_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_status_parser = fresque_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Fresque artifact without writing.",
+    )
+    add_common_repo_options(fresque_status_parser)
+    fresque_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_status_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
+    fresque_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     publish_check_parser = subparsers.add_parser(
         "publish-check",
@@ -786,6 +849,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return validate_command(args)
     if args.command == "artifact":
         return artifact_command(args)
+    if args.command == "fresque":
+        return fresque_command(args)
     if args.command == "publish-check":
         return publish_check_command(args)
     if args.command == "start":
