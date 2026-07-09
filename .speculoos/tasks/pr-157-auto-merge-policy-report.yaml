@@ -5,12 +5,12 @@ branch: speculoos/pr-157-auto-merge-policy-report
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 157
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyPu58
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: local-only
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyPu58
+  project_status: In Progress
+  head_sha: 66e3cb0c90ab969b8111c0e0f607d1526aa78b86
 scope:
   - add default-disabled auto_merge config under branch policies
   - make merge-plan report auto_merge enabled/eligible status without writing
@@ -32,3 +32,5 @@ acceptance:
   - validation passes locally
 evidence:
   - branch created from dev after PR #156 merge commit 2fe390684bbc842c17fced4089242ee3e597c1ba
+  - 'PR #157 opened for pr-157-auto-merge-policy-report'
+  - 'PR #157 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyPu58'

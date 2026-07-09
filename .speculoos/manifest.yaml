@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-157-auto-merge-policy-report
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -91,7 +91,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: local-only
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-157-auto-merge-policy-report
     default_branch: main

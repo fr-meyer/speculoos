@@ -17,7 +17,15 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: pr-157-auto-merge-policy-report
+current_task:
+  id: pr-157-auto-merge-policy-report
+  pull_request: 157
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyPu58
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyPu58
+  branch: speculoos/pr-157-auto-merge-policy-report
+  status: In Progress
+  project_status: In Progress
+  head_sha: 66e3cb0c90ab969b8111c0e0f607d1526aa78b86
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -27,12 +35,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request:
-  status: local-only
-  number: null
-  url: null
-  base_branch: dev
-  head_branch: speculoos/pr-157-auto-merge-policy-report
+pull_request: 157
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
