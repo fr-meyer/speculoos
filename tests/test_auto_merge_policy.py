@@ -13,7 +13,7 @@ def policy(actor: str = "mergeguez_dev_merge", base: str = "dev") -> dict[str, o
         "base_refs": [base],
         "review_actor": "mergeguez_review",
         "merge_actor": actor,
-        "auto_merge": {"enabled": True, "delete_branch": False},
+        "auto_merge": {"enabled": True, "delete_branch_after_merge": False},
     }
 
 
@@ -66,6 +66,7 @@ class AutoMergePolicyTests(unittest.TestCase):
         self.assertTrue(result["eligible"])
         self.assertEqual(result["status"], "eligible")
         self.assertEqual(result["actor"], "mergeguez_dev_merge")
+        self.assertFalse(result["delete_branch_after_merge"])
 
     def test_blocks_protected_or_manual_merge_lanes(self) -> None:
         cases = [

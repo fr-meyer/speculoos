@@ -115,7 +115,20 @@ remote mutable surface to verify.
 Any broader policy must still require exact current head, `dev` or another
 approved integration base, clean mergeability, ready checks, native
 `APPROVED`, no later `REQUEST_CHANGES`, zero blocking Mergeguez findings, and
-`delete_branch=false` unless branch deletion is separately opted in.
+`delete_branch_after_merge=false` unless branch deletion is separately opted in.
+
+## Branch Cleanup Policy
+
+Branch cleanup is separate from merge execution. The schema/default posture is
+`delete_branch_after_merge: false`; ephemeral auto-merge policies may opt in
+explicitly only after the cleanup execution slice exists.
+
+The current read-only report does not delete anything. It only reports whether
+cleanup would be disabled, eligible, or blocked. Eligibility requires post-merge
+live PR readback for the exact PR number, base branch, head branch, head SHA,
+and merge actor. Cleanup is hard-denied for protected or stable heads including
+`dev`, `main`, `master`, `stable`, `production`, `release/*`, `stable/*`,
+`production/*`, and `hotfix/*`, and for fork or cross-repo head branches.
 
 ## Explicit Overrides
 

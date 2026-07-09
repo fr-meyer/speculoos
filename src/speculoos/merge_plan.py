@@ -9,6 +9,7 @@ from typing import Any
 
 from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
 from .auto_merge_policy import auto_merge_report
+from .branch_cleanup_policy import branch_cleanup_report
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
@@ -196,6 +197,15 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         live_state=live_state,
         evidence=evidence,
     )
+    branch_cleanup = branch_cleanup_report(
+        branch_policy=branch_policy,
+        profiles=profiles,
+        expected_pr_number=pr_number,
+        expected_base=expected_base,
+        expected_head_branch=args.expected_head_branch,
+        expected_head_sha=expected_head_sha,
+        live_state=live_state,
+    )
 
     facts.update(
         {
@@ -227,6 +237,13 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "auto_merge_status": str(auto_merge["status"]),
             "auto_merge_actor": str(auto_merge.get("actor") or "none"),
             "auto_merge_delete_branch": "true" if auto_merge.get("delete_branch") else "false",
+            "auto_merge_delete_branch_after_merge": "true"
+            if auto_merge.get("delete_branch_after_merge")
+            else "false",
+            "branch_cleanup_enabled": "true" if branch_cleanup["enabled"] else "false",
+            "branch_cleanup_eligible": "true" if branch_cleanup["eligible"] else "false",
+            "branch_cleanup_status": str(branch_cleanup["status"]),
+            "branch_cleanup_target_branch": str(branch_cleanup.get("target_branch") or "none"),
             "auth_setup": "not-performed",
             "dry_run": "true",
         }
@@ -271,6 +288,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         "review_evidence": evidence["sources"],
         "reviewer_groups": evidence.get("reviewer_groups", []),
         "auto_merge": auto_merge,
+        "branch_cleanup": branch_cleanup,
         "live_pr_state": live_state["state"],
         "planned_actions": planned_actions,
     }

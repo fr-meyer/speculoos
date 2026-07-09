@@ -27,7 +27,7 @@ def auto_merge_report(
     actor = str(config.get("actor", "")).strip()
     checks: list[dict[str, str]] = []
     enabled = bool(config.get("enabled"))
-    delete_branch = bool(config.get("delete_branch"))
+    delete_branch_after_merge = bool(config.get("delete_branch_after_merge"))
     if not enabled:
         checks.append(check("auto_merge_enabled", "passed", "disabled by policy"))
         return {
@@ -36,7 +36,8 @@ def auto_merge_report(
             "eligible": False,
             "status": "blocked" if blockers else "disabled",
             "actor": actor,
-            "delete_branch": delete_branch,
+            "delete_branch": delete_branch_after_merge,
+            "delete_branch_after_merge": delete_branch_after_merge,
             "blockers": blockers or ["auto_merge disabled by policy"],
             "checks": checks,
         }
@@ -50,8 +51,10 @@ def auto_merge_report(
     checks.append(
         check(
             "auto_merge_branch_deletion",
-            "warning" if delete_branch else "passed",
-            "delete_branch requested separately" if delete_branch else "delete_branch=false",
+            "warning" if delete_branch_after_merge else "passed",
+            "delete_branch_after_merge requested separately"
+            if delete_branch_after_merge
+            else "delete_branch_after_merge=false",
         )
     )
 
@@ -75,7 +78,8 @@ def auto_merge_report(
         "eligible": eligible,
         "status": "eligible" if eligible else "blocked",
         "actor": actor,
-        "delete_branch": delete_branch,
+        "delete_branch": delete_branch_after_merge,
+        "delete_branch_after_merge": delete_branch_after_merge,
         "blockers": blockers,
         "checks": checks,
     }

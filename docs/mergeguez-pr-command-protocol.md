@@ -226,6 +226,11 @@ separate actor-policy decision: the default promotion/user lane remains
 `auto_merge` branch-policy opt-in, exact-head live gates, and the
 `auto-merge-execute --confirm-auto-merge` command.
 
+Branch deletion is not part of merge authority. Speculoos reports
+`delete_branch_after_merge` separately and keeps it disabled by default; future
+cleanup execution must require post-merge exact PR/base/head/SHA/actor readback
+and must hard-deny stable/protected or fork head branches.
+
 ## Operational Revocation Note
 
 Pullfrog and CodeRabbit should remain uninstalled or ungranted for Speculoos
