@@ -84,12 +84,12 @@
 
 ### Next Slice: Fresque No-Write MVP
 
-- [ ] Implement `speculoos fresque draft`.
-- [ ] Implement `speculoos fresque status`.
-- [ ] Accept objective, context files, allowed paths, and base branch.
-- [ ] Emit a no-write Fresque draft artifact.
-- [ ] Emit structured weak points and questions.
-- [ ] Include default `conversation_owner: openclaw` and
+- [x] Implement `speculoos fresque draft`.
+- [x] Implement `speculoos fresque status`.
+- [x] Accept objective, context files, allowed paths, and base branch.
+- [x] Emit a no-write Fresque draft artifact.
+- [x] Emit structured weak points and questions.
+- [x] Include default `conversation_owner: openclaw` and
       `agent_adapter: codex` orchestration metadata.
 
 ### Next Slice: Fresque Critique, Revise, Ready

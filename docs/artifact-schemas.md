@@ -9,6 +9,25 @@ speculoos artifact validate --kind fresque --file .speculoos/fresques/example.ya
 speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
 ```
 
+`fresque draft` can emit a proposed Fresque artifact without writing it:
+
+```bash
+speculoos fresque draft \
+  --task pr-168-example \
+  --objective "Preserve a broad engineering objective" \
+  --context docs/carte-blanche-roadmap.md \
+  --acceptance "Ready state is explicit" \
+  --allowed-path docs/ \
+  --validation "python -m unittest discover -s tests" \
+  --json
+```
+
+`fresque status` reads and validates a committed Fresque artifact:
+
+```bash
+speculoos fresque status --task pr-168-example --json
+```
+
 The first supported `schema_version` is `0.1`.
 
 ## Shared Envelope
