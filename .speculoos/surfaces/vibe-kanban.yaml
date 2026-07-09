@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: planned
+  status: idle
   id: null
-  speculoos_task: pr-166-carte-blanche-roadmap-reconcile
-  command: roadmap reconciliation only; no local Vibe write performed
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

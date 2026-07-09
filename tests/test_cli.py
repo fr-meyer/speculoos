@@ -140,12 +140,14 @@ class CliTests(unittest.TestCase):
                 "--merge-commit",
                 "b" * 40,
                 "--close-merged-task",
+                "--project-item-unavailable",
                 "--apply",
                 "--json",
             ]
         )
         self.assertEqual(args.command, "surface-sync")
         self.assertTrue(args.close_merged_task)
+        self.assertTrue(args.project_item_unavailable)
         self.assertTrue(args.apply)
         self.assertEqual(args.github_issue_state, "closed")
         self.assertEqual(args.merge_commit, "b" * 40)
