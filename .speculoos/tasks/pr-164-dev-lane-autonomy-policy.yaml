@@ -1,6 +1,6 @@
 id: pr-164-dev-lane-autonomy-policy
 title: Enable policy-gated dev-lane autonomy
-status: implementation
+status: merged
 branch: speculoos/pr-164-dev-lane-autonomy-policy
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgySD7M
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgySD7M
-  project_status: In Progress
+  project_status: Done
   head_sha: 196c9f948572e771daa62e0a499e6dfca3509340
+  merge_commit: 9c4c833e1cc212027f52de96c66c54a9031dda0d
 scope:
   - remove the now-stale exact PR #163 branch cleanup dogfood policy
   - enable feature_to_dev auto_merge for speculoos/pr-* branches targeting dev
@@ -35,3 +36,6 @@ evidence:
   - compileall, JSON/YAML parse, actors list, git diff --check, private scan, commit identity, and speculoos validate passed locally
   - 'PR #164 opened for pr-164-dev-lane-autonomy-policy'
   - 'PR #164 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgySD7M'
+  - 'PR #164 merged with merge commit 9c4c833e1cc212027f52de96c66c54a9031dda0d'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgySD7M moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
