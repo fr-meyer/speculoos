@@ -1,6 +1,6 @@
 id: pr-168-fresque-no-write-mvp
 title: Add Fresque no-write draft and status commands
-status: implementation
+status: merged
 branch: speculoos/pr-168-fresque-no-write-mvp
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVYjA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVYjA
-  project_status: In Progress
+  project_status: Done
   head_sha: 58255661b9a0d9983db761b421aa34bde6a2b46d
+  merge_commit: f27f7052d27194e88fb3e041e570bd4c18643f87
 scope:
   - add a no-write `speculoos fresque draft` command that emits a valid Fresque artifact proposal
   - add a read-only `speculoos fresque status` command for committed Fresque artifacts
@@ -33,3 +34,6 @@ evidence:
   - branch created from dev at PR #167 merge commit 6810a1a91896c9db3fe691b0f51045adfabe6f35
   - 'PR #168 opened for pr-168-fresque-no-write-mvp'
   - 'PR #168 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVYjA'
+  - 'PR #168 merged with merge commit f27f7052d27194e88fb3e041e570bd4c18643f87'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVYjA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
