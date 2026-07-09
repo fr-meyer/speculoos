@@ -220,8 +220,11 @@ The human-facing GitHub review body should stay compact:
 Raw model chatter, duplicated summaries, and bulky machine-readable details
 belong in broker JSON or the check run, not in the PR review body.
 
-The merge actor remains `user_api`. Review evidence does not grant merge
-authority.
+Review evidence alone does not grant merge authority. Merge execution is a
+separate actor-policy decision: the default promotion/user lane remains
+`user_api`, while integration-branch app merges require an explicit
+`auto_merge` branch-policy opt-in, exact-head live gates, and the
+`auto-merge-execute --confirm-auto-merge` command.
 
 ## Operational Revocation Note
 

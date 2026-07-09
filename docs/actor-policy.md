@@ -70,10 +70,11 @@ private local config. In a concrete workspace, `user_api` maps to the approving
 GitHub account through a host-held GitHub App user access token when
 implemented.
 
-`mergeguez_dev_merge` is planned, not active execution authority in the first
-actor-split slice. It should remain blocked until the broker app merge command
-has the same exact PR/base/head/SHA contract as the existing `user_api` merge
-lane.
+`mergeguez_dev_merge` is available only as a policy-gated integration-branch
+merge actor. It uses the same exact PR/base/head-branch/head-SHA contract as
+the existing `user_api` merge lane, verifies GitHub's post-merge
+`merged_by.login`, and must stay disabled by default in branch policy until a
+specific opt-in lane is approved.
 
 The default merge flow should be:
 
@@ -88,6 +89,33 @@ The default merge flow should be:
 The detailed lane contract is `docs/user-api-merge-lane.md`. Until that lane is
 implemented, selecting `user_api` is policy evidence only and does not create
 credentials or perform a live merge.
+
+## Auto-Merge Policy
+
+`auto_merge` is an additive branch-policy field, not a global default. It must
+remain `enabled: false` unless a branch policy deliberately opts in.
+
+The first live dogfood used two PRs:
+
+- PR #158 landed the `auto-merge-execute` command and proved that it refused to
+  merge while `feature_to_dev.auto_merge.enabled=false`.
+- PR #159 added a one-branch dogfood policy, reviewed exact head
+  `1f095f745a2acf008085ee00c66a00b74aa9b3bb`, and was merged by
+  `mergeguez[bot]` at merge commit
+  `81aee4794feb24c1abbab85d84708ad5de1ff818` with branch deletion disabled.
+
+That proves the exact-head app merge lane for one integration-branch opt-in. It
+does not justify enabling auto-merge for every `speculoos/pr-*` branch.
+
+Before broadening, choose and implement an explicit opt-in surface. Current
+preferred direction is a repo-local manifest/task opt-in or approval ledger,
+because raw branch patterns are easy to overmatch and GitHub labels add another
+remote mutable surface to verify.
+
+Any broader policy must still require exact current head, `dev` or another
+approved integration base, clean mergeability, ready checks, native
+`APPROVED`, no later `REQUEST_CHANGES`, zero blocking Mergeguez findings, and
+`delete_branch=false` unless branch deletion is separately opted in.
 
 ## Explicit Overrides
 
