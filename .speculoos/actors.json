@@ -19,7 +19,11 @@
       "review_actor": "mergeguez_review",
       "merge_actor": "mergeguez_dev_merge",
       "native_review_requires_distinct_author": true,
-      "exact_pr_base_head_sha_required": true
+      "exact_pr_base_head_sha_required": true,
+      "auto_merge": {
+        "enabled": false,
+        "delete_branch": false
+      }
     },
     {
       "name": "dev_to_stable",
@@ -30,7 +34,11 @@
       "review_actor": "mergeguez_review",
       "merge_actor": "user_api",
       "native_review_requires_distinct_author": true,
-      "exact_pr_base_head_sha_required": true
+      "exact_pr_base_head_sha_required": true,
+      "auto_merge": {
+        "enabled": false,
+        "delete_branch": false
+      }
     }
   ],
   "profiles": {
