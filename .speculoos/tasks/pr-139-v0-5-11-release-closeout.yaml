@@ -1,6 +1,6 @@
 id: pr-139-v0-5-11-release-closeout
 title: Close v0.5.11 release metadata
-status: in_progress
+status: self_finalizing_closeout
 branch: speculoos/pr-139-v0-5-11-release-closeout
 base_branch: dev
 github:
@@ -9,8 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgxZpRs
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxZpRs
-  project_status: In Progress
-  merge_commit: null
+  project_status: Done
+  merge_commit: 9efb3652e1c6c3215dcd0ca36145932302f7e8e7
 scope:
   - mark v0.5.11 as published
   - record release prep, metadata closeout, promotion, tag, and GitHub Release evidence
@@ -40,6 +40,7 @@ evidence:
   - broker release readback confirmed tag_exists=true and release_exists=true
   - PR #139 opened at https://github.com/fr-meyer/speculoos/pull/139
   - PR #139 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxZpRs with Status In Progress
+  - PR #139 merged to dev with merge commit 9efb3652e1c6c3215dcd0ca36145932302f7e8e7
 notes:
   - Release publication used the approved broker lane; no package-index publication or public repository switch was performed.
   - Local unauthenticated tag fetch is not the approved auth lane for this private repo; release evidence uses broker readback plus the live broker returned tag object SHA.

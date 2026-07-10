@@ -17,6 +17,7 @@ from .preflight import collect_preflight
 from .reporting import emit_report
 from .status import collect_status
 from .surfaces import add_project_content, broker_repo_alias, load_github_surface, needs_project_sync, update_issue
+from .validation import metadata_closeout_residue_gate
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -1130,11 +1131,16 @@ def debrief_command(args: Namespace) -> int:
 
 def release_plan_command(args: Namespace) -> int:
     status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
     facts = dict(status["facts"])
     blockers = list(status["blockers"])
     warnings = list(status["warnings"])
+    checks: list[dict[str, str]] = []
     if not args.release_tag:
         blockers.append("release-plan needs --release-tag")
+    closeout_check, closeout_blockers = metadata_closeout_residue_gate(repo)
+    checks.append(closeout_check)
+    blockers.extend(closeout_blockers)
     facts.update(
         {
             "release_tag": args.release_tag or "unknown",
@@ -1151,7 +1157,7 @@ def release_plan_command(args: Namespace) -> int:
         "open release PR after validation",
         "create annotated tag and GitHub Release after release PR merge",
     ]
-    checks = [_check("release_plan", "blocked" if blockers else "planned", args.release_tag or "missing tag")]
+    checks.append(_check("release_plan", "blocked" if blockers else "planned", args.release_tag or "missing tag"))
     report = _plan_report("release-plan", args, facts, checks, blockers, warnings, planned)
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0

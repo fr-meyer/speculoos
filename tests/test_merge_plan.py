@@ -136,6 +136,26 @@ class MergePlanTests(unittest.TestCase):
         values.update(overrides)
         return argparse.Namespace(**values)
 
+    def write_merged_closeout_residue(self, repo: Path, pr: str = "11") -> None:
+        task = f"pr-{pr}-pr-010-closeout-metadata"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Close PR 010 metadata
+status: implementation
+branch: speculoos/{task}
+base_branch: dev
+github:
+  pull_request: {pr}
+  project_item: PVTI_closeout
+  project_status: In Progress
+""",
+            encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos/tasks")
+        git(repo, "commit", "-m", "record stale closeout residue")
+        git(repo, "commit", "--allow-empty", "-m", f"Merge pull request #{pr} from fr-meyer/speculoos/{task}")
+
     def run_merge_plan(self, args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -231,6 +251,17 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["branch_cleanup_enabled"], "false")
         self.assertEqual(report["branch_cleanup"]["status"], "disabled")
         self.assertIn("planned_actions", report)
+
+    def test_stable_branch_merge_blocks_merged_ordinary_closeout_residue(self) -> None:
+        repo = self.make_repo()
+        self.write_merged_closeout_residue(repo)
+
+        exit_code, report = self.run_merge_plan(self.args(repo, expected_base="main"))
+
+        self.assertEqual(exit_code, 1)
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["metadata_closeout_residue"]["status"], "failed")
+        self.assertTrue(any("mark them self_finalizing_closeout" in blocker for blocker in report["blockers"]))
 
     def test_uses_default_merge_actor(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor=None))

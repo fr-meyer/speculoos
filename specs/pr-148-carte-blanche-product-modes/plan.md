@@ -190,6 +190,11 @@ No auto-push or auto-merge should exist by default.
 
 ## Dogfood Order
 
+0. Tighten metadata closeout before release work: add an explicit
+   self-finalizing metadata-closeout state, make Plancha readback expose the
+   newest closeout as `last_metadata_closeout`, and block release/promotion
+   gates when merged closeout PRs still look like ordinary implementation
+   tasks.
 1. Run the new Fresque/Croquis artifacts on Model a la Carte stale-branch
    recovery.
 2. Run the repo-onboarding flow on `zotero-docai-pipeline` for Millefeuille.
@@ -201,6 +206,9 @@ No auto-push or auto-merge should exist by default.
 - Do not release for this planning packet alone unless Franck explicitly asks.
 - Cut the next release only after a concrete command slice lands and passes a
   real dogfood loop.
+- Do not cut `v0.5.13` while metadata closeout PR task files still self-report
+  as ordinary `implementation` residue after they have merged and their branches
+  have been cleaned up.
 
 ## Risks
 
@@ -213,6 +221,8 @@ No auto-push or auto-merge should exist by default.
 - Per-step model selection can become provider-specific unless Boussole stays
   route-alias based.
 - Parallel execution can create merge conflicts unless dependency and path
+- Metadata closeout can create infinite follow-up closeouts unless closeout PR
+  task files have an explicit self-finalizing terminal state.
   conflict sets are explicit.
 - French display names can confuse CLI usage unless ASCII slugs are documented
   consistently.
