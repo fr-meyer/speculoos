@@ -251,6 +251,26 @@ def build_parser() -> argparse.ArgumentParser:
     fresque_ready_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
     fresque_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    fresque_split_parser = fresque_subparsers.add_parser(
+        "split",
+        help="Read a ready Fresque artifact and emit bounded candidate tasks/PRs without writing.",
+    )
+    add_common_repo_options(fresque_split_parser)
+    fresque_split_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_split_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to split.")
+    fresque_split_parser.add_argument(
+        "--max-tasks",
+        type=int,
+        default=12,
+        help="Maximum candidate tasks to emit. Defaults to 12.",
+    )
+    fresque_split_parser.add_argument(
+        "--branch-prefix",
+        default="speculoos",
+        help="Branch prefix for candidate PR heads. Defaults to speculoos.",
+    )
+    fresque_split_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     fresque_status_parser = fresque_subparsers.add_parser(
         "status",
         help="Read and validate an existing Fresque artifact without writing.",

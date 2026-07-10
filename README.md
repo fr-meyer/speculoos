@@ -50,6 +50,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos fresque draft --task pr-168-examp
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque critique --task pr-168-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque revise --task pr-168-example --answer "scope=Keep the first slice no-write." --decision "Commit artifacts only in a later explicit slice." --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque ready --task pr-168-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque split --task pr-168-example --max-tasks 4 --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque status --task pr-168-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
