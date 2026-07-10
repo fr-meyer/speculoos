@@ -408,6 +408,105 @@ def _run_loupe_artifact(
     return proposed, review_report, yaml.safe_dump(proposed, sort_keys=False)
 
 
+def _selected_epingle(finding: dict[str, Any]) -> dict[str, Any]:
+    epingle = {
+        "finding_id": _text(finding.get("id")),
+        "category": _text(finding.get("category")),
+        "severity": _text(finding.get("severity")),
+        "summary": _text(finding.get("summary")),
+    }
+    if isinstance(finding.get("affected_paths"), list):
+        epingle["affected_paths"] = list(finding["affected_paths"])
+    if finding.get("evidence_ref") is not None:
+        epingle["evidence_ref"] = finding.get("evidence_ref")
+    return epingle
+
+
+def _build_loupe_handoff(
+    artifact: dict[str, Any],
+    args: Namespace,
+    blockers: list[str],
+    warnings: list[str],
+    checks: list[dict[str, str]],
+) -> tuple[dict[str, Any], dict[str, Any], str]:
+    proposed = deepcopy(artifact)
+    selected_ids = _list(getattr(args, "selected_findings", []))
+    notes = _list(getattr(args, "notes", []))
+    target_lane = _text(getattr(args, "target_lane", None)) or "reprise"
+    if not selected_ids:
+        blockers.append("loupe handoff needs --select-finding")
+
+    findings = proposed.get("findings")
+    if not isinstance(findings, list):
+        findings = []
+    findings_by_id = {
+        _text(finding.get("id")): finding
+        for finding in findings
+        if isinstance(finding, dict) and _text(finding.get("id"))
+    }
+
+    missing = [finding_id for finding_id in selected_ids if finding_id not in findings_by_id]
+    for finding_id in missing:
+        blockers.append(f"loupe handoff selected finding is missing: {finding_id}")
+    if len(set(selected_ids)) != len(selected_ids):
+        blockers.append("loupe handoff selected finding ids must be unique")
+
+    selected_set = set(selected_ids)
+    updated_findings: list[Any] = []
+    selected_epingles: list[dict[str, Any]] = []
+    for finding in findings:
+        if not isinstance(finding, dict):
+            updated_findings.append(finding)
+            continue
+        finding_copy = dict(finding)
+        finding_id = _text(finding_copy.get("id"))
+        if finding_id in selected_set:
+            finding_copy["status"] = "selected"
+            selected_epingles.append(_selected_epingle(finding_copy))
+        updated_findings.append(finding_copy)
+
+    proposed["findings"] = updated_findings
+    proposed["selected_epingles"] = selected_epingles
+    proposed["fix_handoff"] = {
+        "status": "handoff_blocked" if blockers else "handoff_ready",
+        "target_lane": target_lane,
+        "selected_findings": selected_ids,
+        "notes": notes,
+    }
+    proposed["status"] = "blocked" if blockers else "handoff_ready"
+    proposed["ready_state"] = {
+        "status": "blocked" if blockers else "ready",
+        "missing": ["selected_findings"] if blockers else [],
+    }
+
+    validation = validate_artifact(proposed, "loupe")
+    warnings.extend(validation["warnings"])
+    blockers.extend(validation["blockers"])
+    checks.extend(validation["checks"])
+    proposed["fix_handoff"]["status"] = "handoff_blocked" if blockers else "handoff_ready"
+    proposed["status"] = "blocked" if blockers else "handoff_ready"
+    proposed["ready_state"] = {
+        "status": "blocked" if blockers else "ready",
+        "missing": ["selected_findings"] if blockers else [],
+    }
+
+    handoff_report = {
+        "status": "blocked" if blockers else "handoff_ready",
+        "target_lane": target_lane,
+        "selected_findings": selected_ids,
+        "selected_count": len(selected_epingles),
+        "no_write": True,
+        "next_actions": [
+            "review artifact_yaml before committing any Loupe artifact changes",
+            "feed selected findings to Reprise only after explicit Reprise commands land",
+            "do not apply fixes from Loupe handoff output",
+        ],
+    }
+    if missing:
+        handoff_report["missing_findings"] = missing
+    return proposed, handoff_report, yaml.safe_dump(proposed, sort_keys=False)
+
+
 def collect_loupe_draft(args: Namespace) -> dict[str, Any]:
     status = collect_status(args.repo, args.base, args.repo_slug)
     repo = Path(status["repo"])
@@ -489,19 +588,59 @@ def collect_loupe_run(args: Namespace) -> dict[str, Any]:
     }
 
 
+def collect_loupe_handoff(args: Namespace) -> dict[str, Any]:
+    loaded = _read_loupe_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    proposed: dict[str, Any] | None = None
+    artifact_yaml: str | None = None
+    handoff_report: dict[str, Any] | None = None
+    if artifact is not None:
+        proposed, handoff_report, artifact_yaml = _build_loupe_handoff(artifact, args, blockers, warnings, checks)
+        if handoff_report is not None:
+            facts["loupe_handoff_selected"] = str(handoff_report["selected_count"])
+            facts["loupe_handoff_target_lane"] = str(handoff_report["target_lane"])
+
+    return {
+        "command": "loupe handoff",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("no_write_boundary", "passed", "handoff command emitted selected-finding report only")],
+        "planned_actions": [
+            "review proposed Loupe artifact_yaml",
+            "commit Loupe artifacts only in a later explicit artifact-writing slice",
+            "apply fixes only after explicit Reprise commands and approval gates land",
+        ],
+        "artifact": proposed,
+        "artifact_yaml": artifact_yaml,
+        "handoff_report": handoff_report,
+    }
+
+
 def loupe_command(args: Namespace) -> int:
     command = getattr(args, "loupe_command", None)
     if command == "draft":
         report = collect_loupe_draft(args)
     elif command == "run":
         report = collect_loupe_run(args)
+    elif command == "handoff":
+        report = collect_loupe_handoff(args)
     else:
         report = {
             "command": "loupe",
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["loupe needs a subcommand such as draft or run"],
+            "blockers": ["loupe needs a subcommand such as draft, run, or handoff"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))

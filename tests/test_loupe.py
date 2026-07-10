@@ -88,6 +88,22 @@ class LoupeCommandTests(unittest.TestCase):
         git(repo, "commit", "-m", "add loupe artifact")
         return path
 
+    def write_reviewed_loupe_artifact(self, repo: Path) -> Path:
+        path = self.write_loupe_artifact(repo)
+        exit_code, report = self.run_loupe(
+            self.run_args(
+                repo,
+                findings=[
+                    "id=missing-guard;category=bug;severity=high;summary=Missing guard before review report;path=src/speculoos/loupe.py"
+                ],
+            )
+        )
+        self.assertEqual(exit_code, 0)
+        path.write_text(report["artifact_yaml"], encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "review loupe artifact")
+        return path
+
     def test_draft_emits_valid_artifact_without_writing(self) -> None:
         repo = self.make_repo()
         exit_code, report = self.run_loupe(self.draft_args(repo))
@@ -164,6 +180,80 @@ class LoupeCommandTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 1)
         self.assertIn("must stay inside the repository", " ".join(report["blockers"]))
+
+    def test_handoff_selects_findings_without_writing(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_reviewed_loupe_artifact(repo)
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_loupe(
+            argparse.Namespace(
+                loupe_command="handoff",
+                repo=str(repo),
+                base="dev",
+                repo_slug="fr-meyer/speculoos",
+                task="pr-186-loupe-no-write-draft",
+                artifact_file=None,
+                selected_findings=["missing-guard"],
+                target_lane="reprise",
+                notes=["Fix only after Reprise is explicit."],
+                json=True,
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "loupe handoff")
+        self.assertEqual(report["handoff_report"]["status"], "handoff_ready")
+        self.assertEqual(report["handoff_report"]["selected_count"], 1)
+        self.assertEqual(report["artifact"]["findings"][0]["status"], "selected")
+        self.assertEqual(report["artifact"]["selected_epingles"][0]["finding_id"], "missing-guard")
+        self.assertEqual(report["artifact"]["fix_handoff"]["status"], "handoff_ready")
+        self.assertEqual(report["artifact"]["fix_handoff"]["selected_findings"], ["missing-guard"])
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_handoff_requires_selection(self) -> None:
+        repo = self.make_repo()
+        self.write_reviewed_loupe_artifact(repo)
+
+        exit_code, report = self.run_loupe(
+            argparse.Namespace(
+                loupe_command="handoff",
+                repo=str(repo),
+                base="dev",
+                repo_slug="fr-meyer/speculoos",
+                task="pr-186-loupe-no-write-draft",
+                artifact_file=None,
+                selected_findings=[],
+                target_lane="reprise",
+                notes=[],
+                json=True,
+            )
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("loupe handoff needs --select-finding", report["blockers"])
+
+    def test_handoff_blocks_missing_finding(self) -> None:
+        repo = self.make_repo()
+        self.write_reviewed_loupe_artifact(repo)
+
+        exit_code, report = self.run_loupe(
+            argparse.Namespace(
+                loupe_command="handoff",
+                repo=str(repo),
+                base="dev",
+                repo_slug="fr-meyer/speculoos",
+                task="pr-186-loupe-no-write-draft",
+                artifact_file=None,
+                selected_findings=["missing-id"],
+                target_lane="reprise",
+                notes=[],
+                json=True,
+            )
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("selected finding is missing: missing-id", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":
