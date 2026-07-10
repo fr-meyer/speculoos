@@ -741,6 +741,57 @@ def build_parser() -> argparse.ArgumentParser:
     reprise_plan_parser.add_argument("--compagnon", help="Compagnon profile alias for the future fix pass.")
     reprise_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    reprise_apply_parser = reprise_subparsers.add_parser(
+        "apply",
+        help="Read selected Épingles and emit a no-write apply guard report.",
+    )
+    add_common_repo_options(reprise_apply_parser)
+    reprise_apply_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_apply_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_apply_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to include in the apply guard. Repeatable.",
+    )
+    reprise_apply_parser.add_argument("--target-branch", help="Planned fix branch.")
+    reprise_apply_parser.add_argument("--target-head-sha", help="Exact target branch head SHA before fixes.")
+    reprise_apply_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the future fix may modify. Repeatable.",
+    )
+    reprise_apply_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command the future fix must run. Repeatable.",
+    )
+    reprise_apply_parser.add_argument(
+        "--stop-condition",
+        action="append",
+        default=[],
+        dest="stop_conditions",
+        help="Condition that stops the future fix pass. Repeatable.",
+    )
+    reprise_apply_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Sanitized Reprise plan evidence reference. Repeatable.",
+    )
+    reprise_apply_parser.add_argument("--approval", help="Explicit one-line approval text for the apply guard.")
+    reprise_apply_parser.add_argument("--boussole-profile", help="Boussole profile alias for the future fix pass.")
+    reprise_apply_parser.add_argument("--compagnon", help="Compagnon profile alias for the future fix pass.")
+    reprise_apply_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     reprise_verify_parser = reprise_subparsers.add_parser(
         "verify",
         help="Read selected Épingles and emit a no-write verification report.",

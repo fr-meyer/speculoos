@@ -272,6 +272,114 @@ def _build_plan(
     }
 
 
+def _build_apply_guard(
+    artifact: dict[str, Any],
+    args: Namespace,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> dict[str, Any]:
+    selected_ids = _list(getattr(args, "selected_findings", []))
+    if not selected_ids:
+        blockers.append("reprise apply needs at least one --select-finding")
+    selected = _selected_findings(artifact, selected_ids, blockers)
+    for finding in selected:
+        if not _finding_selected_for_reprise(finding):
+            blockers.append(f"selected Epingles finding is not selected for Reprise: {_text(finding.get('id'))}")
+
+    target_branch = _text(getattr(args, "target_branch", None))
+    target_head_sha = _text(getattr(args, "target_head_sha", None))
+    if not target_branch or not _safe_branch(target_branch):
+        blockers.append("reprise apply needs a safe --target-branch")
+    if not HEX40_RE.fullmatch(target_head_sha):
+        blockers.append("reprise apply needs --target-head-sha as a 40-character lowercase hex SHA")
+
+    allowed_paths = _list(getattr(args, "allowed_paths", []))
+    for finding in selected:
+        _extend_unique(allowed_paths, _list(finding.get("affected_paths")))
+    for index, path in enumerate(allowed_paths, start=1):
+        _validate_repo_path(path, f"allowed_paths[{index}]", blockers)
+    if not allowed_paths:
+        blockers.append("reprise apply needs allowed paths from --allowed-path or selected findings")
+
+    validations = _list(getattr(args, "validations", []))
+    if not validations:
+        blockers.append("reprise apply needs at least one --validation")
+
+    stop_conditions = _list(getattr(args, "stop_conditions", []))
+    if not stop_conditions:
+        blockers.append("reprise apply needs at least one --stop-condition")
+
+    evidence_refs = _list(getattr(args, "evidence_refs", []))
+    if not evidence_refs:
+        blockers.append("reprise apply needs at least one --evidence-ref from a reviewed plan")
+    for index, evidence_ref in enumerate(evidence_refs, start=1):
+        _validate_evidence_ref(evidence_ref, f"evidence_refs[{index}]", blockers)
+
+    approval = _text(getattr(args, "approval", None))
+    if not approval:
+        blockers.append("reprise apply needs explicit --approval text")
+    elif any(character in approval for character in "\r\n\t"):
+        blockers.append("reprise apply --approval must be one sanitized line")
+
+    boussole_profile = _text(getattr(args, "boussole_profile", None)) or "balanced"
+    compagnon = _text(getattr(args, "compagnon", None)) or "codex-handoff"
+    for label, value in (("boussole_profile", boussole_profile), ("compagnon", compagnon)):
+        if not SAFE_ALIAS_RE.fullmatch(value) or "://" in value or "@" in value:
+            blockers.append(f"reprise apply {label} must be a safe alias")
+
+    selected_payload = [
+        {
+            "id": _text(finding.get("id")),
+            "source_finding_id": _text(finding.get("source_finding_id")),
+            "category": _text(finding.get("category")),
+            "severity": _text(finding.get("severity")),
+            "current_status": _text(finding.get("status")),
+            "summary": _text(finding.get("summary")),
+            "affected_paths": _list(finding.get("affected_paths")),
+        }
+        for finding in selected
+    ]
+    checks.append(_check("reprise_apply_selected_findings", "passed" if selected else "blocked", str(len(selected))))
+    checks.append(_check("reprise_apply_execution", "passed", "no write performed; live apply is not implemented"))
+
+    return {
+        "status": "blocked" if blockers else "ready",
+        "source_epingles": {
+            "id": _text(artifact.get("id")) or "missing",
+            "task_id": _text(artifact.get("task_id")) or "missing",
+        },
+        "selected_findings": selected_payload,
+        "target": {
+            "base_branch": _text(getattr(args, "base", None)) or "dev",
+            "branch": target_branch or None,
+            "head_sha": target_head_sha or None,
+        },
+        "scope": {
+            "allowed_paths": allowed_paths,
+            "validation": validations,
+            "stop_conditions": stop_conditions,
+        },
+        "evidence": {
+            "plan_refs": evidence_refs,
+        },
+        "approval": {
+            "text": approval or None,
+            "explicit": bool(approval),
+        },
+        "policy": {
+            "boussole_profile": boussole_profile,
+            "compagnon": compagnon,
+            "no_write": True,
+            "live_apply_not_implemented": True,
+            "future_live_apply_requires_confirm_apply": True,
+            "fresh_exact_head_review_required_after_fix": True,
+            "verification_required_after_fix": True,
+            "auto_push": False,
+            "auto_merge": False,
+        },
+    }
+
+
 def collect_reprise_plan(args: Namespace) -> dict[str, Any]:
     loaded = _load_epingles_artifact(args, "plan")
     repo = loaded["repo"]
@@ -305,6 +413,44 @@ def collect_reprise_plan(args: Namespace) -> dict[str, Any]:
             "request fresh exact-head review after any future fix commit",
         ],
         "reprise_plan": plan,
+    }
+
+
+def collect_reprise_apply(args: Namespace) -> dict[str, Any]:
+    loaded = _load_epingles_artifact(args, "apply")
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    apply_guard: dict[str, Any] | None = None
+
+    if artifact is not None:
+        apply_guard = _build_apply_guard(artifact, args, blockers, checks)
+        facts["reprise_apply_selected_findings"] = str(len(apply_guard["selected_findings"]))
+        facts["reprise_apply_allowed_paths"] = str(len(apply_guard["scope"]["allowed_paths"]))
+        facts["reprise_apply_validation_commands"] = str(len(apply_guard["scope"]["validation"]))
+        facts["reprise_apply_stop_conditions"] = str(len(apply_guard["scope"]["stop_conditions"]))
+        facts["reprise_apply_evidence_refs"] = str(len(apply_guard["evidence"]["plan_refs"]))
+        facts["reprise_apply_approval"] = "present" if apply_guard["approval"]["explicit"] else "missing"
+
+    return {
+        "command": "reprise apply",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("no_write_boundary", "passed", "apply command emitted Reprise apply guard only")],
+        "planned_actions": [
+            "review reprise_apply before any future live apply implementation",
+            "run any fix pass only through a later explicit --confirm-apply capable command",
+            "verify fixes with reprise verify and request fresh exact-head review after any fix commit",
+        ],
+        "reprise_apply": apply_guard,
     }
 
 
@@ -625,6 +771,8 @@ def reprise_command(args: Namespace) -> int:
     command = getattr(args, "reprise_command", None)
     if command == "plan":
         report = collect_reprise_plan(args)
+    elif command == "apply":
+        report = collect_reprise_apply(args)
     elif command == "verify":
         report = collect_reprise_verify(args)
     elif command == "request-review":
@@ -635,7 +783,7 @@ def reprise_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["reprise needs a subcommand such as plan, verify, or request-review"],
+            "blockers": ["reprise needs a subcommand such as plan, apply, verify, or request-review"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))

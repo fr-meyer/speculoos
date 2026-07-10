@@ -136,6 +136,34 @@ class ReprisePlanTests(unittest.TestCase):
             exit_code = reprise_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def run_apply(self, repo: Path, path: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
+        defaults = {
+            "command": "reprise",
+            "reprise_command": "apply",
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": None,
+            "artifact_file": str(path.relative_to(repo)),
+            "selected_findings": ["missing-guard"],
+            "target_branch": "speculoos/reprise/missing-guard",
+            "target_head_sha": "e" * 40,
+            "allowed_paths": [],
+            "validations": [".venv/bin/python -m unittest tests.test_reprise -q"],
+            "stop_conditions": ["stop after one bounded fix pass"],
+            "evidence_refs": ["tmp/speculoos/reprise/pr-204/plan.json"],
+            "approval": "approve no-write Reprise apply guard for missing-guard",
+            "boussole_profile": "balanced",
+            "compagnon": "codex-handoff",
+            "json": True,
+        }
+        defaults.update(overrides)
+        args = argparse.Namespace(**defaults)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = reprise_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
     def run_request_review(self, repo: Path, path: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
         defaults = {
             "command": "reprise",
@@ -220,6 +248,75 @@ class ReprisePlanTests(unittest.TestCase):
         blockers = " ".join(report["blockers"])
         self.assertIn("at least one --validation", blockers)
         self.assertIn("at least one --stop-condition", blockers)
+
+    def test_reprise_apply_emits_no_write_guard_for_selected_epingle(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+        before = path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_apply(repo, path)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        apply_guard = report["reprise_apply"]
+        self.assertEqual(apply_guard["status"], "ready")
+        self.assertEqual(apply_guard["selected_findings"][0]["id"], "missing-guard")
+        self.assertEqual(apply_guard["target"]["head_sha"], "e" * 40)
+        self.assertEqual(apply_guard["scope"]["allowed_paths"], ["src/speculoos/loupe.py", "tests/test_loupe.py"])
+        self.assertEqual(apply_guard["evidence"]["plan_refs"], ["tmp/speculoos/reprise/pr-204/plan.json"])
+        self.assertTrue(apply_guard["approval"]["explicit"])
+        self.assertTrue(apply_guard["policy"]["no_write"])
+        self.assertTrue(apply_guard["policy"]["live_apply_not_implemented"])
+        self.assertFalse(apply_guard["policy"]["auto_push"])
+        self.assertFalse(apply_guard["policy"]["auto_merge"])
+        self.assertEqual(report["facts"]["reprise_apply_selected_findings"], "1")
+        self.assertEqual(report["facts"]["reprise_apply_approval"], "present")
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
+
+    def test_reprise_apply_blocks_missing_approval_evidence_and_validation(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_apply(
+            repo,
+            path,
+            approval="",
+            evidence_refs=[],
+            validations=[],
+            stop_conditions=[],
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("explicit --approval text", blockers)
+        self.assertIn("at least one --evidence-ref", blockers)
+        self.assertIn("at least one --validation", blockers)
+        self.assertIn("at least one --stop-condition", blockers)
+        self.assertEqual(report["reprise_apply"]["status"], "blocked")
+
+    def test_reprise_apply_blocks_unselected_finding_and_unsafe_scope(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_apply(
+            repo,
+            path,
+            selected_findings=["stale-doc"],
+            target_branch="../bad",
+            target_head_sha="not-a-sha",
+            allowed_paths=["https://example.com/private.patch"],
+            evidence_refs=["file:///home/node/private.log"],
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("not selected for Reprise: stale-doc", blockers)
+        self.assertIn("safe --target-branch", blockers)
+        self.assertIn("40-character lowercase hex SHA", blockers)
+        self.assertIn("allowed_paths[1] must stay inside the repository", blockers)
+        self.assertIn("evidence_refs[1] must use http, https, or openclaw-private scheme", blockers)
 
     def test_reprise_verify_emits_no_write_transition_proposal(self) -> None:
         repo = self.make_repo()

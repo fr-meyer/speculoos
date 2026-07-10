@@ -224,6 +224,13 @@ repo paths, validation commands, Boussole/Compagnon profiles, and stop
 conditions. It does not apply fixes, create commits, push, merge, update
 GitHub Projects, release, or change credentials/model routes.
 
+`reprise apply` consumes selected Épingles plus Reprise plan evidence and emits
+a no-write apply guard report. It requires explicit approval text, target
+branch/head SHA, allowed repo paths, validation commands, stop conditions, and
+sanitized evidence refs before a future fix pass is considered ready. It does
+not modify source files, update Épingles or Fil d'Ariane artifacts, commit,
+push, request review, merge, release, or mutate external surfaces.
+
 `reprise verify` consumes selected Épingles plus validation evidence and emits
 no-write proposed finding-state transitions such as `resolved`,
 `accepted-risk`, or `still-failing`. It requires a safe target branch, exact

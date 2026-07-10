@@ -431,7 +431,7 @@ Mergeguez review authority.
 Proposed commands:
 
 - `speculoos reprise plan` (implemented as a no-write planner)
-- `speculoos reprise apply`
+- `speculoos reprise apply` (implemented as a no-write apply guard)
 - `speculoos reprise verify`
 - `speculoos reprise request-review`
 
@@ -443,6 +443,12 @@ Current implemented slice:
   It refuses unsafe branch/path inputs and does not apply fixes, push, merge,
   release, update credentials/model routes, mutate GitHub Projects, or mutate
   Vibe/Plancha.
+- `speculoos reprise apply` reads committed Épingles plus plan evidence,
+  requires explicit findings already selected for Reprise, approval text, target
+  branch/head SHA, allowed paths, validation commands, stop conditions, and
+  sanitized evidence refs, then emits a no-write apply guard. It records that
+  live apply is not implemented and that any future fix pass must still verify
+  and request fresh exact-head review.
 - `speculoos reprise verify` reads committed Épingles, requires explicit
   findings already selected for Reprise, target branch/head SHA, validation
   commands, sanitized evidence refs, and a requested outcome, then emits no-write
@@ -458,8 +464,8 @@ Default flow:
 1. Select one or more Épingles for fix.
 2. Build a Reprise plan with target branch/head, allowed paths, validation,
    Boussole profile, Compagnon profile, and stop conditions.
-3. Apply fixes only with explicit approval and a declared branch/worktree
-   strategy.
+3. Guard any apply pass with explicit approval, plan evidence, and a declared
+   branch/worktree strategy before a future live apply command can exist.
 4. Run validation and update Épingle state to `fixed-pending-verify`,
    `resolved`, `accepted-risk`, or `still-failing`.
 5. Build a no-write Reprise request-review plan.
@@ -478,8 +484,7 @@ Safety policy:
 
 Remaining Reprise work:
 
-- explicit apply command with approval and branch/worktree guards
-- request-review command that binds fresh exact-head Mergeguez review
+- live apply execution behind an explicit confirmation flag, if/when safe
 - Fil d'Ariane evidence capture for each plan/apply/verify transition
 
 ### Moulinette
