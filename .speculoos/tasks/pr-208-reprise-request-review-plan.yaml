@@ -1,0 +1,45 @@
+id: pr-208-reprise-request-review-plan
+title: Add no-write Reprise request-review planner
+status: implementation
+branch: speculoos/pr-208-reprise-request-review-plan
+base_branch: dev
+github:
+  issue: null
+  pull_request: 208
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZI-o
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZI-o
+  project_status: In Progress
+  head_sha: null
+scope:
+  - add read-only `speculoos reprise request-review`
+  - bind selected Epingles, target PR, exact head SHA, validation evidence, and requested reviewer into a review request plan
+  - emit the equivalent top-level `speculoos request-review` command shape without posting comments
+  - document Reprise request-review as no-write evidence after verification and before any fresh exact-head review request
+non_goals:
+  - posting a Mergeguez review request from the Reprise command
+  - applying fixes or modifying Epingles artifacts from Reprise output
+  - committing, pushing, opening follow-up PRs, merging, or updating GitHub/Project/Vibe from Reprise
+  - adding Reprise apply, Moulinette, or parallel execution loops
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos reprise request-review` emits a no-write review request plan for selected Epingles"
+  - missing selected findings, unsafe target inputs, missing evidence, or unsupported reviewers block the plan
+  - CLI registration and focused Reprise tests pass
+  - publish-check and metadata closeout residue validation pass
+validation:
+  - .venv/bin/python -m unittest tests.test_reprise tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - speculoos validate with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - speculoos publish-check
+evidence:
+  - branch created from dev at PR #207 merge commit 2c27dd468ffeeb00f8f89f9200f602674ee6d042
+  - focused Reprise/CLI tests passed with 50 tests
+  - full unittest suite passed with 327 tests
+  - compileall and git diff --check passed
+  - speculoos validate passed with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #208 opened for pr-208-reprise-request-review-plan'
+  - 'PR #208 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZI-o'

@@ -136,6 +136,31 @@ class ReprisePlanTests(unittest.TestCase):
             exit_code = reprise_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def run_request_review(self, repo: Path, path: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
+        defaults = {
+            "command": "reprise",
+            "reprise_command": "request-review",
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": None,
+            "artifact_file": str(path.relative_to(repo)),
+            "selected_findings": ["missing-guard"],
+            "pr": "206",
+            "target_branch": "speculoos/pr-206-reprise-verify-no-write",
+            "target_head_sha": "d" * 40,
+            "validations": [".venv/bin/python -m unittest tests.test_reprise -q"],
+            "evidence_refs": ["tmp/speculoos/reprise/pr-206/validation.json"],
+            "reviewer": "mergeguez",
+            "json": True,
+        }
+        defaults.update(overrides)
+        args = argparse.Namespace(**defaults)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = reprise_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
     def test_reprise_plan_emits_ready_no_write_plan_from_selected_epingle(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
@@ -256,6 +281,69 @@ class ReprisePlanTests(unittest.TestCase):
         blockers = " ".join(report["blockers"])
         self.assertIn("not selected for Reprise: stale-doc", blockers)
         self.assertIn("evidence_refs[1] must use http, https, or openclaw-private scheme", blockers)
+
+    def test_reprise_request_review_emits_no_write_exact_head_plan(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+        before = path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_request_review(repo, path)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        review_request = report["reprise_review_request"]
+        self.assertEqual(review_request["status"], "ready")
+        self.assertEqual(review_request["target"]["pull_request"], 206)
+        self.assertEqual(review_request["target"]["branch"], "speculoos/pr-206-reprise-verify-no-write")
+        self.assertEqual(review_request["target"]["head_sha"], "d" * 40)
+        self.assertEqual(review_request["selected_findings"][0]["id"], "missing-guard")
+        self.assertEqual(review_request["reviewer"], "mergeguez")
+        self.assertEqual(
+            review_request["evidence"]["evidence_refs"],
+            ["tmp/speculoos/reprise/pr-206/validation.json"],
+        )
+        self.assertTrue(review_request["policy"]["no_write"])
+        self.assertFalse(review_request["policy"]["auto_push"])
+        self.assertFalse(review_request["policy"]["auto_merge"])
+        self.assertIn("--dry-run", review_request["command_shape"]["dry_run_args"])
+        self.assertIn("--confirm-request", review_request["command_shape"]["live_request_args"])
+        self.assertIn("--expected-head-sha", review_request["command_shape"]["dry_run_args"])
+        self.assertEqual(report["facts"]["reprise_request_review_selected_findings"], "1")
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
+
+    def test_reprise_request_review_blocks_missing_evidence_and_unsupported_reviewer(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_request_review(repo, path, evidence_refs=[], reviewer="pullfrog")
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("at least one --evidence-ref", blockers)
+        self.assertIn("supports only --reviewer mergeguez", blockers)
+        self.assertEqual(report["reprise_review_request"]["status"], "blocked")
+
+    def test_reprise_request_review_blocks_unselected_finding_and_unsafe_target(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_request_review(
+            repo,
+            path,
+            selected_findings=["stale-doc"],
+            pr="0",
+            target_branch="../bad",
+            target_head_sha="not-a-sha",
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("not selected for Reprise: stale-doc", blockers)
+        self.assertIn("positive --pr number", blockers)
+        self.assertIn("safe --target-branch", blockers)
+        self.assertIn("40-character lowercase hex SHA", blockers)
 
 
 if __name__ == "__main__":
