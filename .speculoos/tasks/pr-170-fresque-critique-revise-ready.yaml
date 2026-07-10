@@ -1,6 +1,6 @@
 id: pr-170-fresque-critique-revise-ready
 title: Add Fresque critique, revise, and ready commands
-status: implementation
+status: merged
 branch: speculoos/pr-170-fresque-critique-revise-ready
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
-  project_status: In Progress
+  project_status: Done
   head_sha: f46dc073e277a2c1c290a54450204c843e035f97
+  merge_commit: 77a3a7c10f2cd7984551c6b444f3557711fb9e54
 scope:
   - implement no-write `speculoos fresque critique`
   - implement no-write `speculoos fresque revise`
@@ -34,3 +35,6 @@ evidence:
   - branch created from dev at PR #169 merge commit 260af4c1f68d9e0692a6ad7250018f686d577b9c
   - 'PR #170 opened for pr-170-fresque-critique-revise-ready'
   - 'PR #170 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o'
+  - 'PR #170 merged with merge commit 77a3a7c10f2cd7984551c6b444f3557711fb9e54'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

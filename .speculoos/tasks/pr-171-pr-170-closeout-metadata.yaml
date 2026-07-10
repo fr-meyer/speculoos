@@ -1,0 +1,37 @@
+id: pr-171-pr-170-closeout-metadata
+title: Close PR 170 metadata
+status: implementation
+branch: speculoos/pr-171-pr-170-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 171
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVjcE
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVjcE
+  project_status: In Progress
+  head_sha: 7005ccda053898b02d587c8e801baac5dde92550
+scope:
+  - mark PR #170 as merged in repo-local task metadata
+  - record PR #170 merge, Project Done, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged Fresque critique/revise/ready PR
+  - keep Speculoos idle before the autonomous Fresque split slice
+non_goals:
+  - changing Fresque command behavior
+  - implementing Fresque split
+  - changing release, tag, main, or master state
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+  - deleting any branch outside the policy-gated PR #170 cleanup path
+acceptance:
+  - PR #170 task metadata is marked merged with merge commit 77a3a7c10f2cd7984551c6b444f3557711fb9e54
+  - PR #170 Project item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #170 merged to dev with merge commit 77a3a7c10f2cd7984551c6b444f3557711fb9e54 by mergeguez[bot]
+  - PR #170 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o moved to Done through the broker
+  - remote branch speculoos/pr-170-fresque-critique-revise-ready deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - PR #171 opened at https://github.com/fr-meyer/speculoos/pull/171
+  - PR #171 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVjcE with Status In Progress
