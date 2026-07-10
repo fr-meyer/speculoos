@@ -5,12 +5,12 @@ branch: speculoos/pr-171-pr-170-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 171
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVjcE
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVjcE
   project_status: In Progress
-  head_sha: null
+  head_sha: 7005ccda053898b02d587c8e801baac5dde92550
 scope:
   - mark PR #170 as merged in repo-local task metadata
   - record PR #170 merge, Project Done, and branch cleanup evidence
@@ -33,3 +33,5 @@ evidence:
   - PR #170 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o moved to Done through the broker
   - remote branch speculoos/pr-170-fresque-critique-revise-ready deleted after merge
   - surface-sync --close-merged-task cleared repo-local active task metadata
+  - PR #171 opened at https://github.com/fr-meyer/speculoos/pull/171
+  - PR #171 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVjcE with Status In Progress
