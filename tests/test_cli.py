@@ -439,6 +439,55 @@ class CliTests(unittest.TestCase):
         self.assertEqual(status.task, "pr-192-feuilleton-no-write-draft")
         self.assertTrue(status.json)
 
+        critique = parser.parse_args(
+            [
+                "feuilleton",
+                "critique",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(critique.command, "feuilleton")
+        self.assertEqual(critique.feuilleton_command, "critique")
+        self.assertEqual(critique.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(critique.json)
+
+        revise = parser.parse_args(
+            [
+                "feuilleton",
+                "revise",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--episode",
+                "id=ready-loop;objective=Add ready loop;path=src/speculoos/feuilleton.py",
+                "--carry-forward",
+                "Do not advance episodes yet.",
+                "--adaptation",
+                "Added readiness loop.",
+                "--json",
+            ]
+        )
+        self.assertEqual(revise.command, "feuilleton")
+        self.assertEqual(revise.feuilleton_command, "revise")
+        self.assertEqual(revise.episodes[0], "id=ready-loop;objective=Add ready loop;path=src/speculoos/feuilleton.py")
+        self.assertEqual(revise.carry_forward, ["Do not advance episodes yet."])
+        self.assertEqual(revise.adaptation_history, ["Added readiness loop."])
+
+        ready = parser.parse_args(
+            [
+                "feuilleton",
+                "ready",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(ready.command, "feuilleton")
+        self.assertEqual(ready.feuilleton_command, "ready")
+        self.assertEqual(ready.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(ready.json)
+
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])

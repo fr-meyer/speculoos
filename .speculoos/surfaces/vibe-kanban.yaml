@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
+  status: in_progress
   id: null
-  speculoos_task: null
-  command: null
+  speculoos_task: pr-194-feuilleton-critique-revise-ready
+  command: feuilleton critique/revise/ready
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

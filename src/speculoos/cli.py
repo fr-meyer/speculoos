@@ -459,6 +459,64 @@ def build_parser() -> argparse.ArgumentParser:
     feuilleton_draft_parser.add_argument("--agent-adapter", default="codex")
     feuilleton_draft_parser.add_argument("--model-profile", default="boussole/planning")
     feuilleton_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_critique_parser = feuilleton_subparsers.add_parser(
+        "critique",
+        help="Read a Feuilleton artifact and report readiness weak points without writing.",
+    )
+    add_common_repo_options(feuilleton_critique_parser)
+    feuilleton_critique_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_critique_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_critique_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_revise_parser = feuilleton_subparsers.add_parser(
+        "revise",
+        help="Emit revised Feuilleton YAML without writing it.",
+    )
+    add_common_repo_options(feuilleton_revise_parser)
+    feuilleton_revise_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_revise_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to revise.")
+    feuilleton_revise_parser.add_argument("--objective", help="Replacement multi-episode sequence objective.")
+    feuilleton_revise_parser.add_argument(
+        "--episode",
+        action="append",
+        default=[],
+        dest="episodes",
+        help=(
+            "Episode patch in semicolon-separated key=value form. id is required; supported keys include "
+            "objective, status, depends, acceptance, path, validation, strategy, branch, and evidence_ref."
+        ),
+    )
+    feuilleton_revise_parser.add_argument(
+        "--carry-forward",
+        action="append",
+        default=[],
+        dest="carry_forward",
+        help="Sanitized decision or constraint to carry between episodes. Repeatable.",
+    )
+    feuilleton_revise_parser.add_argument(
+        "--adaptation",
+        action="append",
+        default=[],
+        dest="adaptation_history",
+        help="Sanitized adaptation history entry. Repeatable.",
+    )
+    feuilleton_revise_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_ready_parser = feuilleton_subparsers.add_parser(
+        "ready",
+        help="Report whether a Feuilleton artifact is ready for future advancement.",
+    )
+    add_common_repo_options(feuilleton_ready_parser)
+    feuilleton_ready_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_ready_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     feuilleton_status_parser = feuilleton_subparsers.add_parser(
         "status",
         help="Read and validate an existing Feuilleton artifact without writing.",

@@ -207,15 +207,17 @@ Outputs:
 - carry-forward decisions from completed episodes
 - adaptation history
 
-Current implemented first slice:
+Current implemented slices:
 
 - `speculoos artifact validate --kind feuilleton`
 - `speculoos feuilleton draft`
 - `speculoos feuilleton status`
+- `speculoos feuilleton critique`
+- `speculoos feuilleton revise`
+- `speculoos feuilleton ready`
 
 Remaining Feuilleton work:
 
-- critique/revise/ready for episode weak points, decisions, and readiness
 - advance for moving between episodes with verification and adaptation history
 
 ### Loupe
@@ -484,9 +486,9 @@ Next implementation order:
 6. **Croquis.** Add single-PR draft/status, critique/revise/ready, and the
    future `verify` report format before implementing a verifier command.
 7. **Loupe.** Add first-class review task commands.
-8. **Feuilleton.** Add phase split/adapt/advance commands. First no-write
-   validators plus `draft`/`status` are implemented; critique/revise/ready and
-   advance remain later slices.
+8. **Feuilleton.** Add phase split/adapt/advance commands. No-write validators,
+   `draft`/`status`, and critique/revise/ready are implemented; advance remains
+   a later slice.
 9. **Compagnonnage.** Generalize `cockpit-run` beyond one local command while
    keeping strict evidence boundaries.
 10. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
