@@ -1,6 +1,6 @@
 id: pr-212-moulinette-plan-no-write
 title: Add no-write Moulinette planning command
-status: implementation
+status: merged
 branch: speculoos/pr-212-moulinette-plan-no-write
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZffs
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZffs
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: 2e9c6df090c8a6e83e0ed7febef08286236bee3d
+  merge_commit: 32b6513c70d72f8a7d9d9d172e1bcc815dfcaf77
 scope:
   - add read-only `speculoos moulinette plan`
   - validate a bounded automation loop envelope before any future runner exists
@@ -41,3 +42,9 @@ evidence:
   - publish-check passed with 14 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
   - 'PR #212 opened for pr-212-moulinette-plan-no-write'
   - 'PR #212 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZffs'
+  - 'PR #212 reviewed at exact head 2e9c6df090c8a6e83e0ed7febef08286236bee3d with Mergeguez review https://github.com/fr-meyer/speculoos/pull/212#pullrequestreview-4671377387'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86362161717'
+  - 'PR #212 merged with merge commit 32b6513c70d72f8a7d9d9d172e1bcc815dfcaf77'
+  - remote branch speculoos/pr-212-moulinette-plan-no-write deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyZffs moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
