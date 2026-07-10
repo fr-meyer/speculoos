@@ -17,15 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-202-epingles-fil-ariane-status
-  pull_request: 202
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYeaM
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYeaM
-  branch: speculoos/pr-202-epingles-fil-ariane-status
-  status: In Progress
-  project_status: In Progress
-  head_sha: a4732358f8df55aea78734a315d9dee560fdec62
+current_task: null
 last_closeout_task:
   id: pr-179-pr-178-closeout-metadata
   issue: null
@@ -35,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
   branch: speculoos/pr-179-pr-178-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 202
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
