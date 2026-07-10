@@ -227,6 +227,65 @@ blocked artifacts must include `ready_state.missing`.
 non-empty. `read_paths` and `risk_notes` are critique warnings rather than
 readiness blockers.
 
+### Croquis Verification Report Format
+
+`croquis verify` is a future command. Its first implementation should emit a
+read-only report that compares an implementation against one ready Croquis
+artifact. The report is evidence-oriented and must be safe to commit when saved
+by a later explicit writer.
+
+Top-level shape:
+
+```yaml
+schema_version: "0.1"
+kind: croquis_verification
+source_croquis: pr-180-example
+implementation_ref:
+  pull_request: 184
+  head_sha: 0123456789abcdef0123456789abcdef01234567
+  merge_commit: null
+status: blocked
+summary: "Verification is blocked because validation evidence is missing."
+acceptance_results:
+  - id: acceptance-1
+    criterion: "Ready command reports PRêt-à-Coder state."
+    status: not_checked
+    evidence_ref: null
+path_results:
+  - path: src/speculoos/croquis.py
+    status: touched
+    reason: "Path is in allowed_paths."
+validation_results:
+  - command: "python -m unittest tests.test_croquis -q"
+    status: not_run
+    exit_code: null
+    evidence_ref: null
+findings:
+  - id: missing-validation-evidence
+    severity: blocker
+    category: validation
+    path: null
+    summary: "Validation evidence has not been supplied."
+    required_for_pass: true
+ready_state:
+  status: blocked
+  missing:
+    - validation_results
+```
+
+Allowed verification statuses are `blocked`, `passed`, and `failed`.
+Per-item statuses are:
+
+- acceptance results: `passed`, `failed`, or `not_checked`
+- path results: `touched`, `untouched`, `unexpected`, or `not_checked`
+- validation results: `passed`, `failed`, `not_run`, or `not_checked`
+- findings: `blocker`, `warning`, or `info`
+
+Committed verification output must not embed raw stdout, stderr, prompts,
+model output, private transcripts, credentials, local SQLite paths, or
+host-local paths. Use bounded `evidence_ref` values such as a repo-relative
+file, PR review URL, check-run URL, or `openclaw-private://` reference.
+
 ## Embranchements
 
 `embranchements` artifacts require:
