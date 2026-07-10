@@ -183,6 +183,8 @@ Outputs:
 - allowed paths
 - risks and weak points
 - readiness report for Compagnon handoff
+- future verification report with acceptance, path, validation, and finding
+  results backed by evidence references
 
 ### Feuilleton
 
@@ -464,8 +466,8 @@ Next implementation order:
    future `model-a-la-carte` advisory bridge.
 5. **Embranchements.** Implement read-only branch/worktree strategy planning;
    later slices can add explicit prepare/apply and cleanup-plan commands.
-6. **Croquis.** Add single-PR draft/status first, then critique/revise/ready,
-   keeping `verify` as a later output-format slice.
+6. **Croquis.** Add single-PR draft/status, critique/revise/ready, and the
+   future `verify` report format before implementing a verifier command.
 7. **Loupe.** Add first-class review task commands.
 8. **Feuilleton.** Add phase split/adapt/advance commands.
 9. **Compagnonnage.** Generalize `cockpit-run` beyond one local command while

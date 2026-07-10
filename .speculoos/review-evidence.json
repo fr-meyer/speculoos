@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-183 closes PR-182 metadata and returns repo-local surfaces to idle; metadata parse, diff check, compileall, focused tests, full tests, publish-check, Speculoos validate, Plancha readback, and metadata residue gate passed locally.",
-      "evidence_ref": ".speculoos/tasks/pr-183-pr-182-closeout-metadata.yaml",
-      "updated_at": "pr-183-pr-182-closeout-metadata"
+      "summary": "Speculoos PR-184 defines the Croquis verify output format; metadata parse, diff check, compileall, focused tests, full tests, publish-check, Speculoos validate, Plancha readback, and metadata residue gate passed locally.",
+      "evidence_ref": ".speculoos/tasks/pr-184-croquis-verify-format.yaml",
+      "updated_at": "pr-184-croquis-verify-format"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-183-pr-182-closeout-metadata"
+      "updated_at": "pr-184-croquis-verify-format"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-183-pr-182-closeout-metadata/self-managed-review.json",
-      "updated_at": "pr-183-pr-182-closeout-metadata"
+      "evidence_ref": "tmp/speculoos/reviews/pr-184-croquis-verify-format/self-managed-review.json",
+      "updated_at": "pr-184-croquis-verify-format"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-183-pr-182-closeout-metadata"
+      "updated_at": "pr-184-croquis-verify-format"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this documentation and metadata branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-183-pr-182-closeout-metadata"
+      "updated_at": "pr-184-croquis-verify-format"
     }
   }
 }

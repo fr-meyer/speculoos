@@ -149,7 +149,7 @@
 - [x] Implement `speculoos croquis critique`.
 - [x] Implement `speculoos croquis revise`.
 - [x] Implement `speculoos croquis ready`.
-- [ ] Define `speculoos croquis verify` output format.
+- [x] Define `speculoos croquis verify` output format.
 
 ### Next Slice: Loupe
 

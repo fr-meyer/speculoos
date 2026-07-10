@@ -1,0 +1,41 @@
+id: pr-184-croquis-verify-format
+title: Define Croquis verify output format
+status: implementation
+branch: speculoos/pr-184-croquis-verify-format
+base_branch: dev
+github:
+  issue: null
+  pull_request: 184
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWvjU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWvjU
+  project_status: In Progress
+  head_sha: null
+scope:
+  - define the future `speculoos croquis verify` report shape
+  - document acceptance, path, validation, and finding result fields
+  - keep verification evidence reference-based and safe for committed metadata
+  - mark the Croquis verify format checkbox complete in the Carte Blanche plan
+non_goals:
+  - implementing the `speculoos croquis verify` command
+  - running validation commands from Croquis verify
+  - writing verification reports to disk
+  - implementing Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - docs define the future Croquis verification report top-level fields
+  - docs define result statuses for acceptance, path, validation, and finding results
+  - docs state that committed verification output must use evidence refs rather than raw stdout, stderr, model output, prompts, transcripts, or host-local paths
+  - Carte Blanche tasks mark the Croquis verify output-format item complete
+  - validation passes before PR publication
+evidence:
+  - branch created from dev at PR #183 merge commit 88a2298f0158776fd56600bdc860ffeee6274c00
+  - focused tests passed: .venv/bin/python -m unittest tests.test_croquis tests.test_cli tests.test_artifacts -q
+  - full unittest discovery passed with 271 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - metadata YAML/JSON parse passed
+  - plancha-status readback reports pr-184-croquis-verify-format as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - PR #184 opened and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWvjU with Status In Progress

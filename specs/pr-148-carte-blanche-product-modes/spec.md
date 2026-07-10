@@ -160,6 +160,8 @@ Required behavior:
 - expose weak points and missing context
 - revise until ready
 - verify implementation against the plan after Compagnon work
+- report verification as structured acceptance, path, validation, and finding
+  results with evidence references instead of raw execution output
 
 Initial command surface:
 
@@ -170,6 +172,13 @@ speculoos croquis revise
 speculoos croquis ready
 speculoos croquis verify
 ```
+
+The first `croquis verify` slice defines only the future report format. The
+command should later produce a read-only `kind: croquis_verification` report
+with `source_croquis`, `implementation_ref`, `acceptance_results`,
+`path_results`, `validation_results`, `findings`, and `ready_state`. The report
+must not commit raw stdout, stderr, model output, prompts, transcripts, secrets,
+or host-local paths.
 
 ### Feuilleton
 
