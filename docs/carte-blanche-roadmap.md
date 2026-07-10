@@ -172,6 +172,7 @@ Proposed commands:
 - `speculoos croquis revise`
 - `speculoos croquis ready`
 - `speculoos croquis verify`
+- `speculoos croquis status`
 
 Outputs:
 

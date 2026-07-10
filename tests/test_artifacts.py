@@ -134,6 +134,31 @@ class ArtifactValidationTests(unittest.TestCase):
             },
         }
 
+    def croquis_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "croquis",
+            "id": "pr-180-croquis",
+            "task_id": "pr-180-croquis-no-write-mvp",
+            "status": "draft",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/implementation_handoff",
+            },
+            "objective": "Plan a bounded single-PR implementation slice.",
+            "target_paths": ["src/speculoos/croquis.py", "tests/test_croquis.py"],
+            "read_paths": ["docs/carte-blanche-roadmap.md"],
+            "allowed_paths": ["src/speculoos/croquis.py", "tests/test_croquis.py"],
+            "blocked_paths": ["tmp/private"],
+            "acceptance_criteria": ["Draft command emits valid Croquis YAML."],
+            "implementation_steps": ["Wire CLI support.", "Validate artifact shape."],
+            "validation": ["python -m unittest tests.test_croquis -q"],
+            "risk_notes": ["Later Croquis critique/revise/ready commands stay out of scope."],
+            "ready_state": {"status": "not_evaluated"},
+        }
+
     def test_validates_fresque_artifact(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", self.fresque_payload())
@@ -174,6 +199,15 @@ class ArtifactValidationTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["facts"]["artifact_declared_kind"], "embranchements")
+
+    def test_validates_croquis_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/croquis/pr-180.yaml", self.croquis_payload())
+        exit_code, report = self.run_artifact(self.args(repo, path, "croquis"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "croquis")
+        self.assertEqual(report["facts"]["artifact_task_id"], "pr-180-croquis-no-write-mvp")
 
     def test_blocks_feature_prs_that_do_not_target_dev(self) -> None:
         repo = self.make_repo()
