@@ -1,6 +1,6 @@
 id: pr-208-reprise-request-review-plan
 title: Add no-write Reprise request-review planner
-status: implementation
+status: merged
 branch: speculoos/pr-208-reprise-request-review-plan
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZI-o
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZI-o
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: e1a2e12c44c0fed8061a510792e6c0644b35c22f
+  merge_commit: b0700ffd4c6b6983f834636cfd01d9daf9f08be8
 scope:
   - add read-only `speculoos reprise request-review`
   - bind selected Epingles, target PR, exact head SHA, validation evidence, and requested reviewer into a review request plan
@@ -43,3 +44,9 @@ evidence:
   - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
   - 'PR #208 opened for pr-208-reprise-request-review-plan'
   - 'PR #208 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZI-o'
+  - 'PR #208 reviewed at exact head e1a2e12c44c0fed8061a510792e6c0644b35c22f with Mergeguez review https://github.com/fr-meyer/speculoos/pull/208#pullrequestreview-4671045324'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86352235463'
+  - 'PR #208 merged with merge commit b0700ffd4c6b6983f834636cfd01d9daf9f08be8'
+  - remote branch speculoos/pr-208-reprise-request-review-plan deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyZI-o moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

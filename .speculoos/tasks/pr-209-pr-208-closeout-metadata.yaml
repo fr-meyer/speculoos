@@ -1,0 +1,43 @@
+id: pr-209-pr-208-closeout-metadata
+title: Close PR 208 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-209-pr-208-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 209
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZNhg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZNhg
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 208 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 208 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-209-pr-208-closeout-metadata --json
+  - speculoos publish-check
+evidence:
+  - PR 208 merged to dev with merge commit b0700ffd4c6b6983f834636cfd01d9daf9f08be8
+  - PR 208 Mergeguez review approved exact head e1a2e12c44c0fed8061a510792e6c0644b35c22f
+  - PR 208 check run passed at https://github.com/fr-meyer/speculoos/runs/86352235463
+  - PR 208 branch cleanup deleted speculoos/pr-208-reprise-request-review-plan
+  - PR 208 Project item PVTI_lAHOAZY4Cs4BbaXvzgyZI-o is Done
+  - metadata_closeout_residue validation passed
+  - publish-check passed with 5 metadata files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #209 opened for pr-209-pr-208-closeout-metadata'
+  - 'PR #209 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZNhg'
