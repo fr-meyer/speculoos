@@ -1,6 +1,6 @@
 id: pr-204-reprise-plan-no-write
 title: Add no-write Reprise planning command
-status: implementation
+status: merged
 branch: speculoos/pr-204-reprise-plan-no-write
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYvlA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYvlA
-  project_status: In Progress
-  head_sha: 70c7ad232f5d420bd8297938f068b3204e520711
+  project_status: Done
+  head_sha: 80e44599c7b8b04de4524c94a910035f93a021dc
+  merge_commit: 8ac83c7a5793bc2b8e1f9f1835066538f2b6f195
 scope:
   - add read-only `speculoos reprise plan`
   - read a committed Epingles ledger and select explicit findings by id
@@ -41,3 +42,9 @@ evidence:
   - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
   - 'PR #204 opened for pr-204-reprise-plan-no-write'
   - 'PR #204 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYvlA'
+  - 'PR #204 reviewed at exact head 80e44599c7b8b04de4524c94a910035f93a021dc with Mergeguez review https://github.com/fr-meyer/speculoos/pull/204#pullrequestreview-4670642967'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86341549619'
+  - 'PR #204 merged with merge commit 8ac83c7a5793bc2b8e1f9f1835066538f2b6f195'
+  - remote branch speculoos/pr-204-reprise-plan-no-write deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyYvlA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
