@@ -1,0 +1,43 @@
+id: pr-207-pr-206-closeout-metadata
+title: Close PR 206 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-207-pr-206-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 207
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZBkI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZBkI
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 206 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 206 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-207-pr-206-closeout-metadata --json
+  - speculoos publish-check
+evidence:
+  - PR 206 merged to dev with merge commit bd936b7140486a83f6269afe7af5095f7cd7b953
+  - PR 206 Mergeguez review approved exact head 9cb3bb070a3c5d35c334f8e53d696985c23ee522
+  - PR 206 check run passed at https://github.com/fr-meyer/speculoos/runs/86347453832
+  - PR 206 branch cleanup deleted speculoos/pr-206-reprise-verify-no-write
+  - PR 206 Project item PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs is Done
+  - metadata_closeout_residue validation passed
+  - publish-check passed with 5 metadata files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #207 opened for pr-207-pr-206-closeout-metadata'
+  - 'PR #207 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZBkI'

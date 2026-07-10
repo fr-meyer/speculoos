@@ -1,6 +1,6 @@
 id: pr-206-reprise-verify-no-write
 title: Add no-write Reprise verification command
-status: implementation
+status: merged
 branch: speculoos/pr-206-reprise-verify-no-write
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs
-  project_status: In Progress
-  head_sha: f900ec26570952d9bb0a67d834280074caad11a9
+  project_status: Done
+  head_sha: 9cb3bb070a3c5d35c334f8e53d696985c23ee522
+  merge_commit: bd936b7140486a83f6269afe7af5095f7cd7b953
 scope:
   - add read-only `speculoos reprise verify`
   - read a committed Epingles ledger and explicit selected finding ids
@@ -44,3 +45,9 @@ evidence:
   - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
   - 'PR #206 opened for pr-206-reprise-verify-no-write'
   - 'PR #206 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs'
+  - 'PR #206 reviewed at exact head 9cb3bb070a3c5d35c334f8e53d696985c23ee522 with Mergeguez review https://github.com/fr-meyer/speculoos/pull/206#pullrequestreview-4670842529'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86347453832'
+  - 'PR #206 merged with merge commit bd936b7140486a83f6269afe7af5095f7cd7b953'
+  - remote branch speculoos/pr-206-reprise-verify-no-write deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
