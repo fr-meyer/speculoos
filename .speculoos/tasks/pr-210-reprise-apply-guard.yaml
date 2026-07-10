@@ -1,6 +1,6 @@
 id: pr-210-reprise-apply-guard
 title: Add no-write Reprise apply guard
-status: implementation
+status: merged
 branch: speculoos/pr-210-reprise-apply-guard
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZUt4
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZUt4
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: a42a6a88577034d124e3f7c85f7e9ad79518862e
+  merge_commit: 987fc522d0a6ea0b0a260aa36f7b2e43929babc7
 scope:
   - add guarded `speculoos reprise apply`
   - require selected Epingles, explicit approval, target branch/head SHA, allowed paths, validation, stop conditions, and sanitized plan evidence before any apply pass is considered ready
@@ -42,3 +43,9 @@ evidence:
   - publish-check passed with 13 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
   - 'PR #210 opened for pr-210-reprise-apply-guard'
   - 'PR #210 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZUt4'
+  - 'PR #210 reviewed at exact head a42a6a88577034d124e3f7c85f7e9ad79518862e with Mergeguez review https://github.com/fr-meyer/speculoos/pull/210#pullrequestreview-4671209666'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86357120479'
+  - 'PR #210 merged with merge commit 987fc522d0a6ea0b0a260aa36f7b2e43929babc7'
+  - remote branch speculoos/pr-210-reprise-apply-guard deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyZUt4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
