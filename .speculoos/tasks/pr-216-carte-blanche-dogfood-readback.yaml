@@ -1,6 +1,6 @@
 id: pr-216-carte-blanche-dogfood-readback
 title: Record Carte Blanche dogfood readback
-status: implementation
+status: merged
 branch: speculoos/pr-216-carte-blanche-dogfood-readback
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaBdY
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaBdY
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: 0b81f64e42fd783216bceee57e85162ca92c6ed9
+  merge_commit: e0f83192eef7f9ad3caec34789948728d146f0ce
 scope:
   - record no-write Carte Blanche planning dogfood on model-a-la-carte and zotero-docai-pipeline
   - separate completed planning readbacks from still-open downstream execution work
@@ -33,3 +34,9 @@ evidence:
   - Croquis/Feuilleton no-write onboarding dogfood passed against zotero-docai-pipeline
   - 'PR #216 opened for pr-216-carte-blanche-dogfood-readback'
   - 'PR #216 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyaBdY'
+  - 'PR #216 reviewed at exact head 0b81f64e42fd783216bceee57e85162ca92c6ed9 with Mergeguez review https://github.com/fr-meyer/speculoos/pull/216#pullrequestreview-4671988122'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86376672937'
+  - 'PR #216 merged with merge commit e0f83192eef7f9ad3caec34789948728d146f0ce'
+  - remote branch speculoos/pr-216-carte-blanche-dogfood-readback deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyaBdY moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
