@@ -1,6 +1,6 @@
 id: pr-174-boussole-profile-commands
 title: Add Boussole profile commands
-status: in_review
+status: merged
 branch: speculoos/pr-174-boussole-profile-commands
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVygg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVygg
-  project_status: In Progress
-  head_sha: null
-  merge_commit: null
+  project_status: Done
+  head_sha: 07ea480e806bec0cea746d874cd2afe56ce26e6d
+  merge_commit: 79257374af9c692a331b35c2705cce11c6e4f065
 scope:
   - "add committed `.speculoos/boussole.yaml` profile metadata"
   - "implement read-only `speculoos boussole list`"
@@ -37,3 +37,7 @@ evidence:
   - publish-check passed for PR body and commit message
   - "PR #174 opened for pr-174-boussole-profile-commands"
   - "PR #174 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVygg"
+  - remote branch speculoos/pr-174-boussole-profile-commands deleted after merge
+  - 'PR #174 merged with merge commit 79257374af9c692a331b35c2705cce11c6e4f065'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVygg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
