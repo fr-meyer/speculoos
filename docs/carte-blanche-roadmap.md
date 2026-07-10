@@ -443,6 +443,10 @@ Current implemented slice:
   It refuses unsafe branch/path inputs and does not apply fixes, push, merge,
   release, update credentials/model routes, mutate GitHub Projects, or mutate
   Vibe/Plancha.
+- `speculoos reprise verify` reads committed Épingles, requires explicit
+  findings already selected for Reprise, target branch/head SHA, validation
+  commands, sanitized evidence refs, and a requested outcome, then emits no-write
+  proposed Épingles transitions.
 
 Default flow:
 
@@ -468,7 +472,6 @@ Safety policy:
 Remaining Reprise work:
 
 - explicit apply command with approval and branch/worktree guards
-- verification command that updates Épingle state only after evidence
 - request-review command that binds fresh exact-head Mergeguez review
 - Fil d'Ariane evidence capture for each plan/apply/verify transition
 

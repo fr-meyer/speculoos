@@ -224,6 +224,13 @@ repo paths, validation commands, Boussole/Compagnon profiles, and stop
 conditions. It does not apply fixes, create commits, push, merge, update
 GitHub Projects, release, or change credentials/model routes.
 
+`reprise verify` consumes selected Épingles plus validation evidence and emits
+no-write proposed finding-state transitions such as `resolved`,
+`accepted-risk`, or `still-failing`. It requires a safe target branch, exact
+head SHA, validation commands, sanitized evidence refs, and an explicit outcome;
+it does not update the finding ledger, apply fixes, request review, push, merge,
+release, or mutate external surfaces.
+
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
 profile policy for workflow steps without changing runtime routes, calling

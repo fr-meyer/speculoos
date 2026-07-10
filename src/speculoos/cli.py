@@ -741,6 +741,43 @@ def build_parser() -> argparse.ArgumentParser:
     reprise_plan_parser.add_argument("--compagnon", help="Compagnon profile alias for the future fix pass.")
     reprise_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    reprise_verify_parser = reprise_subparsers.add_parser(
+        "verify",
+        help="Read selected Épingles and emit a no-write verification report.",
+    )
+    add_common_repo_options(reprise_verify_parser)
+    reprise_verify_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_verify_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_verify_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to verify. Repeatable.",
+    )
+    reprise_verify_parser.add_argument("--target-branch", help="Verified fix branch.")
+    reprise_verify_parser.add_argument("--target-head-sha", help="Exact fix branch head SHA being verified.")
+    reprise_verify_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command whose result is represented by the evidence. Repeatable.",
+    )
+    reprise_verify_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Sanitized validation evidence reference. Repeatable.",
+    )
+    reprise_verify_parser.add_argument(
+        "--outcome",
+        help="Requested finding outcome: fixed-pending-verify, resolved, accepted-risk, or still-failing.",
+    )
+    reprise_verify_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     boussole_parser = subparsers.add_parser(
         "boussole",
         help="Inspect read-only Boussole model-profile metadata.",
