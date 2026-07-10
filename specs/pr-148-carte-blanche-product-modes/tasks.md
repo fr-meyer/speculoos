@@ -220,8 +220,14 @@
 
 ## Dogfood Tasks
 
-- [ ] Use the new planning artifacts to reconcile the stale
-      `model-a-la-carte` branch.
-- [ ] Use the new planning artifacts to onboard `zotero-docai-pipeline` for
-      Millefeuille.
-- [ ] Record friction and convert only proven gaps into follow-up PRs.
+- [x] Run no-write Embranchements, Boussole, and Compagnonnage planning
+      readback against the stale `model-a-la-carte` PR #40 branch.
+- [ ] Publish or otherwise reconcile the validated `model-a-la-carte` PR #40
+      container diff through a host-clone sync or API commit/tree path with a
+      remote-head lease check.
+- [x] Run no-write Croquis and Feuilleton onboarding readback against
+      `zotero-docai-pipeline` for Millefeuille.
+- [ ] Land an actual `zotero-docai-pipeline` Speculoos metadata bootstrap PR
+      if Franck wants committed downstream metadata there.
+- [x] Record friction and convert only proven Speculoos gaps into follow-up
+      PRs.
