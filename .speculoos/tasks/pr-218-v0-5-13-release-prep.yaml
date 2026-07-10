@@ -1,6 +1,6 @@
 id: pr-218-v0-5-13-release-prep
 title: Prepare v0.5.13 release
-status: implementation
+status: merged
 branch: speculoos/pr-218-v0-5-13-release-prep
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyazbg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyazbg
-  project_status: In Progress
-  head_sha: f10d3bc3be49763df3ecde46ae7a39fb59ef65e0
+  project_status: Done
+  merge_commit: 0d2b0f01f7d9c20f021acd87e732da90d619a35a
+  head_sha: a511223984b2b3649b21b272a8e117ea840a8d39
 scope:
   - update package version to 0.5.13
   - update install docs to point at v0.5.13
@@ -55,6 +56,10 @@ evidence:
   - publish-check passed with changed-files, release-flow, publication-boundary, task-reference, scope, and scrub-pattern checks
   - 'PR #218 opened for pr-218-v0-5-13-release-prep'
   - 'PR #218 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyazbg'
+  - PR #218 Mergeguez review approved exact head a511223984b2b3649b21b272a8e117ea840a8d39 with 0 blockers
+  - PR #218 merged to dev with merge commit 0d2b0f01f7d9c20f021acd87e732da90d619a35a
+  - PR #218 branch cleanup deleted speculoos/pr-218-v0-5-13-release-prep
+  - PR #218 Project item PVTI_lAHOAZY4Cs4BbaXvzgyazbg moved to Done
 notes:
   - This packages the post-v0.5.12 Carte Blanche command surface, dev-lane automation, and self-finalizing closeout hygiene so downstream dogfood can use an installable tag.
   - Franck approved the v0.5.13 dev-to-main promotion, tag, and GitHub Release on 2026-07-10; no other release-adjacent authority is broadened by this PR.

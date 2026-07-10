@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-218-v0-5-13-release-prep
+canonical_task: pr-221-v0-5-13-release-closeout
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-218-v0-5-13-release-prep
+  working_branch: speculoos/pr-221-v0-5-13-release-closeout
   default_branch: main
 status:
   phase: in_review
@@ -23,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.12
+  latest_release_tag: v0.5.13
 review_policy:
   self_managed:
     policy: optional
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-218-v0-5-13-release-prep
+    head_branch: speculoos/pr-221-v0-5-13-release-closeout
     default_branch: main
   vibe_kanban:
     enabled: planned

@@ -18,30 +18,33 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-218-v0-5-13-release-prep
-  pull_request: 218
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyazbg
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyazbg
-  branch: speculoos/pr-218-v0-5-13-release-prep
+  id: pr-221-v0-5-13-release-closeout
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  branch: speculoos/pr-221-v0-5-13-release-closeout
   status: In Progress
   project_status: In Progress
-  head_sha: f10d3bc3be49763df3ecde46ae7a39fb59ef65e0
+  head_sha: null
 last_closeout_task:
-  id: pr-213-pr-212-closeout-metadata
+  id: pr-217-dogfood-closeout-metadata
   issue: null
-  pull_request: 213
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
+  pull_request: 217
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
-  branch: speculoos/pr-213-pr-212-closeout-metadata
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
+  branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 218
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
   - Default future merge actor is generic user_api, privately mapped outside the
     repository.
   - Mergeguez bot/app merge is an explicit override, not the default.
+  - 2026-07-10 PR #218 prepared v0.5.13 and merged to dev with merge commit 0d2b0f01f7d9c20f021acd87e732da90d619a35a.
+  - 2026-07-10 PR #220 promoted v0.5.13 to main with reviewed user-authored merge commit ce0828d0e392152e46178a1ac58bf1da53802d36; PR #219 was a bot-authored duplicate that closed as merged by the same commit after #220 landed.
+  - 2026-07-10 v0.5.13 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.13 with annotated tag object 145a93b72d34009efdee0ca98b59234672da610e targeting ce0828d0e392152e46178a1ac58bf1da53802d36.
   - 2026-06-24 PR-044 issue #44 tracks brokered ProjectV2 sync ergonomics and is linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqL20 with Status In Progress.
   - 2026-06-24 PR #45 added brokered ProjectV2 sync and was linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqSok.
   - 2026-06-24 PR #46 prepared v0.5.2 and was linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgwqW9k.
