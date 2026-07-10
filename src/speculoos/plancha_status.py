@@ -55,6 +55,7 @@ MAPPING = {
 PLANCHA_TASK_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
 PLANCHA_APPLY_STATUSES = ("todo", "inprogress", "inreview", "done", "cancelled")
 TERMINAL_TASK_STATUSES = {"merged", "closed", "done", "cancelled"}
+SELF_FINALIZING_CLOSEOUT_STATUSES = {"self_finalizing_closeout", "metadata_closeout"}
 TERMINAL_PROJECT_STATUSES = {"done", "closed"}
 YAML_NULLS = {"", "null", "~"}
 SAFE_TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -380,8 +381,10 @@ def _is_terminal_closeout_task(
     local_git = local_git or {}
     return (
         status in TERMINAL_TASK_STATUSES
+        or status in SELF_FINALIZING_CLOSEOUT_STATUSES
         or task_project_status in TERMINAL_PROJECT_STATUSES
         or current_status in TERMINAL_TASK_STATUSES
+        or current_status in SELF_FINALIZING_CLOSEOUT_STATUSES
         or current_project_status in TERMINAL_PROJECT_STATUSES
         or bool(local_git.get("clean_base_without_recorded_branch"))
     )
@@ -443,6 +446,37 @@ def _latest_completed_task(repo_root: Path, *, exclude_task_id: str | None = Non
     return latest[1] if latest else None
 
 
+def _latest_metadata_closeout_task(repo_root: Path, *, exclude_task_id: str | None = None) -> dict[str, Any] | None:
+    tasks_dir = repo_root / ".speculoos" / "tasks"
+    if not tasks_dir.exists():
+        return None
+
+    latest: tuple[tuple[int, str], dict[str, Any]] | None = None
+    for path in tasks_dir.glob("*.yaml"):
+        task_id = path.stem
+        task = _load_task_metadata(repo_root, task_id)
+        canonical_id = task.get("id") or task_id
+        if canonical_id == exclude_task_id or not _is_closeout_task(canonical_id, task):
+            continue
+        status = str(task.get("status") or "").lower()
+        project_status = str(task.get("github_project_status") or "").lower()
+        if (
+            status not in TERMINAL_TASK_STATUSES
+            and status not in SELF_FINALIZING_CLOSEOUT_STATUSES
+            and project_status not in TERMINAL_PROJECT_STATUSES
+            and not task.get("github_merge_commit")
+        ):
+            continue
+        readback = _closeout_task_readback(canonical_id, task, source="task_history")
+        if not readback:
+            continue
+        pull_request = readback.get("pull_request")
+        sort_key = (_pull_request_number(pull_request) or -1, str(canonical_id))
+        if latest is None or sort_key > latest[0]:
+            latest = (sort_key, readback)
+    return latest[1] if latest else None
+
+
 def _closeout_task_readback(
     task_id: str | None,
     task: dict[str, Any],
@@ -465,6 +499,7 @@ def _closeout_task_readback(
         or _clean_metadata_scalar(surface.get("project_item"))
         or _clean_metadata_scalar(surface.get("pull_request_project_item")),
         "project_status": task.get("github_project_status") or _clean_metadata_scalar(surface.get("project_status")),
+        "merge_commit": task.get("github_merge_commit") or _clean_metadata_scalar(surface.get("merge_commit")),
         "source": source,
     }
 
@@ -550,6 +585,11 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         active_task_id = None
         active_task = {"exists": False, "path": None}
 
+    last_metadata_closeout = _latest_metadata_closeout_task(repo_root, exclude_task_id=active_task_id)
+    if last_closeout_task:
+        last_metadata_closeout = last_metadata_closeout or last_closeout_task
+    last_closeout_task = last_metadata_closeout
+
     inactive_closeout = bool(last_closeout_task and not active_task_id)
     last_completed_task = _latest_completed_task(repo_root, exclude_task_id=active_task_id)
     speculoos = {
@@ -609,6 +649,7 @@ def _load_repo_readback(repo_root: Path) -> dict[str, Any]:
         "speculoos": speculoos,
         "github": github,
         "last_closeout_task": last_closeout_task,
+        "last_metadata_closeout": last_metadata_closeout,
         "last_completed_task": last_completed_task,
         "vibe_metadata": vibe_metadata,
         "local_git": local_git,
@@ -714,6 +755,8 @@ def _add_readback_facts(facts: dict[str, Any], readback: dict[str, Any]) -> None
             _add_fact(facts, f"readback.{section}.{key}", value)
     for key, value in (readback.get("last_closeout_task") or {}).items():
         _add_fact(facts, f"readback.last_closeout_task.{key}", value)
+    for key, value in (readback.get("last_metadata_closeout") or {}).items():
+        _add_fact(facts, f"readback.last_metadata_closeout.{key}", value)
     for key, value in (readback.get("last_completed_task") or {}).items():
         _add_fact(facts, f"readback.last_completed_task.{key}", value)
     local_task = readback.get("local_vibe") or {}
@@ -915,7 +958,7 @@ def _operator_summary(
     else:
         drift_status = "none"
 
-    last_closeout = readback.get("last_closeout_task") or {}
+    last_closeout = readback.get("last_metadata_closeout") or readback.get("last_closeout_task") or {}
     last_completed = readback.get("last_completed_task") or {}
     if blockers:
         safe_next_action = "resolve blockers before using Plancha for the next operation"
@@ -941,6 +984,7 @@ def _operator_summary(
         "active_task": active_task,
         "last_completed_task": last_completed or None,
         "last_closeout_task": last_closeout or None,
+        "last_metadata_closeout": last_closeout or None,
         "stale_surface": {
             "stale": bool(drift),
             "codes": drift_codes,
@@ -959,7 +1003,7 @@ def _emit_plancha_status_report(report: dict[str, Any], *, operator_only: bool =
     operator = report.get("operator") or {}
     active_task = operator.get("active_task") or {}
     last_completed = operator.get("last_completed_task") or {}
-    last_closeout = operator.get("last_closeout_task") or {}
+    last_closeout = operator.get("last_metadata_closeout") or operator.get("last_closeout_task") or {}
     drift = operator.get("drift") or {}
     stale = operator.get("stale_surface") or {}
     print(f"operator.active_task: {active_task.get('id') or 'none'}")

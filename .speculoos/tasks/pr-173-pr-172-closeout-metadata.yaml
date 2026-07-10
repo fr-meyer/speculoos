@@ -1,6 +1,6 @@
 id: pr-173-pr-172-closeout-metadata
 title: Close PR 172 metadata
-status: implementation
+status: self_finalizing_closeout
 branch: speculoos/pr-173-pr-172-closeout-metadata
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVqm0
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVqm0
-  project_status: In Progress
+  project_status: Done
+  merge_commit: 89af975bbacab41e144291c5ac34de4aa58b7085
   head_sha: 35ba967b4abf56b97fc9f8d9b5d3f7cd61e60a28
 scope:
   - mark PR #172 as merged in repo-local task metadata
@@ -35,3 +36,4 @@ evidence:
   - surface-sync --close-merged-task cleared repo-local active task metadata
   - PR #173 opened at https://github.com/fr-meyer/speculoos/pull/173
   - PR #173 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVqm0 with Status In Progress
+  - PR #173 merged to dev with merge commit 89af975bbacab41e144291c5ac34de4aa58b7085

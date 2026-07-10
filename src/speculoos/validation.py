@@ -8,6 +8,8 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .reporting import emit_report
 from .status import collect_status
 from .surfaces import broker_available, default_broker_command, load_github_surface, needs_project_sync
@@ -25,6 +27,16 @@ FORBIDDEN_PATH_RE = re.compile(
     r"(^|/)(\.env|\.openclaw|\.agents|tmp|logs?|sessions?)(/|$)|"
     r"\.(pem|key|p12|pfx|faiss|index)$"
 )
+ORDINARY_CLOSEOUT_RESIDUE_STATUSES = {
+    "implementation",
+    "local-implementation",
+    "in_progress",
+    "in-progress",
+    "inprogress",
+}
+SELF_FINALIZING_CLOSEOUT_STATUSES = {"self_finalizing_closeout", "metadata_closeout"}
+TERMINAL_PROJECT_STATUSES = {"done", "closed"}
+YAML_NULLS = {"", "null", "~"}
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -45,6 +57,108 @@ def _git_lines(repo: Path, *args: str) -> list[str]:
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
     return {"name": name, "status": status, "detail": detail}
+
+
+def _clean_metadata_scalar(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    cleaned = str(value).strip()
+    if cleaned.lower() in YAML_NULLS:
+        return None
+    return cleaned
+
+
+def _read_yaml_mapping(path: Path) -> dict[str, Any]:
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _as_mapping(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _pull_request_number(value: Any) -> int | None:
+    cleaned = _clean_metadata_scalar(value)
+    if not cleaned:
+        return None
+    if cleaned.isdigit():
+        return int(cleaned)
+    match = re.search(r"/pull/(\d+)(?:\D|$)", cleaned)
+    if match:
+        return int(match.group(1))
+    return None
+
+
+def _is_closeout_task(task_id: str, title: str | None) -> bool:
+    task_key = task_id.lower()
+    task_title = str(title or "").lower()
+    text = f"{task_key} {task_title}"
+    return (
+        "closeout-metadata" in text
+        or "metadata closeout" in text
+        or "closeout metadata" in text
+        or task_key.endswith("-release-closeout")
+        or "release closeout" in task_title
+    )
+
+
+def _merge_commit_for_pr(repo: Path, pr_number: int | None) -> str | None:
+    if pr_number is None:
+        return None
+    result = _git(repo, "log", "--first-parent", f"--grep=Merge pull request #{pr_number}", "--format=%H", "-1")
+    return result.stdout.strip() or None
+
+
+def metadata_closeout_residue(repo: Path) -> list[dict[str, str]]:
+    tasks_dir = repo / ".speculoos" / "tasks"
+    if not tasks_dir.exists():
+        return []
+
+    residue: list[dict[str, str]] = []
+    for path in sorted(tasks_dir.glob("*.yaml")):
+        payload = _read_yaml_mapping(path)
+        task_id = _clean_metadata_scalar(payload.get("id")) or path.stem
+        title = _clean_metadata_scalar(payload.get("title"))
+        if not _is_closeout_task(task_id, title):
+            continue
+        status = (_clean_metadata_scalar(payload.get("status")) or "").lower()
+        if status not in ORDINARY_CLOSEOUT_RESIDUE_STATUSES:
+            continue
+        github = _as_mapping(payload.get("github"))
+        project_status = (_clean_metadata_scalar(github.get("project_status")) or "").lower()
+        pull_request = _pull_request_number(github.get("pull_request"))
+        merge_commit = _clean_metadata_scalar(github.get("merge_commit")) or _merge_commit_for_pr(repo, pull_request)
+        if not merge_commit and project_status not in TERMINAL_PROJECT_STATUSES:
+            continue
+        residue.append(
+            {
+                "task": task_id,
+                "status": status,
+                "pull_request": str(pull_request or "unknown"),
+                "merge_commit": merge_commit or "project-status-terminal",
+            }
+        )
+    return residue
+
+
+def metadata_closeout_residue_gate(repo: Path) -> tuple[dict[str, str], list[str]]:
+    residue = metadata_closeout_residue(repo)
+    if not residue:
+        return _check("metadata_closeout_residue", "passed", "no merged ordinary closeout residue"), []
+
+    detail = ", ".join(f"{item['task']}#{item['pull_request']}={item['status']}" for item in residue)
+    return (
+        _check("metadata_closeout_residue", "failed", detail[:300]),
+        [
+            "merged closeout PR task files still use ordinary implementation status; "
+            "mark them self_finalizing_closeout or metadata_closeout before release/promotion"
+        ],
+    )
 
 
 def run_shell_validation(repo: Path, index: int, command: str) -> tuple[dict[str, str], str | None]:
@@ -193,6 +307,10 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
     checks.append(check)
     if blocker:
         blockers.append(blocker)
+
+    check, residue_blockers = metadata_closeout_residue_gate(repo)
+    checks.append(check)
+    blockers.extend(residue_blockers)
 
     identity_checks, identity_blockers = commit_identity(repo, args.base)
     checks.extend(identity_checks)

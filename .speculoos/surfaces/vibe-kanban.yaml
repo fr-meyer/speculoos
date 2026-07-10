@@ -7,9 +7,9 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
+  status: local-implementation
+  id: pr-178-closeout-self-finalization
+  speculoos_task: pr-178-closeout-self-finalization
   command: null
 notes:
   - Vibe remains a local Plancha surface.

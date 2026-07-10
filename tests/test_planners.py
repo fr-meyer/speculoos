@@ -237,6 +237,26 @@ evidence:
             encoding="utf-8",
         )
 
+    def write_merged_closeout_residue(self, repo: Path, pr: str = "11") -> None:
+        task = f"pr-{pr}-pr-010-closeout-metadata"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Close PR 010 metadata
+status: implementation
+branch: speculoos/{task}
+base_branch: dev
+github:
+  pull_request: {pr}
+  project_item: PVTI_closeout
+  project_status: In Progress
+""",
+            encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos/tasks")
+        git(repo, "commit", "-m", "record stale closeout residue")
+        git(repo, "commit", "--allow-empty", "-m", f"Merge pull request #{pr} from fr-meyer/speculoos/{task}")
+
     def test_start_plans_without_writes(self) -> None:
         exit_code, report = self.run_planner(start_command, self.base_args(self.make_repo()))
         self.assertEqual(exit_code, 0)
@@ -1089,3 +1109,16 @@ notes:
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["command"], "release-plan")
         self.assertEqual(report["facts"]["release_tag"], "v0.2.0")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["metadata_closeout_residue"], "passed")
+
+    def test_release_plan_blocks_merged_ordinary_closeout_residue(self) -> None:
+        repo = self.make_repo()
+        self.write_merged_closeout_residue(repo)
+
+        exit_code, report = self.run_planner(release_plan_command, self.base_args(repo))
+
+        self.assertEqual(exit_code, 1)
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["metadata_closeout_residue"]["status"], "failed")
+        self.assertTrue(any("mark them self_finalizing_closeout" in blocker for blocker in report["blockers"]))
