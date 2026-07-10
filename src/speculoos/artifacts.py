@@ -12,7 +12,7 @@ import yaml
 from .reporting import emit_report
 from .status import collect_status
 
-SUPPORTED_KINDS = {"fresque", "embranchements", "croquis", "feuilleton", "loupe"}
+SUPPORTED_KINDS = ("fresque", "croquis", "embranchements", "feuilleton", "loupe", "epingles", "fil_ariane")
 SUPPORTED_SCHEMA_VERSIONS = {"0.1"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
@@ -107,6 +107,16 @@ LOUPE_FIELDS = (
     "verification_state",
     "ready_state",
 )
+EPINGLES_FIELDS = (
+    "source_loupe",
+    "findings",
+    "verification",
+    "ready_state",
+)
+FIL_ARIANE_FIELDS = (
+    "trail",
+    "ready_state",
+)
 FEUILLETON_FIELDS = (
     "objective",
     "episodes",
@@ -121,6 +131,10 @@ LOUPE_FINDING_SEVERITIES = {"blocker", "high", "medium", "low", "info"}
 LOUPE_FINDING_STATUSES = {"open", "selected", "resolved", "outdated", "accepted-risk", "still-failing"}
 LOUPE_HANDOFF_STATUSES = {"not_selected", "selected", "handoff_ready", "handoff_blocked"}
 LOUPE_VERIFICATION_STATUSES = {"not_evaluated", "blocked", "passed", "failed"}
+EPINGLE_STATUSES = LOUPE_FINDING_STATUSES | {"selected-for-fix", "fixed-pending-verify"}
+EPINGLE_SOURCE_KINDS = {"loupe", "review", "mergeguez_review", "manual"}
+FIL_ARIANE_ENTRY_KINDS = {"artifact", "pull_request", "review", "validation", "decision", "private_ref"}
+FIL_ARIANE_ENTRY_STATUSES = {"current", "superseded", "resolved", "failed", "pending"}
 FEUILLETON_EPISODE_STATUSES = {"planned", "in_progress", "blocked", "completed", "skipped"}
 
 
@@ -691,6 +705,161 @@ def _validate_loupe(
     _validate_ready_state(data.get("ready_state"), blockers, checks)
 
 
+def _validate_epingles_source_loupe(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, dict):
+        blockers.append("epingles.source_loupe must be an object")
+        checks.append(_check("epingles_source_loupe", "blocked", "not object"))
+        return
+    source_kind = _text(value.get("kind")) or "loupe"
+    if source_kind not in EPINGLE_SOURCE_KINDS:
+        blockers.append(f"epingles.source_loupe.kind must be one of {sorted(EPINGLE_SOURCE_KINDS)}")
+    for key in ("artifact", "ref", "review_target"):
+        if key in value and value.get(key) is not None:
+            _validate_ref_string(value.get(key), f"epingles.source_loupe.{key}", blockers)
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("epingles_source_loupe", status, source_kind))
+
+
+def _validate_epingles_findings(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, list):
+        blockers.append("epingles.findings must be a list")
+        checks.append(_check("epingles_findings", "blocked", "not list"))
+        return
+    finding_ids: set[str] = set()
+    for index, finding in enumerate(value, start=1):
+        label = f"epingles.findings[{index}]"
+        if not isinstance(finding, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+        for field in ("id", "source_finding_id", "category", "severity", "status", "summary"):
+            if field not in finding:
+                blockers.append(f"{label} is missing {field}")
+        finding_id = _text(finding.get("id"))
+        if not ID_RE.fullmatch(finding_id):
+            blockers.append(f"{label}.id must be a slug-safe id")
+        elif finding_id in finding_ids:
+            blockers.append(f"{label}.id duplicates {finding_id}")
+        else:
+            finding_ids.add(finding_id)
+        source_finding_id = _text(finding.get("source_finding_id"))
+        if not ID_RE.fullmatch(source_finding_id):
+            blockers.append(f"{label}.source_finding_id must be a slug-safe id")
+        category = _text(finding.get("category"))
+        if category not in LOUPE_FINDING_CATEGORIES:
+            blockers.append(f"{label}.category must be one of {sorted(LOUPE_FINDING_CATEGORIES)}")
+        severity = _text(finding.get("severity"))
+        if severity not in LOUPE_FINDING_SEVERITIES:
+            blockers.append(f"{label}.severity must be one of {sorted(LOUPE_FINDING_SEVERITIES)}")
+        status = _text(finding.get("status"))
+        if status not in EPINGLE_STATUSES:
+            blockers.append(f"{label}.status must be one of {sorted(EPINGLE_STATUSES)}")
+        if not _text(finding.get("summary")):
+            blockers.append(f"{label}.summary must not be empty")
+        if "selected_for_reprise" in finding and not isinstance(finding.get("selected_for_reprise"), bool):
+            blockers.append(f"{label}.selected_for_reprise must be boolean")
+        if "affected_paths" in finding:
+            _validate_path_value(finding.get("affected_paths"), f"{label}.affected_paths", blockers)
+        if "evidence_ref" in finding and finding.get("evidence_ref") is not None:
+            _validate_ref_string(finding.get("evidence_ref"), f"{label}.evidence_ref", blockers)
+        evidence_refs = finding.get("evidence_refs")
+        if evidence_refs is not None:
+            if not isinstance(evidence_refs, list):
+                blockers.append(f"{label}.evidence_refs must be a list")
+            else:
+                for ref_index, evidence_ref in enumerate(evidence_refs, start=1):
+                    _validate_ref_string(evidence_ref, f"{label}.evidence_refs[{ref_index}]", blockers)
+        fil_ariane_refs = finding.get("fil_ariane_refs")
+        if fil_ariane_refs is not None:
+            if not isinstance(fil_ariane_refs, list):
+                blockers.append(f"{label}.fil_ariane_refs must be a list")
+            else:
+                for ref_index, fil_ariane_ref in enumerate(fil_ariane_refs, start=1):
+                    _validate_ref_string(fil_ariane_ref, f"{label}.fil_ariane_refs[{ref_index}]", blockers)
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("epingles_findings", status, str(len(value))))
+
+
+def _validate_epingles(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, EPINGLES_FIELDS, "epingles", blockers, checks)
+    _validate_epingles_source_loupe(data.get("source_loupe"), blockers, checks)
+    _validate_epingles_findings(data.get("findings"), blockers, checks)
+    if not isinstance(data.get("verification"), list):
+        blockers.append("epingles.verification must be a list")
+        checks.append(_check("epingles_verification", "blocked", "not list"))
+    else:
+        checks.append(_check("epingles_verification", "passed", str(len(data.get("verification", [])))))
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+
+
+def _validate_fil_ariane_trail(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, list):
+        blockers.append("fil_ariane.trail must be a list")
+        checks.append(_check("fil_ariane_trail", "blocked", "not list"))
+        return
+    entry_ids: set[str] = set()
+    for index, entry in enumerate(value, start=1):
+        label = f"fil_ariane.trail[{index}]"
+        if not isinstance(entry, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+        for field in ("id", "kind", "ref", "summary", "status"):
+            if field not in entry:
+                blockers.append(f"{label} is missing {field}")
+        entry_id = _text(entry.get("id"))
+        if not ID_RE.fullmatch(entry_id):
+            blockers.append(f"{label}.id must be a slug-safe id")
+        elif entry_id in entry_ids:
+            blockers.append(f"{label}.id duplicates {entry_id}")
+        else:
+            entry_ids.add(entry_id)
+        kind = _text(entry.get("kind"))
+        if kind not in FIL_ARIANE_ENTRY_KINDS:
+            blockers.append(f"{label}.kind must be one of {sorted(FIL_ARIANE_ENTRY_KINDS)}")
+        ref = _text(entry.get("ref"))
+        if kind == "private_ref" and not _is_private_ref(ref):
+            blockers.append(f"{label}.ref must use openclaw-private:// when kind is private_ref")
+        else:
+            _validate_ref_string(ref, f"{label}.ref", blockers)
+        if not _text(entry.get("summary")):
+            blockers.append(f"{label}.summary must not be empty")
+        status = _text(entry.get("status"))
+        if status not in FIL_ARIANE_ENTRY_STATUSES:
+            blockers.append(f"{label}.status must be one of {sorted(FIL_ARIANE_ENTRY_STATUSES)}")
+        if "sha256" in entry and not HEX64_RE.fullmatch(_text(entry.get("sha256"))):
+            blockers.append(f"{label}.sha256 must be a 64-character lowercase hex digest")
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("fil_ariane_trail", status, str(len(value))))
+
+
+def _validate_fil_ariane_artifact(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, FIL_ARIANE_FIELDS, "fil_ariane", blockers, checks)
+    _validate_fil_ariane_trail(data.get("trail"), blockers, checks)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+
+
 def _validate_feuilleton_run_location(
     value: object,
     label: str,
@@ -877,6 +1046,10 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
         _validate_feuilleton(data, blockers, checks)
     elif requested_kind == "loupe":
         _validate_loupe(data, blockers, checks)
+    elif requested_kind == "epingles":
+        _validate_epingles(data, blockers, checks)
+    elif requested_kind == "fil_ariane":
+        _validate_fil_ariane_artifact(data, blockers, checks)
     else:
         blockers.append(f"unsupported artifact kind: {requested_kind}")
         checks.append(_check("artifact_supported_kind", "blocked", requested_kind or "missing"))
@@ -901,7 +1074,7 @@ def collect_artifact_validation(args: Namespace) -> dict[str, Any]:
     )
 
     if requested_kind not in SUPPORTED_KINDS:
-        blockers.append("--kind must be fresque, croquis, embranchements, feuilleton, or loupe")
+        blockers.append(f"--kind must be one of {', '.join(SUPPORTED_KINDS)}")
         checks.append(_check("artifact_requested_kind", "blocked", requested_kind or "missing"))
     else:
         checks.append(_check("artifact_requested_kind", "passed", requested_kind))

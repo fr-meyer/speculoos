@@ -10,6 +10,8 @@ speculoos artifact validate --kind croquis --file .speculoos/croquis/example.yam
 speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
 speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 speculoos artifact validate --kind loupe --file .speculoos/loupes/example.yaml --json
+speculoos artifact validate --kind epingles --file .speculoos/epingles/example.yaml --json
+speculoos artifact validate --kind fil_ariane --file .speculoos/fil-ariane/example.yaml --json
 ```
 
 `fresque draft` can emit a proposed Fresque artifact without writing it:
@@ -314,6 +316,59 @@ findings are marked with `status: selected`, `selected_epingles` receives a
 sanitized handoff summary for each selected finding, and `fix_handoff.status`
 becomes `handoff_ready` when all selected ids exist. The command still does not
 commit artifacts, apply fixes, verify fixes, call models, or push changes.
+
+## Épingles
+
+`epingles status` reads and validates a committed Épingles finding ledger
+without writing files:
+
+```bash
+speculoos epingles status --task pr-202-example --json
+```
+
+`epingles` artifacts require:
+
+- `source_loupe`
+- `findings`
+- `verification`
+- `ready_state`
+
+Each finding has an `id`, `source_finding_id`, `category`, `severity`,
+`status`, and `summary`. Categories and severities reuse Loupe values. Finding
+states include `open`, `selected`, `selected-for-fix`,
+`fixed-pending-verify`, `resolved`, `outdated`, `accepted-risk`, and
+`still-failing`. Optional `affected_paths`, `evidence_ref`, `evidence_refs`,
+and `fil_ariane_refs` must use repo-relative paths, URLs, or
+`openclaw-private://` references.
+
+The status report includes total findings, selected-for-Reprise count,
+resolved/outdated/still-failing counts, and grouped counts by status, severity,
+and category. It never applies fixes or updates the ledger.
+
+## Fil d'Ariane
+
+`fil-ariane status` reads and validates a committed evidence trail without
+writing files:
+
+```bash
+speculoos fil-ariane status --task pr-202-example --json
+```
+
+`fil_ariane` artifacts require:
+
+- `trail`
+- `ready_state`
+
+Each trail entry has an `id`, `kind`, `ref`, `summary`, and `status`. Kinds are
+`artifact`, `pull_request`, `review`, `validation`, `decision`, and
+`private_ref`. Statuses are `current`, `superseded`, `resolved`, `failed`, and
+`pending`. Entries with `kind: private_ref` must use an
+`openclaw-private://...` reference; optional `sha256` values must be lowercase
+64-character SHA-256 hex strings.
+
+The status report includes total entries, private reference count, and grouped
+counts by kind and status. It does not read private evidence, call external
+services, or update other surfaces.
 
 ## Feuilleton
 

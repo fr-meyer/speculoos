@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from . import __version__
 from .actors import actors_command
-from .artifacts import artifact_command
+from .artifacts import SUPPORTED_KINDS, artifact_command
 from .auth_status import auth_command
 from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
@@ -21,6 +21,7 @@ from .embranchements import (
     EMBRANCHEMENTS_STRATEGIES,
     embranchements_command,
 )
+from .epingles import epingles_command, fil_ariane_command
 from .fresque import fresque_command
 from .feuilleton import feuilleton_command
 from .loupe import loupe_command
@@ -131,7 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_repo_options(artifact_validate_parser)
     artifact_validate_parser.add_argument(
         "--kind",
-        choices=("fresque", "croquis", "embranchements", "feuilleton", "loupe"),
+        choices=SUPPORTED_KINDS,
         required=True,
     )
     artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
@@ -662,6 +663,34 @@ def build_parser() -> argparse.ArgumentParser:
     loupe_handoff_parser.add_argument("--target-lane", default="reprise", help="Future fixer lane. Defaults to reprise.")
     loupe_handoff_parser.add_argument("--note", action="append", default=[], dest="notes", help="Sanitized handoff note.")
     loupe_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    epingles_parser = subparsers.add_parser(
+        "epingles",
+        help="Inspect committed Épingles finding ledgers without writing.",
+    )
+    epingles_subparsers = epingles_parser.add_subparsers(dest="epingles_command")
+    epingles_status_parser = epingles_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Épingles artifact without writing.",
+    )
+    add_common_repo_options(epingles_status_parser)
+    epingles_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    epingles_status_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    epingles_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fil_ariane_parser = subparsers.add_parser(
+        "fil-ariane",
+        help="Inspect committed Fil d'Ariane evidence trails without writing.",
+    )
+    fil_ariane_subparsers = fil_ariane_parser.add_subparsers(dest="fil_ariane_command")
+    fil_ariane_status_parser = fil_ariane_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Fil d'Ariane artifact without writing.",
+    )
+    add_common_repo_options(fil_ariane_status_parser)
+    fil_ariane_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fil-ariane/<task>.yaml.")
+    fil_ariane_status_parser.add_argument("--file", dest="artifact_file", help="Fil d'Ariane artifact file to inspect.")
+    fil_ariane_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",
@@ -1464,6 +1493,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return feuilleton_command(args)
     if args.command == "loupe":
         return loupe_command(args)
+    if args.command == "epingles":
+        return epingles_command(args)
+    if args.command == "fil-ariane":
+        return fil_ariane_command(args)
     if args.command == "boussole":
         return boussole_command(args)
     if args.command == "compagnonnage":
