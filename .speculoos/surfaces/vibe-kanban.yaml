@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: in_progress
+  status: idle
   id: null
-  speculoos_task: pr-198-feuilleton-advance-apply
-  command: feuilleton advance apply
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

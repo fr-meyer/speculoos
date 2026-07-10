@@ -1,6 +1,6 @@
 id: pr-198-feuilleton-advance-apply
 title: Add Feuilleton guarded advance apply
-status: implementation
+status: merged
 branch: speculoos/pr-198-feuilleton-advance-apply
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYBhg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYBhg
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 62792cec61db423733bdf120c9140429de921226
 scope:
   - add explicit `--apply` support to `speculoos feuilleton advance`
   - allow advancing only by marking the current episode completed with supplied evidence refs
@@ -31,3 +32,6 @@ evidence:
   - branch created from dev at PR #197 merge commit 053f2bc6a5a85eb5d238c76f47d5afeb0fafa55f
   - 'PR #198 opened for pr-198-feuilleton-advance-apply'
   - 'PR #198 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYBhg'
+  - 'PR #198 merged with merge commit 62792cec61db423733bdf120c9140429de921226'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyYBhg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
