@@ -1,6 +1,6 @@
 id: pr-188-loupe-run-report
 title: Add Loupe no-write run reports
-status: implementation
+status: merged
 branch: speculoos/pr-188-loupe-run-report
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXExg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXExg
-  project_status: In Progress
+  project_status: Done
   head_sha: null
-  merge_commit: null
+  merge_commit: a4c6281c8c9daaaf9fab41e617ecb9f4870adae4
 scope:
   - implement `speculoos loupe run` as a no-write review report command
   - load and validate committed Loupe artifacts before reviewing
@@ -46,3 +46,6 @@ evidence:
   - publish-check passed for PR body and commit message
   - PR #188 opened at https://github.com/fr-meyer/speculoos/pull/188
   - PR #188 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXExg with Status In Progress
+  - 'PR #188 merged with merge commit a4c6281c8c9daaaf9fab41e617ecb9f4870adae4'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyXExg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
