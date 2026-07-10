@@ -21,6 +21,7 @@ from .embranchements import (
     embranchements_command,
 )
 from .fresque import fresque_command
+from .feuilleton import feuilleton_command
 from .loupe import loupe_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
@@ -127,7 +128,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate one committed artifact file.",
     )
     add_common_repo_options(artifact_validate_parser)
-    artifact_validate_parser.add_argument("--kind", choices=("fresque", "croquis", "embranchements", "loupe"), required=True)
+    artifact_validate_parser.add_argument(
+        "--kind",
+        choices=("fresque", "croquis", "embranchements", "feuilleton", "loupe"),
+        required=True,
+    )
     artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
     artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
@@ -411,6 +416,60 @@ def build_parser() -> argparse.ArgumentParser:
     croquis_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
     croquis_status_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
     croquis_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    feuilleton_parser = subparsers.add_parser(
+        "feuilleton",
+        help="Draft or inspect no-write Feuilleton multi-episode artifacts.",
+    )
+    feuilleton_subparsers = feuilleton_parser.add_subparsers(dest="feuilleton_command")
+    feuilleton_draft_parser = feuilleton_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Feuilleton artifact without writing it.",
+    )
+    add_common_repo_options(feuilleton_draft_parser)
+    feuilleton_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    feuilleton_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    feuilleton_draft_parser.add_argument("--objective", help="Multi-PR sequence objective.")
+    feuilleton_draft_parser.add_argument(
+        "--episode",
+        action="append",
+        default=[],
+        dest="episodes",
+        help=(
+            "Episode in semicolon-separated key=value form. Supported keys include id, objective, "
+            "depends, acceptance, path, validation, strategy, branch, and evidence_ref. Repeatable."
+        ),
+    )
+    feuilleton_draft_parser.add_argument(
+        "--carry-forward",
+        action="append",
+        default=[],
+        dest="carry_forward",
+        help="Sanitized decision or constraint to carry between episodes. Repeatable.",
+    )
+    feuilleton_draft_parser.add_argument(
+        "--adaptation",
+        action="append",
+        default=[],
+        dest="adaptation_history",
+        help="Sanitized adaptation history entry. Repeatable.",
+    )
+    feuilleton_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    feuilleton_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    feuilleton_draft_parser.add_argument("--agent-adapter", default="codex")
+    feuilleton_draft_parser.add_argument("--model-profile", default="boussole/planning")
+    feuilleton_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_status_parser = feuilleton_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Feuilleton artifact without writing.",
+    )
+    add_common_repo_options(feuilleton_status_parser)
+    feuilleton_status_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_status_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     loupe_parser = subparsers.add_parser(
         "loupe",
@@ -1264,6 +1323,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return fresque_command(args)
     if args.command == "croquis":
         return croquis_command(args)
+    if args.command == "feuilleton":
+        return feuilleton_command(args)
     if args.command == "loupe":
         return loupe_command(args)
     if args.command == "boussole":

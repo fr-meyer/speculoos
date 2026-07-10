@@ -13,7 +13,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates ported |
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
-| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, Embranchements, and Loupe artifacts |
+| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, Embranchements, Feuilleton, and Loupe artifacts |
 | broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
 | broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
 | broad-objective revision | `speculoos fresque revise` | emits a revised Fresque artifact proposal from sanitized answers/decisions without writing |
@@ -25,6 +25,8 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | single-PR planning revision | `speculoos croquis revise` | emits a revised Croquis artifact proposal without writing |
 | single-PR planning readiness | `speculoos croquis ready` | reads a Croquis artifact and reports PRêt-à-Coder ready/blocked state |
 | single-PR planning status | `speculoos croquis status` | reads and validates an existing Croquis artifact without writing |
+| multi-PR episode draft | `speculoos feuilleton draft` | emits a proposed ordered Feuilleton episode artifact without writing it |
+| multi-PR episode status | `speculoos feuilleton status` | reads and validates an existing Feuilleton artifact without writing |
 | review-task draft | `speculoos loupe draft` | emits a proposed Loupe review-task artifact without writing it |
 | review-task run | `speculoos loupe run` | reads a Loupe artifact and emits a categorized no-write review report |
 | review-task handoff | `speculoos loupe handoff` | selects explicit findings for a no-write future Reprise handoff |

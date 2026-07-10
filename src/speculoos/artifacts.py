@@ -12,7 +12,7 @@ import yaml
 from .reporting import emit_report
 from .status import collect_status
 
-SUPPORTED_KINDS = {"fresque", "embranchements", "croquis", "loupe"}
+SUPPORTED_KINDS = {"fresque", "embranchements", "croquis", "feuilleton", "loupe"}
 SUPPORTED_SCHEMA_VERSIONS = {"0.1"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
@@ -107,12 +107,21 @@ LOUPE_FIELDS = (
     "verification_state",
     "ready_state",
 )
+FEUILLETON_FIELDS = (
+    "objective",
+    "episodes",
+    "carry_forward",
+    "adaptation_history",
+    "artifacts_to_create",
+    "ready_state",
+)
 LOUPE_TARGET_KINDS = {"diff", "branch", "pull_request", "commit_range", "paths"}
 LOUPE_FINDING_CATEGORIES = {"bug", "performance", "security", "clarity", "maintainability"}
 LOUPE_FINDING_SEVERITIES = {"blocker", "high", "medium", "low", "info"}
 LOUPE_FINDING_STATUSES = {"open", "selected", "resolved", "outdated", "accepted-risk", "still-failing"}
 LOUPE_HANDOFF_STATUSES = {"not_selected", "selected", "handoff_ready", "handoff_blocked"}
 LOUPE_VERIFICATION_STATUSES = {"not_evaluated", "blocked", "passed", "failed"}
+FEUILLETON_EPISODE_STATUSES = {"planned", "in_progress", "blocked", "completed", "skipped"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -682,6 +691,143 @@ def _validate_loupe(
     _validate_ready_state(data.get("ready_state"), blockers, checks)
 
 
+def _validate_feuilleton_run_location(
+    value: object,
+    label: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, dict):
+        blockers.append(f"{label}.run_location must be an object")
+        checks.append(_check("feuilleton_run_location", "blocked", "not object"))
+        return
+    strategy = _text(value.get("strategy"))
+    if not strategy or not SAFE_ALIAS_RE.fullmatch(strategy):
+        blockers.append(f"{label}.run_location.strategy must be a safe alias")
+    branch = _text(value.get("branch"))
+    if branch and not SAFE_ALIAS_RE.fullmatch(branch):
+        blockers.append(f"{label}.run_location.branch must be a safe branch alias")
+    if "worktree_path" in value:
+        _validate_repo_path(value.get("worktree_path"), f"{label}.run_location.worktree_path", blockers)
+    if "evidence_ref" in value and value.get("evidence_ref") is not None:
+        _validate_ref_string(value.get("evidence_ref"), f"{label}.run_location.evidence_ref", blockers)
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("feuilleton_run_location", status, strategy or "missing"))
+
+
+def _validate_feuilleton_episodes(
+    episodes: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(episodes, list):
+        blockers.append("feuilleton.episodes must be a list")
+        checks.append(_check("feuilleton_episodes", "blocked", "not list"))
+        return
+    if not episodes:
+        blockers.append("feuilleton.episodes must contain at least one episode")
+        checks.append(_check("feuilleton_episodes", "blocked", "empty"))
+        return
+
+    seen_ids: set[str] = set()
+    for index, episode in enumerate(episodes, start=1):
+        label = f"feuilleton.episodes[{index}]"
+        if not isinstance(episode, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+
+        episode_id = _text(episode.get("id"))
+        if not ID_RE.fullmatch(episode_id):
+            blockers.append(f"{label}.id must be a slug-safe id")
+        elif episode_id in seen_ids:
+            blockers.append(f"{label}.id duplicates {episode_id}")
+
+        status = _text(episode.get("status"))
+        if status not in FEUILLETON_EPISODE_STATUSES:
+            blockers.append(f"{label}.status must be one of {sorted(FEUILLETON_EPISODE_STATUSES)}")
+
+        if not _text(episode.get("objective")):
+            blockers.append(f"{label}.objective must not be empty")
+
+        dependencies = episode.get("dependencies")
+        if not isinstance(dependencies, list):
+            blockers.append(f"{label}.dependencies must be a list")
+        else:
+            for dependency in dependencies:
+                dependency_id = _text(dependency)
+                if not ID_RE.fullmatch(dependency_id):
+                    blockers.append(f"{label}.dependencies contains a non slug-safe id")
+                elif dependency_id not in seen_ids:
+                    blockers.append(f"{label}.dependencies must reference earlier episode ids: {dependency_id}")
+
+        for key in ("acceptance_criteria", "allowed_paths", "validation"):
+            value = episode.get(key)
+            if not isinstance(value, list):
+                blockers.append(f"{label}.{key} must be a list")
+            elif not value and status not in {"blocked", "skipped"}:
+                blockers.append(f"{label}.{key} must be non-empty unless the episode is blocked or skipped")
+
+        _validate_path_value(episode.get("allowed_paths"), f"{label}.allowed_paths", blockers)
+        _validate_feuilleton_run_location(episode.get("run_location"), label, blockers, checks)
+        if "evidence_refs" in episode:
+            evidence_refs = episode.get("evidence_refs")
+            if not isinstance(evidence_refs, list):
+                blockers.append(f"{label}.evidence_refs must be a list")
+            else:
+                for ref_index, evidence_ref in enumerate(evidence_refs, start=1):
+                    _validate_ref_string(evidence_ref, f"{label}.evidence_refs[{ref_index}]", blockers)
+
+        if ID_RE.fullmatch(episode_id):
+            seen_ids.add(episode_id)
+
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("feuilleton_episodes", status, str(len(episodes))))
+
+
+def _validate_feuilleton_history(
+    value: object,
+    label: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, list):
+        blockers.append(f"feuilleton.{label} must be a list")
+        checks.append(_check(f"feuilleton_{label}", "blocked", "not list"))
+        return
+    for index, item in enumerate(value, start=1):
+        if isinstance(item, str):
+            if not item.strip():
+                blockers.append(f"feuilleton.{label}[{index}] must not be empty")
+            continue
+        if not isinstance(item, dict):
+            blockers.append(f"feuilleton.{label}[{index}] must be a string or object")
+            continue
+        if not (_text(item.get("summary")) or _text(item.get("decision"))):
+            blockers.append(f"feuilleton.{label}[{index}] needs summary or decision")
+        if "evidence_ref" in item and item.get("evidence_ref") is not None:
+            _validate_ref_string(item.get("evidence_ref"), f"feuilleton.{label}[{index}].evidence_ref", blockers)
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check(f"feuilleton_{label}", status, str(len(value))))
+
+
+def _validate_feuilleton(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, FEUILLETON_FIELDS, "feuilleton", blockers, checks)
+    if not _text(data.get("objective")):
+        blockers.append("feuilleton.objective must not be empty")
+    _validate_feuilleton_episodes(data.get("episodes"), blockers, checks)
+    _validate_feuilleton_history(data.get("carry_forward"), "carry_forward", blockers, checks)
+    _validate_feuilleton_history(data.get("adaptation_history"), "adaptation_history", blockers, checks)
+    _validate_path_value(data.get("artifacts_to_create"), "artifacts_to_create", blockers)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+
+
 def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, Any]:
     warnings: list[str] = []
     blockers: list[str] = []
@@ -727,6 +873,8 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
         _validate_croquis(data, blockers, checks)
     elif requested_kind == "embranchements":
         _validate_embranchements(data, blockers, checks)
+    elif requested_kind == "feuilleton":
+        _validate_feuilleton(data, blockers, checks)
     elif requested_kind == "loupe":
         _validate_loupe(data, blockers, checks)
     else:
@@ -753,7 +901,7 @@ def collect_artifact_validation(args: Namespace) -> dict[str, Any]:
     )
 
     if requested_kind not in SUPPORTED_KINDS:
-        blockers.append("--kind must be fresque, croquis, embranchements, or loupe")
+        blockers.append("--kind must be fresque, croquis, embranchements, feuilleton, or loupe")
         checks.append(_check("artifact_requested_kind", "blocked", requested_kind or "missing"))
     else:
         checks.append(_check("artifact_requested_kind", "passed", requested_kind))

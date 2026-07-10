@@ -80,6 +80,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(loupe.artifact_file, ".speculoos/loupes/pr-186.yaml")
         self.assertTrue(loupe.json)
 
+        feuilleton = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "feuilleton",
+                "--file",
+                ".speculoos/feuilletons/pr-192.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(feuilleton.command, "artifact")
+        self.assertEqual(feuilleton.artifact_command, "validate")
+        self.assertEqual(feuilleton.kind, "feuilleton")
+        self.assertEqual(feuilleton.artifact_file, ".speculoos/feuilletons/pr-192.yaml")
+        self.assertTrue(feuilleton.json)
+
     def test_fresque_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(
@@ -380,6 +397,47 @@ class CliTests(unittest.TestCase):
         self.assertEqual(handoff.target_lane, "reprise")
         self.assertEqual(handoff.notes, ["Fix only after Reprise is explicit."])
         self.assertTrue(handoff.json)
+
+    def test_feuilleton_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "feuilleton",
+                "draft",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--objective",
+                "Plan ordered multi-PR episodes.",
+                "--episode",
+                "id=validators;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q",
+                "--carry-forward",
+                "Keep advancement out of scope.",
+                "--adaptation",
+                "Initial no-write draft only.",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "feuilleton")
+        self.assertEqual(draft.feuilleton_command, "draft")
+        self.assertEqual(draft.task, "pr-192-feuilleton-no-write-draft")
+        self.assertEqual(draft.episodes[0], "id=validators;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q")
+        self.assertEqual(draft.carry_forward, ["Keep advancement out of scope."])
+        self.assertEqual(draft.adaptation_history, ["Initial no-write draft only."])
+        self.assertTrue(draft.json)
+
+        status = parser.parse_args(
+            [
+                "feuilleton",
+                "status",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(status.command, "feuilleton")
+        self.assertEqual(status.feuilleton_command, "status")
+        self.assertEqual(status.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(status.json)
 
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()

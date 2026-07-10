@@ -206,6 +206,51 @@ class ArtifactValidationTests(unittest.TestCase):
             "ready_state": {"status": "not_evaluated"},
         }
 
+    def feuilleton_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "feuilleton",
+            "id": "pr-192-feuilleton",
+            "task_id": "pr-192-feuilleton-no-write-draft",
+            "status": "draft",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/planning",
+            },
+            "objective": "Plan ordered multi-PR work with verification between episodes.",
+            "episodes": [
+                {
+                    "id": "validators",
+                    "status": "planned",
+                    "objective": "Add Feuilleton artifact validators.",
+                    "dependencies": [],
+                    "acceptance_criteria": ["Valid Feuilleton artifacts produce status ok."],
+                    "allowed_paths": ["src/speculoos/artifacts.py", "tests/test_artifacts.py"],
+                    "validation": ["python -m unittest tests.test_artifacts -q"],
+                    "run_location": {
+                        "strategy": "feature_branch",
+                        "branch": "speculoos/pr-192-feuilleton-no-write-draft",
+                    },
+                },
+                {
+                    "id": "draft-status",
+                    "status": "planned",
+                    "objective": "Add Feuilleton draft and status commands.",
+                    "dependencies": ["validators"],
+                    "acceptance_criteria": ["Draft emits YAML and status reads it."],
+                    "allowed_paths": ["src/speculoos/feuilleton.py", "src/speculoos/cli.py"],
+                    "validation": ["python -m unittest tests.test_feuilleton tests.test_cli -q"],
+                    "run_location": {"strategy": "feature_branch", "branch": None},
+                },
+            ],
+            "carry_forward": ["Do not execute episodes in the first slice."],
+            "adaptation_history": [],
+            "artifacts_to_create": [".speculoos/feuilletons/pr-192.yaml"],
+            "ready_state": {"status": "not_evaluated"},
+        }
+
     def test_validates_fresque_artifact(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", self.fresque_payload())
@@ -264,6 +309,24 @@ class ArtifactValidationTests(unittest.TestCase):
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["facts"]["artifact_declared_kind"], "loupe")
         self.assertEqual(report["facts"]["artifact_task_id"], "pr-186-loupe-no-write-draft")
+
+    def test_validates_feuilleton_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", self.feuilleton_payload())
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "feuilleton")
+        self.assertEqual(report["facts"]["artifact_task_id"], "pr-192-feuilleton-no-write-draft")
+
+    def test_blocks_feuilleton_forward_dependency(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][0]["dependencies"] = ["draft-status"]
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("dependencies must reference earlier episode ids", " ".join(report["blockers"]))
 
     def test_blocks_invalid_loupe_finding_category(self) -> None:
         repo = self.make_repo()
