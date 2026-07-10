@@ -447,6 +447,46 @@ transitions only; it never updates the artifact, applies fixes, creates commits,
 pushes, merges, requests review, releases, changes credentials/model routes,
 updates GitHub Projects, or mutates Plancha/Vibe.
 
+## Reprise Request-Review Report
+
+`reprise request-review` reads selected Épingles plus validation evidence and
+emits a no-write exact-head Mergeguez review request plan:
+
+```bash
+speculoos reprise request-review \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --pr 206 \
+  --target-branch speculoos/pr-206-reprise-verify-no-write \
+  --target-head-sha dddddddddddddddddddddddddddddddddddddddd \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --evidence-ref tmp/speculoos/reprise/pr-206/validation.json \
+  --reviewer mergeguez \
+  --json
+```
+
+The emitted `reprise_review_request` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `evidence`
+- `reviewer`
+- `command_shape`
+- `policy`
+
+The command requires selected findings that are marked for Reprise, a positive
+pull request number, a safe target branch, a 40-character lowercase target head
+SHA, at least one validation command, at least one sanitized evidence reference,
+and reviewer `mergeguez`. Evidence references follow the same sanitization rules
+as `reprise verify`.
+
+`policy.no_write` is always true. The report only shows the top-level
+`speculoos request-review` dry-run and `--confirm-request` command shapes; it
+never posts comments, requests review, applies fixes, creates commits, pushes,
+merges, releases, changes credentials/model routes, updates GitHub Projects, or
+mutates Plancha/Vibe.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without

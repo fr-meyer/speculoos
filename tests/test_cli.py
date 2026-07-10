@@ -548,6 +548,46 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.outcome, "resolved")
         self.assertTrue(args.json)
 
+    def test_reprise_request_review_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "request-review",
+                "--task",
+                "pr-208-reprise-request-review-plan",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--pr",
+                "206",
+                "--target-branch",
+                "speculoos/pr-206-reprise-verify-no-write",
+                "--target-head-sha",
+                "d" * 40,
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--evidence-ref",
+                "tmp/speculoos/reprise/pr-206/validation.json",
+                "--reviewer",
+                "mergeguez",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "request-review")
+        self.assertEqual(args.task, "pr-208-reprise-request-review-plan")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.pr, "206")
+        self.assertEqual(args.target_branch, "speculoos/pr-206-reprise-verify-no-write")
+        self.assertEqual(args.target_head_sha, "d" * 40)
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-206/validation.json"])
+        self.assertEqual(args.reviewer, "mergeguez")
+        self.assertTrue(args.json)
+
     def test_feuilleton_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(

@@ -18,6 +18,7 @@ SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 SAFE_EVIDENCE_SCHEMES = {"http", "https", "openclaw-private"}
 VERIFY_OUTCOMES = {"fixed-pending-verify", "resolved", "accepted-risk", "still-failing"}
+SUPPORTED_REVIEWERS = {"mergeguez"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -431,19 +432,210 @@ def collect_reprise_verify(args: Namespace) -> dict[str, Any]:
     }
 
 
+def _request_review_command_args(
+    *,
+    args: Namespace,
+    pr_number: str,
+    reviewer: str,
+    target_branch: str,
+    target_head_sha: str,
+    confirm: bool,
+) -> list[str]:
+    command_args = [
+        "--repo",
+        _text(getattr(args, "repo", None)) or ".",
+        "--base",
+        _text(getattr(args, "base", None)) or "dev",
+        "--reviewer",
+        reviewer,
+        "--pr",
+        pr_number,
+        "--expected-base",
+        _text(getattr(args, "base", None)) or "dev",
+        "--expected-head-branch",
+        target_branch,
+        "--expected-head-sha",
+        target_head_sha,
+        "--broker-command",
+        "mergeguez",
+        "--broker-with-project-token",
+    ]
+    repo_slug = _text(getattr(args, "repo_slug", None))
+    if repo_slug:
+        command_args.extend(["--repo-slug", repo_slug])
+    if confirm:
+        command_args.append("--confirm-request")
+    else:
+        command_args.append("--dry-run")
+    command_args.append("--json")
+    return command_args
+
+
+def _build_review_request(
+    artifact: dict[str, Any],
+    args: Namespace,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> dict[str, Any]:
+    selected_ids = _list(getattr(args, "selected_findings", []))
+    if not selected_ids:
+        blockers.append("reprise request-review needs at least one --select-finding")
+    selected = _selected_findings(artifact, selected_ids, blockers)
+    for finding in selected:
+        if not _finding_selected_for_reprise(finding):
+            blockers.append(f"selected Epingles finding is not selected for Reprise: {_text(finding.get('id'))}")
+
+    pr_number = _text(getattr(args, "pr", None)).removeprefix("#")
+    if not pr_number or not pr_number.isdigit() or int(pr_number) < 1:
+        blockers.append("reprise request-review needs a positive --pr number")
+
+    target_branch = _text(getattr(args, "target_branch", None))
+    target_head_sha = _text(getattr(args, "target_head_sha", None))
+    if not target_branch or not _safe_branch(target_branch):
+        blockers.append("reprise request-review needs a safe --target-branch")
+    if not HEX40_RE.fullmatch(target_head_sha):
+        blockers.append("reprise request-review needs --target-head-sha as a 40-character lowercase hex SHA")
+
+    reviewer = _text(getattr(args, "reviewer", None)) or "mergeguez"
+    if reviewer not in SUPPORTED_REVIEWERS:
+        blockers.append("reprise request-review supports only --reviewer mergeguez")
+
+    validations = _list(getattr(args, "validations", []))
+    if not validations:
+        blockers.append("reprise request-review needs at least one --validation")
+
+    evidence_refs = _list(getattr(args, "evidence_refs", []))
+    if not evidence_refs:
+        blockers.append("reprise request-review needs at least one --evidence-ref")
+    for index, evidence_ref in enumerate(evidence_refs, start=1):
+        _validate_evidence_ref(evidence_ref, f"evidence_refs[{index}]", blockers)
+
+    selected_payload = [
+        {
+            "id": _text(finding.get("id")),
+            "source_finding_id": _text(finding.get("source_finding_id")),
+            "category": _text(finding.get("category")),
+            "severity": _text(finding.get("severity")),
+            "current_status": _text(finding.get("status")),
+            "summary": _text(finding.get("summary")),
+            "affected_paths": _list(finding.get("affected_paths")),
+        }
+        for finding in selected
+    ]
+    checks.append(
+        _check("reprise_request_review_selected_findings", "passed" if selected else "blocked", str(len(selected)))
+    )
+    checks.append(
+        _check(
+            "review_request_execution",
+            "passed",
+            "no write performed; use top-level request-review with --confirm-request",
+        )
+    )
+
+    dry_run_args = _request_review_command_args(
+        args=args,
+        pr_number=pr_number,
+        reviewer=reviewer,
+        target_branch=target_branch,
+        target_head_sha=target_head_sha,
+        confirm=False,
+    )
+    live_args = _request_review_command_args(
+        args=args,
+        pr_number=pr_number,
+        reviewer=reviewer,
+        target_branch=target_branch,
+        target_head_sha=target_head_sha,
+        confirm=True,
+    )
+
+    return {
+        "status": "blocked" if blockers else "ready",
+        "source_epingles": {
+            "id": _text(artifact.get("id")) or "missing",
+            "task_id": _text(artifact.get("task_id")) or "missing",
+        },
+        "selected_findings": selected_payload,
+        "target": {
+            "base_branch": _text(getattr(args, "base", None)) or "dev",
+            "pull_request": int(pr_number) if pr_number.isdigit() else None,
+            "branch": target_branch or None,
+            "head_sha": target_head_sha or None,
+        },
+        "evidence": {
+            "validation": validations,
+            "evidence_refs": evidence_refs,
+        },
+        "reviewer": reviewer,
+        "command_shape": {
+            "command": "speculoos request-review",
+            "dry_run_args": dry_run_args,
+            "live_request_args": live_args,
+        },
+        "policy": {
+            "no_write": True,
+            "live_request_requires_top_level_request_review_confirm": True,
+            "fresh_exact_head_review_required_after_fix": True,
+            "auto_push": False,
+            "auto_merge": False,
+        },
+    }
+
+
+def collect_reprise_request_review(args: Namespace) -> dict[str, Any]:
+    loaded = _load_epingles_artifact(args, "request-review")
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    review_request: dict[str, Any] | None = None
+
+    if artifact is not None:
+        review_request = _build_review_request(artifact, args, blockers, checks)
+        facts["reprise_request_review_selected_findings"] = str(len(review_request["selected_findings"]))
+        facts["reprise_request_review_validation_commands"] = str(len(review_request["evidence"]["validation"]))
+        facts["reprise_request_review_evidence_refs"] = str(len(review_request["evidence"]["evidence_refs"]))
+        facts["reprise_request_review_pr"] = str(review_request["target"]["pull_request"] or "")
+        facts["reprise_request_review_reviewer"] = str(review_request["reviewer"] or "")
+
+    return {
+        "command": "reprise request-review",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks
+        + [_check("no_write_boundary", "passed", "request-review command emitted Reprise review request plan only")],
+        "planned_actions": [
+            "review reprise_review_request before any live review request",
+            "run the emitted top-level request-review dry-run before --confirm-request",
+            "request fresh exact-head Mergeguez review only through top-level request-review --confirm-request",
+        ],
+        "reprise_review_request": review_request,
+    }
+
+
 def reprise_command(args: Namespace) -> int:
     command = getattr(args, "reprise_command", None)
     if command == "plan":
         report = collect_reprise_plan(args)
     elif command == "verify":
         report = collect_reprise_verify(args)
+    elif command == "request-review":
+        report = collect_reprise_request_review(args)
     else:
         report = {
             "command": "reprise",
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["reprise needs a subcommand such as plan"],
+            "blockers": ["reprise needs a subcommand such as plan, verify, or request-review"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))

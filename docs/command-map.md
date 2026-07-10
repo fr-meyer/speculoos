@@ -38,6 +38,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | evidence trail status | `speculoos fil-ariane status` | reads a Fil d'Ariane artifact and reports evidence trail/private-ref counts without writing |
 | fix-pass planning | `speculoos reprise plan` | reads selected Épingles and emits an explicit no-write fix plan with target branch/head, allowed paths, validation, and stop conditions |
 | fix-pass verification | `speculoos reprise verify` | reads selected Épingles and emits no-write proposed state transitions from validation evidence |
+| fix-pass review request planning | `speculoos reprise request-review` | reads selected Épingles and emits a no-write exact-head Mergeguez review request plan |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |

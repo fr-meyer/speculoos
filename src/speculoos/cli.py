@@ -778,6 +778,41 @@ def build_parser() -> argparse.ArgumentParser:
     )
     reprise_verify_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    reprise_review_parser = reprise_subparsers.add_parser(
+        "request-review",
+        help="Read selected Épingles and emit a no-write exact-head review request plan.",
+    )
+    add_common_repo_options(reprise_review_parser)
+    reprise_review_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_review_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_review_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to include in the review request plan. Repeatable.",
+    )
+    reprise_review_parser.add_argument("--pr", help="GitHub pull request number to request review for.")
+    reprise_review_parser.add_argument("--target-branch", help="Exact PR head branch to review.")
+    reprise_review_parser.add_argument("--target-head-sha", help="Exact PR head SHA to review.")
+    reprise_review_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command represented by the evidence. Repeatable.",
+    )
+    reprise_review_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Sanitized validation or review evidence reference. Repeatable.",
+    )
+    reprise_review_parser.add_argument("--reviewer", default="mergeguez", help="Reviewer alias. Supports mergeguez.")
+    reprise_review_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     boussole_parser = subparsers.add_parser(
         "boussole",
         help="Inspect read-only Boussole model-profile metadata.",

@@ -231,6 +231,13 @@ head SHA, validation commands, sanitized evidence refs, and an explicit outcome;
 it does not update the finding ledger, apply fixes, request review, push, merge,
 release, or mutate external surfaces.
 
+`reprise request-review` consumes selected Épingles plus validation evidence and
+emits a no-write exact-head Mergeguez review request plan. It binds the selected
+findings to a target PR, target branch, target head SHA, reviewer, and evidence,
+then shows the equivalent top-level `speculoos request-review` dry-run and
+`--confirm-request` command shapes. It does not post comments, request review,
+push, merge, release, or mutate external surfaces.
+
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
 profile policy for workflow steps without changing runtime routes, calling

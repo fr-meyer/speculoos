@@ -447,6 +447,11 @@ Current implemented slice:
   findings already selected for Reprise, target branch/head SHA, validation
   commands, sanitized evidence refs, and a requested outcome, then emits no-write
   proposed Épingles transitions.
+- `speculoos reprise request-review` reads committed Épingles, requires explicit
+  findings already selected for Reprise, target PR, target branch/head SHA,
+  validation commands, sanitized evidence refs, and reviewer `mergeguez`, then
+  emits a no-write exact-head review request plan with top-level
+  `speculoos request-review` command shapes.
 
 Default flow:
 
@@ -457,7 +462,9 @@ Default flow:
    strategy.
 4. Run validation and update Épingle state to `fixed-pending-verify`,
    `resolved`, `accepted-risk`, or `still-failing`.
-5. Request fresh exact-head Mergeguez review after any fix commit.
+5. Build a no-write Reprise request-review plan.
+6. Request fresh exact-head Mergeguez review through top-level
+   `speculoos request-review --confirm-request` after any fix commit.
 
 Safety policy:
 
