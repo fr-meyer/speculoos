@@ -91,7 +91,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-172-fresque-split
     default_branch: main

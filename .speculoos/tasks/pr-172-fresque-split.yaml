@@ -5,12 +5,12 @@ branch: speculoos/pr-172-fresque-split
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 172
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
   project_status: In Progress
-  head_sha: null
+  head_sha: af9852cceaf2d2c783d0d66ce61ad0c97f9571f6
 scope:
   - implement read-only `speculoos fresque split`
   - require explicit ready Fresque artifacts before splitting
@@ -31,3 +31,5 @@ evidence:
   - branch created from dev at PR #171 merge commit e3fd86a72c33b9b45a360a342a2f6a4bf2730d5f
   - focused tests passed: ./.venv/bin/python -m unittest tests.test_fresque tests.test_cli tests.test_artifacts -v
   - metadata parse, git diff --check, compileall, full unittest suite, and plancha-status readback passed locally
+  - 'PR #172 opened for pr-172-fresque-split'
+  - 'PR #172 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVoXo'
