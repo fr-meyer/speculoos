@@ -15,6 +15,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
 | committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque and Embranchements artifacts |
 | broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
+| broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
+| broad-objective revision | `speculoos fresque revise` | emits a revised Fresque artifact proposal from sanitized answers/decisions without writing |
+| broad-objective readiness | `speculoos fresque ready` | reads a Fresque artifact and reports PRêt-à-Coder ready/blocked state |
 | broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
 
 ## Dry-Run Planners

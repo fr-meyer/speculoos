@@ -47,6 +47,9 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos actors select --role merge_actor 
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --broker-status-check --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque draft --task pr-168-example --objective "Preserve a broad objective" --context docs/carte-blanche-roadmap.md --acceptance "Ready state is explicit" --allowed-path docs/ --validation "python -m unittest discover -s tests" --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque critique --task pr-168-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque revise --task pr-168-example --answer "scope=Keep the first slice no-write." --decision "Commit artifacts only in a later explicit slice." --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque ready --task pr-168-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque status --task pr-168-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
@@ -183,3 +186,8 @@ executors. The first `0.1` schemas cover `fresque` and `embranchements`
 artifacts, including orchestration ownership, structured questions/answers,
 ready-state checks, safe private evidence pointers, and release-flow policy.
 See `docs/artifact-schemas.md` for field details.
+
+`fresque critique`, `fresque revise`, and `fresque ready` inspect committed
+Fresque artifacts and emit structured weak points, sanitized answer/decision
+proposals, and PRêt-à-Coder readiness. `revise` emits a proposed revised
+artifact and YAML only; it does not write `.speculoos/fresques/...`.

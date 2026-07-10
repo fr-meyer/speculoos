@@ -176,6 +176,81 @@ def build_parser() -> argparse.ArgumentParser:
     fresque_draft_parser.add_argument("--model-profile", default="boussole/planning")
     fresque_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    fresque_critique_parser = fresque_subparsers.add_parser(
+        "critique",
+        help="Read a Fresque artifact and report weak points without writing.",
+    )
+    add_common_repo_options(fresque_critique_parser)
+    fresque_critique_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_critique_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
+    fresque_critique_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_revise_parser = fresque_subparsers.add_parser(
+        "revise",
+        help="Emit a revised Fresque artifact proposal without writing it.",
+    )
+    add_common_repo_options(fresque_revise_parser)
+    fresque_revise_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_revise_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to revise.")
+    fresque_revise_parser.add_argument(
+        "--answer",
+        action="append",
+        default=[],
+        dest="answers",
+        help="Sanitized answer in question-id=summary form. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--answer-file",
+        action="append",
+        default=[],
+        dest="answer_files",
+        help="YAML mapping of question ids to sanitized answer summaries or objects. Repeatable.",
+    )
+    fresque_revise_parser.add_argument("--decision", action="append", default=[], dest="decisions")
+    fresque_revise_parser.add_argument("--assumption", action="append", default=[], dest="assumptions")
+    fresque_revise_parser.add_argument("--risk", action="append", default=[], dest="risks")
+    fresque_revise_parser.add_argument("--acceptance", action="append", default=[])
+    fresque_revise_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path future tasks may touch. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path future tasks must not touch. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--candidate-task",
+        action="append",
+        default=[],
+        dest="candidate_tasks",
+        help="Optional candidate task summary to include in the revised artifact.",
+    )
+    fresque_revise_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_ready_parser = fresque_subparsers.add_parser(
+        "ready",
+        help="Read a Fresque artifact and report PRêt-à-Coder readiness.",
+    )
+    add_common_repo_options(fresque_ready_parser)
+    fresque_ready_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_ready_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
+    fresque_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     fresque_status_parser = fresque_subparsers.add_parser(
         "status",
         help="Read and validate an existing Fresque artifact without writing.",

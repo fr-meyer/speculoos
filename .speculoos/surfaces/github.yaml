@@ -17,7 +17,17 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-170-fresque-critique-revise-ready
+  issue: null
+  pull_request: 170
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
+  branch: speculoos/pr-170-fresque-critique-revise-ready
+  status: In Progress
+  project_status: In Progress
+  head_sha: f46dc073e277a2c1c290a54450204c843e035f97
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -27,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: null
+pull_request: 170
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
