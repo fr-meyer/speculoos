@@ -1,6 +1,6 @@
 id: pr-178-closeout-self-finalization
 title: Add self-finalizing closeout state
-status: implementation
+status: merged
 branch: speculoos/pr-178-closeout-self-finalization
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWUhw
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWUhw
-  project_status: In Progress
-  head_sha: 605720e1cca75b66c4bbf0668ad25aafd0b7f67b
+  project_status: Done
+  head_sha: d2e8e7ea5a34754b30db46e81015ded3ccd3dc6a
+  merge_commit: 0d79c394a3f2a52ee1a786a04927ff46f2b1ab53
 scope:
   - add explicit self_finalizing_closeout and metadata_closeout terminal states
   - make Plancha report the newest metadata closeout from task history
@@ -33,10 +34,14 @@ evidence:
   - branch created from dev at 8b6f611c7a9f0e12b0d12a45ef192077394f8b20
   - PR #178 opened at https://github.com/fr-meyer/speculoos/pull/178
   - PR #178 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWUhw with Status In Progress
-  - PR #178 head SHA is 605720e1cca75b66c4bbf0668ad25aafd0b7f67b
+  - PR #178 head SHA is d2e8e7ea5a34754b30db46e81015ded3ccd3dc6a
   - focused Plancha, validation, planner, and merge-plan tests passed with 88 tests
   - full unittest discovery passed with 261 tests
   - compileall passed for src and tests
   - git diff --check passed
   - publish-check passed for PR body and commit message
   - speculoos validate passed with metadata parse, compileall, full tests, diff check, publish-check, Plancha readback, private-data scan, commit identity, and metadata_closeout_residue gate
+  - PR #178 exact-head Mergeguez review approved with 0 findings and 0 blockers
+  - PR #178 merged to dev with merge commit 0d79c394a3f2a52ee1a786a04927ff46f2b1ab53 by mergeguez[bot]
+  - PR #178 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWUhw moved to Done
+  - remote branch speculoos/pr-178-closeout-self-finalization deleted after merge

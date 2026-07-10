@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-178 validation passed with self-finalizing closeout state, residue gates, Plancha readback, publish-check, compileall, and full tests.",
-      "evidence_ref": ".speculoos/tasks/pr-178-closeout-self-finalization.yaml",
-      "updated_at": "pr-178-closeout-self-finalization"
+      "summary": "Speculoos PR-179 records PR-178 closeout metadata and returns repo-local surfaces to idle.",
+      "evidence_ref": ".speculoos/tasks/pr-179-pr-178-closeout-metadata.yaml",
+      "updated_at": "pr-179-pr-178-closeout-metadata"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
-      "summary": "Broker PR-state for PR #178 reports combined status pending with no check runs yet.",
+      "summary": "Live GitHub checks must be read through the broker before merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-178-closeout-self-finalization"
+      "updated_at": "pr-179-pr-178-closeout-metadata"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-178-closeout-self-finalization/self-managed-review.json",
-      "updated_at": "pr-178-closeout-self-finalization"
+      "evidence_ref": "tmp/speculoos/reviews/pr-179-pr-178-closeout-metadata/self-managed-review.json",
+      "updated_at": "pr-179-pr-178-closeout-metadata"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
-      "summary": "Live @mergeguez review evidence for PR #178 is still missing before request-review.",
+      "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-178-closeout-self-finalization"
+      "updated_at": "pr-179-pr-178-closeout-metadata"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this closeout hygiene branch.",
+      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-178-closeout-self-finalization"
+      "updated_at": "pr-179-pr-178-closeout-metadata"
     }
   }
 }
