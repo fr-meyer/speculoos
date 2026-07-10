@@ -63,6 +63,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.artifact_file, ".speculoos/croquis/pr-180.yaml")
         self.assertTrue(args.json)
 
+        loupe = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "loupe",
+                "--file",
+                ".speculoos/loupes/pr-186.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(loupe.command, "artifact")
+        self.assertEqual(loupe.artifact_command, "validate")
+        self.assertEqual(loupe.kind, "loupe")
+        self.assertEqual(loupe.artifact_file, ".speculoos/loupes/pr-186.yaml")
+        self.assertTrue(loupe.json)
+
     def test_fresque_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(
@@ -280,6 +297,49 @@ class CliTests(unittest.TestCase):
         self.assertEqual(status.croquis_command, "status")
         self.assertEqual(status.task, "pr-180-croquis-no-write-mvp")
         self.assertTrue(status.json)
+
+    def test_loupe_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "loupe",
+                "draft",
+                "--task",
+                "pr-186-loupe-no-write-draft",
+                "--objective",
+                "Review one PR and classify findings.",
+                "--target-kind",
+                "pull_request",
+                "--target-ref",
+                "185",
+                "--base-ref",
+                "dev",
+                "--head-ref",
+                "speculoos/pr-185-pr-184-closeout-metadata",
+                "--path",
+                "src/speculoos/loupe.py",
+                "--category",
+                "bug",
+                "--severity",
+                "blocker",
+                "--evidence-ref",
+                "https://github.com/fr-meyer/speculoos/pull/185",
+                "--validation",
+                "python -m unittest tests.test_loupe -q",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "loupe")
+        self.assertEqual(draft.loupe_command, "draft")
+        self.assertEqual(draft.task, "pr-186-loupe-no-write-draft")
+        self.assertEqual(draft.target_kind, "pull_request")
+        self.assertEqual(draft.target_ref, "185")
+        self.assertEqual(draft.paths, ["src/speculoos/loupe.py"])
+        self.assertEqual(draft.categories, ["bug"])
+        self.assertEqual(draft.severities, ["blocker"])
+        self.assertEqual(draft.evidence_refs, ["https://github.com/fr-meyer/speculoos/pull/185"])
+        self.assertEqual(draft.validations, ["python -m unittest tests.test_loupe -q"])
+        self.assertTrue(draft.json)
 
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()

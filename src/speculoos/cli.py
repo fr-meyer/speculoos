@@ -21,6 +21,7 @@ from .embranchements import (
     embranchements_command,
 )
 from .fresque import fresque_command
+from .loupe import loupe_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
 from .plancha_status import (
@@ -126,7 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate one committed artifact file.",
     )
     add_common_repo_options(artifact_validate_parser)
-    artifact_validate_parser.add_argument("--kind", choices=("fresque", "croquis", "embranchements"), required=True)
+    artifact_validate_parser.add_argument("--kind", choices=("fresque", "croquis", "embranchements", "loupe"), required=True)
     artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
     artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
@@ -410,6 +411,63 @@ def build_parser() -> argparse.ArgumentParser:
     croquis_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
     croquis_status_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
     croquis_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    loupe_parser = subparsers.add_parser(
+        "loupe",
+        help="Draft no-write Loupe review-task artifacts.",
+    )
+    loupe_subparsers = loupe_parser.add_subparsers(dest="loupe_command")
+    loupe_draft_parser = loupe_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Loupe artifact without writing it.",
+    )
+    add_common_repo_options(loupe_draft_parser)
+    loupe_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    loupe_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    loupe_draft_parser.add_argument("--objective", help="Review objective.")
+    loupe_draft_parser.add_argument(
+        "--target-kind",
+        choices=("diff", "branch", "pull_request", "commit_range", "paths"),
+        help="Kind of target to review.",
+    )
+    loupe_draft_parser.add_argument("--target-ref", help="PR number, branch, diff ref, or commit range alias.")
+    loupe_draft_parser.add_argument("--base-ref", help="Optional base ref for branch or commit-range review.")
+    loupe_draft_parser.add_argument("--head-ref", help="Optional head ref for branch or commit-range review.")
+    loupe_draft_parser.add_argument("--path", action="append", default=[], dest="paths", help="Repo path to review. Repeatable.")
+    loupe_draft_parser.add_argument(
+        "--category",
+        action="append",
+        default=[],
+        dest="categories",
+        help="Allowed finding category. Defaults to all Loupe categories.",
+    )
+    loupe_draft_parser.add_argument(
+        "--severity",
+        action="append",
+        default=[],
+        dest="severities",
+        help="Allowed finding severity. Defaults to blocker/high/medium/low/info.",
+    )
+    loupe_draft_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Safe evidence reference for the review target. Repeatable.",
+    )
+    loupe_draft_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Verification command future fix checks should run. Repeatable.",
+    )
+    loupe_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    loupe_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    loupe_draft_parser.add_argument("--agent-adapter", default="codex")
+    loupe_draft_parser.add_argument("--model-profile", default="boussole/review")
+    loupe_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",
@@ -1171,6 +1229,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return fresque_command(args)
     if args.command == "croquis":
         return croquis_command(args)
+    if args.command == "loupe":
+        return loupe_command(args)
     if args.command == "boussole":
         return boussole_command(args)
     if args.command == "embranchements":

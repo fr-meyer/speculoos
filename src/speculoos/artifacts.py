@@ -12,7 +12,7 @@ import yaml
 from .reporting import emit_report
 from .status import collect_status
 
-SUPPORTED_KINDS = {"fresque", "embranchements", "croquis"}
+SUPPORTED_KINDS = {"fresque", "embranchements", "croquis", "loupe"}
 SUPPORTED_SCHEMA_VERSIONS = {"0.1"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
@@ -95,6 +95,24 @@ EMBRANCHEMENTS_FIELDS = (
     "cleanup_policy",
     "release_flow",
 )
+LOUPE_FIELDS = (
+    "objective",
+    "review_target",
+    "categories",
+    "severity_levels",
+    "findings",
+    "selected_epingles",
+    "fix_handoff",
+    "verification",
+    "verification_state",
+    "ready_state",
+)
+LOUPE_TARGET_KINDS = {"diff", "branch", "pull_request", "commit_range", "paths"}
+LOUPE_FINDING_CATEGORIES = {"bug", "performance", "security", "clarity", "maintainability"}
+LOUPE_FINDING_SEVERITIES = {"blocker", "high", "medium", "low", "info"}
+LOUPE_FINDING_STATUSES = {"open", "selected", "resolved", "outdated", "accepted-risk", "still-failing"}
+LOUPE_HANDOFF_STATUSES = {"not_selected", "selected", "handoff_ready", "handoff_blocked"}
+LOUPE_VERIFICATION_STATUSES = {"not_evaluated", "blocked", "passed", "failed"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -501,6 +519,169 @@ def _validate_embranchements(
     _validate_release_flow(data.get("release_flow"), blockers, checks)
 
 
+def _validate_loupe_review_target(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if not isinstance(value, dict):
+        blockers.append("loupe.review_target must be an object")
+        checks.append(_check("loupe_review_target", "blocked", "not object"))
+        return
+    target_kind = _text(value.get("kind"))
+    if target_kind not in LOUPE_TARGET_KINDS:
+        blockers.append(f"loupe.review_target.kind must be one of {sorted(LOUPE_TARGET_KINDS)}")
+        checks.append(_check("loupe_review_target_kind", "blocked", target_kind or "missing"))
+    else:
+        checks.append(_check("loupe_review_target_kind", "passed", target_kind))
+    paths = value.get("paths")
+    if paths is not None:
+        _validate_path_value(paths, "loupe.review_target.paths", blockers)
+    evidence_refs = value.get("evidence_refs")
+    if evidence_refs is not None:
+        if not isinstance(evidence_refs, list):
+            blockers.append("loupe.review_target.evidence_refs must be a list")
+        else:
+            for index, evidence_ref in enumerate(evidence_refs, start=1):
+                _validate_ref_string(evidence_ref, f"loupe.review_target.evidence_refs[{index}]", blockers)
+    has_ref = bool(_text(value.get("ref")) or _text(value.get("base_ref")) or _text(value.get("head_ref")))
+    has_paths = isinstance(paths, list) and bool(paths)
+    if not has_ref and not has_paths:
+        blockers.append("loupe.review_target needs ref, base_ref/head_ref, or paths")
+    checks.append(_check("loupe_review_target", "passed" if has_ref or has_paths else "blocked", target_kind or "missing"))
+
+
+def _validate_allowed_values(
+    values: object,
+    allowed: set[str],
+    label: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if not isinstance(values, list):
+        blockers.append(f"{label} must be a list")
+        checks.append(_check(label.replace(".", "_"), "blocked", "not list"))
+        return
+    invalid = [str(value) for value in values if _text(value) not in allowed]
+    if invalid:
+        blockers.append(f"{label} contains unsupported values: {', '.join(invalid)}")
+        checks.append(_check(label.replace(".", "_"), "blocked", ", ".join(invalid)))
+    else:
+        checks.append(_check(label.replace(".", "_"), "passed", str(len(values))))
+
+
+def _validate_loupe_findings(
+    findings: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(findings, list):
+        blockers.append("loupe.findings must be a list")
+        checks.append(_check("loupe_findings", "blocked", "not list"))
+        return
+    finding_ids: set[str] = set()
+    for index, finding in enumerate(findings, start=1):
+        label = f"loupe.findings[{index}]"
+        if not isinstance(finding, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+        finding_id = _text(finding.get("id"))
+        if not ID_RE.fullmatch(finding_id):
+            blockers.append(f"{label}.id must be a slug-safe id")
+        elif finding_id in finding_ids:
+            blockers.append(f"{label}.id duplicates {finding_id}")
+        else:
+            finding_ids.add(finding_id)
+        category = _text(finding.get("category"))
+        if category not in LOUPE_FINDING_CATEGORIES:
+            blockers.append(f"{label}.category must be one of {sorted(LOUPE_FINDING_CATEGORIES)}")
+        severity = _text(finding.get("severity"))
+        if severity not in LOUPE_FINDING_SEVERITIES:
+            blockers.append(f"{label}.severity must be one of {sorted(LOUPE_FINDING_SEVERITIES)}")
+        status = _text(finding.get("status"))
+        if status not in LOUPE_FINDING_STATUSES:
+            blockers.append(f"{label}.status must be one of {sorted(LOUPE_FINDING_STATUSES)}")
+        if not _text(finding.get("summary")):
+            blockers.append(f"{label}.summary must not be empty")
+        if "affected_paths" in finding:
+            _validate_path_value(finding.get("affected_paths"), f"{label}.affected_paths", blockers)
+        if "evidence_ref" in finding and finding.get("evidence_ref") is not None:
+            _validate_ref_string(finding.get("evidence_ref"), f"{label}.evidence_ref", blockers)
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("loupe_findings", status, str(len(findings))))
+
+
+def _validate_loupe_handoff(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if not isinstance(value, dict):
+        blockers.append("loupe.fix_handoff must be an object")
+        checks.append(_check("loupe_fix_handoff", "blocked", "not object"))
+        return
+    status = _text(value.get("status"))
+    if status not in LOUPE_HANDOFF_STATUSES:
+        blockers.append(f"loupe.fix_handoff.status must be one of {sorted(LOUPE_HANDOFF_STATUSES)}")
+        checks.append(_check("loupe_fix_handoff", "blocked", status or "missing"))
+    else:
+        checks.append(_check("loupe_fix_handoff", "passed", status))
+    selected = value.get("selected_findings")
+    if selected is not None and not isinstance(selected, list):
+        blockers.append("loupe.fix_handoff.selected_findings must be a list")
+
+
+def _validate_loupe_verification_state(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if not isinstance(value, dict):
+        blockers.append("loupe.verification_state must be an object")
+        checks.append(_check("loupe_verification_state", "blocked", "not object"))
+        return
+    status = _text(value.get("status"))
+    if status not in LOUPE_VERIFICATION_STATUSES:
+        blockers.append(f"loupe.verification_state.status must be one of {sorted(LOUPE_VERIFICATION_STATUSES)}")
+        checks.append(_check("loupe_verification_state", "blocked", status or "missing"))
+    else:
+        checks.append(_check("loupe_verification_state", "passed", status))
+    if "findings" in value and not isinstance(value.get("findings"), list):
+        blockers.append("loupe.verification_state.findings must be a list")
+
+
+def _validate_loupe(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, LOUPE_FIELDS, "loupe", blockers, checks)
+    _validate_loupe_review_target(data.get("review_target"), blockers, checks)
+    _validate_allowed_values(data.get("categories"), LOUPE_FINDING_CATEGORIES, "loupe.categories", blockers, checks)
+    _validate_allowed_values(
+        data.get("severity_levels"),
+        LOUPE_FINDING_SEVERITIES,
+        "loupe.severity_levels",
+        blockers,
+        checks,
+    )
+    _validate_loupe_findings(data.get("findings"), blockers, checks)
+    if not isinstance(data.get("selected_epingles"), list):
+        blockers.append("loupe.selected_epingles must be a list")
+        checks.append(_check("loupe_selected_epingles", "blocked", "not list"))
+    else:
+        checks.append(_check("loupe_selected_epingles", "passed", str(len(data.get("selected_epingles", [])))))
+    _validate_loupe_handoff(data.get("fix_handoff"), blockers, checks)
+    if not isinstance(data.get("verification"), list):
+        blockers.append("loupe.verification must be a list")
+        checks.append(_check("loupe_verification", "blocked", "not list"))
+    else:
+        checks.append(_check("loupe_verification", "passed", str(len(data.get("verification", [])))))
+    _validate_loupe_verification_state(data.get("verification_state"), blockers, checks)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+
+
 def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, Any]:
     warnings: list[str] = []
     blockers: list[str] = []
@@ -546,6 +727,8 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
         _validate_croquis(data, blockers, checks)
     elif requested_kind == "embranchements":
         _validate_embranchements(data, blockers, checks)
+    elif requested_kind == "loupe":
+        _validate_loupe(data, blockers, checks)
     else:
         blockers.append(f"unsupported artifact kind: {requested_kind}")
         checks.append(_check("artifact_supported_kind", "blocked", requested_kind or "missing"))
@@ -570,7 +753,7 @@ def collect_artifact_validation(args: Namespace) -> dict[str, Any]:
     )
 
     if requested_kind not in SUPPORTED_KINDS:
-        blockers.append("--kind must be fresque, croquis, or embranchements")
+        blockers.append("--kind must be fresque, croquis, embranchements, or loupe")
         checks.append(_check("artifact_requested_kind", "blocked", requested_kind or "missing"))
     else:
         checks.append(_check("artifact_requested_kind", "passed", requested_kind))

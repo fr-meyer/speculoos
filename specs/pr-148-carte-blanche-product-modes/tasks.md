@@ -153,8 +153,8 @@
 
 ### Next Slice: Loupe
 
-- [ ] Add validators for Loupe artifacts.
-- [ ] Implement `speculoos loupe draft`.
+- [x] Add validators for Loupe artifacts.
+- [x] Implement `speculoos loupe draft`.
 - [ ] Implement `speculoos loupe run`.
 - [ ] Categorize findings by bug, performance, security, clarity, and
       maintainability.

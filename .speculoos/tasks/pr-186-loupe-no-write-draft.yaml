@@ -1,0 +1,44 @@
+id: pr-186-loupe-no-write-draft
+title: Add Loupe no-write draft and validators
+status: implementation
+branch: speculoos/pr-186-loupe-no-write-draft
+base_branch: dev
+github:
+  issue: null
+  pull_request: 186
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyW5yc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyW5yc
+  project_status: In Progress
+  head_sha: null
+scope:
+  - add validators for Loupe review-task artifacts
+  - implement `speculoos loupe draft` as a no-write artifact proposal command
+  - model reviewed targets, finding categories, severities, evidence refs, selected Épingle handoff, and fix-verification state
+  - update docs and Carte Blanche task tracking for the first Loupe slice
+non_goals:
+  - implementing `speculoos loupe run`
+  - implementing `speculoos loupe handoff`
+  - implementing `speculoos loupe verify-fixes`
+  - pushing fixes or granting review authority to code-writing lanes
+  - implementing Feuilleton, Compagnonnage, Épingles, Fil d'Ariane, Reprise, or Moulinette
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos artifact validate --kind loupe` accepts a valid Loupe artifact"
+  - "`speculoos loupe draft` emits valid Loupe YAML without writing files"
+  - the Loupe artifact shape records reviewed target metadata, categories, severities, evidence refs, selected fix handoff, and verification state
+  - docs describe the Loupe draft command and required artifact fields
+  - Carte Blanche task tracking marks Loupe validators and draft complete only
+  - validation passes before PR publication
+evidence:
+  - branch created from dev at PR #185 merge commit d3fe28a42409ae0865cc24a11c762042df20a3c7
+  - focused tests passed: .venv/bin/python -m unittest tests.test_loupe tests.test_artifacts tests.test_cli -q
+  - real loupe draft sample emitted valid no-write Loupe artifact YAML
+  - full unittest discovery passed with 277 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status readback reports pr-186-loupe-no-write-draft as active with no drift
+  - publish-check passed for PR body and commit message
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - PR #186 opened at https://github.com/fr-meyer/speculoos/pull/186
+  - PR #186 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyW5yc with Status In Progress
