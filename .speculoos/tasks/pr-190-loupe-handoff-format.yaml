@@ -1,6 +1,6 @@
 id: pr-190-loupe-handoff-format
 title: Add Loupe selected handoff reports
-status: implementation
+status: merged
 branch: speculoos/pr-190-loupe-handoff-format
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXM3c
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXM3c
-  project_status: In Progress
+  project_status: Done
   head_sha: null
-  merge_commit: null
+  merge_commit: 94383272205873348e33ca9c3fd9b307e274495f
 scope:
   - implement `speculoos loupe handoff` as a no-write selected-finding handoff report command
   - read and validate committed Loupe artifacts before handoff
@@ -47,3 +47,6 @@ evidence:
   - publish-check passed for PR body and commit message
   - PR #190 opened at https://github.com/fr-meyer/speculoos/pull/190
   - PR #190 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXM3c with Status In Progress
+  - 'PR #190 merged with merge commit 94383272205873348e33ca9c3fd9b307e274495f'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyXM3c moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
