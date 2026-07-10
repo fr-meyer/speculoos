@@ -9,8 +9,8 @@ project:
 task:
   status: in_progress
   id: null
-  speculoos_task: pr-196-feuilleton-advance-no-write
-  command: feuilleton advance
+  speculoos_task: pr-197-pr-196-closeout-metadata
+  command: metadata closeout
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
