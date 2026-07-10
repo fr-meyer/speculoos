@@ -271,10 +271,30 @@ Loupe finding categories are `bug`, `performance`, `security`, `clarity`, and
 `info`. Finding states are `open`, `selected`, `resolved`, `outdated`,
 `accepted-risk`, and `still-failing`.
 
-The first Loupe slice does not run reviews, push fixes, or write artifacts.
-`fix_handoff` is only a selected-Épingle handoff shape for a later Reprise
-lane, and `verification_state` records whether fixes are not evaluated,
+The initial `loupe draft` slice does not run reviews, push fixes, or write
+artifacts. `fix_handoff` is only a selected-Épingle handoff shape for a later
+Reprise lane, and `verification_state` records whether fixes are not evaluated,
 blocked, passed, or failed.
+
+`loupe run` reads a committed Loupe artifact and emits a review report without
+writing files:
+
+```bash
+speculoos loupe run \
+  --task pr-186-example \
+  --finding "id=missing-guard;category=bug;severity=high;summary=Missing guard;path=src/speculoos/loupe.py" \
+  --json
+```
+
+`--finding` accepts sanitized semicolon-separated `key=value` pairs. Supported
+keys are `id`, `category`, `severity`, `status`, `summary`, `path`, `paths`,
+and `evidence_ref`. Categories are grouped into `bug`, `performance`,
+`security`, `clarity`, and `maintainability`; severities are grouped into
+`blocker`, `high`, `medium`, `low`, and `info`.
+
+The run report includes category counts, severity counts, selected finding
+counts, and proposed `artifact_yaml`. It does not commit the artifact, call
+models, select fixes, verify fixes, or push changes.
 
 ### Croquis Verification Report Format
 

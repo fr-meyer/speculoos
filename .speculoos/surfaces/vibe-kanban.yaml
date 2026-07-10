@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
-  command: null
+  status: implementation
+  id: pr-188-loupe-run-report
+  speculoos_task: pr-188-loupe-run-report
+  command: speculoos loupe run
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

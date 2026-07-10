@@ -341,6 +341,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(draft.validations, ["python -m unittest tests.test_loupe -q"])
         self.assertTrue(draft.json)
 
+        run = parser.parse_args(
+            [
+                "loupe",
+                "run",
+                "--task",
+                "pr-186-loupe-no-write-draft",
+                "--finding",
+                "id=missing-guard;category=bug;severity=high;summary=Missing guard",
+                "--json",
+            ]
+        )
+        self.assertEqual(run.command, "loupe")
+        self.assertEqual(run.loupe_command, "run")
+        self.assertEqual(run.task, "pr-186-loupe-no-write-draft")
+        self.assertEqual(run.findings, ["id=missing-guard;category=bug;severity=high;summary=Missing guard"])
+        self.assertTrue(run.json)
+
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])
