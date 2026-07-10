@@ -160,34 +160,36 @@
       maintainability.
 - [x] Implement selected-Épingle handoff format.
 
-### Next Slice: Feuilleton
+### Completed Slice: Feuilleton
 
-- [ ] Add validators for Feuilleton artifacts.
-- [ ] Implement `speculoos feuilleton draft`.
-- [ ] Implement `speculoos feuilleton critique`.
-- [ ] Implement `speculoos feuilleton revise`.
-- [ ] Implement `speculoos feuilleton ready`.
-- [ ] Implement `speculoos feuilleton advance`.
+- [x] Add validators for Feuilleton artifacts.
+- [x] Implement `speculoos feuilleton draft`.
+- [x] Implement `speculoos feuilleton status`.
+- [x] Implement `speculoos feuilleton critique`.
+- [x] Implement `speculoos feuilleton revise`.
+- [x] Implement `speculoos feuilleton ready`.
+- [x] Implement `speculoos feuilleton advance`.
 
-### Next Slice: Enchaînements and Compagnonnage
+### Completed Slice: Embranchements and Compagnonnage Profile Metadata
 
-- [ ] Add validators for Enchaînement command files.
-- [ ] Add validators for Compagnonnage.
-- [ ] Define committed Compagnon profile schema.
-- [ ] Keep private command details out of committed metadata when needed.
+- [x] Add validators for Embranchements artifacts.
+- [x] Add read-only Compagnonnage config and profile validation.
+- [x] Define committed Compagnon profile schema.
+- [x] Keep private command details out of committed metadata when needed.
+- [x] Add timeout, permission-tier, and shell-policy metadata.
 - [ ] Generalize `cockpit-run` evidence capture.
-- [ ] Add timeout, permission, shell-policy, and resume metadata.
+- [ ] Add resume metadata for future executor adapters.
 
-### Next Slice: Épingles and Fil d'Ariane
+### Completed Slice: Épingles and Fil d'Ariane Status
 
-- [ ] Define Épingle schema.
-- [ ] Add validators for Épingles.
-- [ ] Add validators for Fil d'Ariane records.
-- [ ] Add severity and category model.
-- [ ] Add resolution state.
-- [ ] Add selected-fix handoff.
-- [ ] Add re-verification result format.
-- [ ] Add sanitized Fil d'Ariane evidence links.
+- [x] Define Épingle schema.
+- [x] Add validators for Épingles.
+- [x] Add validators for Fil d'Ariane records.
+- [x] Add severity and category model.
+- [x] Add resolution state.
+- [x] Add selected-fix handoff.
+- [x] Add re-verification result format.
+- [x] Add sanitized Fil d'Ariane evidence links.
 
 ### Next Slice: Reprise Commands
 
