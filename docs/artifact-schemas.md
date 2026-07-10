@@ -1,0 +1,746 @@
+# Artifact Schemas
+
+Speculoos artifact validation is a read-only gate for committed YAML planning
+artifacts. It checks shape and safety only. It does not draft artifacts, call
+models, touch GitHub or Plancha, create worktrees, run executors, or publish.
+
+```bash
+speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
+speculoos artifact validate --kind croquis --file .speculoos/croquis/example.yaml --json
+speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
+speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
+speculoos artifact validate --kind loupe --file .speculoos/loupes/example.yaml --json
+speculoos artifact validate --kind epingles --file .speculoos/epingles/example.yaml --json
+speculoos artifact validate --kind fil_ariane --file .speculoos/fil-ariane/example.yaml --json
+```
+
+`fresque draft` can emit a proposed Fresque artifact without writing it:
+
+```bash
+speculoos fresque draft \
+  --task pr-168-example \
+  --objective "Preserve a broad engineering objective" \
+  --context docs/carte-blanche-roadmap.md \
+  --acceptance "Ready state is explicit" \
+  --allowed-path docs/ \
+  --validation "python -m unittest discover -s tests" \
+  --json
+```
+
+`fresque status` reads and validates a committed Fresque artifact:
+
+```bash
+speculoos fresque status --task pr-168-example --json
+```
+
+`fresque critique`, `fresque revise`, and `fresque ready` extend that no-write
+flow:
+
+```bash
+speculoos fresque critique --task pr-168-example --json
+speculoos fresque revise --task pr-168-example \
+  --answer "scope=Keep the first slice no-write." \
+  --decision "Commit artifacts only in a later explicit slice." \
+  --json
+speculoos fresque ready --task pr-168-example --json
+```
+
+`critique` reports weak points and proposed questions. `revise` accepts
+sanitized answers through `--answer question-id=summary` or `--answer-file`,
+then emits a proposed revised artifact/YAML without writing it. `ready` reports
+PRêt-à-Coder state and exits blocked when required fields or required questions
+are still missing.
+
+`fresque split` reads a committed Fresque artifact and emits bounded
+`candidate_tasks` plus `candidate_prs` without writing:
+
+```bash
+speculoos fresque split --task pr-168-example --max-tasks 4 --json
+```
+
+The split command requires explicit `ready_state.status: ready`. It carries
+accepted constraints from the Fresque into each candidate, including allowed
+paths, blocked paths, validation commands, acceptance criteria, decisions,
+risks, and declared task dependencies.
+
+`croquis draft` emits a proposed single-PR implementation sketch without
+writing it:
+
+```bash
+speculoos croquis draft \
+  --task pr-180-example \
+  --objective "Plan one bounded implementation PR" \
+  --target-path src/speculoos/croquis.py \
+  --read-path docs/carte-blanche-roadmap.md \
+  --allowed-path tests/test_croquis.py \
+  --acceptance "Draft command emits valid Croquis YAML" \
+  --step "Wire CLI support" \
+  --validation "python -m unittest tests.test_croquis -q" \
+  --json
+```
+
+`croquis status` reads and validates a committed Croquis artifact:
+
+```bash
+speculoos croquis status --task pr-180-example --json
+```
+
+`croquis critique`, `croquis revise`, and `croquis ready` mirror the Fresque
+readiness loop for a single PR. They report weak points, emit revised artifact
+YAML, and report PRêt-à-Coder state without writing files:
+
+```bash
+speculoos croquis critique --task pr-180-example --json
+speculoos croquis revise \
+  --task pr-180-example \
+  --allowed-path src/speculoos/croquis.py \
+  --acceptance "Ready command reports PRêt-à-Coder state" \
+  --step "Port the Fresque readiness pattern" \
+  --validation "python -m unittest tests.test_croquis -q" \
+  --json
+speculoos croquis ready --task pr-180-example --json
+```
+
+## Boussole Metadata
+
+`.speculoos/boussole.yaml` is committed model-profile metadata, not a secret or
+runtime route file. It declares required workflow steps, named profiles such as
+`balanced`, `cheap`, `frontier`, and `advisory`, and a no-secret
+`model-a-la-carte` advisory request/response shape.
+
+```bash
+speculoos boussole list --json
+speculoos boussole show --profile balanced --json
+speculoos boussole resolve --profile advisory --step review --advisory --json
+```
+
+The Boussole commands are read-only. They do not call models, change active
+model routes, read credentials, touch GitHub or Plancha, create worktrees, or
+run executors.
+
+## Embranchements Planning
+
+`embranchements plan` inspects the current git branch, current worktree
+dirtiness, and `git worktree list --porcelain` state, then emits a no-write
+execution-location plan:
+
+```bash
+speculoos embranchements plan \
+  --task pr-176-embranchements-plan \
+  --strategy new-worktree \
+  --branch speculoos/pr-176-embranchements-plan \
+  --worktree-path ../worktrees/pr-176-embranchements-plan \
+  --json
+```
+
+The command models `current-branch`, `new-branch`, `new-worktree`,
+`existing-worktree`, and `carry-uncommitted-to-new-worktree`. It does not create
+branches or worktrees; creation still needs a later explicit apply-capable
+path. The artifact proposal stores branch names, release flow, strategy,
+carry/cleanup policy, and a sanitized worktree alias. Absolute host paths are
+refused for worktree planning.
+
+The first supported `schema_version` is `0.1`.
+
+## Shared Envelope
+
+Every artifact needs:
+
+- `schema_version`
+- `kind`
+- `id`
+- `task_id`
+- `status`
+
+Optional `orchestration` records ownership without credentials:
+
+```yaml
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: openkb-qwen-review
+```
+
+`conversation_owner` must be exactly one safe owner: `openclaw`, `cli`,
+`plancha-ui`, or `openclaw-session:<id>`.
+
+## Safety Rules
+
+Committed artifacts must not embed raw transcripts, prompts, model output,
+executor logs, tokens, SecretRefs, host-local paths, or local SQLite paths. Use
+safe pointers instead.
+
+Private transcript evidence belongs in `fil_ariane` as a private pointer plus an
+optional digest:
+
+```yaml
+fil_ariane:
+  - private_transcript_ref: openclaw-private://sessions/speculoos/pr-151
+    transcript_sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - path: docs/artifact-schemas.md
+```
+
+The digest must be a lowercase 64-character SHA-256 hex string.
+
+## Fresque
+
+`fresque` artifacts require:
+
+- `objective`
+- `context`
+- `assumptions`
+- `questions`
+- `answers`
+- `decisions`
+- `risks`
+- `acceptance_criteria`
+- `allowed_paths`
+- `blocked_paths`
+- `validation`
+- `artifacts_to_create`
+- `tasks`
+- `ready_state`
+
+Questions must include `id`, `field`, `reason`, `required_for_ready`, and
+`status`. Answers are keyed by question id. `ready_state.status` is `blocked`,
+`ready`, or `not_evaluated`; blocked artifacts must include
+`ready_state.missing`.
+
+## Croquis
+
+`croquis` artifacts require:
+
+- `objective`
+- `target_paths`
+- `read_paths`
+- `acceptance_criteria`
+- `implementation_steps`
+- `validation`
+- `risk_notes`
+- `ready_state`
+
+`target_paths`, `read_paths`, `allowed_paths`, and `blocked_paths` must stay
+inside the repository. `acceptance_criteria`, `implementation_steps`, and
+`validation` must be lists; they may be empty only when `ready_state.status` is
+`blocked`. `ready_state.status` is `blocked`, `ready`, or `not_evaluated`;
+blocked artifacts must include `ready_state.missing`.
+
+`croquis ready` requires `objective`, `target_paths`, `allowed_paths`,
+`acceptance_criteria`, `implementation_steps`, and `validation` to be
+non-empty. `read_paths` and `risk_notes` are critique warnings rather than
+readiness blockers.
+
+## Loupe
+
+`loupe draft` emits a proposed first-class review task artifact without
+writing it:
+
+```bash
+speculoos loupe draft \
+  --task pr-186-example \
+  --objective "Review one PR and classify findings" \
+  --target-kind pull_request \
+  --target-ref 185 \
+  --base-ref dev \
+  --head-ref speculoos/pr-185-pr-184-closeout-metadata \
+  --path src/speculoos/loupe.py \
+  --evidence-ref https://github.com/fr-meyer/speculoos/pull/185 \
+  --validation "python -m unittest tests.test_loupe -q" \
+  --json
+```
+
+`loupe` artifacts require:
+
+- `objective`
+- `review_target`
+- `categories`
+- `severity_levels`
+- `findings`
+- `selected_epingles`
+- `fix_handoff`
+- `verification`
+- `verification_state`
+- `ready_state`
+
+`review_target.kind` is one of `diff`, `branch`, `pull_request`,
+`commit_range`, or `paths`. It must include a safe `ref`, `base_ref` /
+`head_ref`, or repo-relative `paths`. `evidence_refs` may point to
+repo-relative files, GitHub URLs, check runs, PR reviews, or
+`openclaw-private://` references.
+
+Loupe finding categories are `bug`, `performance`, `security`, `clarity`, and
+`maintainability`. Severities are `blocker`, `high`, `medium`, `low`, and
+`info`. Finding states are `open`, `selected`, `resolved`, `outdated`,
+`accepted-risk`, and `still-failing`.
+
+The initial `loupe draft` slice does not run reviews, push fixes, or write
+artifacts. `fix_handoff` is only a selected-Épingle handoff shape for a later
+Reprise lane, and `verification_state` records whether fixes are not evaluated,
+blocked, passed, or failed.
+
+`loupe run` reads a committed Loupe artifact and emits a review report without
+writing files:
+
+```bash
+speculoos loupe run \
+  --task pr-186-example \
+  --finding "id=missing-guard;category=bug;severity=high;summary=Missing guard;path=src/speculoos/loupe.py" \
+  --json
+```
+
+`--finding` accepts sanitized semicolon-separated `key=value` pairs. Supported
+keys are `id`, `category`, `severity`, `status`, `summary`, `path`, `paths`,
+and `evidence_ref`. Categories are grouped into `bug`, `performance`,
+`security`, `clarity`, and `maintainability`; severities are grouped into
+`blocker`, `high`, `medium`, `low`, and `info`.
+
+The run report includes category counts, severity counts, selected finding
+counts, and proposed `artifact_yaml`. It does not commit the artifact, call
+models, select fixes, verify fixes, or push changes.
+
+`loupe handoff` reads a Loupe artifact with findings and emits a selected
+Épingle handoff proposal without writing files:
+
+```bash
+speculoos loupe handoff \
+  --task pr-186-example \
+  --select-finding missing-guard \
+  --target-lane reprise \
+  --note "Fix only after Reprise is explicit." \
+  --json
+```
+
+The command requires at least one explicit `--select-finding` id. Selected
+findings are marked with `status: selected`, `selected_epingles` receives a
+sanitized handoff summary for each selected finding, and `fix_handoff.status`
+becomes `handoff_ready` when all selected ids exist. The command still does not
+commit artifacts, apply fixes, verify fixes, call models, or push changes.
+
+## Épingles
+
+`epingles status` reads and validates a committed Épingles finding ledger
+without writing files:
+
+```bash
+speculoos epingles status --task pr-202-example --json
+```
+
+`epingles` artifacts require:
+
+- `source_loupe`
+- `findings`
+- `verification`
+- `ready_state`
+
+Each finding has an `id`, `source_finding_id`, `category`, `severity`,
+`status`, and `summary`. Categories and severities reuse Loupe values. Finding
+states include `open`, `selected`, `selected-for-fix`,
+`fixed-pending-verify`, `resolved`, `outdated`, `accepted-risk`, and
+`still-failing`. Optional `affected_paths`, `evidence_ref`, `evidence_refs`,
+and `fil_ariane_refs` must use repo-relative paths, URLs, or
+`openclaw-private://` references.
+
+The status report includes total findings, selected-for-Reprise count,
+resolved/outdated/still-failing counts, and grouped counts by status, severity,
+and category. It never applies fixes or updates the ledger.
+
+## Fil d'Ariane
+
+`fil-ariane status` reads and validates a committed evidence trail without
+writing files:
+
+```bash
+speculoos fil-ariane status --task pr-202-example --json
+```
+
+`fil_ariane` artifacts require:
+
+- `trail`
+- `ready_state`
+
+Each trail entry has an `id`, `kind`, `ref`, `summary`, and `status`. Kinds are
+`artifact`, `pull_request`, `review`, `validation`, `decision`, and
+`private_ref`. Statuses are `current`, `superseded`, `resolved`, `failed`, and
+`pending`. Entries with `kind: private_ref` must use an
+`openclaw-private://...` reference; optional `sha256` values must be lowercase
+64-character SHA-256 hex strings.
+
+The status report includes total entries, private reference count, and grouped
+counts by kind and status. It does not read private evidence, call external
+services, or update other surfaces.
+
+## Reprise Plan Report
+
+`reprise plan` reads a committed Épingles artifact and emits a no-write fix
+plan for one or more explicit selected findings:
+
+```bash
+speculoos reprise plan \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --target-branch speculoos/reprise/missing-guard \
+  --target-head-sha bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --stop-condition "stop after one bounded fix pass" \
+  --json
+```
+
+The emitted `reprise_plan` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `scope`
+- `policy`
+
+The command requires at least one selected finding, a safe target branch, a
+40-character lowercase target head SHA, at least one allowed repo path, at least
+one validation command, and at least one stop condition. Allowed paths may come
+from `--allowed-path` or the selected Épingles' `affected_paths`; absolute
+paths, traversal paths, URL-shaped paths, Windows-drive paths, and backslash
+paths are refused.
+
+`policy.no_write` is always true. The plan also records that any later fix pass
+requires a future explicit apply-capable command and fresh exact-head review
+after fix commits. `reprise plan` never writes files, applies fixes, creates
+commits, pushes, merges, releases, changes credentials/model routes, updates
+GitHub Projects, or mutates Plancha/Vibe.
+
+## Reprise Apply Guard Report
+
+`reprise apply` reads selected Épingles and previously captured Reprise plan
+evidence, then emits a no-write apply guard report:
+
+```bash
+speculoos reprise apply \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --target-branch speculoos/reprise/missing-guard \
+  --target-head-sha eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --stop-condition "stop after one bounded fix pass" \
+  --evidence-ref tmp/speculoos/reprise/pr-204/plan.json \
+  --approval "approve no-write Reprise apply guard for missing-guard" \
+  --json
+```
+
+The emitted `reprise_apply` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `scope`
+- `evidence`
+- `approval`
+- `policy`
+
+The command requires selected findings that are marked for Reprise, a safe
+target branch, a 40-character lowercase target head SHA, at least one allowed
+repo path, at least one validation command, at least one stop condition, at
+least one sanitized plan evidence reference, and explicit one-line approval
+text. Allowed path and evidence sanitization follow the same rules as
+`reprise plan` and `reprise verify`.
+
+`policy.no_write` is always true and `policy.live_apply_not_implemented`
+records that this command is a guard only. It never modifies source files,
+updates Épingles or Fil d'Ariane artifacts, creates commits, pushes, requests
+review, merges, releases, changes credentials/model routes, updates GitHub
+Projects, or mutates Plancha/Vibe. Any future live apply implementation must
+add an explicit confirmation flag and still require verification plus fresh
+exact-head review after a fix commit.
+
+## Reprise Verify Report
+
+`reprise verify` reads the same committed Épingles artifact and emits a no-write
+verification report for explicit selected findings:
+
+```bash
+speculoos reprise verify \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --target-branch speculoos/reprise/missing-guard \
+  --target-head-sha cccccccccccccccccccccccccccccccccccccccc \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --evidence-ref tmp/speculoos/reprise/pr-206/validation.json \
+  --outcome resolved \
+  --json
+```
+
+The emitted `reprise_verification` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `evidence`
+- `requested_outcome`
+- `proposed_transitions`
+- `policy`
+
+The command requires selected findings that are marked for Reprise, a safe
+target branch, a 40-character lowercase target head SHA, at least one validation
+command, at least one sanitized evidence reference, and an outcome of
+`fixed-pending-verify`, `resolved`, `accepted-risk`, or `still-failing`.
+Evidence references may be safe repo-relative paths, `http`/`https` URLs, or
+sanitized `openclaw-private://...` references; local absolute paths, traversal,
+Windows-drive paths, backslashes, and unsafe schemes are refused.
+
+`policy.no_write` is always true. The report proposes Épingles state
+transitions only; it never updates the artifact, applies fixes, creates commits,
+pushes, merges, requests review, releases, changes credentials/model routes,
+updates GitHub Projects, or mutates Plancha/Vibe.
+
+## Reprise Request-Review Report
+
+`reprise request-review` reads selected Épingles plus validation evidence and
+emits a no-write exact-head Mergeguez review request plan:
+
+```bash
+speculoos reprise request-review \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --pr 206 \
+  --target-branch speculoos/pr-206-reprise-verify-no-write \
+  --target-head-sha dddddddddddddddddddddddddddddddddddddddd \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --evidence-ref tmp/speculoos/reprise/pr-206/validation.json \
+  --reviewer mergeguez \
+  --json
+```
+
+The emitted `reprise_review_request` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `evidence`
+- `reviewer`
+- `command_shape`
+- `policy`
+
+The command requires selected findings that are marked for Reprise, a positive
+pull request number, a safe target branch, a 40-character lowercase target head
+SHA, at least one validation command, at least one sanitized evidence reference,
+and reviewer `mergeguez`. Evidence references follow the same sanitization rules
+as `reprise verify`.
+
+`policy.no_write` is always true. The report only shows the top-level
+`speculoos request-review` dry-run and `--confirm-request` command shapes; it
+never posts comments, requests review, applies fixes, creates commits, pushes,
+merges, releases, changes credentials/model routes, updates GitHub Projects, or
+mutates Plancha/Vibe.
+
+## Moulinette Plan Report
+
+`moulinette plan` validates a bounded automation-loop envelope and emits a
+no-write loop plan:
+
+```bash
+speculoos moulinette plan \
+  --source-artifact croquis:.speculoos/croquis/pr-212.yaml \
+  --objective "Plan one bounded loop" \
+  --fix-target missing-guard \
+  --target-branch speculoos/pr-212-moulinette-plan-no-write \
+  --target-head-sha ffffffffffffffffffffffffffffffffffffffff \
+  --allowed-path src/speculoos/moulinette.py \
+  --validation ".venv/bin/python -m unittest tests.test_moulinette -q" \
+  --stop-condition "stop after one no-write planning pass" \
+  --shell-policy argv_only_no_shell \
+  --max-iterations 1 \
+  --max-parallelism 1 \
+  --embranchements-strategy new-branch \
+  --boussole-profile balanced \
+  --compagnon codex-handoff \
+  --json
+```
+
+The emitted `moulinette_plan` contains:
+
+- `objective`
+- `fix_targets`
+- `source_artifacts`
+- `target`
+- `scope`
+- `limits`
+- `profiles`
+- `policy`
+
+The command requires at least one ready Fresque, Croquis, Feuilleton, or Loupe
+source artifact, an objective or explicit fix target, a safe target branch,
+40-character lowercase target head SHA, allowed repo paths, validation commands,
+stop conditions, shell policy, positive max iterations, positive max
+parallelism, Embranchements strategy, Boussole profile, and Compagnon profile.
+
+The committed `moulinette` artifact validator checks the same bounded state:
+source artifacts, objective or fix targets, allowed paths, validation,
+shell policy, limits, stop conditions, profile aliases, and ready state.
+
+`policy.no_write` is always true. The planner never runs loops, spawns agents,
+applies fixes, creates commits, pushes, requests review, merges, releases,
+changes credentials/model routes, updates GitHub Projects, or mutates
+Plancha/Vibe.
+
+## Feuilleton
+
+`feuilleton draft` emits a proposed ordered multi-PR episode artifact without
+writing it:
+
+```bash
+speculoos feuilleton draft \
+  --task pr-192-example \
+  --objective "Split a larger implementation into verified episodes" \
+  --episode "id=validators;objective=Add artifact validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" \
+  --episode "id=draft-status;depends=validators;objective=Add draft and status commands;acceptance=draft emits YAML|status reads it;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" \
+  --carry-forward "Advance episodes only after explicit later commands." \
+  --json
+```
+
+`feuilleton status` reads and validates a committed Feuilleton artifact:
+
+```bash
+speculoos feuilleton status --task pr-192-example --json
+```
+
+`feuilleton critique`, `feuilleton revise`, and `feuilleton ready` add the
+no-write readiness loop for ordered episodes:
+
+```bash
+speculoos feuilleton critique --task pr-192-example --json
+speculoos feuilleton revise \
+  --task pr-192-example \
+  --episode "id=ready-loop;depends=draft-status;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" \
+  --carry-forward "Advance remains a later explicit slice." \
+  --json
+speculoos feuilleton ready --task pr-192-example --json
+speculoos feuilleton advance --task pr-192-example --json
+speculoos feuilleton advance \
+  --task pr-192-example \
+  --complete-episode validators \
+  --evidence-ref https://github.com/fr-meyer/speculoos/pull/198 \
+  --json
+speculoos feuilleton advance \
+  --task pr-192-example \
+  --complete-episode validators \
+  --evidence-ref https://github.com/fr-meyer/speculoos/pull/198 \
+  --apply \
+  --json
+```
+
+`critique` reports missing objective, episode fields, dependency order, and run
+location weak points. `revise` patches existing episodes by `id` or appends new
+episodes from sanitized `--episode id=...;...` inputs, then emits revised
+artifact/YAML without writing it. `ready` reports multi-episode readiness and
+exits blocked when objective, active episode objective, acceptance criteria,
+allowed paths, validation, dependency order, or run location is missing.
+`advance` emits the current episode, following episode, dependency statuses,
+and required evidence. With `--complete-episode` and `--evidence-ref`, it emits
+revised artifact YAML marking only the current episode completed and the
+following planned episode `in_progress`. With `--apply`, it writes only the
+loaded Feuilleton artifact after the same guards pass. It blocks if the
+artifact is not ready, if the requested completed episode is not the current
+episode, or if completion evidence is missing. It never creates branches, opens
+PRs, changes GitHub/Project/Vibe surfaces, or runs episode validation commands.
+
+`feuilleton` artifacts require:
+
+- `objective`
+- `episodes`
+- `carry_forward`
+- `adaptation_history`
+- `artifacts_to_create`
+- `ready_state`
+
+Episodes are ordered by their list position. Each episode has an `id`,
+`status`, `objective`, `dependencies`, `acceptance_criteria`, `allowed_paths`,
+`validation`, and `run_location`. Dependencies must refer to earlier episode
+ids, which keeps the first Feuilleton shape a true ordered sequence rather than
+an unconstrained phase bucket.
+
+The Feuilleton readiness and advancement loop remains artifact-bounded and
+no-execution. It does not create branches, open follow-up PRs, call models,
+push changes, or touch external surfaces.
+
+### Croquis Verification Report Format
+
+`croquis verify` is a future command. Its first implementation should emit a
+read-only report that compares an implementation against one ready Croquis
+artifact. The report is evidence-oriented and must be safe to commit when saved
+by a later explicit writer.
+
+Top-level shape:
+
+```yaml
+schema_version: "0.1"
+kind: croquis_verification
+source_croquis: pr-180-example
+implementation_ref:
+  pull_request: 184
+  head_sha: 0123456789abcdef0123456789abcdef01234567
+  merge_commit: null
+status: blocked
+summary: "Verification is blocked because validation evidence is missing."
+acceptance_results:
+  - id: acceptance-1
+    criterion: "Ready command reports PRêt-à-Coder state."
+    status: not_checked
+    evidence_ref: null
+path_results:
+  - path: src/speculoos/croquis.py
+    status: touched
+    reason: "Path is in allowed_paths."
+validation_results:
+  - command: "python -m unittest tests.test_croquis -q"
+    status: not_run
+    exit_code: null
+    evidence_ref: null
+findings:
+  - id: missing-validation-evidence
+    severity: blocker
+    category: validation
+    path: null
+    summary: "Validation evidence has not been supplied."
+    required_for_pass: true
+ready_state:
+  status: blocked
+  missing:
+    - validation_results
+```
+
+Allowed verification statuses are `blocked`, `passed`, and `failed`.
+Per-item statuses are:
+
+- acceptance results: `passed`, `failed`, or `not_checked`
+- path results: `touched`, `untouched`, `unexpected`, or `not_checked`
+- validation results: `passed`, `failed`, `not_run`, or `not_checked`
+- findings: `blocker`, `warning`, or `info`
+
+Committed verification output must not embed raw stdout, stderr, prompts,
+model output, private transcripts, credentials, local SQLite paths, or
+host-local paths. Use bounded `evidence_ref` values such as a repo-relative
+file, PR review URL, check-run URL, or `openclaw-private://` reference.
+
+## Embranchements
+
+`embranchements` artifacts require:
+
+- `strategy`
+- `base_branch`
+- `target_branch`
+- `worktree_policy`
+- `carry_uncommitted`
+- `cleanup_policy`
+- `release_flow`
+
+Release flow is intentionally strict:
+
+```yaml
+release_flow:
+  feature_pr_target: dev
+  release_pr_target: main
+  tag_source: main
+  review_unit: pull_request
+  worktree_review_unit: false
+```
+
+Feature PRs target `dev`; release and promotion PRs target `main`; tags and
+releases come from `main`; worktrees are execution isolation, not review units.

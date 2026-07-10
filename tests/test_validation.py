@@ -62,6 +62,41 @@ class ValidationTests(unittest.TestCase):
             json=True,
         )
 
+    def write_merged_closeout_residue(self, repo: Path, pr: str = "11") -> None:
+        task = f"pr-{pr}-pr-010-closeout-metadata"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Close PR 010 metadata
+status: implementation
+branch: speculoos/{task}
+base_branch: dev
+github:
+  pull_request: {pr}
+  project_item: PVTI_closeout
+  project_status: In Progress
+""",
+            encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos/tasks")
+        git(
+            repo,
+            "commit",
+            "-m",
+            "record stale closeout residue",
+            "-m",
+            "Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>",
+        )
+        git(
+            repo,
+            "commit",
+            "--allow-empty",
+            "-m",
+            f"Merge pull request #{pr} from fr-meyer/speculoos/{task}",
+            "-m",
+            "Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>",
+        )
+
     def test_validate_passes_custom_checks_and_identity(self) -> None:
         report = collect_validate(self.args(self.make_repo(), ["python3 --version"]))
         self.assertEqual(report["status"], "ok")
@@ -107,6 +142,18 @@ class ValidationTests(unittest.TestCase):
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(report["status"], "ok")
         self.assertEqual(statuses["commit_identity_history"], "passed")
+
+    def test_validate_blocks_merged_ordinary_closeout_residue(self) -> None:
+        repo = self.make_repo()
+        self.write_merged_closeout_residue(repo)
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "blocked")
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["metadata_closeout_residue"]["status"], "failed")
+        self.assertIn("pr-11-pr-010-closeout-metadata#11=implementation", statuses["metadata_closeout_residue"]["detail"])
+        self.assertTrue(any("mark them self_finalizing_closeout" in blocker for blocker in report["blockers"]))
 
     def test_validate_warns_when_project_sync_pending_and_broker_exists(self) -> None:
         repo = self.make_repo()

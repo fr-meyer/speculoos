@@ -67,11 +67,19 @@ Mergeguez should accept review commands only when all of these are true:
 - the commenter has repository `write`, `maintain`, or `admin` permission, or
   appears in a repo-local allowlist;
 - the PR base branch is allowlisted for review, such as `dev` or `main`;
-- the PR head SHA is readable and, when `--sha` is supplied, exactly matches.
+- the PR head SHA is readable and, when `--sha` is supplied, exactly matches;
+- the PR author is not `mergeguez[bot]` when Mergeguez will submit a native
+  GitHub approval review.
 
 Unauthorized commands should be acknowledged without leaking permission details.
 The bot should not disclose private allowlists, token state, host paths, model
 keys, prompts, or raw provider errors.
+
+GitHub Apps cannot approve their own pull requests. Speculoos therefore treats
+PR author readback as a required preflight for native Mergeguez reviews. The
+broker `pr-state` payload should expose sanitized author identity so
+`request-review` can fail closed before posting a review request that GitHub
+will reject.
 
 ## GitHub Permissions
 
@@ -179,6 +187,11 @@ lock, local logs, and failure alerts without adding new PR write authority.
 Speculoos still consumes only the sanitized `mergeguez_review` evidence exposed
 through broker `pr-state`.
 
+That polling listener is a private, low-volume MVP. The target architecture for
+larger private and public repository fleets is documented in
+`docs/scalable-pr-bot-architecture.md` and centers on webhook ingress, policy,
+durable queueing, idempotent claims, and budget controls.
+
 After three clean hosted dogfood runs, Speculoos treats `mergeguez_review` as
 the primary PR-review source and keeps ignored local `self_managed` review
 evidence only as an emergency fallback:
@@ -189,13 +202,41 @@ evidence only as an emergency fallback:
 ```
 
 When the primary source is missing and an emergency fallback is used,
-`review-evidence` and `merge-plan` should report that fallback state as a
-warning so the merge path remains visible. After a few more boringly clean real
-`@mergeguez review` runs, the fallback can be removed or gated behind explicit
-emergency wording.
+`review-evidence` should report that fallback state as a warning so the
+operator can see why the review lane is degraded. `merge-plan --live-check` and
+`merge-execute` must fail closed until clean exact-head `mergeguez_review`
+evidence is present.
 
-The merge actor remains `user_api`. Review evidence does not grant merge
-authority.
+The human-facing GitHub review body should stay compact:
+
+- verdict: approved or changes requested;
+- reviewed head SHA;
+- blocking and non-blocking finding counts;
+- findings grouped by severity, each with file/line, short problem, and
+  recommended fix;
+- a tiny evidence footer with run URL, model route class, command comment URL,
+  and check-run URL when available.
+
+Raw model chatter, duplicated summaries, and bulky machine-readable details
+belong in broker JSON or the check run, not in the PR review body.
+
+Review evidence alone does not grant merge authority. Merge execution is a
+separate actor-policy decision: the default promotion/user lane remains
+`user_api`, while integration-branch app merges require the explicit
+`feature_to_dev.auto_merge` branch-policy opt-in, exact-head live gates, and
+the `auto-merge-execute --confirm-auto-merge` command.
+
+Branch deletion is not part of merge authority. Speculoos reports
+`delete_branch_after_merge` separately. The Speculoos `feature_to_dev` policy
+opts in only for merged `speculoos/pr-*` branches targeting `dev`; cleanup
+execution must require post-merge exact PR/base/head/SHA/actor readback and must
+hard-deny stable/protected or fork head branches.
+
+Cleanup execution uses `branch-cleanup-execute --confirm-branch-cleanup`, not
+the merge command. The command delegates only to broker
+`delete-merged-pr-branch`, which re-reads the merged PR and expected remote ref
+before deleting. The cleanup evidence is recorded separately from merge
+evidence.
 
 ## Operational Revocation Note
 

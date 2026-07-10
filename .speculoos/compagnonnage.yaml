@@ -1,0 +1,81 @@
+schema_version: 0.1
+kind: compagnonnage
+status: active
+default_compagnon: local-command
+required_modes:
+  - planning
+  - implementation_handoff
+  - validation
+  - review_fix
+  - fallback
+compagnons:
+  local-command:
+    description: Bounded local command adapter for deterministic validation and simple scripted checks.
+    modes:
+      - validation
+      - fallback
+    compatible_boussole_profiles:
+      - cheap
+      - balanced
+    permission_tier: local_command
+    shell_policy: argv_only_no_shell
+    timeout_policy: bounded_required
+    evidence:
+      required: true
+      default_dir: tmp/speculoos/runs/{task}
+      structured_report: run.json
+      stdout: private
+      stderr: private
+      changed_files: required
+    adapter:
+      key: local-command
+      private_command_required: true
+      committed_command_material: false
+  codex-handoff:
+    description: Human-approved Codex/OpenClaw implementation handoff profile.
+    modes:
+      - planning
+      - implementation_handoff
+      - review_fix
+    compatible_boussole_profiles:
+      - balanced
+      - frontier
+      - advisory
+    permission_tier: agent_handoff
+    shell_policy: no_direct_shell_from_profile
+    timeout_policy: operator_managed
+    evidence:
+      required: true
+      default_dir: tmp/speculoos/runs/{task}
+      structured_report: handoff.json
+      transcript: private_ref_only
+      changed_files: reviewed_separately
+    adapter:
+      key: codex-openclaw
+      private_command_required: false
+      committed_command_material: false
+  manual:
+    description: Explicit human/manual execution profile for tasks outside automation.
+    modes:
+      - planning
+      - fallback
+    compatible_boussole_profiles:
+      - balanced
+    permission_tier: manual
+    shell_policy: not_applicable
+    timeout_policy: not_applicable
+    evidence:
+      required: false
+      default_dir: tmp/speculoos/runs/{task}
+      structured_report: manual-note.md
+    adapter:
+      key: manual
+      private_command_required: false
+      committed_command_material: false
+handoff_policy:
+  writes: false
+  runs_commands: false
+  stores_private_commands: false
+  worker_output_role: evidence
+  merge_authority: none
+  publish_authority: none

@@ -1,0 +1,40 @@
+id: pr-203-pr-202-closeout-metadata
+title: Close PR 202 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-203-pr-202-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 203
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYkDw
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYkDw
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 202 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 202 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-203-pr-202-closeout-metadata --json
+evidence:
+  - PR 202 merged to dev with merge commit 4b18dc487019e611d3088d1bf5cda9ce052ef898
+  - PR 202 Mergeguez review approved exact head 8456f4d147e85eefc1ef5089e5b163f0b7e04e55
+  - PR 202 check run passed at https://github.com/fr-meyer/speculoos/runs/86335240935
+  - PR 202 branch cleanup deleted speculoos/pr-202-epingles-fil-ariane-status
+  - PR 202 Project item PVTI_lAHOAZY4Cs4BbaXvzgyYeaM is Done
+  - 'PR #203 opened for pr-203-pr-202-closeout-metadata'
+  - 'PR #203 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYkDw'

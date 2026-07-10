@@ -1,0 +1,39 @@
+id: pr-177-pr-176-closeout-metadata
+title: Close PR 176 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-177-pr-176-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 177
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWBMU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWBMU
+  project_status: Done
+  merge_commit: 8b6f611c7a9f0e12b0d12a45ef192077394f8b20
+  head_sha: null
+scope:
+  - mark PR #176 as merged in repo-local task metadata
+  - record PR #176 merge, Project Done, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged Embranchements PR
+  - keep Speculoos idle after the authorized Fresque/Boussole/Embranchements queue
+non_goals:
+  - changing Embranchements command behavior
+  - implementing Croquis, Loupe, Feuilleton, Enchaînements, Compagnonnage, Reprise, or Moulinette
+  - changing release, tag, main, or master state
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+  - deleting any branch outside the policy-gated PR #176 cleanup path
+acceptance:
+  - PR #176 task metadata is marked merged with merge commit b5f8b5edac343a0aa767c1fb9c99921d29a1801e
+  - PR #176 Project item PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #176 merged to dev with merge commit b5f8b5edac343a0aa767c1fb9c99921d29a1801e by mergeguez[bot]
+  - PR #176 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc moved to Done through the broker
+  - remote branch speculoos/pr-176-embranchements-plan deleted after merge
+  - metadata parse, git diff --check, compileall, full unittest suite, publish-check, and plancha-status readback passed locally
+  - "PR #177 opened at https://github.com/fr-meyer/speculoos/pull/177"
+  - "PR #177 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWBMU with Status In Progress"
+  - "PR #177 merged to dev with merge commit 8b6f611c7a9f0e12b0d12a45ef192077394f8b20"

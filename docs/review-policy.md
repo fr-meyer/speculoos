@@ -22,6 +22,10 @@ reviewer owns merge authority.
   is operational glue around the same review-only broker command; it should
   provide locking, logs, and alerts without granting push, merge, release,
   secret, app-admin, or ProjectV2 authority.
+- This polling listener is the private, low-volume MVP. The scalable
+  multi-repository public/private architecture is documented in
+  `docs/scalable-pr-bot-architecture.md` and requires webhook ingress,
+  idempotent claims, explicit policy, and budget controls before broad rollout.
 
 ## Review Evidence
 
@@ -105,6 +109,11 @@ reviews, checks, and sanitized broker evidence; it must not push commits,
 merge, release, update secrets, administer GitHub Apps, or update ProjectV2
 state through the review command.
 
+For multi-repository or public-repository use, `@mergeguez review` must be
+guarded by the policy, idempotency, queue, and cost controls described in
+`docs/scalable-pr-bot-architecture.md`; outside-contributor activity should not
+trigger paid review by default.
+
 ## Ponytail Simplicity Evidence
 
 `ponytail` is a separate optional evidence source for over-engineering review.
@@ -155,23 +164,43 @@ This command reads PR state through the broker and overrides transient
 `github_checks` evidence in memory only. It does not trigger third-party
 reviewers, write metadata, approve, or merge.
 
-The historical Pullfrog trigger command remains documented only for legacy
-repositories that still install the workflow:
+New Speculoos PRs should request hosted review through the first-class
+Mergeguez requester:
 
 ```bash
-speculoos review-trigger \
-  --reviewer pullfrog \
-  --pr 41 \
+speculoos request-review \
+  --reviewer mergeguez \
+  --pr 150 \
   --expected-base dev \
-  --expected-head-branch speculoos/pr-041-review-trigger-command \
+  --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening \
   --expected-head-sha <sha> \
-  --confirm-trigger
+  --broker-command mergeguez \
+  --broker-repo speculoos \
+  --broker-with-project-token \
+  --confirm-request
 ```
 
-`review-trigger` rereads live PR state first, verifies the exact PR/base/head
-branch/head SHA, refuses to retrigger when Pullfrog is already current unless
-`--force` is supplied, and defaults to the Pullfrog workflow-dispatch path.
-Do not use it for Speculoos PRs after the active workflow has been removed.
+`request-review` rereads live PR state first, verifies the exact PR, base,
+optional head branch, and head SHA, refuses to request another review when
+clean exact-head Mergeguez evidence already exists unless `--force` is
+supplied, and posts only the broker-owned `@mergeguez review --sha <head>`
+request. It does not merge after requesting review.
+
+`review-trigger` remains only as a disabled compatibility placeholder. Active
+Pullfrog and CodeRabbit trigger paths are refused; historical Pullfrog evidence
+may still be parsed for old records, but it is not an active Speculoos review
+request lane.
+
+For merge planning, `review-evidence` may still show emergency fallback state
+for diagnosis, but `merge-plan --live-check` and `merge-execute` fail closed
+until the required reviewer group has clean primary `mergeguez_review` evidence
+for the exact head. A missing, stale, pending, blocked, or fallback-only review
+must block the merge.
+
+When Mergeguez publishes a stable check-run name, repository owners may require
+that check in GitHub branch protection or rulesets for `dev`. Speculoos should
+prepare exact recommended settings, but changing GitHub rulesets remains an
+explicit maintainer action.
 
 ## Boundaries
 

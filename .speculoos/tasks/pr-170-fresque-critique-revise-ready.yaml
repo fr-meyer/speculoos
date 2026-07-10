@@ -1,0 +1,40 @@
+id: pr-170-fresque-critique-revise-ready
+title: Add Fresque critique, revise, and ready commands
+status: merged
+branch: speculoos/pr-170-fresque-critique-revise-ready
+base_branch: dev
+github:
+  issue: null
+  pull_request: 170
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
+  project_status: Done
+  head_sha: f46dc073e277a2c1c290a54450204c843e035f97
+  merge_commit: 77a3a7c10f2cd7984551c6b444f3557711fb9e54
+scope:
+  - implement no-write `speculoos fresque critique`
+  - implement no-write `speculoos fresque revise`
+  - implement read-only `speculoos fresque ready`
+  - store sanitized answer and decision proposals in emitted revised artifacts
+  - produce readiness blockers and PRêt-à-Coder state from Fresque artifacts
+non_goals:
+  - writing revised Fresque artifacts to the repository
+  - implementing `speculoos fresque split`
+  - changing artifact schema version semantics outside the existing Fresque 0.1 shape
+  - changing GitHub rulesets, branch protection, credentials, model routes, releases, main, or master
+  - changing Le Commis App setup or GitHub App permissions
+acceptance:
+  - "`speculoos fresque critique` reports structured weak points and proposed readiness questions"
+  - "`speculoos fresque revise` accepts structured answer input and emits a valid revised artifact without writing it"
+  - "`speculoos fresque ready` reports PRêt-à-Coder ready or blocked state with concrete blockers"
+  - commands validate existing Fresque artifacts through the current artifact validator
+  - focused Fresque, CLI, and artifact tests pass
+  - full test suite, compileall, publish-check, validate, and diff checks pass before publication
+evidence:
+  - branch created from dev at PR #169 merge commit 260af4c1f68d9e0692a6ad7250018f686d577b9c
+  - 'PR #170 opened for pr-170-fresque-critique-revise-ready'
+  - 'PR #170 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o'
+  - 'PR #170 merged with merge commit 77a3a7c10f2cd7984551c6b444f3557711fb9e54'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

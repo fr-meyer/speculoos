@@ -1,0 +1,44 @@
+id: pr-199-pr-198-closeout-metadata
+title: Close PR 198 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-199-pr-198-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 199
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYF5s
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYF5s
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark PR #198 as merged in repo-local task metadata
+  - record PR #198 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the Feuilleton guarded advance PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Feuilleton command behavior
+  - implementing further Feuilleton execution handoff
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #198 task metadata is marked merged with merge commit 62792cec61db423733bdf120c9140429de921226
+  - PR #198 Project item PVTI_lAHOAZY4Cs4BbaXvzgyYBhg is recorded as Done
+  - manifest canonical_task and working_branch are null after closeout
+  - GitHub and Vibe surfaces show no active current task after closeout
+  - Plancha reports no active implementation task and reports this PR as last_metadata_closeout after merge
+  - metadata parse, diff check, publish-check, validate, compileall, and focused tests pass before publication
+evidence:
+  - PR #198 opened at https://github.com/fr-meyer/speculoos/pull/198
+  - PR #198 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyYBhg with Status In Progress
+  - PR #198 exact-head Mergeguez review approved with 0 findings and 0 blockers
+  - PR #198 Mergeguez review: https://github.com/fr-meyer/speculoos/pull/198#pullrequestreview-4669935734
+  - PR #198 check run: https://github.com/fr-meyer/speculoos/runs/86323587360
+  - PR #198 merged to dev with merge commit 62792cec61db423733bdf120c9140429de921226 by mergeguez[bot]
+  - PR #198 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyYBhg moved to Done through the broker
+  - remote branch speculoos/pr-198-feuilleton-advance-apply deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - post-merge validation passed on clean dev with focused tests, compileall, private-data scan, and metadata_closeout_residue gate
+  - 'PR #199 opened for pr-199-pr-198-closeout-metadata'
+  - 'PR #199 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYF5s'

@@ -1,0 +1,43 @@
+id: pr-217-dogfood-closeout-metadata
+title: Close PR 216 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-217-pr-216-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 217
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 216 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle for the completed dogfood readback
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - modifying model-a-la-carte or zotero-docai-pipeline
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 216 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle after the closeout change lands
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-217-dogfood-closeout-metadata --validation "git diff --check" --json
+  - speculoos publish-check
+evidence:
+  - PR 216 merged to dev with merge commit e0f83192eef7f9ad3caec34789948728d146f0ce
+  - PR 216 Mergeguez review approved exact head 0b81f64e42fd783216bceee57e85162ca92c6ed9
+  - PR 216 check run passed at https://github.com/fr-meyer/speculoos/runs/86376672937
+  - PR 216 branch cleanup deleted speculoos/pr-216-carte-blanche-dogfood-readback
+  - PR 216 Project item PVTI_lAHOAZY4Cs4BbaXvzgyaBdY is Done
+  - Plancha reports no active ordinary task and drift 0 after surface-sync
+  - 'PR #217 opened for pr-217-dogfood-closeout-metadata'
+  - 'PR #217 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyaJvE'

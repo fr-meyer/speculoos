@@ -1,0 +1,46 @@
+id: pr-189-pr-188-closeout-metadata
+title: Close PR 188 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-189-pr-188-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 189
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXI8U
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXI8U
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark PR #188 as merged in repo-local task metadata
+  - record PR #188 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the Loupe run PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Loupe command behavior
+  - implementing `speculoos loupe handoff`
+  - implementing `speculoos loupe verify-fixes`
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #188 task metadata is marked merged with merge commit a4c6281c8c9daaaf9fab41e617ecb9f4870adae4
+  - PR #188 Project item PVTI_lAHOAZY4Cs4BbaXvzgyXExg is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - Plancha reports no active task and reports this PR as last_metadata_closeout after merge
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #188 opened at https://github.com/fr-meyer/speculoos/pull/188
+  - PR #188 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXExg with Status In Progress
+  - PR #188 exact-head Mergeguez review approved with 1 finding and 0 blockers
+  - PR #188 Mergeguez review: https://github.com/fr-meyer/speculoos/pull/188#pullrequestreview-4668991528
+  - PR #188 check run: https://github.com/fr-meyer/speculoos/runs/86298842406
+  - PR #188 merged to dev with merge commit a4c6281c8c9daaaf9fab41e617ecb9f4870adae4 by mergeguez[bot]
+  - PR #188 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXExg moved to Done through the broker
+  - remote branch speculoos/pr-188-loupe-run-report deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - metadata parse, git diff --check, compileall, focused tests, full unittest suite, plancha-status readback, and metadata_closeout_residue gate passed locally
+  - publish-check passed for PR body and commit message
+  - PR #189 opened at https://github.com/fr-meyer/speculoos/pull/189
+  - PR #189 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXI8U with Status In Progress

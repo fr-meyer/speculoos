@@ -1,0 +1,50 @@
+id: pr-212-moulinette-plan-no-write
+title: Add no-write Moulinette planning command
+status: merged
+branch: speculoos/pr-212-moulinette-plan-no-write
+base_branch: dev
+github:
+  issue: null
+  pull_request: 212
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZffs
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZffs
+  project_status: Done
+  head_sha: 2e9c6df090c8a6e83e0ed7febef08286236bee3d
+  merge_commit: 32b6513c70d72f8a7d9d9d172e1bcc815dfcaf77
+scope:
+  - add read-only `speculoos moulinette plan`
+  - validate a bounded automation loop envelope before any future runner exists
+  - require ready source artifacts, Embranchements strategy, Boussole profile, Compagnon profile, allowed paths, validation commands, shell policy, loop limits, stop conditions, and explicit objective/fix targets
+  - report planned actions and blockers without executing commands or mutating files
+non_goals:
+  - running Moulinette loops, spawning agents, applying fixes, committing, pushing, requesting review, or merging
+  - changing credentials, model routes, GitHub rulesets, branch protection, app permissions, releases, main, or master
+  - adding pause/resume/status, auto-commit, auto-push, or auto-merge behavior
+acceptance:
+  - "`speculoos moulinette plan` emits a no-write loop plan when all required constraints are present"
+  - missing artifacts, unsafe paths, unsafe branch/head inputs, missing limits, missing shell policy, or missing validation/stop conditions block the plan
+  - CLI registration and focused Moulinette tests pass
+  - publish-check and metadata closeout residue validation pass
+validation:
+  - .venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - speculoos validate with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - speculoos publish-check
+evidence:
+  - branch created from dev at PR #211 merge commit 6db955b3f744dd5b899fe7fc0dc08181e2e8e3dd
+  - focused Moulinette/CLI tests passed with 47 tests
+  - full unittest suite passed with 337 tests
+  - compileall and git diff --check passed
+  - speculoos validate passed with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - publish-check passed with 14 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #212 opened for pr-212-moulinette-plan-no-write'
+  - 'PR #212 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZffs'
+  - 'PR #212 reviewed at exact head 2e9c6df090c8a6e83e0ed7febef08286236bee3d with Mergeguez review https://github.com/fr-meyer/speculoos/pull/212#pullrequestreview-4671377387'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86362161717'
+  - 'PR #212 merged with merge commit 32b6513c70d72f8a7d9d9d172e1bcc815dfcaf77'
+  - remote branch speculoos/pr-212-moulinette-plan-no-write deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyZffs moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

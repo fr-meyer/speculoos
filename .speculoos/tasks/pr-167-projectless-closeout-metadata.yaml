@@ -1,0 +1,34 @@
+id: pr-167-projectless-closeout-metadata
+title: Allow explicit projectless closeout metadata
+status: implementation
+branch: speculoos/pr-167-projectless-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+scope:
+  - add an explicit surface-sync closeout flag for cases where ProjectV2 writes or readback are intentionally unavailable
+  - keep missing Project item closeout blocked by default unless the operator passes the new flag
+  - record clear local evidence when closeout proceeds without a Project item
+  - use the new path to unblock local metadata closeout for PR #166 without mutating GitHub ProjectV2 during the night run
+non_goals:
+  - changing normal Project-backed closeout behavior
+  - adding GitHub ProjectV2 writes to the night run
+  - changing auto-merge, branch cleanup, review, ruleset, credential, release, main, or master behavior
+  - deleting local worktrees or broad cleanup outside the approved dev-lane branch cleanup path
+acceptance:
+  - surface-sync --close-merged-task still blocks missing Project items by default
+  - surface-sync --close-merged-task can apply with --project-item-unavailable when merge and local done evidence are supplied
+  - repo-local task evidence distinguishes a missing Project item from a Project item moved to Done
+  - CLI parser exposes the new flag
+  - focused planner and CLI tests pass
+  - full unittest discovery, compileall, git diff --check, publish-check, and speculoos validate pass before publication
+evidence:
+  - branch created from dev at PR #166 merge commit e681a458a855a7c22b56d2ca3244bee5573ad260
+  - focused CLI/planner tests passed with 60 tests after the first implementation patch
+  - local surface-sync --project-item-unavailable dry-run and apply closed PR #166 repo-local metadata without ProjectV2 mutation

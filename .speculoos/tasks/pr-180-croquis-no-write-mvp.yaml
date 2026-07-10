@@ -1,0 +1,47 @@
+id: pr-180-croquis-no-write-mvp
+title: Add Croquis no-write draft and status commands
+status: merged
+branch: speculoos/pr-180-croquis-no-write-mvp
+base_branch: dev
+github:
+  issue: null
+  pull_request: 180
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWd0k
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWd0k
+  project_status: Done
+  head_sha: 9089ccf5cfa69c035c8899f70d1fe6907faba27d
+  merge_commit: 2d0c51115af806779ea1cfcc4cf188b618f1f0da
+scope:
+  - add read-only Croquis artifact validation
+  - implement no-write `speculoos croquis draft`
+  - implement read-only `speculoos croquis status`
+  - wire Croquis into CLI registration and artifact validation choices
+  - document Croquis artifact shape and command-map coverage
+non_goals:
+  - implementing `speculoos croquis critique`, `revise`, `ready`, or `verify`
+  - writing Croquis artifacts to disk from the draft command
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+  - creating branches or worktrees beyond this normal feature branch
+acceptance:
+  - "`speculoos croquis draft` emits a valid `kind: croquis` artifact without writing files"
+  - "`speculoos croquis draft` reports missing ready inputs in `ready_state.missing`"
+  - "`speculoos croquis status` validates an existing committed Croquis artifact"
+  - "`speculoos artifact validate --kind croquis` validates Croquis schema and safety rules"
+  - focused Croquis, artifact, and CLI tests pass
+  - full validation passes before PR publication
+evidence:
+  - branch created from dev at PR #179 merge commit 677a14b18dc999c2ddad6748abcf4d5a58db0433
+  - focused tests passed: .venv/bin/python -m unittest tests.test_croquis tests.test_artifacts tests.test_cli -q
+  - full unittest discovery passed with 267 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - metadata YAML/JSON parse passed
+  - plancha-status readback reports pr-180-croquis-no-write-mvp as active with no drift
+  - speculoos validate passed with focused tests, full tests, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - 'PR #180 opened for pr-180-croquis-no-write-mvp'
+  - 'PR #180 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k'
+  - 'PR #180 merged with merge commit 2d0c51115af806779ea1cfcc4cf188b618f1f0da'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

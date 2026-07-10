@@ -136,6 +136,26 @@ class MergePlanTests(unittest.TestCase):
         values.update(overrides)
         return argparse.Namespace(**values)
 
+    def write_merged_closeout_residue(self, repo: Path, pr: str = "11") -> None:
+        task = f"pr-{pr}-pr-010-closeout-metadata"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Close PR 010 metadata
+status: implementation
+branch: speculoos/{task}
+base_branch: dev
+github:
+  pull_request: {pr}
+  project_item: PVTI_closeout
+  project_status: In Progress
+""",
+            encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos/tasks")
+        git(repo, "commit", "-m", "record stale closeout residue")
+        git(repo, "commit", "--allow-empty", "-m", f"Merge pull request #{pr} from fr-meyer/speculoos/{task}")
+
     def run_merge_plan(self, args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -167,6 +187,7 @@ class MergePlanTests(unittest.TestCase):
             "repo": "fr-meyer/speculoos",
             "number": 17,
             "html_url": "https://github.com/fr-meyer/speculoos/pull/17",
+            "author": {"login": "fr-meyer", "type": "User"},
             "state": "open",
             "draft": False,
             "mergeable": True,
@@ -225,7 +246,22 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["review_evidence"], "ready")
         self.assertIn("no credential lookup", " ".join(report["warnings"]))
         self.assertIn("dry_run_boundary", {check["name"] for check in report["checks"]})
+        self.assertEqual(report["facts"]["auto_merge_enabled"], "false")
+        self.assertEqual(report["auto_merge"]["status"], "disabled")
+        self.assertEqual(report["facts"]["branch_cleanup_enabled"], "false")
+        self.assertEqual(report["branch_cleanup"]["status"], "disabled")
         self.assertIn("planned_actions", report)
+
+    def test_stable_branch_merge_blocks_merged_ordinary_closeout_residue(self) -> None:
+        repo = self.make_repo()
+        self.write_merged_closeout_residue(repo)
+
+        exit_code, report = self.run_merge_plan(self.args(repo, expected_base="main"))
+
+        self.assertEqual(exit_code, 1)
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["metadata_closeout_residue"]["status"], "failed")
+        self.assertTrue(any("mark them self_finalizing_closeout" in blocker for blocker in report["blockers"]))
 
     def test_uses_default_merge_actor(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor=None))
@@ -285,6 +321,7 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["facts"]["live_pr_state"], "read")
         self.assertEqual(report["facts"]["live_pr_checks"], "ready")
+        self.assertEqual(report["facts"]["live_pr_author_login"], "fr-meyer")
         self.assertEqual(report["facts"]["review_evidence"], "ready")
         self.assertEqual(report["facts"]["live_pullfrog_status"], "missing")
 
@@ -398,6 +435,28 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertIn("does not support merge_actor", " ".join(report["blockers"]))
 
+    def test_reports_matching_branch_policy_without_switching_actor(self) -> None:
+        repo = self.make_repo()
+        path = repo / ".speculoos/actors.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["branch_policies"] = [
+            {
+                "name": "feature_to_dev",
+                "base_refs": ["dev"],
+                "head_patterns": ["speculoos/pr-*"],
+                "pr_actor": "franck_user_pr_author",
+                "review_actor": "mergeguez_review",
+                "merge_actor": "mergeguez_dev_merge",
+            }
+        ]
+        data["profiles"]["mergeguez_dev_merge"] = {"roles": ["merge_actor"]}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        exit_code, report = self.run_merge_plan(self.args(repo))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["branch_policy"], "feature_to_dev")
+        self.assertEqual(report["facts"]["branch_policy_merge_actor"], "mergeguez_dev_merge")
+        self.assertEqual(report["facts"]["merge_actor"], "user_api")
+
     def test_required_reviewer_group_can_use_self_managed_evidence_without_pullfrog_live_check(self) -> None:
         repo = self.make_repo()
         self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True)
@@ -434,7 +493,7 @@ class MergePlanTests(unittest.TestCase):
         self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
         self.assertEqual(report["reviewer_groups"][0]["ready_sources"], ["mergeguez_review"])
 
-    def test_primary_reviewer_group_warns_on_emergency_fallback(self) -> None:
+    def test_primary_mergeguez_reviewer_group_blocks_on_emergency_fallback_for_merge(self) -> None:
         repo = self.make_repo()
         self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True)
         path = repo / ".speculoos/review-evidence.json"
@@ -459,10 +518,45 @@ class MergePlanTests(unittest.TestCase):
         }
         path.write_text(json.dumps(data), encoding="utf-8")
         exit_code, report = self.run_merge_plan(self.args(repo))
-        self.assertEqual(exit_code, 0)
+        self.assertEqual(exit_code, 1)
         self.assertEqual(report["facts"]["reviewer_group_required_pr_review"], "fallback")
+        self.assertEqual(report["facts"]["required_primary_reviewers"], "mergeguez_review")
         self.assertTrue(report["reviewer_groups"][0]["used_fallback"])
+        self.assertIn("required reviewer evidence needs --live-check: mergeguez_review", report["blockers"])
+        self.assertIn("needs primary mergeguez_review evidence before merge", " ".join(report["blockers"]))
         self.assertIn("reviewer group required_pr_review used emergency fallback: self_managed", report["warnings"])
+
+    def test_primary_mergeguez_reviewer_group_blocks_fallback_even_with_live_check(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, reviewer_group=True, include_self_managed=True)
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review", "self_managed"]
+        data["requirements"]["reviewers"] = {
+            "mergeguez_review": {"policy": "optional"},
+            "self_managed": {"policy": "optional"},
+        }
+        data["requirements"]["reviewer_groups"]["required_pr_review"] = {
+            "policy": "required",
+            "primary": ["mergeguez_review"],
+            "fallback_any_of": ["self_managed"],
+            "summary": "Mergeguez is the primary reviewer.",
+            "fallback_summary": "Self-managed review is an emergency fallback.",
+        }
+        data["sources"].pop("pullfrog", None)
+        data["sources"]["mergeguez_review"] = {
+            "kind": "mergeguez_review",
+            "status": "pending-live-read",
+            "summary": "Mergeguez review pending.",
+        }
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+            exit_code, report = self.run_merge_plan(
+                self.args(repo, live_check=True, broker_with_project_token=True)
+            )
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["required_primary_reviewers"], "mergeguez_review")
+        self.assertIn("needs primary mergeguez_review evidence before merge", " ".join(report["blockers"]))
 
     def test_required_reviewer_group_blocks_stale_self_managed_evidence(self) -> None:
         repo = self.make_repo()

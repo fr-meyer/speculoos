@@ -1,0 +1,51 @@
+id: pr-210-reprise-apply-guard
+title: Add no-write Reprise apply guard
+status: merged
+branch: speculoos/pr-210-reprise-apply-guard
+base_branch: dev
+github:
+  issue: null
+  pull_request: 210
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZUt4
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZUt4
+  project_status: Done
+  head_sha: a42a6a88577034d124e3f7c85f7e9ad79518862e
+  merge_commit: 987fc522d0a6ea0b0a260aa36f7b2e43929babc7
+scope:
+  - add guarded `speculoos reprise apply`
+  - require selected Epingles, explicit approval, target branch/head SHA, allowed paths, validation, stop conditions, and sanitized plan evidence before any apply pass is considered ready
+  - emit a no-write apply guard report that records the planned fix envelope and future review/verification requirements
+  - document Reprise apply as a safety gate, not a mutating fixer
+non_goals:
+  - modifying source files, Epingles artifacts, or Fil d'Ariane artifacts from `reprise apply`
+  - committing, pushing, opening PRs, requesting review, merging, or updating GitHub/Project/Vibe from Reprise
+  - adding Moulinette, parallel execution loops, model route changes, or live fixer automation
+  - changing GitHub rulesets, branch protection, credentials, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos reprise apply` emits a no-write apply guard report for selected Epingles"
+  - missing selected findings, unsafe target inputs, missing approval, missing evidence, or missing validation/stop conditions block the guard
+  - CLI registration and focused Reprise tests pass
+  - publish-check and metadata closeout residue validation pass
+validation:
+  - .venv/bin/python -m unittest tests.test_reprise tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - speculoos validate with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - speculoos publish-check
+evidence:
+  - branch created from dev at PR #209 merge commit 9bc8d7395f9cc87dc9fff736c353a538d2c37593
+  - focused Reprise/CLI tests passed with 54 tests
+  - full unittest suite passed with 331 tests
+  - compileall and git diff --check passed
+  - speculoos validate passed with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - publish-check passed with 13 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #210 opened for pr-210-reprise-apply-guard'
+  - 'PR #210 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZUt4'
+  - 'PR #210 reviewed at exact head a42a6a88577034d124e3f7c85f7e9ad79518862e with Mergeguez review https://github.com/fr-meyer/speculoos/pull/210#pullrequestreview-4671209666'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86357120479'
+  - 'PR #210 merged with merge commit 987fc522d0a6ea0b0a260aa36f7b2e43929babc7'
+  - remote branch speculoos/pr-210-reprise-apply-guard deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyZUt4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

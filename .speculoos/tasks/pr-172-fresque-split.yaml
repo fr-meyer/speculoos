@@ -1,0 +1,39 @@
+id: pr-172-fresque-split
+title: Add Fresque split command
+status: merged
+branch: speculoos/pr-172-fresque-split
+base_branch: dev
+github:
+  issue: null
+  pull_request: 172
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
+  project_status: Done
+  head_sha: af9852cceaf2d2c783d0d66ce61ad0c97f9571f6
+  merge_commit: 2dc66d033a08f091ea85352478cbaf44a60aa24e
+scope:
+  - implement read-only `speculoos fresque split`
+  - require explicit ready Fresque artifacts before splitting
+  - emit bounded candidate tasks and candidate PR heads from Fresque artifact tasks
+  - carry dependencies, acceptance, paths, validation, decisions, risks, and assumptions into candidates
+non_goals:
+  - writing Fresque artifacts to the repository
+  - creating GitHub issues or PRs from split output
+  - implementing Boussole, Embranchements, Croquis, Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette commands
+  - changing release, tag, main, or master state
+  - changing credentials, model routes, GitHub rulesets, branch protection, or app permissions
+acceptance:
+  - "`speculoos fresque split` blocks unless ready_state.status is explicitly ready"
+  - split output includes bounded candidate_tasks and candidate_prs
+  - split output preserves declared dependencies and accepted constraints
+  - focused Fresque, CLI, and artifact tests pass
+evidence:
+  - branch created from dev at PR #171 merge commit e3fd86a72c33b9b45a360a342a2f6a4bf2730d5f
+  - focused tests passed: ./.venv/bin/python -m unittest tests.test_fresque tests.test_cli tests.test_artifacts -v
+  - metadata parse, git diff --check, compileall, full unittest suite, and plancha-status readback passed locally
+  - 'PR #172 opened for pr-172-fresque-split'
+  - 'PR #172 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVoXo'
+  - 'PR #172 merged with merge commit 2dc66d033a08f091ea85352478cbaf44a60aa24e'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVoXo moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

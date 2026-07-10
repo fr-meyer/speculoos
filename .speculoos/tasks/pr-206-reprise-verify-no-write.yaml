@@ -1,0 +1,53 @@
+id: pr-206-reprise-verify-no-write
+title: Add no-write Reprise verification command
+status: merged
+branch: speculoos/pr-206-reprise-verify-no-write
+base_branch: dev
+github:
+  issue: null
+  pull_request: 206
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs
+  project_status: Done
+  head_sha: 9cb3bb070a3c5d35c334f8e53d696985c23ee522
+  merge_commit: bd936b7140486a83f6269afe7af5095f7cd7b953
+scope:
+  - add read-only `speculoos reprise verify`
+  - read a committed Epingles ledger and explicit selected finding ids
+  - check validation evidence, target branch/head facts, and requested outcome
+  - emit proposed Epingles state transitions without writing artifacts
+  - document Reprise verification as no-write evidence before any apply or request-review command exists
+non_goals:
+  - applying fixes or modifying Epingles artifacts from Reprise output
+  - committing, pushing, opening follow-up PRs, requesting review, or updating GitHub/Project/Vibe from Reprise
+  - adding Reprise apply, request-review, Moulinette, or parallel execution loops
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos reprise verify` emits a no-write verification report for selected Epingles"
+  - missing selected findings, unsafe target inputs, missing validation evidence, or unsafe outcomes block the report
+  - CLI registration and focused Reprise tests pass
+  - publish-check and metadata closeout residue validation pass
+validation:
+  - .venv/bin/python -m unittest tests.test_reprise tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - speculoos validate with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - speculoos publish-check
+evidence:
+  - branch created from dev at PR #205 merge commit a13858b381a17067ce0ae0a5444caad2a0a43718
+  - focused Reprise/CLI tests passed locally before PR publish
+  - full 323-test suite passed locally before PR publish
+  - compileall passed locally before PR publish
+  - git diff --check passed locally before PR publish
+  - speculoos validate passed locally before PR publish with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #206 opened for pr-206-reprise-verify-no-write'
+  - 'PR #206 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs'
+  - 'PR #206 reviewed at exact head 9cb3bb070a3c5d35c334f8e53d696985c23ee522 with Mergeguez review https://github.com/fr-meyer/speculoos/pull/206#pullrequestreview-4670842529'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86347453832'
+  - 'PR #206 merged with merge commit bd936b7140486a83f6269afe7af5095f7cd7b953'
+  - remote branch speculoos/pr-206-reprise-verify-no-write deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyY8Zs moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

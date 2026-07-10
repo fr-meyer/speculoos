@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.12")
+        self.assertEqual(__version__, "0.5.13")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -44,9 +44,932 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "validate")
         self.assertEqual(args.validations, ["python3 --version"])
 
+    def test_artifact_validate_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "croquis",
+                "--file",
+                ".speculoos/croquis/pr-180.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "artifact")
+        self.assertEqual(args.artifact_command, "validate")
+        self.assertEqual(args.kind, "croquis")
+        self.assertEqual(args.artifact_file, ".speculoos/croquis/pr-180.yaml")
+        self.assertTrue(args.json)
+
+        loupe = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "loupe",
+                "--file",
+                ".speculoos/loupes/pr-186.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(loupe.command, "artifact")
+        self.assertEqual(loupe.artifact_command, "validate")
+        self.assertEqual(loupe.kind, "loupe")
+        self.assertEqual(loupe.artifact_file, ".speculoos/loupes/pr-186.yaml")
+        self.assertTrue(loupe.json)
+
+        feuilleton = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "feuilleton",
+                "--file",
+                ".speculoos/feuilletons/pr-192.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(feuilleton.command, "artifact")
+        self.assertEqual(feuilleton.artifact_command, "validate")
+        self.assertEqual(feuilleton.kind, "feuilleton")
+        self.assertEqual(feuilleton.artifact_file, ".speculoos/feuilletons/pr-192.yaml")
+        self.assertTrue(feuilleton.json)
+
+        epingles = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "epingles",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(epingles.command, "artifact")
+        self.assertEqual(epingles.artifact_command, "validate")
+        self.assertEqual(epingles.kind, "epingles")
+        self.assertEqual(epingles.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertTrue(epingles.json)
+
+        fil_ariane = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "fil_ariane",
+                "--file",
+                ".speculoos/fil-ariane/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(fil_ariane.command, "artifact")
+        self.assertEqual(fil_ariane.artifact_command, "validate")
+        self.assertEqual(fil_ariane.kind, "fil_ariane")
+        self.assertEqual(fil_ariane.artifact_file, ".speculoos/fil-ariane/pr-202.yaml")
+        self.assertTrue(fil_ariane.json)
+
+        moulinette = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "moulinette",
+                "--file",
+                ".speculoos/moulinettes/pr-212.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(moulinette.command, "artifact")
+        self.assertEqual(moulinette.artifact_command, "validate")
+        self.assertEqual(moulinette.kind, "moulinette")
+        self.assertEqual(moulinette.artifact_file, ".speculoos/moulinettes/pr-212.yaml")
+        self.assertTrue(moulinette.json)
+
+    def test_fresque_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "fresque",
+                "draft",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--objective",
+                "Draft broad-objective artifacts.",
+                "--context",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "src/",
+                "--validation",
+                "python -m unittest discover -s tests",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "fresque")
+        self.assertEqual(draft.fresque_command, "draft")
+        self.assertEqual(draft.task, "pr-168-fresque-no-write-mvp")
+        self.assertEqual(draft.allowed_paths, ["src/"])
+        self.assertTrue(draft.json)
+
+        status = parser.parse_args(
+            [
+                "fresque",
+                "status",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(status.command, "fresque")
+        self.assertEqual(status.fresque_command, "status")
+        self.assertEqual(status.task, "pr-168-fresque-no-write-mvp")
+        self.assertTrue(status.json)
+
+        critique = parser.parse_args(
+            [
+                "fresque",
+                "critique",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(critique.command, "fresque")
+        self.assertEqual(critique.fresque_command, "critique")
+        self.assertEqual(critique.task, "pr-168-fresque-no-write-mvp")
+        self.assertTrue(critique.json)
+
+        revise = parser.parse_args(
+            [
+                "fresque",
+                "revise",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--answer",
+                "scope=Keep it bounded.",
+                "--decision",
+                "Use no-write proposals first.",
+                "--candidate-task",
+                "Add split command later.",
+                "--json",
+            ]
+        )
+        self.assertEqual(revise.command, "fresque")
+        self.assertEqual(revise.fresque_command, "revise")
+        self.assertEqual(revise.answers, ["scope=Keep it bounded."])
+        self.assertEqual(revise.decisions, ["Use no-write proposals first."])
+        self.assertEqual(revise.candidate_tasks, ["Add split command later."])
+        self.assertTrue(revise.json)
+
+        ready = parser.parse_args(
+            [
+                "fresque",
+                "ready",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(ready.command, "fresque")
+        self.assertEqual(ready.fresque_command, "ready")
+        self.assertEqual(ready.task, "pr-168-fresque-no-write-mvp")
+        self.assertTrue(ready.json)
+
+        split = parser.parse_args(
+            [
+                "fresque",
+                "split",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--max-tasks",
+                "4",
+                "--branch-prefix",
+                "speculoos/fresque",
+                "--json",
+            ]
+        )
+        self.assertEqual(split.command, "fresque")
+        self.assertEqual(split.fresque_command, "split")
+        self.assertEqual(split.task, "pr-168-fresque-no-write-mvp")
+        self.assertEqual(split.max_tasks, 4)
+        self.assertEqual(split.branch_prefix, "speculoos/fresque")
+        self.assertTrue(split.json)
+
+    def test_croquis_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "croquis",
+                "draft",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--objective",
+                "Plan a bounded single-PR slice.",
+                "--target-path",
+                "src/speculoos/croquis.py",
+                "--read-path",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "tests/test_croquis.py",
+                "--blocked-path",
+                "tmp/private",
+                "--acceptance",
+                "Draft emits valid Croquis YAML.",
+                "--step",
+                "Wire CLI arguments.",
+                "--validation",
+                "python -m unittest tests.test_croquis -q",
+                "--risk",
+                "Later commands stay out of scope.",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "croquis")
+        self.assertEqual(draft.croquis_command, "draft")
+        self.assertEqual(draft.task, "pr-180-croquis-no-write-mvp")
+        self.assertEqual(draft.target_paths, ["src/speculoos/croquis.py"])
+        self.assertEqual(draft.read_paths, ["docs/carte-blanche-roadmap.md"])
+        self.assertEqual(draft.allowed_paths, ["tests/test_croquis.py"])
+        self.assertEqual(draft.blocked_paths, ["tmp/private"])
+        self.assertEqual(draft.implementation_steps, ["Wire CLI arguments."])
+        self.assertTrue(draft.json)
+
+        critique = parser.parse_args(
+            [
+                "croquis",
+                "critique",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(critique.command, "croquis")
+        self.assertEqual(critique.croquis_command, "critique")
+        self.assertEqual(critique.task, "pr-180-croquis-no-write-mvp")
+        self.assertTrue(critique.json)
+
+        revise = parser.parse_args(
+            [
+                "croquis",
+                "revise",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--target-path",
+                "src/speculoos/croquis.py",
+                "--allowed-path",
+                "tests/test_croquis.py",
+                "--acceptance",
+                "Ready reports PRêt-à-Coder state.",
+                "--step",
+                "Port Fresque readiness.",
+                "--validation",
+                "python -m unittest tests.test_croquis -q",
+                "--risk",
+                "Keep revise no-write.",
+                "--json",
+            ]
+        )
+        self.assertEqual(revise.command, "croquis")
+        self.assertEqual(revise.croquis_command, "revise")
+        self.assertEqual(revise.target_paths, ["src/speculoos/croquis.py"])
+        self.assertEqual(revise.allowed_paths, ["tests/test_croquis.py"])
+        self.assertEqual(revise.implementation_steps, ["Port Fresque readiness."])
+        self.assertTrue(revise.json)
+
+        ready = parser.parse_args(
+            [
+                "croquis",
+                "ready",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(ready.command, "croquis")
+        self.assertEqual(ready.croquis_command, "ready")
+        self.assertEqual(ready.task, "pr-180-croquis-no-write-mvp")
+        self.assertTrue(ready.json)
+
+        status = parser.parse_args(
+            [
+                "croquis",
+                "status",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(status.command, "croquis")
+        self.assertEqual(status.croquis_command, "status")
+        self.assertEqual(status.task, "pr-180-croquis-no-write-mvp")
+        self.assertTrue(status.json)
+
+    def test_loupe_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "loupe",
+                "draft",
+                "--task",
+                "pr-186-loupe-no-write-draft",
+                "--objective",
+                "Review one PR and classify findings.",
+                "--target-kind",
+                "pull_request",
+                "--target-ref",
+                "185",
+                "--base-ref",
+                "dev",
+                "--head-ref",
+                "speculoos/pr-185-pr-184-closeout-metadata",
+                "--path",
+                "src/speculoos/loupe.py",
+                "--category",
+                "bug",
+                "--severity",
+                "blocker",
+                "--evidence-ref",
+                "https://github.com/fr-meyer/speculoos/pull/185",
+                "--validation",
+                "python -m unittest tests.test_loupe -q",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "loupe")
+        self.assertEqual(draft.loupe_command, "draft")
+        self.assertEqual(draft.task, "pr-186-loupe-no-write-draft")
+        self.assertEqual(draft.target_kind, "pull_request")
+        self.assertEqual(draft.target_ref, "185")
+        self.assertEqual(draft.paths, ["src/speculoos/loupe.py"])
+        self.assertEqual(draft.categories, ["bug"])
+        self.assertEqual(draft.severities, ["blocker"])
+        self.assertEqual(draft.evidence_refs, ["https://github.com/fr-meyer/speculoos/pull/185"])
+        self.assertEqual(draft.validations, ["python -m unittest tests.test_loupe -q"])
+        self.assertTrue(draft.json)
+
+        run = parser.parse_args(
+            [
+                "loupe",
+                "run",
+                "--task",
+                "pr-186-loupe-no-write-draft",
+                "--finding",
+                "id=missing-guard;category=bug;severity=high;summary=Missing guard",
+                "--json",
+            ]
+        )
+        self.assertEqual(run.command, "loupe")
+        self.assertEqual(run.loupe_command, "run")
+        self.assertEqual(run.task, "pr-186-loupe-no-write-draft")
+        self.assertEqual(run.findings, ["id=missing-guard;category=bug;severity=high;summary=Missing guard"])
+        self.assertTrue(run.json)
+
+        handoff = parser.parse_args(
+            [
+                "loupe",
+                "handoff",
+                "--task",
+                "pr-186-loupe-no-write-draft",
+                "--select-finding",
+                "missing-guard",
+                "--target-lane",
+                "reprise",
+                "--note",
+                "Fix only after Reprise is explicit.",
+                "--json",
+            ]
+        )
+        self.assertEqual(handoff.command, "loupe")
+        self.assertEqual(handoff.loupe_command, "handoff")
+        self.assertEqual(handoff.task, "pr-186-loupe-no-write-draft")
+        self.assertEqual(handoff.selected_findings, ["missing-guard"])
+        self.assertEqual(handoff.target_lane, "reprise")
+        self.assertEqual(handoff.notes, ["Fix only after Reprise is explicit."])
+        self.assertTrue(handoff.json)
+
+    def test_epingles_and_fil_ariane_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        epingles = parser.parse_args(
+            [
+                "epingles",
+                "status",
+                "--task",
+                "pr-202-epingles-fil-ariane-status",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(epingles.command, "epingles")
+        self.assertEqual(epingles.epingles_command, "status")
+        self.assertEqual(epingles.task, "pr-202-epingles-fil-ariane-status")
+        self.assertEqual(epingles.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertTrue(epingles.json)
+
+        fil_ariane = parser.parse_args(
+            [
+                "fil-ariane",
+                "status",
+                "--task",
+                "pr-202-epingles-fil-ariane-status",
+                "--file",
+                ".speculoos/fil-ariane/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(fil_ariane.command, "fil-ariane")
+        self.assertEqual(fil_ariane.fil_ariane_command, "status")
+        self.assertEqual(fil_ariane.task, "pr-202-epingles-fil-ariane-status")
+        self.assertEqual(fil_ariane.artifact_file, ".speculoos/fil-ariane/pr-202.yaml")
+        self.assertTrue(fil_ariane.json)
+
+    def test_reprise_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "plan",
+                "--task",
+                "pr-204-reprise-plan-no-write",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/reprise/missing-guard",
+                "--target-head-sha",
+                "b" * 40,
+                "--allowed-path",
+                "src/speculoos/loupe.py",
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--stop-condition",
+                "stop after one bounded fix pass",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "codex-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "plan")
+        self.assertEqual(args.task, "pr-204-reprise-plan-no-write")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/reprise/missing-guard")
+        self.assertEqual(args.target_head_sha, "b" * 40)
+        self.assertEqual(args.allowed_paths, ["src/speculoos/loupe.py"])
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.stop_conditions, ["stop after one bounded fix pass"])
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "codex-handoff")
+        self.assertTrue(args.json)
+
+    def test_reprise_apply_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "apply",
+                "--task",
+                "pr-210-reprise-apply-guard",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/reprise/missing-guard",
+                "--target-head-sha",
+                "e" * 40,
+                "--allowed-path",
+                "src/speculoos/loupe.py",
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--stop-condition",
+                "stop after one bounded fix pass",
+                "--evidence-ref",
+                "tmp/speculoos/reprise/pr-204/plan.json",
+                "--approval",
+                "approve no-write Reprise apply guard for missing-guard",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "codex-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "apply")
+        self.assertEqual(args.task, "pr-210-reprise-apply-guard")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/reprise/missing-guard")
+        self.assertEqual(args.target_head_sha, "e" * 40)
+        self.assertEqual(args.allowed_paths, ["src/speculoos/loupe.py"])
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.stop_conditions, ["stop after one bounded fix pass"])
+        self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-204/plan.json"])
+        self.assertEqual(args.approval, "approve no-write Reprise apply guard for missing-guard")
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "codex-handoff")
+        self.assertTrue(args.json)
+
+    def test_reprise_verify_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "verify",
+                "--task",
+                "pr-206-reprise-verify-no-write",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/reprise/missing-guard",
+                "--target-head-sha",
+                "c" * 40,
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--evidence-ref",
+                "tmp/speculoos/reprise/pr-206/validation.json",
+                "--outcome",
+                "resolved",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "verify")
+        self.assertEqual(args.task, "pr-206-reprise-verify-no-write")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/reprise/missing-guard")
+        self.assertEqual(args.target_head_sha, "c" * 40)
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-206/validation.json"])
+        self.assertEqual(args.outcome, "resolved")
+        self.assertTrue(args.json)
+
+    def test_reprise_request_review_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "request-review",
+                "--task",
+                "pr-208-reprise-request-review-plan",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--pr",
+                "206",
+                "--target-branch",
+                "speculoos/pr-206-reprise-verify-no-write",
+                "--target-head-sha",
+                "d" * 40,
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--evidence-ref",
+                "tmp/speculoos/reprise/pr-206/validation.json",
+                "--reviewer",
+                "mergeguez",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "request-review")
+        self.assertEqual(args.task, "pr-208-reprise-request-review-plan")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.pr, "206")
+        self.assertEqual(args.target_branch, "speculoos/pr-206-reprise-verify-no-write")
+        self.assertEqual(args.target_head_sha, "d" * 40)
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-206/validation.json"])
+        self.assertEqual(args.reviewer, "mergeguez")
+        self.assertTrue(args.json)
+
+    def test_moulinette_plan_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "moulinette",
+                "plan",
+                "--task",
+                "pr-212-moulinette-plan-no-write",
+                "--objective",
+                "Plan one bounded loop.",
+                "--source-artifact",
+                "croquis:.speculoos/croquis/pr-212.yaml",
+                "--fix-target",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/pr-212-moulinette-plan-no-write",
+                "--target-head-sha",
+                "f" * 40,
+                "--allowed-path",
+                "src/speculoos/moulinette.py",
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_moulinette -q",
+                "--stop-condition",
+                "stop after one no-write planning pass",
+                "--shell-policy",
+                "argv_only_no_shell",
+                "--max-iterations",
+                "1",
+                "--max-parallelism",
+                "1",
+                "--embranchements-strategy",
+                "new-branch",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "codex-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "moulinette")
+        self.assertEqual(args.moulinette_command, "plan")
+        self.assertEqual(args.task, "pr-212-moulinette-plan-no-write")
+        self.assertEqual(args.source_artifacts, ["croquis:.speculoos/croquis/pr-212.yaml"])
+        self.assertEqual(args.fix_targets, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/pr-212-moulinette-plan-no-write")
+        self.assertEqual(args.target_head_sha, "f" * 40)
+        self.assertEqual(args.allowed_paths, ["src/speculoos/moulinette.py"])
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_moulinette -q"])
+        self.assertEqual(args.stop_conditions, ["stop after one no-write planning pass"])
+        self.assertEqual(args.shell_policy, "argv_only_no_shell")
+        self.assertEqual(args.max_iterations, "1")
+        self.assertEqual(args.max_parallelism, "1")
+        self.assertEqual(args.embranchements_strategy, "new-branch")
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "codex-handoff")
+        self.assertTrue(args.json)
+
+    def test_feuilleton_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "feuilleton",
+                "draft",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--objective",
+                "Plan ordered multi-PR episodes.",
+                "--episode",
+                "id=validators;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q",
+                "--carry-forward",
+                "Keep advancement out of scope.",
+                "--adaptation",
+                "Initial no-write draft only.",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "feuilleton")
+        self.assertEqual(draft.feuilleton_command, "draft")
+        self.assertEqual(draft.task, "pr-192-feuilleton-no-write-draft")
+        self.assertEqual(draft.episodes[0], "id=validators;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q")
+        self.assertEqual(draft.carry_forward, ["Keep advancement out of scope."])
+        self.assertEqual(draft.adaptation_history, ["Initial no-write draft only."])
+        self.assertTrue(draft.json)
+
+        status = parser.parse_args(
+            [
+                "feuilleton",
+                "status",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(status.command, "feuilleton")
+        self.assertEqual(status.feuilleton_command, "status")
+        self.assertEqual(status.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(status.json)
+
+        critique = parser.parse_args(
+            [
+                "feuilleton",
+                "critique",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(critique.command, "feuilleton")
+        self.assertEqual(critique.feuilleton_command, "critique")
+        self.assertEqual(critique.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(critique.json)
+
+        revise = parser.parse_args(
+            [
+                "feuilleton",
+                "revise",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--episode",
+                "id=ready-loop;objective=Add ready loop;path=src/speculoos/feuilleton.py",
+                "--carry-forward",
+                "Do not advance episodes yet.",
+                "--adaptation",
+                "Added readiness loop.",
+                "--json",
+            ]
+        )
+        self.assertEqual(revise.command, "feuilleton")
+        self.assertEqual(revise.feuilleton_command, "revise")
+        self.assertEqual(revise.episodes[0], "id=ready-loop;objective=Add ready loop;path=src/speculoos/feuilleton.py")
+        self.assertEqual(revise.carry_forward, ["Do not advance episodes yet."])
+        self.assertEqual(revise.adaptation_history, ["Added readiness loop."])
+
+        ready = parser.parse_args(
+            [
+                "feuilleton",
+                "ready",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(ready.command, "feuilleton")
+        self.assertEqual(ready.feuilleton_command, "ready")
+        self.assertEqual(ready.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(ready.json)
+
+        advance = parser.parse_args(
+            [
+                "feuilleton",
+                "advance",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--complete-episode",
+                "validators",
+                "--evidence-ref",
+                "https://github.com/fr-meyer/speculoos/pull/198",
+                "--carry-forward",
+                "Validators landed.",
+                "--adaptation",
+                "Advance apply proposed.",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(advance.command, "feuilleton")
+        self.assertEqual(advance.feuilleton_command, "advance")
+        self.assertEqual(advance.task, "pr-192-feuilleton-no-write-draft")
+        self.assertEqual(advance.complete_episode, "validators")
+        self.assertEqual(advance.evidence_refs, ["https://github.com/fr-meyer/speculoos/pull/198"])
+        self.assertEqual(advance.carry_forward, ["Validators landed."])
+        self.assertEqual(advance.adaptation_history, ["Advance apply proposed."])
+        self.assertTrue(advance.apply)
+        self.assertTrue(advance.json)
+
+    def test_boussole_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])
+        self.assertEqual(listed.command, "boussole")
+        self.assertEqual(listed.boussole_command, "list")
+        self.assertTrue(listed.include_steps)
+        self.assertTrue(listed.json)
+
+        shown = parser.parse_args(["boussole", "show", "--profile", "balanced", "--json"])
+        self.assertEqual(shown.command, "boussole")
+        self.assertEqual(shown.boussole_command, "show")
+        self.assertEqual(shown.profile, "balanced")
+        self.assertTrue(shown.json)
+
+        resolved = parser.parse_args(
+            [
+                "boussole",
+                "resolve",
+                "--profile",
+                "advisory",
+                "--step",
+                "review",
+                "--task",
+                "pr-174-boussole-profile-commands",
+                "--context",
+                "safe context",
+                "--advisory",
+                "--json",
+            ]
+        )
+        self.assertEqual(resolved.command, "boussole")
+        self.assertEqual(resolved.boussole_command, "resolve")
+        self.assertEqual(resolved.profile, "advisory")
+        self.assertEqual(resolved.step, "review")
+        self.assertTrue(resolved.advisory)
+        self.assertTrue(resolved.json)
+
+    def test_compagnonnage_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        listed = parser.parse_args(["compagnonnage", "list", "--include-modes", "--json"])
+        self.assertEqual(listed.command, "compagnonnage")
+        self.assertEqual(listed.compagnonnage_command, "list")
+        self.assertTrue(listed.include_modes)
+        self.assertTrue(listed.json)
+
+        shown = parser.parse_args(["compagnonnage", "show", "--compagnon", "local-command", "--json"])
+        self.assertEqual(shown.command, "compagnonnage")
+        self.assertEqual(shown.compagnonnage_command, "show")
+        self.assertEqual(shown.compagnon, "local-command")
+        self.assertTrue(shown.json)
+
+        resolved = parser.parse_args(
+            [
+                "compagnonnage",
+                "resolve",
+                "--compagnon",
+                "codex-handoff",
+                "--mode",
+                "implementation_handoff",
+                "--task",
+                "pr-200-compagnonnage-profile-commands",
+                "--boussole-profile",
+                "balanced",
+                "--context",
+                "safe context",
+                "--json",
+            ]
+        )
+        self.assertEqual(resolved.command, "compagnonnage")
+        self.assertEqual(resolved.compagnonnage_command, "resolve")
+        self.assertEqual(resolved.compagnon, "codex-handoff")
+        self.assertEqual(resolved.mode, "implementation_handoff")
+        self.assertEqual(resolved.boussole_profile, "balanced")
+        self.assertTrue(resolved.json)
+
+    def test_embranchements_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        plan = parser.parse_args(
+            [
+                "embranchements",
+                "plan",
+                "--repo",
+                ".",
+                "--task",
+                "pr-176-embranchements-plan",
+                "--strategy",
+                "new-worktree",
+                "--branch",
+                "speculoos/pr-176-embranchements-plan",
+                "--pr-kind",
+                "feature",
+                "--worktree-path",
+                "../worktrees/pr-176-embranchements-plan",
+                "--json",
+            ]
+        )
+        self.assertEqual(plan.command, "embranchements")
+        self.assertEqual(plan.embranchements_command, "plan")
+        self.assertEqual(plan.task, "pr-176-embranchements-plan")
+        self.assertEqual(plan.strategy, "new-worktree")
+        self.assertEqual(plan.branch, "speculoos/pr-176-embranchements-plan")
+        self.assertEqual(plan.pr_kind, "feature")
+        self.assertEqual(plan.worktree_path, "../worktrees/pr-176-embranchements-plan")
+        self.assertTrue(plan.json)
+
+    def test_publish_check_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "publish-check",
+                "--repo",
+                ".",
+                "--task",
+                "pr-149-publish-check-gate",
+                "--pr-body",
+                "tmp/pr-body.md",
+                "--commit-message",
+                "tmp/commit-message.txt",
+                "--policy",
+                ".speculoos/publish-policy.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "publish-check")
+        self.assertEqual(args.task, "pr-149-publish-check-gate")
+        self.assertEqual(args.pr_body, "tmp/pr-body.md")
+        self.assertEqual(args.commit_message, "tmp/commit-message.txt")
+        self.assertTrue(args.json)
+
     def test_planner_subcommands_are_registered(self) -> None:
         parser = build_parser()
         for command in (
+            "publish-check",
+            "artifact",
+            "fresque",
+            "croquis",
+            "epingles",
+            "fil-ariane",
+            "boussole",
+            "compagnonnage",
+            "embranchements",
             "start",
             "cockpit-plan",
             "cockpit-run",
@@ -60,9 +983,12 @@ class CliTests(unittest.TestCase):
             "auth",
             "merge-plan",
             "merge-execute",
+            "auto-merge-execute",
+            "branch-cleanup-execute",
             "review-evidence",
             "self-review-evidence",
             "review-trigger",
+            "request-review",
             "simplicity-check",
             "closeout-evidence",
             "plancha-status",
@@ -92,12 +1018,14 @@ class CliTests(unittest.TestCase):
                 "--merge-commit",
                 "b" * 40,
                 "--close-merged-task",
+                "--project-item-unavailable",
                 "--apply",
                 "--json",
             ]
         )
         self.assertEqual(args.command, "surface-sync")
         self.assertTrue(args.close_merged_task)
+        self.assertTrue(args.project_item_unavailable)
         self.assertTrue(args.apply)
         self.assertEqual(args.github_issue_state, "closed")
         self.assertEqual(args.merge_commit, "b" * 40)
@@ -482,6 +1410,36 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.confirm_trigger)
 
+    def test_request_review_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "request-review",
+                "--reviewer",
+                "mergeguez",
+                "--pr",
+                "150",
+                "--expected-head-sha",
+                "a" * 40,
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-150-mergeguez-review-gate-hardening",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--confirm-request",
+            ]
+        )
+        self.assertEqual(args.command, "request-review")
+        self.assertEqual(args.reviewer, "mergeguez")
+        self.assertEqual(args.pr, "150")
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertTrue(args.confirm_request)
+
     def test_merge_execute_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -530,6 +1488,60 @@ class CliTests(unittest.TestCase):
             ]
         )
         self.assertIn(args.command, {"merge", "merge-execute"})
+
+    def test_auto_merge_execute_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "auto-merge-execute",
+                "--pr",
+                "158",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-158-auto-merge-execution-local",
+                "--expected-head-sha",
+                "a" * 40,
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--confirm-auto-merge",
+            ]
+        )
+        self.assertEqual(args.command, "auto-merge-execute")
+        self.assertEqual(args.actor, "mergeguez_dev_merge")
+        self.assertEqual(args.pr, "158")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertTrue(args.confirm_auto_merge)
+
+    def test_branch_cleanup_execute_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "branch-cleanup-execute",
+                "--pr",
+                "162",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-162-branch-cleanup-execution-local",
+                "--expected-head-sha",
+                "a" * 40,
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--confirm-branch-cleanup",
+            ]
+        )
+        self.assertEqual(args.command, "branch-cleanup-execute")
+        self.assertEqual(args.actor, "mergeguez_dev_merge")
+        self.assertEqual(args.pr, "162")
+        self.assertTrue(args.broker_with_project_token)
+        self.assertTrue(args.confirm_branch_cleanup)
 
     def test_review_evidence_live_arguments_are_registered(self) -> None:
         parser = build_parser()

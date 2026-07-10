@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-142-v0-5-12-release-prep
+canonical_task: pr-218-v0-5-13-release-prep
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-142-v0-5-12-release-prep
+  working_branch: speculoos/pr-218-v0-5-13-release-prep
   default_branch: main
 status:
   phase: in_review
-  pret_a_coder: active
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -23,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.11
+  latest_release_tag: v0.5.12
 review_policy:
   self_managed:
     policy: optional
@@ -50,10 +50,19 @@ review_policy:
       Mergeguez review is unavailable.
 actor_policy:
   commit_actor: human_approved_agent_assisted
-  merge_actor: user_api
+  push_actor: franck_user_pr_author
+  pr_actor: franck_user_pr_author
+  future_pr_actor: le_commis_app
+  review_actor: mergeguez_review
+  default_merge_actor: user_api
+  feature_to_dev_merge_actor: mergeguez_dev_merge
+  stable_promotion_merge_actor: user_api
   merge_actor_private_binding: host-local-only
   merge_actor_fallback: human_web
-  bot_merge_actor: mergeguez_explicit_override_only
+  native_review_requires_distinct_author: true
+  exact_pr_base_head_sha_required: true
+  le_commis_status: manual_app_setup_required
+  mergeguez_dev_merge_status: available_policy_gated_exact_head_app_merge
 commit_identity:
   default_mode: human_approved_agent_assisted
   public_email_policy: github_noreply_only
@@ -84,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-142-v0-5-12-release-prep
+    head_branch: speculoos/pr-218-v0-5-13-release-prep
     default_branch: main
   vibe_kanban:
     enabled: planned

@@ -1,0 +1,38 @@
+id: pr-169-pr-168-closeout-metadata
+title: Close PR 168 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-169-pr-168-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 169
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVco0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVco0
+  project_status: Done
+  merge_commit: 260af4c1f68d9e0692a6ad7250018f686d577b9c
+  head_sha: 71b39d754b7c7bede596c910ffa7921821fd992a
+scope:
+  - mark PR #168 as merged in repo-local task metadata
+  - record PR #168 merge, Project Done, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged Fresque no-write PR
+  - keep Speculoos idle before the next autonomous Fresque slice
+non_goals:
+  - changing Fresque command behavior
+  - changing release, tag, main, or master state
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+  - deleting any branch outside the policy-gated PR #168 cleanup path
+acceptance:
+  - PR #168 task metadata is marked merged with merge commit f27f7052d27194e88fb3e041e570bd4c18643f87
+  - PR #168 Project item PVTI_lAHOAZY4Cs4BbaXvzgyVYjA is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #168 merged to dev with merge commit f27f7052d27194e88fb3e041e570bd4c18643f87 by mergeguez[bot]
+  - PR #168 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVYjA moved to Done through the broker
+  - remote branch speculoos/pr-168-fresque-no-write-mvp deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - PR #169 opened at https://github.com/fr-meyer/speculoos/pull/169
+  - PR #169 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVco0 with Status In Progress
+  - PR #169 merged to dev with merge commit 260af4c1f68d9e0692a6ad7250018f686d577b9c

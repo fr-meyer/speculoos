@@ -484,6 +484,10 @@ current_task:
             report["facts"]["readback.last_completed_task.id"],
             "pr-131-plancha-operator-polish-v2",
         )
+        self.assertEqual(
+            report["facts"]["readback.last_metadata_closeout.id"],
+            "pr-129-closeout-plancha-usability",
+        )
 
     def test_collect_plancha_status_treats_closeout_word_feature_as_completed_task(self) -> None:
         repo = self.make_repo()
@@ -538,6 +542,33 @@ github:
             "operator.safe_next_action: no active task; last completed task is pr-131-plancha-operator-polish-v2; safe to start the next task",
             lines,
         )
+
+    def test_collect_plancha_status_prefers_newest_self_finalizing_metadata_closeout(self) -> None:
+        repo = self.make_repo()
+        db_path = self.make_db(repo)
+        self.write_idle_metadata_with_completed_task_history(repo)
+        (repo / ".speculoos/tasks/pr-135-pr-131-closeout-metadata.yaml").write_text(
+            """id: pr-135-pr-131-closeout-metadata
+title: Close PR 131 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-135-pr-131-closeout-metadata
+base_branch: dev
+github:
+  pull_request: 135
+  project_item: PVTI_closeout_135
+  project_status: Done
+  merge_commit: 3333333333333333333333333333333333333333
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_plancha_status(repo=repo, db_path=db_path, probe_service=False)
+
+        self.assertEqual(report["operator"]["last_metadata_closeout"]["id"], "pr-135-pr-131-closeout-metadata")
+        self.assertEqual(report["operator"]["last_closeout_task"]["id"], "pr-135-pr-131-closeout-metadata")
+        self.assertEqual(report["readback"]["last_metadata_closeout"]["status"], "self_finalizing_closeout")
+        self.assertEqual(report["facts"]["readback.last_metadata_closeout.id"], "pr-135-pr-131-closeout-metadata")
+        self.assertEqual(report["facts"]["readback.last_closeout_task.id"], "pr-135-pr-131-closeout-metadata")
 
     def test_collect_plancha_status_warns_on_local_task_readback_drift(self) -> None:
         repo = self.make_repo()

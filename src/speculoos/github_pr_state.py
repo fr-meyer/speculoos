@@ -61,6 +61,16 @@ def _safe_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
 
+def _author_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    author = payload.get("author")
+    if isinstance(author, dict):
+        return author
+    user = payload.get("user")
+    if isinstance(user, dict):
+        return user
+    return {}
+
+
 def _lower_contains_pullfrog(value: object) -> bool:
     return "pullfrog" in _safe_text(value).lower()
 
@@ -472,10 +482,13 @@ def collect_github_pr_state(
     number = str(payload.get("number"))
     base = payload.get("base") if isinstance(payload.get("base"), dict) else {}
     head = payload.get("head") if isinstance(payload.get("head"), dict) else {}
+    author = _author_payload(payload)
     checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
     base_ref = _safe_text(base.get("ref"))
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
+    author_login = _safe_text(author.get("login"))
+    author_type = _safe_text(author.get("type"))
     pullfrog_evidence = _pullfrog_evidence(payload, checks_payload, head_sha)
     mergeguez_evidence = _mergeguez_evidence(payload, checks_payload, head_sha)
     expected_head_branch = _safe_text(getattr(args, "expected_head_branch", None))
@@ -488,9 +501,19 @@ def collect_github_pr_state(
             "live_pr_state": "read",
             "live_pr_url": _safe_text(payload.get("html_url")),
             "live_pr_number": number,
+            "live_pr_merged": str(payload.get("merged")).lower(),
+            "live_pr_merged_at": _safe_text(payload.get("merged_at")),
+            "live_pr_merge_commit_sha": _safe_text(payload.get("merge_commit_sha")).lower(),
+            "live_pr_merged_by_login": _safe_text(
+                payload.get("merged_by", {}).get("login")
+                if isinstance(payload.get("merged_by"), dict)
+                else ""
+            ),
             "live_pr_base_branch": base_ref,
             "live_pr_head_branch": head_ref,
             "live_pr_head_sha": head_sha,
+            "live_pr_author_login": author_login or "unknown",
+            "live_pr_author_type": author_type or "unknown",
             "live_pr_mergeable": str(mergeable).lower(),
             "live_pr_mergeable_state": mergeable_state or "unknown",
             "live_pr_checks": "ready" if checks_ready else "blocked",

@@ -1,0 +1,31 @@
+id: pr-159-auto-merge-dogfood-opt-in
+title: Dogfood narrow auto-merge policy opt-in
+status: implementation
+branch: speculoos/pr-159-auto-merge-dogfood-opt-in
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - add a one-branch auto_merge policy for the dogfood branch only
+  - keep the broad feature_to_dev auto_merge policy disabled
+  - keep branch deletion disabled
+  - use mergeguez_dev_merge as the exact-head merge actor
+non_goals:
+  - enabling auto_merge for all speculoos/pr-* branches
+  - changing main, master, or release target behavior
+  - deleting branches
+  - changing rulesets, branch protection, credentials, model routes, or Le Commis App setup
+acceptance:
+  - branch policy selection reports auto_merge enabled only for this dogfood branch
+  - feature_to_dev remains default-disabled for ordinary Speculoos PR branches
+  - validation passes locally
+evidence:
+  - branch created from dev after PR #158 merge commit 3db3c42e3278ab19acb2be2b6aa423a704642260
+  - local policy selection confirmed the dogfood branch uses auto_merge_dogfood_pr_159 and ordinary speculoos/pr-* branches still use disabled feature_to_dev
+  - compileall, metadata parse, git diff --check, actors list, full tests with 217 tests, and speculoos validate passed locally

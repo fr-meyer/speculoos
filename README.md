@@ -30,7 +30,7 @@ The current release is distributed as a GitHub Release and can be installed from
 the repository tag with `pipx`:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.12"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.13"
 speculoos --version
 ```
 
@@ -46,7 +46,22 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos --help
 PYTHONPATH=src ./.venv/bin/python -m speculoos actors select --role merge_actor --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --broker-status-check --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque draft --task pr-168-example --objective "Preserve a broad objective" --context docs/carte-blanche-roadmap.md --acceptance "Ready state is explicit" --allowed-path docs/ --validation "python -m unittest discover -s tests" --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque critique --task pr-168-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque revise --task pr-168-example --answer "scope=Keep the first slice no-write." --decision "Commit artifacts only in a later explicit slice." --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque ready --task pr-168-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque split --task pr-168-example --max-tasks 4 --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos fresque status --task pr-168-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton draft --task pr-192-example --objective "Split a larger implementation into verified episodes" --episode "id=validators;objective=Add validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton critique --task pr-192-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton revise --task pr-192-example --episode "id=ready-loop;depends=validators;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton ready --task pr-192-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton advance --task pr-192-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton status --task pr-192-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo . --close-merged-task --pr 120 --merge-commit <merge-sha> --project-item <project-item-id> --github-project-status Done --github-issue-state closed --apply --json
@@ -54,7 +69,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos simplicity-check --repo . --base 
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo . --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.5.12 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.5.12.json --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.5.13 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.5.13.json --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
@@ -170,3 +185,88 @@ approval with unresolved blocking findings is treated as failed. If
 Older `0.1` artifacts remain accepted. Token and cost aliases such as
 `prompt_tokens`, `completion_tokens`, `total_tokens`, `cost.usd`, `duration_ms`,
 `usage.*`, `tokens.*`, and `token_usage.*` are normalized when present.
+
+## Artifact Schema Validation
+
+`artifact validate` checks committed YAML planning artifacts without writing,
+calling models, touching GitHub or Plancha, creating worktrees, or running
+executors. The first `0.1` schemas cover Fresque, Croquis, Embranchements,
+Feuilleton, Loupe, Épingles, Fil d'Ariane, and Moulinette artifacts, including
+orchestration ownership, structured questions/answers, ready-state checks, safe
+private evidence pointers, finding ledgers, evidence trails, and release-flow
+policy. See `docs/artifact-schemas.md` for field details.
+
+`fresque critique`, `fresque revise`, and `fresque ready` inspect committed
+Fresque artifacts and emit structured weak points, sanitized answer/decision
+proposals, and PRêt-à-Coder readiness. `revise` emits a proposed revised
+artifact and YAML only; it does not write `.speculoos/fresques/...`.
+
+`feuilleton critique`, `feuilleton revise`, `feuilleton ready`, and
+`feuilleton advance` inspect committed Feuilleton artifacts and emit
+ordered-episode weak points, revised artifact YAML, multi-episode readiness, and
+the next advancement proposal. `revise` patches episodes from sanitized
+`--episode id=...;...` inputs only; `advance` requires readiness and evidence
+refs for completed episodes before moving later. `advance` remains no-write by
+default, and `--apply` writes only the loaded `.speculoos/feuilletons/...`
+artifact after `--complete-episode` and `--evidence-ref` guards pass. It still
+does not create branches, open PRs, change external surfaces, or advance
+execution outside that artifact.
+
+`epingles status` and `fil-ariane status` inspect committed finding-ledger and
+evidence-trail artifacts. They report selected/resolved/outdated/failing
+finding counts, evidence entry counts, and private-reference counts without
+applying fixes, reading private evidence, changing external surfaces, or
+writing files.
+
+`reprise plan` consumes selected Épingles and emits an explicit no-write fix
+plan. The report binds the future fix pass to a target branch/head SHA, allowed
+repo paths, validation commands, Boussole/Compagnon profiles, and stop
+conditions. It does not apply fixes, create commits, push, merge, update
+GitHub Projects, release, or change credentials/model routes.
+
+`reprise apply` consumes selected Épingles plus Reprise plan evidence and emits
+a no-write apply guard report. It requires explicit approval text, target
+branch/head SHA, allowed repo paths, validation commands, stop conditions, and
+sanitized evidence refs before a future fix pass is considered ready. It does
+not modify source files, update Épingles or Fil d'Ariane artifacts, commit,
+push, request review, merge, release, or mutate external surfaces.
+
+`reprise verify` consumes selected Épingles plus validation evidence and emits
+no-write proposed finding-state transitions such as `resolved`,
+`accepted-risk`, or `still-failing`. It requires a safe target branch, exact
+head SHA, validation commands, sanitized evidence refs, and an explicit outcome;
+it does not update the finding ledger, apply fixes, request review, push, merge,
+release, or mutate external surfaces.
+
+`reprise request-review` consumes selected Épingles plus validation evidence and
+emits a no-write exact-head Mergeguez review request plan. It binds the selected
+findings to a target PR, target branch, target head SHA, reviewer, and evidence,
+then shows the equivalent top-level `speculoos request-review` dry-run and
+`--confirm-request` command shapes. It does not post comments, request review,
+push, merge, release, or mutate external surfaces.
+
+`moulinette plan` validates a bounded automation-loop envelope and emits a
+no-write loop plan. It requires a ready Fresque/Croquis/Feuilleton/Loupe source
+artifact, an explicit objective or fix target, target branch/head SHA, allowed
+paths, validation commands, shell policy, max iterations, max parallelism,
+Embranchements strategy, Boussole profile, Compagnon profile, and stop
+conditions. It does not run loops, spawn agents, apply fixes, commit, push,
+request review, merge, release, change credentials, or alter model routes.
+
+`boussole list`, `boussole show`, and `boussole resolve` inspect committed
+`.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
+profile policy for workflow steps without changing runtime routes, calling
+models, or carrying secrets. Advisory mode emits only a no-secret
+`model-a-la-carte` request shape for a later bridge.
+
+`compagnonnage list`, `compagnonnage show`, and `compagnonnage resolve` inspect
+committed `.speculoos/compagnonnage.yaml` executor-profile metadata. They report
+available Compagnon profiles and resolve no-execution handoff policy for a task
+and mode without running commands, changing branches, publishing, merging, or
+emitting private adapter command material.
+
+`embranchements plan` inspects git branch/worktree state and emits a no-write
+execution-location plan. It detects dirty current worktrees, existing git
+worktrees, branch checkouts elsewhere, supported branch/worktree strategies,
+and the default release-flow rule: feature PRs target `dev`, while release and
+promotion PRs target `main`.

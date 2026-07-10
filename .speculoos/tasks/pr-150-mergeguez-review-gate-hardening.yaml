@@ -1,0 +1,38 @@
+id: pr-150-mergeguez-review-gate-hardening
+title: Harden Mergeguez review gate
+status: implementation
+branch: speculoos/pr-150-mergeguez-review-gate-hardening
+base_branch: dev
+github:
+  issue: null
+  pull_request: 150
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFqsY
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyFqsY
+  project_status: In Progress
+  head_sha: 279fe3f04abb9b858dfe2e7a47f54efe456bfbcd
+scope:
+  - add a first-class request-review command for exact-head Mergeguez review requests
+  - make merge-plan and merge-execute fail closed when required primary Mergeguez review evidence is missing, stale, pending, blocked, or fallback-only
+  - disable active Pullfrog and CodeRabbit trigger paths through the legacy review-trigger surface
+  - document a leaner human-readable Mergeguez PR review format
+  - document the later maintainer-owned GitHub ruleset option for requiring a stable Mergeguez review check
+non_goals:
+  - GitHub branch-protection or ruleset writes
+  - autonomous merge after requesting review
+  - Pullfrog or CodeRabbit trigger support
+  - hosted Mergeguez App/webhook/queue implementation
+  - release publication or credential changes
+acceptance:
+  - request-review verifies PR number, base, optional head branch, and exact head SHA before posting
+  - request-review refuses to post unless --confirm-request is supplied
+  - request-review refuses to retrigger current clean Mergeguez evidence unless --force is supplied
+  - legacy review-trigger reports disabled and does not call broker trigger paths
+  - merge-plan blocks fallback-only required primary Mergeguez review groups
+  - merge-execute inherits the same fail-closed Mergeguez review gate through merge-plan
+  - tests cover request-review, disabled legacy trigger, and merge-plan fallback blocking
+evidence:
+  - PR #149 merged before this branch started
+  - branch created from dev at PR #149 merge commit
+  - 'PR #150 opened for pr-150-mergeguez-review-gate-hardening'
+  - 'PR #150 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyFqsY'

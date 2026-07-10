@@ -17,6 +17,7 @@ from .preflight import collect_preflight
 from .reporting import emit_report
 from .status import collect_status
 from .surfaces import add_project_content, broker_repo_alias, load_github_surface, needs_project_sync, update_issue
+from .validation import metadata_closeout_residue_gate
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -394,6 +395,7 @@ def _close_merged_task_surface_sync(
     merge_commit = _clean_scalar(getattr(args, "merge_commit", None)).lower()
     project_status = _clean_scalar(getattr(args, "github_project_status", None))
     issue_state = _clean_scalar(getattr(args, "github_issue_state", None))
+    project_item_unavailable = bool(getattr(args, "project_item_unavailable", False))
     apply_changes = bool(getattr(args, "apply", False))
     dry_run_requested = bool(getattr(args, "dry_run", False))
 
@@ -405,6 +407,7 @@ def _close_merged_task_surface_sync(
             "pull_request": pr or "missing",
             "merge_commit": merge_commit or "missing",
             "project_item": project_item or "missing",
+            "project_item_unavailable": "true" if project_item_unavailable else "false",
             "github_project_status": project_status or "missing",
             "github_issue": issue or "none",
             "github_issue_state": issue_state or "none",
@@ -424,8 +427,11 @@ def _close_merged_task_surface_sync(
         blockers.append("surface-sync --close-merged-task cannot combine --apply and --dry-run")
     if not re.fullmatch(r"[0-9a-f]{40}", merge_commit):
         blockers.append("surface-sync --close-merged-task needs a full lowercase --merge-commit")
-    if not project_item:
-        blockers.append("surface-sync --close-merged-task needs --project-item or recorded Project item")
+    if not project_item and not project_item_unavailable:
+        blockers.append(
+            "surface-sync --close-merged-task needs --project-item, recorded Project item, "
+            "or --project-item-unavailable"
+        )
     if project_status.lower() != "done":
         blockers.append("surface-sync --close-merged-task needs --github-project-status Done")
     if issue and issue_state.lower() != "closed":
@@ -456,17 +462,27 @@ def _close_merged_task_surface_sync(
     planned.extend(
         [
             "verify explicit PR merge evidence before repo-local metadata writes",
-            "verify Project item status is Done before clearing active task metadata",
+            (
+                "record explicit no-Project-item closeout evidence before clearing active task metadata"
+                if project_item_unavailable and not project_item
+                else "verify Project item status is Done before clearing active task metadata"
+            ),
             "verify recorded issue is closed when an issue exists",
             "write repo-local idle state only when --apply is passed",
         ]
     )
 
     evidence_detail = f"PR {pr or 'unknown'} / Project {project_status or 'unknown'} / issue {issue_state or 'none'}"
+    project_item_detail = project_item or ("unavailable by explicit flag" if project_item_unavailable else "missing")
     checks.extend(
         [
             _check("closeout_task_identity", "blocked" if not task_id else "passed", task_id or "missing"),
             _check("closeout_pr_merge_evidence", "blocked" if not pr or not merge_commit else "passed", merge_commit),
+            _check(
+                "closeout_project_item",
+                "passed" if project_item or project_item_unavailable else "blocked",
+                project_item_detail,
+            ),
             _check("closeout_project_done", "passed" if project_status.lower() == "done" else "blocked", project_status or "missing"),
             _check("closeout_issue_closed", "passed" if not issue or issue_state.lower() == "closed" else "blocked", evidence_detail),
             _check("repo_metadata_write_boundary", "passed" if apply_changes else "planned", "explicit --apply" if apply_changes else "dry-run"),
@@ -557,7 +573,14 @@ def _close_merged_task_surface_sync(
         _append_yaml_list_value(task_payload_rt, "evidence", f"PR #{pr} merged with merge commit {merge_commit}")
         if issue:
             _append_yaml_list_value(task_payload_rt, "evidence", f"issue #{issue} closed as completed")
-        _append_yaml_list_value(task_payload_rt, "evidence", f"Project item {project_item} moved to Done")
+        if project_item:
+            _append_yaml_list_value(task_payload_rt, "evidence", f"Project item {project_item} moved to Done")
+        else:
+            _append_yaml_list_value(
+                task_payload_rt,
+                "evidence",
+                "Project item unavailable; closeout recorded without ProjectV2 mutation",
+            )
         _append_yaml_list_value(
             task_payload_rt,
             "evidence",
@@ -1108,11 +1131,16 @@ def debrief_command(args: Namespace) -> int:
 
 def release_plan_command(args: Namespace) -> int:
     status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
     facts = dict(status["facts"])
     blockers = list(status["blockers"])
     warnings = list(status["warnings"])
+    checks: list[dict[str, str]] = []
     if not args.release_tag:
         blockers.append("release-plan needs --release-tag")
+    closeout_check, closeout_blockers = metadata_closeout_residue_gate(repo)
+    checks.append(closeout_check)
+    blockers.extend(closeout_blockers)
     facts.update(
         {
             "release_tag": args.release_tag or "unknown",
@@ -1129,7 +1157,7 @@ def release_plan_command(args: Namespace) -> int:
         "open release PR after validation",
         "create annotated tag and GitHub Release after release PR merge",
     ]
-    checks = [_check("release_plan", "blocked" if blockers else "planned", args.release_tag or "missing tag")]
+    checks.append(_check("release_plan", "blocked" if blockers else "planned", args.release_tag or "missing tag"))
     report = _plan_report("release-plan", args, facts, checks, blockers, warnings, planned)
     emit_report(report, args.json)
     return 1 if report["blockers"] else 0

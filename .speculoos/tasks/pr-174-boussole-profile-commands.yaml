@@ -1,0 +1,43 @@
+id: pr-174-boussole-profile-commands
+title: Add Boussole profile commands
+status: merged
+branch: speculoos/pr-174-boussole-profile-commands
+base_branch: dev
+github:
+  issue: null
+  pull_request: 174
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVygg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVygg
+  project_status: Done
+  head_sha: 07ea480e806bec0cea746d874cd2afe56ce26e6d
+  merge_commit: 79257374af9c692a331b35c2705cce11c6e4f065
+scope:
+  - "add committed `.speculoos/boussole.yaml` profile metadata"
+  - "implement read-only `speculoos boussole list`"
+  - "implement read-only `speculoos boussole show`"
+  - "implement read-only `speculoos boussole resolve`"
+  - "emit a no-secret advisory bridge shape for `model-a-la-carte`"
+non_goals:
+  - "calling `model-a-la-carte` or any model provider"
+  - changing runtime model routes, credentials, GitHub rulesets, branch protection, app permissions, releases, main, or master
+  - writing Boussole resolution output back into repository metadata
+  - implementing Embranchements, Croquis, Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette commands
+acceptance:
+  - "`.speculoos/boussole.yaml` declares required workflow steps and safe profiles"
+  - "`speculoos boussole list` reports configured profiles"
+  - "`speculoos boussole show` resolves inherited profile metadata"
+  - "`speculoos boussole resolve` reports a single step policy without changing runtime routes"
+  - "advisory resolution emits a no-secret `model-a-la-carte` request shape without making a call"
+  - focused Boussole and CLI tests pass
+evidence:
+  - branch created from dev at PR #173 merge commit 89af975bbacab41e144291c5ac34de4aa58b7085
+  - focused tests passed: ./.venv/bin/python -m unittest tests.test_boussole tests.test_cli -v
+  - metadata parse, git diff --check, compileall, full unittest suite, and plancha-status readback passed locally
+  - publish-check passed for PR body and commit message
+  - "PR #174 opened for pr-174-boussole-profile-commands"
+  - "PR #174 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVygg"
+  - remote branch speculoos/pr-174-boussole-profile-commands deleted after merge
+  - 'PR #174 merged with merge commit 79257374af9c692a331b35c2705cce11c6e4f065'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVygg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

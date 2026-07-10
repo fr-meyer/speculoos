@@ -1,0 +1,42 @@
+id: pr-215-pr-214-closeout-metadata
+title: Close PR 214 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-215-pr-214-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 215
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ7lI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ7lI
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 214 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 214 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle after the closeout change lands
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-215-pr-214-closeout-metadata --validation "git diff --check" --json
+  - speculoos publish-check
+evidence:
+  - PR 214 merged to dev with merge commit 878acf79e36d1ce9c41dfcbd5782af459c246eec
+  - PR 214 Mergeguez review approved exact head 233d3afe6a81bdbe6b2445ad3d7ae7c45e377697
+  - PR 214 check run passed at https://github.com/fr-meyer/speculoos/runs/86372028722
+  - PR 214 branch cleanup deleted speculoos/pr-214-carte-blanche-task-checklist-reconcile
+  - PR 214 Project item PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo is Done
+  - Plancha reports no active task and drift 0 after surface-sync
+  - 'PR #215 opened for pr-215-pr-214-closeout-metadata'
+  - 'PR #215 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZ7lI'

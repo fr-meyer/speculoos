@@ -1,0 +1,37 @@
+id: pr-158-auto-merge-execution-local
+title: Add policy-gated auto-merge execution
+status: implementation
+branch: speculoos/pr-158-auto-merge-execution-local
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: local-only
+  head_sha: null
+scope:
+  - add a local auto-merge-execute command gated by the read-only auto_merge policy report
+  - require exact PR number, base branch, head branch, and head SHA before broker execution
+  - execute only for the mergeguez_dev_merge actor after explicit --confirm-auto-merge
+  - call the broker exact-head app merge path and verify the reported merged_by login
+  - write sanitized local evidence without exposing token material
+  - keep branch deletion separate and blocked in this slice
+non_goals:
+  - deploying broker changes
+  - pushing this branch or opening a PR without explicit approval
+  - requesting review, merging a PR, deleting branches, or cutting a release
+  - changing rulesets, branch protection, credentials, model routes, or Le Commis App setup
+  - enabling auto_merge globally or for main, master, or release targets
+acceptance:
+  - auto-merge-execute dry-run reports readiness without calling the merge broker
+  - --confirm-auto-merge calls the exact-head broker merge path only when auto_merge is eligible
+  - disabled policy, branch deletion, unsupported actors, or missing actor readback block execution
+  - broker merge evidence is sanitized before reporting or writing to disk
+  - local validation passes
+evidence:
+  - branch created from dev after PR #157 merge commit f2715c76984fed8c2046d057cc84cd808bf0f293
+  - focused auto-merge execution, policy, merge-execute, and CLI tests passed locally
+  - full unittest discovery passed locally with 217 tests
+  - compileall, actor config readback, metadata parse, git diff --check, and speculoos validate passed locally

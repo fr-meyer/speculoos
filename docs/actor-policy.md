@@ -10,6 +10,24 @@ Speculoos separates workflow roles from concrete credentials.
 - `merge_actor`: merges pull requests.
 - `release_actor`: publishes tags and releases.
 - `review_actor`: provides review evidence.
+- `promotion_merge_actor`: merges integration branches to stable branches.
+
+## Branch Policies
+
+`.speculoos/actors.json` may include additive `branch_policies` for branch-pair
+routing. A policy matches a PR by base ref and head ref, then records the
+expected PR author, reviewer, and merge actor for that lane.
+
+Current intended routes:
+
+- feature or task branches such as `speculoos/pr-*` target `dev`;
+- stable promotion PRs use `dev` as the head and `main` or `master` as the
+  base.
+
+Native GitHub reviews require the reviewer app to be distinct from the PR
+author. For Mergeguez native approval, `mergeguez[bot]` must not be the PR
+author. Until a separate Le Commis author app is installed, Speculoos records
+`franck_user_pr_author` as the interim PR author lane.
 
 ## Committed Profiles
 
@@ -42,13 +60,21 @@ email address.
 Default committed policy:
 
 ```yaml
-merge_actor: user_api
+default_merge_actor: user_api
+feature_to_dev_merge_actor: mergeguez_dev_merge
+stable_promotion_merge_actor: user_api
 ```
 
 `user_api` is generic. The concrete GitHub user and credential are resolved by
 private local config. In a concrete workspace, `user_api` maps to the approving
 GitHub account through a host-held GitHub App user access token when
 implemented.
+
+`mergeguez_dev_merge` is available only as a policy-gated integration-branch
+merge actor. It uses the same exact PR/base/head-branch/head-SHA contract as
+the existing `user_api` merge lane, verifies GitHub's post-merge
+`merged_by.login`, and must stay disabled by default in branch policy until a
+specific opt-in lane is approved.
 
 The default merge flow should be:
 
@@ -64,12 +90,64 @@ The detailed lane contract is `docs/user-api-merge-lane.md`. Until that lane is
 implemented, selecting `user_api` is policy evidence only and does not create
 credentials or perform a live merge.
 
+## Auto-Merge Policy
+
+`auto_merge` is an additive branch-policy field, not a global default. Branch
+policies opt in only when their base/head route is narrow enough for exact live
+readback.
+
+The first live dogfood used three slices:
+
+- PR #158 landed the `auto-merge-execute` command and proved that it refused to
+  merge while `feature_to_dev.auto_merge.enabled=false`.
+- PR #159 added a one-branch dogfood policy, reviewed exact head
+  `1f095f745a2acf008085ee00c66a00b74aa9b3bb`, and was merged by
+  `mergeguez[bot]` at merge commit
+  `81aee4794feb24c1abbab85d84708ad5de1ff818` with branch deletion disabled.
+- PR #163 proved the same lane with post-merge branch cleanup deferred to
+  `branch-cleanup-execute`, then deleted only the expected merged PR branch.
+
+After that proof, Franck approved routine Speculoos feature branches targeting
+`dev` to continue through push, PR creation, exact-head Mergeguez review,
+policy-gated app merge, and branch-policy-configured cleanup when every live
+gate passes. The committed `feature_to_dev` policy is the repo-local expression
+of that approval.
+
+Auto-merge still requires exact current head, `dev` as the integration base,
+clean mergeability, ready checks, native `APPROVED`, no later
+`REQUEST_CHANGES`, zero blocking Mergeguez findings, and the
+`mergeguez_dev_merge` actor. `main`, `master`, release, promotion, stable,
+protected, fork, and cross-repo routes remain blocked.
+
+## Branch Cleanup Policy
+
+Branch cleanup is separate from merge execution. The schema/default posture is
+`delete_branch_after_merge: false`; the Speculoos `feature_to_dev` policy opts
+in after PR #163 proved the cleanup execution slice end to end.
+
+The current read-only report does not delete anything. It only reports whether
+cleanup would be disabled, eligible, or blocked. Eligibility requires post-merge
+live PR readback for the exact PR number, base branch, head branch, head SHA,
+and merge actor. Cleanup is hard-denied for protected or stable heads including
+`dev`, `main`, `master`, `stable`, `production`, `release/*`, `stable/*`,
+`production/*`, and `hotfix/*`, and for fork or cross-repo head branches.
+
+`branch-cleanup-execute` is the execution surface. Without
+`--confirm-branch-cleanup`, it performs no deletion. With confirmation, it calls
+only the bounded broker `delete-merged-pr-branch` path after the
+`branch_cleanup` report is eligible, then records sanitized cleanup evidence.
+Stable, release, promotion, and `dev_to_stable` policies must keep
+`delete_branch_after_merge: false` unless Franck explicitly approves a separate
+stable-lane policy change.
+
 ## Explicit Overrides
 
 - `human_web`: Franck merges in GitHub UI, then Speculoos verifies evidence.
 - `mergeguez`: bot/app brokered merge; explicit override only.
 - `local_human_authored_merge`: local merge commit with controlled Git metadata;
   higher risk and not a default v0 path.
+- `le_commis_app`: future PR author/publisher app; no review or merge
+  authority.
 
 Mergeguez may add `Co-authored-by:` trailers to a merge commit message when it
 is explicitly selected, but those trailers do not change the real GitHub merge

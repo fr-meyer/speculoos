@@ -7,11 +7,27 @@ from collections.abc import Sequence
 
 from . import __version__
 from .actors import actors_command
+from .artifacts import SUPPORTED_KINDS, artifact_command
 from .auth_status import auth_command
+from .auto_merge_execute import auto_merge_execute_command
+from .branch_cleanup_execute import branch_cleanup_execute_command
+from .boussole import BOUSSOLE_STEPS, boussole_command
 from .closeout_evidence import closeout_evidence_command
+from .compagnonnage import COMPAGNONNAGE_MODES, compagnonnage_command
+from .croquis import croquis_command
 from .executors import cockpit_run_command
+from .embranchements import (
+    EMBRANCHEMENTS_PR_KINDS,
+    EMBRANCHEMENTS_STRATEGIES,
+    embranchements_command,
+)
+from .epingles import epingles_command, fil_ariane_command
+from .fresque import fresque_command
+from .feuilleton import feuilleton_command
+from .loupe import loupe_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
+from .moulinette import moulinette_command
 from .plancha_status import (
     DEFAULT_SERVICE_URL,
     plancha_apply_command,
@@ -28,7 +44,10 @@ from .planners import (
     surface_sync_command,
 )
 from .preflight import preflight_command
+from .publish_check import publish_check_command
 from .release_evidence import release_evidence_command
+from .request_review import request_review_command
+from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
 from .self_review import self_review_evidence_command
@@ -101,6 +120,957 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--task", help="Task id.")
     validate_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
     validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    artifact_parser = subparsers.add_parser(
+        "artifact",
+        help="Validate committed Speculoos artifact YAML without writing.",
+    )
+    add_common_repo_options(artifact_parser)
+    artifact_subparsers = artifact_parser.add_subparsers(dest="artifact_command")
+    artifact_validate_parser = artifact_subparsers.add_parser(
+        "validate",
+        help="Validate one committed artifact file.",
+    )
+    add_common_repo_options(artifact_validate_parser)
+    artifact_validate_parser.add_argument(
+        "--kind",
+        choices=SUPPORTED_KINDS,
+        required=True,
+    )
+    artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
+    artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_parser = subparsers.add_parser(
+        "fresque",
+        help="Draft or inspect no-write Fresque planning artifacts.",
+    )
+    fresque_subparsers = fresque_parser.add_subparsers(dest="fresque_command")
+    fresque_draft_parser = fresque_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Fresque artifact without writing it.",
+    )
+    add_common_repo_options(fresque_draft_parser)
+    fresque_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    fresque_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    fresque_draft_parser.add_argument("--objective", help="Broad objective to preserve.")
+    fresque_draft_parser.add_argument("--context", action="append", default=[], help="Context note or repo path. Repeatable.")
+    fresque_draft_parser.add_argument("--assumption", dest="assumptions", action="append", default=[])
+    fresque_draft_parser.add_argument("--risk", dest="risks", action="append", default=[])
+    fresque_draft_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion. Repeatable.")
+    fresque_draft_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path future tasks may touch. Repeatable.",
+    )
+    fresque_draft_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path future tasks must not touch. Repeatable.",
+    )
+    fresque_draft_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    fresque_draft_parser.add_argument(
+        "--candidate-task",
+        action="append",
+        default=[],
+        dest="candidate_tasks",
+        help="Optional candidate task summary to include in the draft.",
+    )
+    fresque_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    fresque_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    fresque_draft_parser.add_argument("--agent-adapter", default="codex")
+    fresque_draft_parser.add_argument("--model-profile", default="boussole/planning")
+    fresque_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_critique_parser = fresque_subparsers.add_parser(
+        "critique",
+        help="Read a Fresque artifact and report weak points without writing.",
+    )
+    add_common_repo_options(fresque_critique_parser)
+    fresque_critique_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_critique_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
+    fresque_critique_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_revise_parser = fresque_subparsers.add_parser(
+        "revise",
+        help="Emit a revised Fresque artifact proposal without writing it.",
+    )
+    add_common_repo_options(fresque_revise_parser)
+    fresque_revise_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_revise_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to revise.")
+    fresque_revise_parser.add_argument(
+        "--answer",
+        action="append",
+        default=[],
+        dest="answers",
+        help="Sanitized answer in question-id=summary form. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--answer-file",
+        action="append",
+        default=[],
+        dest="answer_files",
+        help="YAML mapping of question ids to sanitized answer summaries or objects. Repeatable.",
+    )
+    fresque_revise_parser.add_argument("--decision", action="append", default=[], dest="decisions")
+    fresque_revise_parser.add_argument("--assumption", action="append", default=[], dest="assumptions")
+    fresque_revise_parser.add_argument("--risk", action="append", default=[], dest="risks")
+    fresque_revise_parser.add_argument("--acceptance", action="append", default=[])
+    fresque_revise_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path future tasks may touch. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path future tasks must not touch. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    fresque_revise_parser.add_argument(
+        "--candidate-task",
+        action="append",
+        default=[],
+        dest="candidate_tasks",
+        help="Optional candidate task summary to include in the revised artifact.",
+    )
+    fresque_revise_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_ready_parser = fresque_subparsers.add_parser(
+        "ready",
+        help="Read a Fresque artifact and report PRêt-à-Coder readiness.",
+    )
+    add_common_repo_options(fresque_ready_parser)
+    fresque_ready_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_ready_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
+    fresque_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_split_parser = fresque_subparsers.add_parser(
+        "split",
+        help="Read a ready Fresque artifact and emit bounded candidate tasks/PRs without writing.",
+    )
+    add_common_repo_options(fresque_split_parser)
+    fresque_split_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_split_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to split.")
+    fresque_split_parser.add_argument(
+        "--max-tasks",
+        type=int,
+        default=12,
+        help="Maximum candidate tasks to emit. Defaults to 12.",
+    )
+    fresque_split_parser.add_argument(
+        "--branch-prefix",
+        default="speculoos",
+        help="Branch prefix for candidate PR heads. Defaults to speculoos.",
+    )
+    fresque_split_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fresque_status_parser = fresque_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Fresque artifact without writing.",
+    )
+    add_common_repo_options(fresque_status_parser)
+    fresque_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
+    fresque_status_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
+    fresque_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_parser = subparsers.add_parser(
+        "croquis",
+        help="Draft or inspect no-write Croquis single-PR planning artifacts.",
+    )
+    croquis_subparsers = croquis_parser.add_subparsers(dest="croquis_command")
+    croquis_draft_parser = croquis_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Croquis artifact without writing it.",
+    )
+    add_common_repo_options(croquis_draft_parser)
+    croquis_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    croquis_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    croquis_draft_parser.add_argument("--objective", help="Single-PR implementation objective.")
+    croquis_draft_parser.add_argument("--target-path", action="append", default=[], dest="target_paths")
+    croquis_draft_parser.add_argument("--read-path", action="append", default=[], dest="read_paths")
+    croquis_draft_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the task may modify. Repeatable.",
+    )
+    croquis_draft_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path the task must not modify. Repeatable.",
+    )
+    croquis_draft_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion. Repeatable.")
+    croquis_draft_parser.add_argument(
+        "--step",
+        action="append",
+        default=[],
+        dest="implementation_steps",
+        help="Implementation step. Repeatable.",
+    )
+    croquis_draft_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    croquis_draft_parser.add_argument("--risk", action="append", default=[], dest="risks")
+    croquis_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    croquis_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    croquis_draft_parser.add_argument("--agent-adapter", default="codex")
+    croquis_draft_parser.add_argument("--model-profile", default="boussole/implementation_handoff")
+    croquis_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_critique_parser = croquis_subparsers.add_parser(
+        "critique",
+        help="Read a Croquis artifact and report weak points without writing.",
+    )
+    add_common_repo_options(croquis_critique_parser)
+    croquis_critique_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_critique_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
+    croquis_critique_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_revise_parser = croquis_subparsers.add_parser(
+        "revise",
+        help="Emit a revised Croquis artifact proposal without writing it.",
+    )
+    add_common_repo_options(croquis_revise_parser)
+    croquis_revise_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_revise_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to revise.")
+    croquis_revise_parser.add_argument("--objective", help="Replacement single-PR implementation objective.")
+    croquis_revise_parser.add_argument("--target-path", action="append", default=[], dest="target_paths")
+    croquis_revise_parser.add_argument("--read-path", action="append", default=[], dest="read_paths")
+    croquis_revise_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the task may modify. Repeatable.",
+    )
+    croquis_revise_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path the task must not modify. Repeatable.",
+    )
+    croquis_revise_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion. Repeatable.")
+    croquis_revise_parser.add_argument(
+        "--step",
+        action="append",
+        default=[],
+        dest="implementation_steps",
+        help="Implementation step. Repeatable.",
+    )
+    croquis_revise_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    croquis_revise_parser.add_argument("--risk", action="append", default=[], dest="risks")
+    croquis_revise_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_ready_parser = croquis_subparsers.add_parser(
+        "ready",
+        help="Read a Croquis artifact and report PRêt-à-Coder readiness.",
+    )
+    add_common_repo_options(croquis_ready_parser)
+    croquis_ready_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_ready_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
+    croquis_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_status_parser = croquis_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Croquis artifact without writing.",
+    )
+    add_common_repo_options(croquis_status_parser)
+    croquis_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_status_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
+    croquis_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    feuilleton_parser = subparsers.add_parser(
+        "feuilleton",
+        help="Draft or inspect no-write Feuilleton multi-episode artifacts.",
+    )
+    feuilleton_subparsers = feuilleton_parser.add_subparsers(dest="feuilleton_command")
+    feuilleton_draft_parser = feuilleton_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Feuilleton artifact without writing it.",
+    )
+    add_common_repo_options(feuilleton_draft_parser)
+    feuilleton_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    feuilleton_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    feuilleton_draft_parser.add_argument("--objective", help="Multi-PR sequence objective.")
+    feuilleton_draft_parser.add_argument(
+        "--episode",
+        action="append",
+        default=[],
+        dest="episodes",
+        help=(
+            "Episode in semicolon-separated key=value form. Supported keys include id, objective, "
+            "depends, acceptance, path, validation, strategy, branch, and evidence_ref. Repeatable."
+        ),
+    )
+    feuilleton_draft_parser.add_argument(
+        "--carry-forward",
+        action="append",
+        default=[],
+        dest="carry_forward",
+        help="Sanitized decision or constraint to carry between episodes. Repeatable.",
+    )
+    feuilleton_draft_parser.add_argument(
+        "--adaptation",
+        action="append",
+        default=[],
+        dest="adaptation_history",
+        help="Sanitized adaptation history entry. Repeatable.",
+    )
+    feuilleton_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    feuilleton_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    feuilleton_draft_parser.add_argument("--agent-adapter", default="codex")
+    feuilleton_draft_parser.add_argument("--model-profile", default="boussole/planning")
+    feuilleton_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_critique_parser = feuilleton_subparsers.add_parser(
+        "critique",
+        help="Read a Feuilleton artifact and report readiness weak points without writing.",
+    )
+    add_common_repo_options(feuilleton_critique_parser)
+    feuilleton_critique_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_critique_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_critique_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_revise_parser = feuilleton_subparsers.add_parser(
+        "revise",
+        help="Emit revised Feuilleton YAML without writing it.",
+    )
+    add_common_repo_options(feuilleton_revise_parser)
+    feuilleton_revise_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_revise_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to revise.")
+    feuilleton_revise_parser.add_argument("--objective", help="Replacement multi-episode sequence objective.")
+    feuilleton_revise_parser.add_argument(
+        "--episode",
+        action="append",
+        default=[],
+        dest="episodes",
+        help=(
+            "Episode patch in semicolon-separated key=value form. id is required; supported keys include "
+            "objective, status, depends, acceptance, path, validation, strategy, branch, and evidence_ref."
+        ),
+    )
+    feuilleton_revise_parser.add_argument(
+        "--carry-forward",
+        action="append",
+        default=[],
+        dest="carry_forward",
+        help="Sanitized decision or constraint to carry between episodes. Repeatable.",
+    )
+    feuilleton_revise_parser.add_argument(
+        "--adaptation",
+        action="append",
+        default=[],
+        dest="adaptation_history",
+        help="Sanitized adaptation history entry. Repeatable.",
+    )
+    feuilleton_revise_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_ready_parser = feuilleton_subparsers.add_parser(
+        "ready",
+        help="Report whether a Feuilleton artifact is ready for future advancement.",
+    )
+    add_common_repo_options(feuilleton_ready_parser)
+    feuilleton_ready_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_ready_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_advance_parser = feuilleton_subparsers.add_parser(
+        "advance",
+        help="Read a Feuilleton artifact and emit or apply a guarded artifact-only advancement.",
+    )
+    add_common_repo_options(feuilleton_advance_parser)
+    feuilleton_advance_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_advance_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_advance_parser.add_argument(
+        "--complete-episode",
+        help="Current episode id to mark completed in the emitted proposal.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Safe evidence reference proving the completed episode. Repeatable.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--carry-forward",
+        action="append",
+        default=[],
+        dest="carry_forward",
+        help="Sanitized decision or constraint to carry into following episodes. Repeatable.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--adaptation",
+        action="append",
+        default=[],
+        dest="adaptation_history",
+        help="Sanitized adaptation history entry. Repeatable.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Write only the loaded Feuilleton artifact after all advance guards pass.",
+    )
+    feuilleton_advance_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_status_parser = feuilleton_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Feuilleton artifact without writing.",
+    )
+    add_common_repo_options(feuilleton_status_parser)
+    feuilleton_status_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_status_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    loupe_parser = subparsers.add_parser(
+        "loupe",
+        help="Draft or run no-write Loupe review-task artifacts.",
+    )
+    loupe_subparsers = loupe_parser.add_subparsers(dest="loupe_command")
+    loupe_draft_parser = loupe_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Loupe artifact without writing it.",
+    )
+    add_common_repo_options(loupe_draft_parser)
+    loupe_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    loupe_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    loupe_draft_parser.add_argument("--objective", help="Review objective.")
+    loupe_draft_parser.add_argument(
+        "--target-kind",
+        choices=("diff", "branch", "pull_request", "commit_range", "paths"),
+        help="Kind of target to review.",
+    )
+    loupe_draft_parser.add_argument("--target-ref", help="PR number, branch, diff ref, or commit range alias.")
+    loupe_draft_parser.add_argument("--base-ref", help="Optional base ref for branch or commit-range review.")
+    loupe_draft_parser.add_argument("--head-ref", help="Optional head ref for branch or commit-range review.")
+    loupe_draft_parser.add_argument("--path", action="append", default=[], dest="paths", help="Repo path to review. Repeatable.")
+    loupe_draft_parser.add_argument(
+        "--category",
+        action="append",
+        default=[],
+        dest="categories",
+        help="Allowed finding category. Defaults to all Loupe categories.",
+    )
+    loupe_draft_parser.add_argument(
+        "--severity",
+        action="append",
+        default=[],
+        dest="severities",
+        help="Allowed finding severity. Defaults to blocker/high/medium/low/info.",
+    )
+    loupe_draft_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Safe evidence reference for the review target. Repeatable.",
+    )
+    loupe_draft_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Verification command future fix checks should run. Repeatable.",
+    )
+    loupe_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    loupe_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    loupe_draft_parser.add_argument("--agent-adapter", default="codex")
+    loupe_draft_parser.add_argument("--model-profile", default="boussole/review")
+    loupe_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    loupe_run_parser = loupe_subparsers.add_parser(
+        "run",
+        help="Read a Loupe artifact and emit a no-write review report.",
+    )
+    add_common_repo_options(loupe_run_parser)
+    loupe_run_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/loupes/<task>.yaml.")
+    loupe_run_parser.add_argument("--file", dest="artifact_file", help="Loupe artifact file to review.")
+    loupe_run_parser.add_argument(
+        "--finding",
+        action="append",
+        default=[],
+        dest="findings",
+        help=(
+            "Sanitized finding in semicolon-separated key=value form, for example "
+            "category=bug;severity=high;summary=Missing guard;path=src/example.py."
+        ),
+    )
+    loupe_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    loupe_handoff_parser = loupe_subparsers.add_parser(
+        "handoff",
+        help="Emit a no-write selected-finding handoff report.",
+    )
+    add_common_repo_options(loupe_handoff_parser)
+    loupe_handoff_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/loupes/<task>.yaml.")
+    loupe_handoff_parser.add_argument("--file", dest="artifact_file", help="Loupe artifact file to hand off.")
+    loupe_handoff_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Finding id to include in the selected Épingle handoff. Repeatable.",
+    )
+    loupe_handoff_parser.add_argument("--target-lane", default="reprise", help="Future fixer lane. Defaults to reprise.")
+    loupe_handoff_parser.add_argument("--note", action="append", default=[], dest="notes", help="Sanitized handoff note.")
+    loupe_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    epingles_parser = subparsers.add_parser(
+        "epingles",
+        help="Inspect committed Épingles finding ledgers without writing.",
+    )
+    epingles_subparsers = epingles_parser.add_subparsers(dest="epingles_command")
+    epingles_status_parser = epingles_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Épingles artifact without writing.",
+    )
+    add_common_repo_options(epingles_status_parser)
+    epingles_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    epingles_status_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    epingles_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    fil_ariane_parser = subparsers.add_parser(
+        "fil-ariane",
+        help="Inspect committed Fil d'Ariane evidence trails without writing.",
+    )
+    fil_ariane_subparsers = fil_ariane_parser.add_subparsers(dest="fil_ariane_command")
+    fil_ariane_status_parser = fil_ariane_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Fil d'Ariane artifact without writing.",
+    )
+    add_common_repo_options(fil_ariane_status_parser)
+    fil_ariane_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fil-ariane/<task>.yaml.")
+    fil_ariane_status_parser.add_argument("--file", dest="artifact_file", help="Fil d'Ariane artifact file to inspect.")
+    fil_ariane_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    reprise_parser = subparsers.add_parser(
+        "reprise",
+        help="Plan explicit no-write fixer passes from selected Épingles.",
+    )
+    reprise_subparsers = reprise_parser.add_subparsers(dest="reprise_command")
+    reprise_plan_parser = reprise_subparsers.add_parser(
+        "plan",
+        help="Read selected Épingles and emit a no-write fix plan.",
+    )
+    add_common_repo_options(reprise_plan_parser)
+    reprise_plan_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_plan_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_plan_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to include in the plan. Repeatable.",
+    )
+    reprise_plan_parser.add_argument("--target-branch", help="Planned fix branch.")
+    reprise_plan_parser.add_argument("--target-head-sha", help="Exact target branch head SHA before fixes.")
+    reprise_plan_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the future fix may modify. Repeatable.",
+    )
+    reprise_plan_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command the future fix must run. Repeatable.",
+    )
+    reprise_plan_parser.add_argument(
+        "--stop-condition",
+        action="append",
+        default=[],
+        dest="stop_conditions",
+        help="Condition that stops the future fix pass. Repeatable.",
+    )
+    reprise_plan_parser.add_argument("--boussole-profile", help="Boussole profile alias for the future fix pass.")
+    reprise_plan_parser.add_argument("--compagnon", help="Compagnon profile alias for the future fix pass.")
+    reprise_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    reprise_apply_parser = reprise_subparsers.add_parser(
+        "apply",
+        help="Read selected Épingles and emit a no-write apply guard report.",
+    )
+    add_common_repo_options(reprise_apply_parser)
+    reprise_apply_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_apply_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_apply_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to include in the apply guard. Repeatable.",
+    )
+    reprise_apply_parser.add_argument("--target-branch", help="Planned fix branch.")
+    reprise_apply_parser.add_argument("--target-head-sha", help="Exact target branch head SHA before fixes.")
+    reprise_apply_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the future fix may modify. Repeatable.",
+    )
+    reprise_apply_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command the future fix must run. Repeatable.",
+    )
+    reprise_apply_parser.add_argument(
+        "--stop-condition",
+        action="append",
+        default=[],
+        dest="stop_conditions",
+        help="Condition that stops the future fix pass. Repeatable.",
+    )
+    reprise_apply_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Sanitized Reprise plan evidence reference. Repeatable.",
+    )
+    reprise_apply_parser.add_argument("--approval", help="Explicit one-line approval text for the apply guard.")
+    reprise_apply_parser.add_argument("--boussole-profile", help="Boussole profile alias for the future fix pass.")
+    reprise_apply_parser.add_argument("--compagnon", help="Compagnon profile alias for the future fix pass.")
+    reprise_apply_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    reprise_verify_parser = reprise_subparsers.add_parser(
+        "verify",
+        help="Read selected Épingles and emit a no-write verification report.",
+    )
+    add_common_repo_options(reprise_verify_parser)
+    reprise_verify_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_verify_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_verify_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to verify. Repeatable.",
+    )
+    reprise_verify_parser.add_argument("--target-branch", help="Verified fix branch.")
+    reprise_verify_parser.add_argument("--target-head-sha", help="Exact fix branch head SHA being verified.")
+    reprise_verify_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command whose result is represented by the evidence. Repeatable.",
+    )
+    reprise_verify_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Sanitized validation evidence reference. Repeatable.",
+    )
+    reprise_verify_parser.add_argument(
+        "--outcome",
+        help="Requested finding outcome: fixed-pending-verify, resolved, accepted-risk, or still-failing.",
+    )
+    reprise_verify_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    reprise_review_parser = reprise_subparsers.add_parser(
+        "request-review",
+        help="Read selected Épingles and emit a no-write exact-head review request plan.",
+    )
+    add_common_repo_options(reprise_review_parser)
+    reprise_review_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_review_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_review_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to include in the review request plan. Repeatable.",
+    )
+    reprise_review_parser.add_argument("--pr", help="GitHub pull request number to request review for.")
+    reprise_review_parser.add_argument("--target-branch", help="Exact PR head branch to review.")
+    reprise_review_parser.add_argument("--target-head-sha", help="Exact PR head SHA to review.")
+    reprise_review_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command represented by the evidence. Repeatable.",
+    )
+    reprise_review_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Sanitized validation or review evidence reference. Repeatable.",
+    )
+    reprise_review_parser.add_argument("--reviewer", default="mergeguez", help="Reviewer alias. Supports mergeguez.")
+    reprise_review_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    moulinette_parser = subparsers.add_parser(
+        "moulinette",
+        help="Plan bounded no-write automation loops.",
+    )
+    moulinette_subparsers = moulinette_parser.add_subparsers(dest="moulinette_command")
+    moulinette_plan_parser = moulinette_subparsers.add_parser(
+        "plan",
+        help="Validate and emit a no-write Moulinette loop plan.",
+    )
+    add_common_repo_options(moulinette_plan_parser)
+    moulinette_plan_parser.add_argument("--task", help="Task id for the plan report.")
+    moulinette_plan_parser.add_argument("--objective", help="Explicit loop objective.")
+    moulinette_plan_parser.add_argument(
+        "--source-artifact",
+        action="append",
+        default=[],
+        dest="source_artifacts",
+        help="Ready source artifact in kind:path form. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--fix-target",
+        action="append",
+        default=[],
+        dest="fix_targets",
+        help="Selected finding or explicit fix target. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument("--target-branch", help="Target branch before any future run.")
+    moulinette_plan_parser.add_argument("--target-head-sha", help="Exact target branch head SHA before any future run.")
+    moulinette_plan_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path a future run may modify. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command a future run must execute. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--stop-condition",
+        action="append",
+        default=[],
+        dest="stop_conditions",
+        help="Condition that stops the future loop. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--shell-policy",
+        choices=("argv_only_no_shell", "no_shell", "manual_only"),
+        help="Shell execution policy for any future runner.",
+    )
+    moulinette_plan_parser.add_argument("--max-iterations", help="Positive max iteration limit.")
+    moulinette_plan_parser.add_argument("--max-parallelism", help="Positive max parallelism limit.")
+    moulinette_plan_parser.add_argument("--embranchements-strategy", help="Embranchements strategy alias.")
+    moulinette_plan_parser.add_argument("--boussole-profile", help="Boussole profile alias.")
+    moulinette_plan_parser.add_argument("--compagnon", help="Compagnon profile alias.")
+    moulinette_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    boussole_parser = subparsers.add_parser(
+        "boussole",
+        help="Inspect read-only Boussole model-profile metadata.",
+    )
+    boussole_subparsers = boussole_parser.add_subparsers(dest="boussole_command")
+
+    boussole_list_parser = boussole_subparsers.add_parser(
+        "list",
+        help="List configured Boussole profiles without resolving a step.",
+    )
+    add_common_repo_options(boussole_list_parser)
+    boussole_list_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_list_parser.add_argument("--include-steps", action="store_true", help="Include declared step names.")
+    boussole_list_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    boussole_show_parser = boussole_subparsers.add_parser(
+        "show",
+        help="Show one resolved Boussole profile without calling a model.",
+    )
+    add_common_repo_options(boussole_show_parser)
+    boussole_show_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_show_parser.add_argument("--profile", help="Profile name. Defaults to default_profile.")
+    boussole_show_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    boussole_resolve_parser = boussole_subparsers.add_parser(
+        "resolve",
+        help="Resolve one Boussole profile step without changing runtime routes.",
+    )
+    add_common_repo_options(boussole_resolve_parser)
+    boussole_resolve_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_resolve_parser.add_argument("--profile", help="Profile name. Defaults to default_profile.")
+    boussole_resolve_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
+    boussole_resolve_parser.add_argument("--task", help="Optional Speculoos task id for advisory context.")
+    boussole_resolve_parser.add_argument("--context", action="append", default=[], help="Safe context note. Repeatable.")
+    boussole_resolve_parser.add_argument(
+        "--advisory",
+        action="store_true",
+        help="Emit no-secret model-a-la-carte advisory request shape.",
+    )
+    boussole_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_parser = subparsers.add_parser(
+        "compagnonnage",
+        help="Inspect no-execution Compagnonnage executor-profile metadata.",
+    )
+    compagnonnage_subparsers = compagnonnage_parser.add_subparsers(dest="compagnonnage_command")
+
+    compagnonnage_list_parser = compagnonnage_subparsers.add_parser(
+        "list",
+        help="List configured Compagnon profiles without running executors.",
+    )
+    add_common_repo_options(compagnonnage_list_parser)
+    compagnonnage_list_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_list_parser.add_argument("--include-modes", action="store_true", help="Include supported modes.")
+    compagnonnage_list_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_show_parser = compagnonnage_subparsers.add_parser(
+        "show",
+        help="Show one configured Compagnon profile without private command material.",
+    )
+    add_common_repo_options(compagnonnage_show_parser)
+    compagnonnage_show_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_show_parser.add_argument("--compagnon", help="Compagnon name. Defaults to default_compagnon.")
+    compagnonnage_show_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_resolve_parser = compagnonnage_subparsers.add_parser(
+        "resolve",
+        help="Resolve one no-execution handoff policy for a mode and task.",
+    )
+    add_common_repo_options(compagnonnage_resolve_parser)
+    compagnonnage_resolve_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_resolve_parser.add_argument("--compagnon", help="Compagnon name. Defaults to default_compagnon.")
+    compagnonnage_resolve_parser.add_argument("--mode", choices=COMPAGNONNAGE_MODES, required=True)
+    compagnonnage_resolve_parser.add_argument("--task", help="Optional Speculoos task id for handoff context.")
+    compagnonnage_resolve_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check.")
+    compagnonnage_resolve_parser.add_argument("--context", action="append", default=[], help="Safe context note. Repeatable.")
+    compagnonnage_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    embranchements_parser = subparsers.add_parser(
+        "embranchements",
+        help="Plan read-only branch and worktree execution strategy.",
+    )
+    embranchements_subparsers = embranchements_parser.add_subparsers(dest="embranchements_command")
+    embranchements_plan_parser = embranchements_subparsers.add_parser(
+        "plan",
+        help="Inspect git branch/worktree state and emit a no-write execution-location plan.",
+    )
+    add_common_repo_options(embranchements_plan_parser)
+    embranchements_plan_parser.add_argument("--task", help="Task id for the Embranchements artifact proposal.")
+    embranchements_plan_parser.add_argument("--branch", help="Planned execution branch.")
+    embranchements_plan_parser.add_argument(
+        "--strategy",
+        choices=EMBRANCHEMENTS_STRATEGIES,
+        default="current-branch",
+        help="Execution location strategy to model.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--pr-kind",
+        choices=EMBRANCHEMENTS_PR_KINDS,
+        default="feature",
+        help="PR flow to model. Feature targets dev; release/promotion targets main.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--worktree-path",
+        "--worktree",
+        help="Relative planned or existing worktree path. Absolute host paths are refused.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--stable-branch",
+        default="main",
+        help="Stable release branch. Defaults to main.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--carry-uncommitted",
+        action="store_true",
+        help="Explicitly model carrying current uncommitted changes into a new worktree.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--allow-dirty-current",
+        action="store_true",
+        help="Allow current-branch/new-branch planning even when the current worktree is dirty.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--cleanup-policy",
+        default="delete-merged-remote-branch-after-policy-gated-merge",
+        help="Cleanup policy text for the artifact proposal.",
+    )
+    embranchements_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    publish_check_parser = subparsers.add_parser(
+        "publish-check",
+        help="Check PR publish wording, changed files, and safety boundary.",
+    )
+    add_common_repo_options(publish_check_parser)
+    publish_check_parser.add_argument("--task", help="Task id.")
+    publish_check_parser.add_argument("--pr-body", help="Path to the proposed PR body markdown.")
+    publish_check_parser.add_argument("--commit-message", help="Path to the proposed commit message text.")
+    publish_check_parser.add_argument(
+        "--policy",
+        default=".speculoos/publish-policy.yaml",
+        help="Path to the publish policy YAML. Defaults to .speculoos/publish-policy.yaml.",
+    )
+    publish_check_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     start_parser = subparsers.add_parser("start", help="Plan a task start without writing.")
     add_common_repo_options(start_parser)
@@ -187,6 +1157,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--close-merged-task",
         action="store_true",
         help="Clear repo-local active task metadata when merged PR, Done Project, and closed issue evidence is supplied.",
+    )
+    surface_parser.add_argument(
+        "--project-item-unavailable",
+        action="store_true",
+        help=(
+            "Allow --close-merged-task to record a deliberate no-Project-item closeout "
+            "when ProjectV2 writes/readback are out of scope."
+        ),
     )
     surface_parser.add_argument(
         "--broker-command",
@@ -371,6 +1349,86 @@ def build_parser() -> argparse.ArgumentParser:
     merge_execute_parser.add_argument("--dry-run", action="store_true")
     merge_execute_parser.add_argument("--json", action="store_true")
 
+    auto_merge_execute_parser = subparsers.add_parser(
+        "auto-merge-execute",
+        help="Execute a policy-gated mergeguez_dev_merge PR merge after live checks.",
+    )
+    add_common_repo_options(auto_merge_execute_parser)
+    auto_merge_execute_parser.add_argument("--pr", help="GitHub pull request number.")
+    auto_merge_execute_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    auto_merge_execute_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    auto_merge_execute_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    auto_merge_execute_parser.add_argument(
+        "--actor",
+        default="mergeguez_dev_merge",
+        help="Auto-merge actor profile. Defaults to mergeguez_dev_merge.",
+    )
+    auto_merge_execute_parser.add_argument("--expected-actor-login", help="Expected post-merge GitHub actor login.")
+    auto_merge_execute_parser.add_argument("--merge-method", choices=("merge", "squash", "rebase"), default="merge")
+    auto_merge_execute_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
+    auto_merge_execute_parser.add_argument(
+        "--broker-command",
+        default="mergeguez",
+        help="Broker command for live reads and app merge.",
+    )
+    auto_merge_execute_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    auto_merge_execute_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    auto_merge_execute_parser.add_argument("--evidence-file", help="Write sanitized merge evidence JSON.")
+    auto_merge_execute_parser.add_argument(
+        "--confirm-auto-merge",
+        action="store_true",
+        help="Perform the brokered app merge when all auto_merge gates pass.",
+    )
+    auto_merge_execute_parser.add_argument("--json", action="store_true")
+
+    branch_cleanup_execute_parser = subparsers.add_parser(
+        "branch-cleanup-execute",
+        help="Execute policy-gated cleanup of an already-merged PR head branch.",
+    )
+    add_common_repo_options(branch_cleanup_execute_parser)
+    branch_cleanup_execute_parser.add_argument("--pr", help="GitHub pull request number.")
+    branch_cleanup_execute_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    branch_cleanup_execute_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    branch_cleanup_execute_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    branch_cleanup_execute_parser.add_argument(
+        "--actor",
+        default="mergeguez_dev_merge",
+        help="Cleanup policy actor profile. Defaults to mergeguez_dev_merge.",
+    )
+    branch_cleanup_execute_parser.add_argument(
+        "--self-review-artifact",
+        action="append",
+        default=[],
+        help="Path to ignored self-managed reviewer artifact JSON. Repeat for multiple artifacts.",
+    )
+    branch_cleanup_execute_parser.add_argument(
+        "--broker-command",
+        default="mergeguez",
+        help="Broker command for live reads and branch cleanup.",
+    )
+    branch_cleanup_execute_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    branch_cleanup_execute_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    branch_cleanup_execute_parser.add_argument("--evidence-file", help="Write sanitized cleanup evidence JSON.")
+    branch_cleanup_execute_parser.add_argument(
+        "--confirm-branch-cleanup",
+        action="store_true",
+        help="Delete the merged PR head branch when all cleanup gates pass.",
+    )
+    branch_cleanup_execute_parser.add_argument("--json", action="store_true")
+
     review_evidence_parser = subparsers.add_parser(
         "review-evidence",
         help="Report normalized local review evidence readiness.",
@@ -407,10 +1465,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     review_trigger_parser = subparsers.add_parser(
         "review-trigger",
-        help="Trigger a configured PR reviewer after exact live PR checks.",
+        help="Legacy reviewer trigger placeholder; active Pullfrog/CodeRabbit triggers are disabled.",
     )
     add_common_repo_options(review_trigger_parser)
-    review_trigger_parser.add_argument("--reviewer", choices=("pullfrog",), default="pullfrog")
+    review_trigger_parser.add_argument("--reviewer", choices=("pullfrog",), default=None)
     review_trigger_parser.add_argument("--method", choices=("dispatch", "comment"), default="dispatch")
     review_trigger_parser.add_argument("--pr", help="GitHub pull request number.")
     review_trigger_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
@@ -428,6 +1486,28 @@ def build_parser() -> argparse.ArgumentParser:
     review_trigger_parser.add_argument("--confirm-trigger", action="store_true", help="Perform the live reviewer trigger.")
     review_trigger_parser.add_argument("--dry-run", action="store_true")
     review_trigger_parser.add_argument("--json", action="store_true")
+
+    request_review_parser = subparsers.add_parser(
+        "request-review",
+        help="Request exact-head Mergeguez PR review through the approved broker path.",
+    )
+    add_common_repo_options(request_review_parser)
+    request_review_parser.add_argument("--reviewer", choices=("mergeguez",), default="mergeguez")
+    request_review_parser.add_argument("--pr", help="GitHub pull request number.")
+    request_review_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
+    request_review_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    request_review_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
+    request_review_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads.")
+    request_review_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    request_review_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its project-scope token for read-only checks.",
+    )
+    request_review_parser.add_argument("--force", action="store_true", help="Request even if reviewer evidence is current.")
+    request_review_parser.add_argument("--confirm-request", action="store_true", help="Perform the live review request.")
+    request_review_parser.add_argument("--dry-run", action="store_true")
+    request_review_parser.add_argument("--json", action="store_true")
 
     simplicity_parser = subparsers.add_parser(
         "simplicity-check",
@@ -639,6 +1719,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         return preflight_command(args)
     if args.command == "validate":
         return validate_command(args)
+    if args.command == "artifact":
+        return artifact_command(args)
+    if args.command == "fresque":
+        return fresque_command(args)
+    if args.command == "croquis":
+        return croquis_command(args)
+    if args.command == "feuilleton":
+        return feuilleton_command(args)
+    if args.command == "loupe":
+        return loupe_command(args)
+    if args.command == "epingles":
+        return epingles_command(args)
+    if args.command == "fil-ariane":
+        return fil_ariane_command(args)
+    if args.command == "reprise":
+        return reprise_command(args)
+    if args.command == "moulinette":
+        return moulinette_command(args)
+    if args.command == "boussole":
+        return boussole_command(args)
+    if args.command == "compagnonnage":
+        return compagnonnage_command(args)
+    if args.command == "embranchements":
+        return embranchements_command(args)
+    if args.command == "publish-check":
+        return publish_check_command(args)
     if args.command == "start":
         return start_command(args)
     if args.command == "cockpit-plan":
@@ -665,12 +1771,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return merge_plan_command(args)
     if args.command in {"merge-execute", "merge"}:
         return merge_execute_command(args)
+    if args.command == "auto-merge-execute":
+        return auto_merge_execute_command(args)
+    if args.command == "branch-cleanup-execute":
+        return branch_cleanup_execute_command(args)
     if args.command == "review-evidence":
         return review_evidence_command(args)
     if args.command == "self-review-evidence":
         return self_review_evidence_command(args)
     if args.command == "review-trigger":
         return review_trigger_command(args)
+    if args.command == "request-review":
+        return request_review_command(args)
     if args.command == "simplicity-check":
         return simplicity_check_command(args)
     if args.command == "closeout-evidence":

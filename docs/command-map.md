@@ -12,6 +12,42 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop status` | `speculoos status` | read-only; basic local repo status ported |
 | `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates ported |
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
+| manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
+| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, Embranchements, Feuilleton, Loupe, Épingles, Fil d'Ariane, and Moulinette artifacts |
+| broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
+| broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
+| broad-objective revision | `speculoos fresque revise` | emits a revised Fresque artifact proposal from sanitized answers/decisions without writing |
+| broad-objective readiness | `speculoos fresque ready` | reads a Fresque artifact and reports PRêt-à-Coder ready/blocked state |
+| broad-objective split | `speculoos fresque split` | reads an explicitly ready Fresque artifact and emits bounded candidate tasks/PRs without writing |
+| broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
+| single-PR planning draft | `speculoos croquis draft` | emits a proposed Croquis implementation sketch without writing it |
+| single-PR planning critique | `speculoos croquis critique` | reads a Croquis artifact and reports weak points without writing |
+| single-PR planning revision | `speculoos croquis revise` | emits a revised Croquis artifact proposal without writing |
+| single-PR planning readiness | `speculoos croquis ready` | reads a Croquis artifact and reports PRêt-à-Coder ready/blocked state |
+| single-PR planning status | `speculoos croquis status` | reads and validates an existing Croquis artifact without writing |
+| multi-PR episode draft | `speculoos feuilleton draft` | emits a proposed ordered Feuilleton episode artifact without writing it |
+| multi-PR episode critique | `speculoos feuilleton critique` | reads a Feuilleton artifact and reports ordered-episode weak points without writing |
+| multi-PR episode revision | `speculoos feuilleton revise` | emits a revised Feuilleton artifact proposal from sanitized episode patches without writing |
+| multi-PR episode readiness | `speculoos feuilleton ready` | reads a Feuilleton artifact and reports multi-episode ready/blocked state |
+| multi-PR episode advancement | `speculoos feuilleton advance` | reads a Feuilleton artifact, emits a transition proposal by default, and can write only that artifact with explicit `--apply` guards |
+| multi-PR episode status | `speculoos feuilleton status` | reads and validates an existing Feuilleton artifact without writing |
+| review-task draft | `speculoos loupe draft` | emits a proposed Loupe review-task artifact without writing it |
+| review-task run | `speculoos loupe run` | reads a Loupe artifact and emits a categorized no-write review report |
+| review-task handoff | `speculoos loupe handoff` | selects explicit findings for a no-write future Reprise handoff |
+| finding ledger status | `speculoos epingles status` | reads an Épingles artifact and reports selected/resolved/outdated/failing finding counts without writing |
+| evidence trail status | `speculoos fil-ariane status` | reads a Fil d'Ariane artifact and reports evidence trail/private-ref counts without writing |
+| fix-pass planning | `speculoos reprise plan` | reads selected Épingles and emits an explicit no-write fix plan with target branch/head, allowed paths, validation, and stop conditions |
+| fix-pass apply guard | `speculoos reprise apply` | reads selected Épingles and emits a no-write apply guard with approval, plan evidence, target branch/head, allowed paths, validation, and stop conditions |
+| fix-pass verification | `speculoos reprise verify` | reads selected Épingles and emits no-write proposed state transitions from validation evidence |
+| fix-pass review request planning | `speculoos reprise request-review` | reads selected Épingles and emits a no-write exact-head Mergeguez review request plan |
+| automation-loop planning | `speculoos moulinette plan` | validates ready source artifacts, branch/head, paths, validation, shell policy, limits, profiles, and stop conditions before emitting a no-write loop plan |
+| model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
+| model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
+| model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
+| executor-profile list | `speculoos compagnonnage list` | reads committed Compagnonnage profile metadata without running executors |
+| executor-profile show | `speculoos compagnonnage show` | resolves one Compagnon profile without private command material |
+| executor-profile resolve | `speculoos compagnonnage resolve` | resolves one no-execution handoff policy for a mode, task, and optional Boussole profile |
+| branch/worktree strategy | `speculoos embranchements plan` | inspects git branch/worktree state and emits a no-write execution-location plan |
 
 ## Dry-Run Planners
 
@@ -26,8 +62,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
-| legacy reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | legacy guarded Pullfrog trigger for repos that still install that workflow; not active for Speculoos |
-| app-bot review evidence | `@mergeguez review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes broker `mergeguez_review` evidence from the hosted Mergeguez polling listener/runner during dogfood |
+| legacy reviewer trigger | `speculoos review-trigger --reviewer pullfrog` | disabled placeholder; active Pullfrog and CodeRabbit triggers are refused |
+| app-bot review request | `speculoos request-review --reviewer mergeguez --pr <n> --expected-head-sha <sha>` | exact-head Mergeguez request path through the approved broker; posts only with `--confirm-request` |
+| app-bot review evidence | `@mergeguez review` / `mergeguez_review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes exact-head broker evidence from hosted Mergeguez reviews, check runs, or statuses |
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |

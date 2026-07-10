@@ -183,8 +183,9 @@ fallback. Prefer this shape for new Speculoos PRs:
 ```
 
 If `mergeguez_review` is unavailable and `self_managed` is the only ready
-source, `review-evidence` and `merge-plan` should still be able to proceed, but
-they must report that the emergency fallback was used.
+source, `review-evidence` should still report that fallback state for
+diagnosis. `merge-plan --live-check` and `merge-execute` must fail closed until
+the primary `mergeguez_review` source is clean for the exact head.
 
 GitHub checks evidence should normalize modern check runs, not only legacy
 commit statuses. A PR can have successful GitHub Actions check runs while the
@@ -259,6 +260,15 @@ is limited to clearing the active task pointers in `.speculoos/manifest.yaml`,
 `.speculoos/surfaces/github.yaml`, and `.speculoos/surfaces/vibe-kanban.yaml`,
 then recording merged/Done evidence in the task file after explicit merge
 commit, Project `Done`, and closed issue evidence is supplied.
+
+Metadata closeout PRs need a distinct self-finalizing terminal state. A
+closeout PR necessarily creates its own task file while the PR is still open;
+after that PR merges, creating another closeout PR for that task would create an
+infinite closeout chain. The planned model is to let closeout task files record
+an explicit `self_finalizing_closeout` or `metadata_closeout` state, expose the
+newest one in Plancha readback as `last_metadata_closeout`, and make release or
+promotion gates block when merged/branch-cleaned closeout PRs still look like
+ordinary `implementation` work.
 
 Vibe/Plancha task rows are treated as a convenience mirror and cockpit launch
 surface. They are not the canonical task state. The canonical state remains the

@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from speculoos.artifacts import validate_artifact
+from speculoos.moulinette import moulinette_command
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+
+
+class MoulinettePlanTests(unittest.TestCase):
+    def make_repo(self) -> Path:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = Path(temp.name)
+        subprocess.run(["git", "init", "-b", "dev", str(repo)], check=True, stdout=subprocess.PIPE)
+        git(repo, "config", "user.name", "Franck MEYER")
+        git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")
+        (repo / ".speculoos").mkdir()
+        (repo / "README.md").write_text("# Test\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "initial")
+        return repo
+
+    def write_artifact(self, repo: Path, relative: str, payload: dict[str, Any]) -> Path:
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        return path
+
+    def croquis_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "croquis",
+            "id": "pr-212-source-croquis",
+            "task_id": "pr-212-moulinette-plan-no-write",
+            "status": "ready",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/planning",
+            },
+            "objective": "Plan one bounded Moulinette loop.",
+            "target_paths": ["src/speculoos/moulinette.py"],
+            "read_paths": ["docs/carte-blanche-roadmap.md"],
+            "acceptance_criteria": ["no-write plan reports blockers"],
+            "implementation_steps": ["validate loop envelope"],
+            "validation": [".venv/bin/python -m unittest tests.test_moulinette -q"],
+            "risk_notes": ["runner is intentionally not implemented"],
+            "ready_state": {"status": "ready", "blockers": []},
+        }
+
+    def moulinette_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "moulinette",
+            "id": "pr-212-moulinette-plan",
+            "task_id": "pr-212-moulinette-plan-no-write",
+            "status": "planned",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/planning",
+            },
+            "objective": "Plan one bounded loop.",
+            "source_artifacts": [
+                {
+                    "kind": "croquis",
+                    "path": ".speculoos/croquis/pr-212.yaml",
+                    "ready_state": "ready",
+                }
+            ],
+            "fix_targets": ["missing-guard"],
+            "allowed_paths": ["src/speculoos/moulinette.py", "tests/test_moulinette.py"],
+            "validation": [".venv/bin/python -m unittest tests.test_moulinette -q"],
+            "shell_policy": "argv_only_no_shell",
+            "limits": {"max_iterations": 1, "max_parallelism": 1},
+            "stop_conditions": ["stop after one no-write planning pass"],
+            "profiles": {
+                "embranchements_strategy": "new-branch",
+                "boussole_profile": "balanced",
+                "compagnon": "codex-handoff",
+            },
+            "ready_state": {"status": "ready", "blockers": []},
+        }
+
+    def run_plan(self, repo: Path, source: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
+        defaults = {
+            "command": "moulinette",
+            "moulinette_command": "plan",
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": "pr-212-moulinette-plan-no-write",
+            "objective": "Plan one bounded loop.",
+            "source_artifacts": [f"croquis:{source.relative_to(repo)}"],
+            "fix_targets": ["missing-guard"],
+            "target_branch": "speculoos/pr-212-moulinette-plan-no-write",
+            "target_head_sha": "f" * 40,
+            "allowed_paths": ["src/speculoos/moulinette.py", "tests/test_moulinette.py"],
+            "validations": [".venv/bin/python -m unittest tests.test_moulinette -q"],
+            "stop_conditions": ["stop after one no-write planning pass"],
+            "shell_policy": "argv_only_no_shell",
+            "max_iterations": "1",
+            "max_parallelism": "1",
+            "embranchements_strategy": "new-branch",
+            "boussole_profile": "balanced",
+            "compagnon": "codex-handoff",
+            "json": True,
+        }
+        defaults.update(overrides)
+        args = argparse.Namespace(**defaults)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = moulinette_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
+    def test_moulinette_plan_emits_ready_no_write_report(self) -> None:
+        repo = self.make_repo()
+        source = self.write_artifact(repo, ".speculoos/croquis/pr-212.yaml", self.croquis_payload())
+        before = source.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_plan(repo, source)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        plan = report["moulinette_plan"]
+        self.assertEqual(plan["status"], "ready")
+        self.assertEqual(plan["source_artifacts"][0]["kind"], "croquis")
+        self.assertEqual(plan["limits"]["max_iterations"], 1)
+        self.assertEqual(plan["limits"]["max_parallelism"], 1)
+        self.assertEqual(plan["profiles"]["embranchements_strategy"], "new-branch")
+        self.assertTrue(plan["policy"]["no_write"])
+        self.assertFalse(plan["policy"]["auto_push"])
+        self.assertFalse(plan["policy"]["auto_merge"])
+        self.assertEqual(report["facts"]["moulinette_source_artifacts"], "1")
+        self.assertEqual(source.read_text(encoding="utf-8"), before)
+
+    def test_moulinette_plan_blocks_missing_required_constraints(self) -> None:
+        repo = self.make_repo()
+        source = self.write_artifact(repo, ".speculoos/croquis/pr-212.yaml", self.croquis_payload())
+
+        exit_code, report = self.run_plan(
+            repo,
+            source,
+            objective="",
+            fix_targets=[],
+            source_artifacts=[],
+            allowed_paths=[],
+            validations=[],
+            stop_conditions=[],
+            max_iterations="0",
+            max_parallelism="nope",
+            shell_policy=None,
+            embranchements_strategy="",
+            boussole_profile="",
+            compagnon="",
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("at least one --source-artifact", blockers)
+        self.assertIn("--objective or at least one --fix-target", blockers)
+        self.assertIn("at least one --allowed-path", blockers)
+        self.assertIn("at least one --validation", blockers)
+        self.assertIn("positive --max-iterations", blockers)
+        self.assertIn("positive --max-parallelism", blockers)
+        self.assertEqual(report["moulinette_plan"]["status"], "blocked")
+
+    def test_moulinette_plan_blocks_unsafe_source_and_target_inputs(self) -> None:
+        repo = self.make_repo()
+        source = self.write_artifact(repo, ".speculoos/croquis/pr-212.yaml", self.croquis_payload())
+
+        exit_code, report = self.run_plan(
+            repo,
+            source,
+            source_artifacts=["epingles:../outside.yaml"],
+            target_branch="../bad",
+            target_head_sha="not-a-sha",
+            allowed_paths=["C:/Users/franck/private.txt"],
+        )
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("source_artifacts[1].kind", blockers)
+        self.assertIn("source_artifacts[1].path must stay inside the repository", blockers)
+        self.assertIn("safe --target-branch", blockers)
+        self.assertIn("40-character lowercase hex SHA", blockers)
+        self.assertIn("allowed_paths[1] must stay inside the repository", blockers)
+
+    def test_moulinette_artifact_validator_accepts_bounded_state(self) -> None:
+        report = validate_artifact(self.moulinette_payload(), "moulinette")
+
+        self.assertEqual(report["blockers"], [])
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["artifact_kind"], "passed")
+        self.assertEqual(statuses["moulinette_source_artifacts"], "passed")
+
+    def test_moulinette_artifact_validator_blocks_unsafe_state(self) -> None:
+        payload = self.moulinette_payload()
+        payload["source_artifacts"] = [{"kind": "epingles", "path": "../outside.yaml"}]
+        payload["limits"] = {"max_iterations": 0, "max_parallelism": "x"}
+        payload["shell_policy"] = "raw_shell"
+        payload["profiles"]["compagnon"] = "https://bad"
+
+        report = validate_artifact(payload, "moulinette")
+
+        blockers = " ".join(report["blockers"])
+        self.assertIn("source_artifacts[1].kind", blockers)
+        self.assertIn("source_artifacts[1].path must stay inside the repository", blockers)
+        self.assertIn("limits.max_iterations", blockers)
+        self.assertIn("limits.max_parallelism", blockers)
+        self.assertIn("shell_policy", blockers)
+        self.assertIn("profiles.compagnon", blockers)
+
+
+if __name__ == "__main__":
+    unittest.main()

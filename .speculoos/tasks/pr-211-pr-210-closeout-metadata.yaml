@@ -1,0 +1,46 @@
+id: pr-211-pr-210-closeout-metadata
+title: Close PR 210 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-211-pr-210-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 211
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZYfc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZYfc
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 210 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 210 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-211-pr-210-closeout-metadata --validation "git diff --check" --json
+  - speculoos publish-check
+evidence:
+  - PR 210 merged to dev with merge commit 987fc522d0a6ea0b0a260aa36f7b2e43929babc7
+  - PR 210 Mergeguez review approved exact head a42a6a88577034d124e3f7c85f7e9ad79518862e
+  - PR 210 check run passed at https://github.com/fr-meyer/speculoos/runs/86357120479
+  - PR 210 branch cleanup deleted speculoos/pr-210-reprise-apply-guard
+  - PR 210 Project item PVTI_lAHOAZY4Cs4BbaXvzgyZUt4 is Done
+  - focused Plancha/validation tests passed with 31 tests
+  - compileall and git diff --check passed
+  - metadata_closeout_residue validation passed
+  - Plancha reports no active task and reports this PR as last_metadata_closeout
+  - publish-check passed with 5 metadata files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #211 opened for pr-211-pr-210-closeout-metadata'
+  - 'PR #211 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZYfc'

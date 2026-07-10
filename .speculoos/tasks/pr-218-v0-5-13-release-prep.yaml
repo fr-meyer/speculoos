@@ -1,0 +1,60 @@
+id: pr-218-v0-5-13-release-prep
+title: Prepare v0.5.13 release
+status: implementation
+branch: speculoos/pr-218-v0-5-13-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 218
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyazbg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyazbg
+  project_status: In Progress
+  head_sha: f10d3bc3be49763df3ecde46ae7a39fb59ef65e0
+scope:
+  - update package version to 0.5.13
+  - update install docs to point at v0.5.13
+  - move the current Unreleased notes under v0.5.13
+  - add v0.5.13 release metadata
+  - validate package and release artifacts locally
+non_goals:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud or org API migration
+  - new GitHub or Vibe credential routes
+  - ruleset or branch-protection changes
+  - GitHub App permission changes
+  - model-route changes
+  - Le Commis setup
+acceptance:
+  - speculoos --version reports 0.5.13
+  - install docs reference v0.5.13
+  - release notes describe the Carte Blanche command surface and metadata hygiene fixes
+  - release metadata records the post-v0.5.12 dev train as the release scope
+  - release-plan dry-run for v0.5.13 passes
+  - Plancha readback shows the active release-prep task without stale closeout blockers
+  - local validation passes
+  - wheel builds with version 0.5.13
+  - review evidence is satisfied by primary mergeguez_review with self_managed unused
+  - release publication remains gated behind the approved dev-to-main promotion and release command
+evidence:
+  - branch created from dev at 57fc8fc79837613a9f1982727633e831a2bcf8d4
+  - baseline status passed on dev with clean worktree and no ahead/behind drift
+  - baseline Plancha readback on dev reported no ordinary active task, drift 0, last completed pr-216, and last metadata closeout pr-217
+  - release-plan dry-run for v0.5.13 passed with no writes before release prep edits
+  - speculoos --version reports 0.5.13
+  - broad .speculoos YAML/JSON parse passed with 193 YAML and 2 JSON files
+  - python compileall passed for src and tests
+  - full venv unittest discovery passed with 337 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.5.13 passed on the release-prep branch
+  - Plancha readback passed with active release-prep task and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v0513-pr218-20260710/speculoos-0.5.13-py3-none-any.whl
+  - primary wheel sha256 047ef8aee4b4642b8b73bd9a696e6cdeeb752d21ce9efbce24725fe6c760120f
+  - speculoos validate passed with compileall, unittest, diff check, release-plan, Plancha readback, private-data scan, closeout residue gate, and commit-identity checks
+  - publish-check passed with changed-files, release-flow, publication-boundary, task-reference, scope, and scrub-pattern checks
+  - 'PR #218 opened for pr-218-v0-5-13-release-prep'
+  - 'PR #218 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyazbg'
+notes:
+  - This packages the post-v0.5.12 Carte Blanche command surface, dev-lane automation, and self-finalizing closeout hygiene so downstream dogfood can use an installable tag.
+  - Franck approved the v0.5.13 dev-to-main promotion, tag, and GitHub Release on 2026-07-10; no other release-adjacent authority is broadened by this PR.

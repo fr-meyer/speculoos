@@ -47,6 +47,7 @@ def _sanitized_merge_result(payload: dict[str, Any]) -> dict[str, Any]:
         "head_sha",
         "token_login",
         "expected_user_login",
+        "expected_actor_login",
         "merged_by",
         "deleted_branch",
         "actor_verification",

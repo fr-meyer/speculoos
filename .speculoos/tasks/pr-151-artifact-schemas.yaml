@@ -1,0 +1,40 @@
+id: pr-151-artifact-schemas
+title: Add artifact schema validators
+status: implementation
+branch: speculoos/pr-151-artifact-schemas
+base_branch: dev
+github:
+  issue: null
+  pull_request: 151
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyF5UI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyF5UI
+  project_status: In Progress
+  head_sha: null
+scope:
+  - add a read-only artifact validate command for committed Speculoos YAML artifacts
+  - validate the shared artifact envelope, kind matching, slug-safe ids, and repo-relative paths
+  - validate orchestration ownership without credentials or private account details
+  - validate Fresque questions, answers, ready state, and safe private evidence pointers
+  - validate Embranchements release-flow policy for feature, release, tag, and review-unit boundaries
+  - document the first artifact schema slice and command examples
+non_goals:
+  - artifact generation
+  - LLM calls or prompt/model-output capture
+  - GitHub, Project, Vibe, Plancha, release, credential, or model-route writes from artifact validation
+  - worktree creation
+  - executor registry implementation
+  - autonomous loop behavior
+acceptance:
+  - speculoos artifact validate parses YAML artifacts and emits normal Speculoos reports
+  - Fresque artifacts validate orchestration, questions, answers, ready_state, and fil_ariane refs
+  - Embranchements artifacts validate feature PRs target dev, release PRs target main, tags come from main, and worktrees are not review units
+  - unsafe raw transcripts, prompts, model output, executor logs, tokens, SecretRefs, host paths, and local SQLite paths are blocked
+  - tests cover valid and invalid Fresque and Embranchements artifacts plus CLI parsing
+  - documentation explains the first schema version and safety model
+evidence:
+  - branch created from dev at PR #150 merge commit 7538ceee22c2f1df315404218129459efc0f2e07
+  - implementation follows the saved artifact schema sketch dated 2026-07-07
+  - 'PR #151 opened for pr-151-artifact-schemas'
+  - 'PR #151 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyF5UI'
+  - exact PR head is verified through live review-evidence and merge-plan readback, not stored as self-referential committed metadata

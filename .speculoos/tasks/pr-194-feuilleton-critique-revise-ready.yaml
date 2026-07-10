@@ -1,0 +1,48 @@
+id: pr-194-feuilleton-critique-revise-ready
+title: Add Feuilleton critique, revise, and ready commands
+status: merged
+branch: speculoos/pr-194-feuilleton-critique-revise-ready
+base_branch: dev
+github:
+  issue: null
+  pull_request: 194
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXndc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXndc
+  project_status: Done
+  head_sha: null
+  merge_commit: fe585121ae84bd322c1a13e6a9fc6abb59ae49d4
+scope:
+  - implement read-only `speculoos feuilleton critique`
+  - implement no-write `speculoos feuilleton revise`
+  - implement read-only `speculoos feuilleton ready`
+  - mirror the proven Croquis readiness loop for ordered Feuilleton episode artifacts
+  - document Feuilleton readiness behavior and command-map coverage
+non_goals:
+  - implementing `speculoos feuilleton advance`
+  - executing episodes, creating branches, opening follow-up PRs, or applying episode state transitions
+  - implementing Compagnonnage, Reprise, Fil d'Ariane storage, or Moulinette
+  - writing Feuilleton artifacts to disk from revise
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos feuilleton critique` reports structured weak points and readiness state without writing files"
+  - "`speculoos feuilleton revise` emits revised `kind: feuilleton` YAML without writing files"
+  - "`speculoos feuilleton ready` reports multi-episode readiness as ready or blocked"
+  - Feuilleton readiness checks objective, at least one episode, episode objective, acceptance criteria, allowed paths, validation, and dependency order
+  - focused Feuilleton, CLI, and artifact tests pass
+  - full validation passes before PR publication
+evidence:
+  - branch created from dev at PR #193 merge commit 613c075275d8afa6fa65da964d1e14e53b36c0e2
+  - focused tests passed: .venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli -q
+  - full unittest discovery passed with 294 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - metadata YAML/JSON parse passed
+  - plancha-status readback reports pr-194-feuilleton-critique-revise-ready as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - 'PR #194 opened for pr-194-feuilleton-critique-revise-ready'
+  - 'PR #194 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyXndc'
+  - 'PR #194 merged with merge commit fe585121ae84bd322c1a13e6a9fc6abb59ae49d4'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyXndc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

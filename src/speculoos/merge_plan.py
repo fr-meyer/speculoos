@@ -7,11 +7,14 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
-from .actors import ACTORS_FILE, load_actor_profiles
+from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
+from .auto_merge_policy import auto_merge_report
+from .branch_cleanup_policy import branch_cleanup_report
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
 from .status import collect_status
+from .validation import metadata_closeout_residue_gate
 
 MERGE_ACTOR_ROLE = "merge_actor"
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
@@ -52,6 +55,50 @@ def _required_reviewers(evidence_sources: list[dict[str, Any]]) -> list[str]:
         if name in REQUIRED_REVIEWER_NAMES and policy == "required":
             reviewers.append(name)
     return reviewers
+
+
+def _required_primary_reviewers(reviewer_groups: list[dict[str, Any]]) -> list[str]:
+    reviewers: list[str] = []
+    for group in reviewer_groups:
+        if not group.get("required"):
+            continue
+        primary = group.get("primary", [])
+        if not isinstance(primary, list):
+            continue
+        for reviewer in primary:
+            name = str(reviewer).strip()
+            if name == "mergeguez_review" and name not in reviewers:
+                reviewers.append(name)
+    return reviewers
+
+
+def _primary_reviewer_group_gate(reviewer_groups: list[dict[str, Any]]) -> tuple[list[str], list[dict[str, str]]]:
+    blockers: list[str] = []
+    checks: list[dict[str, str]] = []
+    for group in reviewer_groups:
+        if not group.get("required"):
+            continue
+        primary = group.get("primary", [])
+        if not isinstance(primary, list) or "mergeguez_review" not in primary:
+            continue
+        group_name = str(group.get("name", "unknown"))
+        primary_ready = group.get("primary_ready_sources", [])
+        if isinstance(primary_ready, list) and "mergeguez_review" in primary_ready:
+            checks.append(_check(f"reviewer_group_primary:{group_name}", "passed", "mergeguez_review"))
+            continue
+        member_statuses = group.get("member_statuses", {})
+        if not isinstance(member_statuses, dict):
+            member_statuses = {}
+        mergeguez_status = str(member_statuses.get("mergeguez_review", "missing")).strip().lower()
+        detail = f"mergeguez_review={mergeguez_status or 'missing'}"
+        fallback_ready = group.get("fallback_ready_sources", [])
+        if isinstance(fallback_ready, list) and fallback_ready:
+            detail = f"{detail}; fallback_ready={','.join(str(item) for item in fallback_ready)}"
+        blockers.append(
+            f"required reviewer group {group_name} needs primary mergeguez_review evidence before merge: {detail}"
+        )
+        checks.append(_check(f"reviewer_group_primary:{group_name}", "blocked", detail))
+    return blockers, checks
 
 
 def collect_merge_plan(args: Namespace) -> dict[str, Any]:
@@ -111,10 +158,20 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
                 warnings.append("live execution requires private host config; no credential lookup was performed")
 
     expected_base = args.expected_base or args.base
+    if str(expected_base).strip().lower() in {"main", "master"}:
+        closeout_check, closeout_blockers = metadata_closeout_residue_gate(repo)
+        checks.append(closeout_check)
+        blockers.extend(closeout_blockers)
     live_state = collect_github_pr_state(args, pr_number, expected_head_sha, expected_base)
     blockers.extend(live_state["blockers"])
     warnings.extend(live_state["warnings"])
     checks.extend(live_state["checks"])
+    policy_head_branch = (
+        live_state["facts"].get("live_pr_head_branch")
+        if isinstance(live_state.get("facts"), dict)
+        else None
+    ) or args.expected_head_branch or ""
+    branch_policy = select_branch_policy(data, base_ref=expected_base, head_ref=str(policy_head_branch))
 
     evidence = collect_review_evidence(
         repo,
@@ -123,15 +180,37 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         self_review_artifacts=getattr(args, "self_review_artifact", None),
     )
     required_reviewers = _required_reviewers(evidence["sources"])
-    if required_reviewers and not args.live_check:
-        reviewers = ", ".join(required_reviewers)
+    required_primary_reviewers = _required_primary_reviewers(evidence.get("reviewer_groups", []))
+    live_required_reviewers = list(dict.fromkeys(required_reviewers + required_primary_reviewers))
+    if live_required_reviewers and not args.live_check:
+        reviewers = ", ".join(live_required_reviewers)
         blockers.append(f"required reviewer evidence needs --live-check: {reviewers}")
         checks.append(_check("required_reviewer_live_check", "blocked", reviewers))
-    elif required_reviewers:
-        checks.append(_check("required_reviewer_live_check", "passed", ", ".join(required_reviewers)))
+    elif live_required_reviewers:
+        checks.append(_check("required_reviewer_live_check", "passed", ", ".join(live_required_reviewers)))
+    primary_group_blockers, primary_group_checks = _primary_reviewer_group_gate(evidence.get("reviewer_groups", []))
+    blockers.extend(primary_group_blockers)
+    checks.extend(primary_group_checks)
     blockers.extend(evidence["blockers"])
     warnings.extend(evidence["warnings"])
     checks.extend(evidence["checks"])
+    auto_merge = auto_merge_report(
+        branch_policy=branch_policy,
+        profiles=profiles,
+        expected_base=expected_base,
+        expected_head_sha=expected_head_sha,
+        live_state=live_state,
+        evidence=evidence,
+    )
+    branch_cleanup = branch_cleanup_report(
+        branch_policy=branch_policy,
+        profiles=profiles,
+        expected_pr_number=pr_number,
+        expected_base=expected_base,
+        expected_head_branch=args.expected_head_branch,
+        expected_head_sha=expected_head_sha,
+        live_state=live_state,
+    )
 
     facts.update(
         {
@@ -141,16 +220,35 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "expected_head_sha": expected_head_sha or "unknown",
             "merge_actor": actor_name or "unknown",
             "merge_actor_source": actor_source,
+            "branch_policy": str(branch_policy.get("name", "")) if branch_policy else "none",
+            "branch_policy_pr_actor": str(branch_policy.get("pr_actor", "")) if branch_policy else "none",
+            "branch_policy_review_actor": str(branch_policy.get("review_actor", "")) if branch_policy else "none",
+            "branch_policy_merge_actor": str(branch_policy.get("merge_actor", "")) if branch_policy else "none",
             "merge_method": args.merge_method,
             "review_evidence": evidence["facts"]["review_evidence_status"],
             "review_evidence_required_count": evidence["facts"]["review_evidence_required_count"],
             "review_evidence_optional_count": evidence["facts"]["review_evidence_optional_count"],
             "reviewer_group_required_count": evidence["facts"].get("reviewer_group_required_count", "0"),
             "required_reviewers": ",".join(required_reviewers) if required_reviewers else "none",
+            "required_primary_reviewers": ",".join(required_primary_reviewers)
+            if required_primary_reviewers
+            else "none",
             "required_reviewer_groups": ",".join(
                 group["name"] for group in evidence.get("reviewer_groups", []) if group.get("required")
             )
             or "none",
+            "auto_merge_enabled": "true" if auto_merge["enabled"] else "false",
+            "auto_merge_eligible": "true" if auto_merge["eligible"] else "false",
+            "auto_merge_status": str(auto_merge["status"]),
+            "auto_merge_actor": str(auto_merge.get("actor") or "none"),
+            "auto_merge_delete_branch": "true" if auto_merge.get("delete_branch") else "false",
+            "auto_merge_delete_branch_after_merge": "true"
+            if auto_merge.get("delete_branch_after_merge")
+            else "false",
+            "branch_cleanup_enabled": "true" if branch_cleanup["enabled"] else "false",
+            "branch_cleanup_eligible": "true" if branch_cleanup["eligible"] else "false",
+            "branch_cleanup_status": str(branch_cleanup["status"]),
+            "branch_cleanup_target_branch": str(branch_cleanup.get("target_branch") or "none"),
             "auth_setup": "not-performed",
             "dry_run": "true",
         }
@@ -194,6 +292,8 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         },
         "review_evidence": evidence["sources"],
         "reviewer_groups": evidence.get("reviewer_groups", []),
+        "auto_merge": auto_merge,
+        "branch_cleanup": branch_cleanup,
         "live_pr_state": live_state["state"],
         "planned_actions": planned_actions,
     }

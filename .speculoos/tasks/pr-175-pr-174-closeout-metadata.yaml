@@ -1,0 +1,40 @@
+id: pr-175-pr-174-closeout-metadata
+title: Close PR 174 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-175-pr-174-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 175
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyV2lU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyV2lU
+  project_status: Done
+  merge_commit: fe5e9402feb783b9a10cb8e0ab12d369961748d3
+  head_sha: null
+scope:
+  - mark PR #174 as merged in repo-local task metadata
+  - record PR #174 merge, Project Done, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged Boussole PR
+  - keep Speculoos idle before the autonomous Embranchements slice
+non_goals:
+  - changing Boussole command behavior
+  - implementing Embranchements
+  - changing release, tag, main, or master state
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+  - deleting any branch outside the policy-gated PR #174 cleanup path
+acceptance:
+  - PR #174 task metadata is marked merged with merge commit 79257374af9c692a331b35c2705cce11c6e4f065
+  - PR #174 Project item PVTI_lAHOAZY4Cs4BbaXvzgyVygg is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #174 merged to dev with merge commit 79257374af9c692a331b35c2705cce11c6e4f065 by mergeguez[bot]
+  - PR #174 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyVygg moved to Done through the broker
+  - remote branch speculoos/pr-174-boussole-profile-commands deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - metadata parse, git diff --check, compileall, full unittest suite, publish-check, and plancha-status readback passed locally
+  - PR #175 opened at https://github.com/fr-meyer/speculoos/pull/175
+  - PR #175 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyV2lU with Status In Progress
+  - PR #175 merged to dev with merge commit fe5e9402feb783b9a10cb8e0ab12d369961748d3

@@ -1,0 +1,51 @@
+id: pr-192-feuilleton-no-write-draft
+title: Add Feuilleton no-write draft and validators
+status: merged
+branch: speculoos/pr-192-feuilleton-no-write-draft
+base_branch: dev
+github:
+  issue: null
+  pull_request: 192
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXZO0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXZO0
+  project_status: Done
+  head_sha: null
+  merge_commit: ccd2fe7176221c15e57f2fc87223023d6ac930c4
+scope:
+  - add validators for Feuilleton multi-PR episode artifacts
+  - implement `speculoos feuilleton draft` as a no-write artifact proposal command
+  - implement `speculoos feuilleton status` as a read-only artifact inspection command
+  - update docs and Carte Blanche task tracking for the first Feuilleton slice
+non_goals:
+  - implementing `speculoos feuilleton critique`
+  - implementing `speculoos feuilleton revise`
+  - implementing `speculoos feuilleton ready`
+  - implementing `speculoos feuilleton advance`
+  - executing episodes, creating branches, opening follow-up PRs, or applying adaptation decisions
+  - implementing Compagnonnage, Reprise, Fil d'Ariane storage, or Moulinette
+  - changing GitHub rulesets, branch protection, credentials, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos artifact validate --kind feuilleton` accepts a valid Feuilleton artifact"
+  - "`speculoos feuilleton draft` emits valid Feuilleton YAML without writing files"
+  - "`speculoos feuilleton status` reads and validates an existing Feuilleton artifact"
+  - the Feuilleton artifact shape records ordered episodes, dependencies, per-episode acceptance, allowed paths, validation, carry-forward decisions, and adaptation history
+  - docs describe the Feuilleton draft/status commands and required artifact fields
+  - Carte Blanche task tracking marks Feuilleton validators and draft/status complete only
+  - validation passes before PR publication
+evidence:
+  - branch created from dev at PR #191 merge commit 5cd13fd545523793d440c6795cc9b377aea9c328
+  - focused tests passed: .venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli -q
+  - real feuilleton draft sample emitted valid no-write Feuilleton artifact YAML
+  - .speculoos YAML metadata parsed successfully with PyYAML in the repo venv
+  - full unittest discovery passed with 290 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status readback reports pr-192-feuilleton-no-write-draft as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - 'PR #192 opened for pr-192-feuilleton-no-write-draft'
+  - 'PR #192 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyXZO0'
+  - 'PR #192 merged with merge commit ccd2fe7176221c15e57f2fc87223023d6ac930c4'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyXZO0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

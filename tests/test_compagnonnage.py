@@ -1,0 +1,203 @@
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from speculoos.compagnonnage import compagnonnage_command
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+
+
+class CompagnonnageCommandTests(unittest.TestCase):
+    def make_repo(self) -> Path:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = Path(temp.name)
+        subprocess.run(["git", "init", "-b", "dev", str(repo)], check=True, stdout=subprocess.PIPE)
+        git(repo, "config", "user.name", "Franck MEYER")
+        git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")
+        (repo / ".speculoos").mkdir()
+        self.write_compagnonnage(repo)
+        (repo / "README.md").write_text("# Test\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "initial")
+        return repo
+
+    def write_compagnonnage(self, repo: Path, **overrides: object) -> Path:
+        config: dict[str, Any] = {
+            "schema_version": "0.1",
+            "kind": "compagnonnage",
+            "status": "active",
+            "default_compagnon": "local-command",
+            "required_modes": [
+                "planning",
+                "implementation_handoff",
+                "validation",
+                "review_fix",
+                "fallback",
+            ],
+            "compagnons": {
+                "local-command": {
+                    "description": "Local validation adapter.",
+                    "modes": ["validation", "fallback"],
+                    "compatible_boussole_profiles": ["cheap", "balanced"],
+                    "permission_tier": "local_command",
+                    "shell_policy": "argv_only_no_shell",
+                    "timeout_policy": "bounded_required",
+                    "evidence": {
+                        "required": True,
+                        "default_dir": "tmp/speculoos/runs/{task}",
+                        "structured_report": "run.json",
+                        "stdout": "private",
+                        "stderr": "private",
+                    },
+                    "adapter": {
+                        "key": "local-command",
+                        "private_command_required": True,
+                        "committed_command_material": False,
+                    },
+                },
+                "codex-handoff": {
+                    "description": "Codex/OpenClaw handoff profile.",
+                    "modes": ["planning", "implementation_handoff", "review_fix"],
+                    "compatible_boussole_profiles": ["balanced", "frontier", "advisory"],
+                    "permission_tier": "agent_handoff",
+                    "shell_policy": "no_direct_shell_from_profile",
+                    "timeout_policy": "operator_managed",
+                    "evidence": {
+                        "required": True,
+                        "default_dir": "tmp/speculoos/runs/{task}",
+                        "structured_report": "handoff.json",
+                    },
+                    "adapter": {
+                        "key": "codex-openclaw",
+                        "private_command_required": False,
+                        "committed_command_material": False,
+                    },
+                },
+            },
+            "handoff_policy": {
+                "writes": False,
+                "runs_commands": False,
+                "stores_private_commands": False,
+                "worker_output_role": "evidence",
+                "merge_authority": "none",
+                "publish_authority": "none",
+            },
+        }
+        config.update(overrides)
+        path = repo / ".speculoos/compagnonnage.yaml"
+        path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        return path
+
+    def args(self, repo: Path, command: str, **overrides: object) -> argparse.Namespace:
+        values: dict[str, Any] = {
+            "compagnonnage_command": command,
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "config_file": None,
+            "compagnon": None,
+            "mode": "validation",
+            "task": None,
+            "boussole_profile": None,
+            "context": [],
+            "include_modes": False,
+            "json": True,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def run_compagnonnage(self, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = compagnonnage_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
+    def test_list_profiles_from_committed_config(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_compagnonnage(self.args(repo, "list", include_modes=True))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "compagnonnage list")
+        self.assertEqual(report["facts"]["compagnonnage_default"], "local-command")
+        self.assertEqual({profile["name"] for profile in report["profiles"]}, {"local-command", "codex-handoff"})
+        self.assertEqual(report["required_modes"], ["planning", "implementation_handoff", "validation", "review_fix", "fallback"])
+
+    def test_show_reports_profile_without_private_command_material(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_compagnonnage(self.args(repo, "show", compagnon="local-command"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["profile"]["name"], "local-command")
+        self.assertEqual(report["profile"]["adapter"]["key"], "local-command")
+        self.assertFalse(report["profile"]["adapter"]["committed_command_material"])
+        self.assertNotIn("raw_command", report["profile"]["adapter"])
+        self.assertNotIn("host_path", json.dumps(report["profile"]))
+
+    def test_resolve_emits_no_execution_handoff_policy(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_compagnonnage(
+            self.args(
+                repo,
+                "resolve",
+                compagnon="local-command",
+                mode="validation",
+                task="pr-200-compagnonnage-profile-commands",
+                boussole_profile="cheap",
+                context=["safe task summary"],
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "compagnonnage resolve")
+        self.assertEqual(report["resolution"]["compagnon"], "local-command")
+        self.assertEqual(report["resolution"]["mode"], "validation")
+        self.assertEqual(report["resolution"]["adapter_key"], "local-command")
+        self.assertFalse(report["resolution"]["handoff_policy"]["writes"])
+        self.assertFalse(report["resolution"]["handoff_policy"]["runs_commands"])
+        self.assertFalse(report["resolution"]["execution"]["stores_private_commands"])
+
+    def test_resolve_blocks_unsupported_mode_or_profile(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_compagnonnage(self.args(repo, "resolve", compagnon="local-command", mode="planning"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("does not support mode", " ".join(report["blockers"]))
+
+        exit_code, report = self.run_compagnonnage(
+            self.args(repo, "resolve", compagnon="codex-handoff", mode="implementation_handoff", boussole_profile="cheap")
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("not compatible", " ".join(report["blockers"]))
+
+    def test_blocks_secret_bearing_config_keys(self) -> None:
+        repo = self.make_repo()
+        payload = yaml.safe_load((repo / ".speculoos/compagnonnage.yaml").read_text(encoding="utf-8"))
+        payload["compagnons"]["local-command"]["adapter"]["command"] = "echo private"
+        self.write_compagnonnage(repo, compagnons=payload["compagnons"])
+
+        exit_code, report = self.run_compagnonnage(self.args(repo, "list"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("secret-bearing keys", " ".join(report["blockers"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

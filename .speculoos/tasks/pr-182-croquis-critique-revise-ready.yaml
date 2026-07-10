@@ -1,0 +1,48 @@
+id: pr-182-croquis-critique-revise-ready
+title: Add Croquis critique, revise, and ready commands
+status: merged
+branch: speculoos/pr-182-croquis-critique-revise-ready
+base_branch: dev
+github:
+  issue: null
+  pull_request: 182
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWnc0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWnc0
+  project_status: Done
+  head_sha: null
+  merge_commit: cd3d6e5198e9eb5fc09f82699e6e97647ac17a48
+scope:
+  - implement read-only `speculoos croquis critique`
+  - implement no-write `speculoos croquis revise`
+  - implement read-only `speculoos croquis ready`
+  - mirror the proven Fresque readiness loop for single-PR Croquis artifacts
+  - document Croquis readiness behavior and command-map coverage
+non_goals:
+  - implementing `speculoos croquis verify`
+  - implementing Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette
+  - writing Croquis artifacts to disk from revise
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+  - creating branches or worktrees beyond this normal feature branch
+acceptance:
+  - "`speculoos croquis critique` reports structured weak points and readiness state without writing files"
+  - "`speculoos croquis revise` emits revised `kind: croquis` YAML without writing files"
+  - "`speculoos croquis ready` reports PRêt-à-Coder ready or blocked state"
+  - focused Croquis, CLI, and artifact tests pass
+  - full validation passes before PR publication
+evidence:
+  - branch created from dev at PR #181 merge commit 210460d989cbdf25b7e1ce014b05df3af5c83e5e
+  - focused tests passed: .venv/bin/python -m unittest tests.test_croquis tests.test_cli tests.test_artifacts -q
+  - full unittest discovery passed with 271 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - metadata YAML/JSON parse passed
+  - plancha-status readback reports pr-182-croquis-critique-revise-ready as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - PR #182 opened at https://github.com/fr-meyer/speculoos/pull/182
+  - PR #182 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 with Status In Progress
+  - PR #182 initial head SHA at open was 624f916635d5709962170717b1a95724f618e16b; exact-head gates use live broker readback
+  - 'PR #182 merged with merge commit cd3d6e5198e9eb5fc09f82699e6e97647ac17a48'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
