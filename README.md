@@ -198,3 +198,9 @@ artifact and YAML only; it does not write `.speculoos/fresques/...`.
 profile policy for workflow steps without changing runtime routes, calling
 models, or carrying secrets. Advisory mode emits only a no-secret
 `model-a-la-carte` request shape for a later bridge.
+
+`embranchements plan` inspects git branch/worktree state and emits a no-write
+execution-location plan. It detects dirty current worktrees, existing git
+worktrees, branch checkouts elsewhere, supported branch/worktree strategies,
+and the default release-flow rule: feature PRs target `dev`, while release and
+promotion PRs target `main`.
