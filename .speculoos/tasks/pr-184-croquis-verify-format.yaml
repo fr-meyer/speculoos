@@ -1,6 +1,6 @@
 id: pr-184-croquis-verify-format
 title: Define Croquis verify output format
-status: implementation
+status: merged
 branch: speculoos/pr-184-croquis-verify-format
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWvjU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWvjU
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 99c0f28bac6381461315a5ee3efae998c830f2e1
 scope:
   - define the future `speculoos croquis verify` report shape
   - document acceptance, path, validation, and finding result fields
@@ -39,3 +40,6 @@ evidence:
   - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
   - publish-check passed for PR body and commit message
   - PR #184 opened and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWvjU with Status In Progress
+  - 'PR #184 merged with merge commit 99c0f28bac6381461315a5ee3efae998c830f2e1'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyWvjU moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

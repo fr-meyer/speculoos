@@ -1,0 +1,46 @@
+id: pr-185-pr-184-closeout-metadata
+title: Close PR 184 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-185-pr-184-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 185
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWzto
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWzto
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark PR #184 as merged in repo-local task metadata
+  - record PR #184 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the Croquis verify format PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Croquis command behavior
+  - implementing `speculoos croquis verify`
+  - implementing Loupe, Feuilleton, Compagnonnage, Reprise, or Moulinette
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #184 task metadata is marked merged with merge commit 99c0f28bac6381461315a5ee3efae998c830f2e1
+  - PR #184 Project item PVTI_lAHOAZY4Cs4BbaXvzgyWvjU is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - Plancha reports no active task and reports this PR as last_metadata_closeout after merge
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #184 opened at https://github.com/fr-meyer/speculoos/pull/184
+  - PR #184 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWvjU with Status In Progress
+  - PR #184 exact-head Mergeguez review approved with 3 findings and 0 blockers
+  - PR #184 Mergeguez review: https://github.com/fr-meyer/speculoos/pull/184#pullrequestreview-4668606686
+  - PR #184 check run: https://github.com/fr-meyer/speculoos/runs/86289878193
+  - PR #184 merged to dev with merge commit 99c0f28bac6381461315a5ee3efae998c830f2e1 by mergeguez[bot]
+  - PR #184 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWvjU moved to Done through the broker
+  - remote branch speculoos/pr-184-croquis-verify-format deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - metadata parse, git diff --check, compileall, focused tests, full unittest suite, plancha-status readback, and metadata_closeout_residue gate passed locally
+  - publish-check passed for PR body and commit message
+  - PR #185 opened at https://github.com/fr-meyer/speculoos/pull/185
+  - PR #185 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWzto with Status In Progress
