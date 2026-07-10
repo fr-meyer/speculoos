@@ -1,6 +1,6 @@
 id: pr-172-fresque-split
 title: Add Fresque split command
-status: implementation
+status: merged
 branch: speculoos/pr-172-fresque-split
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
-  project_status: In Progress
+  project_status: Done
   head_sha: af9852cceaf2d2c783d0d66ce61ad0c97f9571f6
+  merge_commit: 2dc66d033a08f091ea85352478cbaf44a60aa24e
 scope:
   - implement read-only `speculoos fresque split`
   - require explicit ready Fresque artifacts before splitting
@@ -33,3 +34,6 @@ evidence:
   - metadata parse, git diff --check, compileall, full unittest suite, and plancha-status readback passed locally
   - 'PR #172 opened for pr-172-fresque-split'
   - 'PR #172 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVoXo'
+  - 'PR #172 merged with merge commit 2dc66d033a08f091ea85352478cbaf44a60aa24e'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyVoXo moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

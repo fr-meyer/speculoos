@@ -17,17 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-172-fresque-split
-  issue: null
-  pull_request: 172
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVoXo
-  branch: speculoos/pr-172-fresque-split
-  status: In Progress
-  project_status: In Progress
-  head_sha: af9852cceaf2d2c783d0d66ce61ad0c97f9571f6
+current_task: null
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -37,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request: 172
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
