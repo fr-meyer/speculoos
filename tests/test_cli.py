@@ -51,16 +51,16 @@ class CliTests(unittest.TestCase):
                 "artifact",
                 "validate",
                 "--kind",
-                "fresque",
+                "croquis",
                 "--file",
-                ".speculoos/fresques/pr-151.yaml",
+                ".speculoos/croquis/pr-180.yaml",
                 "--json",
             ]
         )
         self.assertEqual(args.command, "artifact")
         self.assertEqual(args.artifact_command, "validate")
-        self.assertEqual(args.kind, "fresque")
-        self.assertEqual(args.artifact_file, ".speculoos/fresques/pr-151.yaml")
+        self.assertEqual(args.kind, "croquis")
+        self.assertEqual(args.artifact_file, ".speculoos/croquis/pr-180.yaml")
         self.assertTrue(args.json)
 
     def test_fresque_arguments_are_registered(self) -> None:
@@ -172,6 +172,59 @@ class CliTests(unittest.TestCase):
         self.assertEqual(split.branch_prefix, "speculoos/fresque")
         self.assertTrue(split.json)
 
+    def test_croquis_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        draft = parser.parse_args(
+            [
+                "croquis",
+                "draft",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--objective",
+                "Plan a bounded single-PR slice.",
+                "--target-path",
+                "src/speculoos/croquis.py",
+                "--read-path",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "tests/test_croquis.py",
+                "--blocked-path",
+                "tmp/private",
+                "--acceptance",
+                "Draft emits valid Croquis YAML.",
+                "--step",
+                "Wire CLI arguments.",
+                "--validation",
+                "python -m unittest tests.test_croquis -q",
+                "--risk",
+                "Later commands stay out of scope.",
+                "--json",
+            ]
+        )
+        self.assertEqual(draft.command, "croquis")
+        self.assertEqual(draft.croquis_command, "draft")
+        self.assertEqual(draft.task, "pr-180-croquis-no-write-mvp")
+        self.assertEqual(draft.target_paths, ["src/speculoos/croquis.py"])
+        self.assertEqual(draft.read_paths, ["docs/carte-blanche-roadmap.md"])
+        self.assertEqual(draft.allowed_paths, ["tests/test_croquis.py"])
+        self.assertEqual(draft.blocked_paths, ["tmp/private"])
+        self.assertEqual(draft.implementation_steps, ["Wire CLI arguments."])
+        self.assertTrue(draft.json)
+
+        status = parser.parse_args(
+            [
+                "croquis",
+                "status",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(status.command, "croquis")
+        self.assertEqual(status.croquis_command, "status")
+        self.assertEqual(status.task, "pr-180-croquis-no-write-mvp")
+        self.assertTrue(status.json)
+
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])
@@ -269,6 +322,7 @@ class CliTests(unittest.TestCase):
             "publish-check",
             "artifact",
             "fresque",
+            "croquis",
             "boussole",
             "embranchements",
             "start",

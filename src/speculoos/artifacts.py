@@ -12,7 +12,7 @@ import yaml
 from .reporting import emit_report
 from .status import collect_status
 
-SUPPORTED_KINDS = {"fresque", "embranchements"}
+SUPPORTED_KINDS = {"fresque", "embranchements", "croquis"}
 SUPPORTED_SCHEMA_VERSIONS = {"0.1"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
@@ -74,6 +74,16 @@ FRESQUE_FIELDS = (
     "validation",
     "artifacts_to_create",
     "tasks",
+    "ready_state",
+)
+CROQUIS_FIELDS = (
+    "objective",
+    "target_paths",
+    "read_paths",
+    "acceptance_criteria",
+    "implementation_steps",
+    "validation",
+    "risk_notes",
     "ready_state",
 )
 EMBRANCHEMENTS_FIELDS = (
@@ -422,6 +432,29 @@ def _validate_fresque(
         _validate_path_value(data.get(key), key, blockers)
 
 
+def _validate_croquis(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, CROQUIS_FIELDS, "croquis", blockers, checks)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+    ready_state = data.get("ready_state")
+    ready_status = _text(ready_state.get("status")) if isinstance(ready_state, dict) else ""
+    for key in ("target_paths", "read_paths", "allowed_paths", "blocked_paths"):
+        _validate_path_value(data.get(key), key, blockers)
+    for key in ("acceptance_criteria", "implementation_steps", "validation"):
+        value = data.get(key)
+        if not isinstance(value, list):
+            blockers.append(f"croquis.{key} must be a list")
+            checks.append(_check(f"croquis_{key}", "blocked", "not list"))
+        elif not value and ready_status != "blocked":
+            blockers.append(f"croquis.{key} must be a non-empty list unless ready_state.status is blocked")
+            checks.append(_check(f"croquis_{key}", "blocked", "missing"))
+        else:
+            checks.append(_check(f"croquis_{key}", "passed", str(len(value))))
+
+
 def _release_value(flow: dict[str, Any], *keys: str) -> str:
     for key in keys:
         text = _text(flow.get(key))
@@ -509,6 +542,8 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
     _validate_fil_ariane(data.get("fil_ariane"), blockers, checks)
     if requested_kind == "fresque":
         _validate_fresque(data, blockers, checks)
+    elif requested_kind == "croquis":
+        _validate_croquis(data, blockers, checks)
     elif requested_kind == "embranchements":
         _validate_embranchements(data, blockers, checks)
     else:
@@ -535,7 +570,7 @@ def collect_artifact_validation(args: Namespace) -> dict[str, Any]:
     )
 
     if requested_kind not in SUPPORTED_KINDS:
-        blockers.append("--kind must be fresque or embranchements")
+        blockers.append("--kind must be fresque, croquis, or embranchements")
         checks.append(_check("artifact_requested_kind", "blocked", requested_kind or "missing"))
     else:
         checks.append(_check("artifact_requested_kind", "passed", requested_kind))

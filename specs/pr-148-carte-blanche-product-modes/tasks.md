@@ -124,27 +124,28 @@
 - [x] Model feature PRs to `dev` and release/promotion PRs to `main`.
 - [x] Keep absolute host paths out of committed metadata.
 
-### Next Hygiene Slice: Self-Finalizing Metadata Closeouts
+### Completed Hygiene Slice: Self-Finalizing Metadata Closeouts
 
-- [ ] Add an explicit `self_finalizing_closeout` or `metadata_closeout` state
+- [x] Add an explicit `self_finalizing_closeout` or `metadata_closeout` state
       for metadata closeout PR task files, so closeout PRs do not remain as
       ordinary `implementation` residue after merge.
-- [ ] Teach `plancha-status` to report the newest self-finalizing metadata
+- [x] Teach `plancha-status` to report the newest self-finalizing metadata
       closeout as `last_metadata_closeout`, separately from the last functional
       completed task.
-- [ ] Add a validation/release gate that blocks `dev` -> `main` promotion and
+- [x] Add a validation/release gate that blocks `dev` -> `main` promotion and
       release prep when merged or branch-cleaned closeout PRs still look like
       ordinary active implementation tasks.
-- [ ] Backfill or normalize the PR #169/#171/#173/#175/#177 residue before any
+- [x] Backfill or normalize the PR #169/#171/#173/#175/#177 residue before any
       `v0.5.13` release.
-- [ ] Keep this slice metadata-only/readback-focused; do not change GitHub
+- [x] Keep this slice metadata-only/readback-focused; do not change GitHub
       rulesets, credentials, model routes, app permissions, `main`, tags, or
       releases.
 
 ### Next Slice: Croquis
 
-- [ ] Add validators for Croquis artifacts.
-- [ ] Implement `speculoos croquis draft`.
+- [x] Add validators for Croquis artifacts.
+- [x] Implement `speculoos croquis draft`.
+- [x] Implement `speculoos croquis status`.
 - [ ] Implement `speculoos croquis critique`.
 - [ ] Implement `speculoos croquis revise`.
 - [ ] Implement `speculoos croquis ready`.

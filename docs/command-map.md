@@ -13,13 +13,15 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates ported |
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
-| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque and Embranchements artifacts |
+| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, and Embranchements artifacts |
 | broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
 | broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
 | broad-objective revision | `speculoos fresque revise` | emits a revised Fresque artifact proposal from sanitized answers/decisions without writing |
 | broad-objective readiness | `speculoos fresque ready` | reads a Fresque artifact and reports PRêt-à-Coder ready/blocked state |
 | broad-objective split | `speculoos fresque split` | reads an explicitly ready Fresque artifact and emits bounded candidate tasks/PRs without writing |
 | broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
+| single-PR planning draft | `speculoos croquis draft` | emits a proposed Croquis implementation sketch without writing it |
+| single-PR planning status | `speculoos croquis status` | reads and validates an existing Croquis artifact without writing |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |

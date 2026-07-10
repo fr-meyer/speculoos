@@ -13,6 +13,7 @@ from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
 from .boussole import BOUSSOLE_STEPS, boussole_command
 from .closeout_evidence import closeout_evidence_command
+from .croquis import croquis_command
 from .executors import cockpit_run_command
 from .embranchements import (
     EMBRANCHEMENTS_PR_KINDS,
@@ -125,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate one committed artifact file.",
     )
     add_common_repo_options(artifact_validate_parser)
-    artifact_validate_parser.add_argument("--kind", choices=("fresque", "embranchements"), required=True)
+    artifact_validate_parser.add_argument("--kind", choices=("fresque", "croquis", "embranchements"), required=True)
     artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
     artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
@@ -285,6 +286,68 @@ def build_parser() -> argparse.ArgumentParser:
     fresque_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
     fresque_status_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
     fresque_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_parser = subparsers.add_parser(
+        "croquis",
+        help="Draft or inspect no-write Croquis single-PR planning artifacts.",
+    )
+    croquis_subparsers = croquis_parser.add_subparsers(dest="croquis_command")
+    croquis_draft_parser = croquis_subparsers.add_parser(
+        "draft",
+        help="Emit a proposed Croquis artifact without writing it.",
+    )
+    add_common_repo_options(croquis_draft_parser)
+    croquis_draft_parser.add_argument("--task", help="Task id for the draft artifact.")
+    croquis_draft_parser.add_argument("--id", dest="artifact_id", help="Artifact id. Defaults to --task.")
+    croquis_draft_parser.add_argument("--objective", help="Single-PR implementation objective.")
+    croquis_draft_parser.add_argument("--target-path", action="append", default=[], dest="target_paths")
+    croquis_draft_parser.add_argument("--read-path", action="append", default=[], dest="read_paths")
+    croquis_draft_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the task may modify. Repeatable.",
+    )
+    croquis_draft_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path the task must not modify. Repeatable.",
+    )
+    croquis_draft_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion. Repeatable.")
+    croquis_draft_parser.add_argument(
+        "--step",
+        action="append",
+        default=[],
+        dest="implementation_steps",
+        help="Implementation step. Repeatable.",
+    )
+    croquis_draft_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    croquis_draft_parser.add_argument("--risk", action="append", default=[], dest="risks")
+    croquis_draft_parser.add_argument("--artifact-path", help="Planned committed artifact path.")
+    croquis_draft_parser.add_argument("--conversation-owner", default="openclaw")
+    croquis_draft_parser.add_argument("--agent-adapter", default="codex")
+    croquis_draft_parser.add_argument("--model-profile", default="boussole/implementation_handoff")
+    croquis_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_status_parser = croquis_subparsers.add_parser(
+        "status",
+        help="Read and validate an existing Croquis artifact without writing.",
+    )
+    add_common_repo_options(croquis_status_parser)
+    croquis_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_status_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
+    croquis_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",
@@ -1044,6 +1107,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return artifact_command(args)
     if args.command == "fresque":
         return fresque_command(args)
+    if args.command == "croquis":
+        return croquis_command(args)
     if args.command == "boussole":
         return boussole_command(args)
     if args.command == "embranchements":

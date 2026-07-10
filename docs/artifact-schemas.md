@@ -6,6 +6,7 @@ models, touch GitHub or Plancha, create worktrees, run executors, or publish.
 
 ```bash
 speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
+speculoos artifact validate --kind croquis --file .speculoos/croquis/example.yaml --json
 speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
 ```
 
@@ -57,6 +58,28 @@ The split command requires explicit `ready_state.status: ready`. It carries
 accepted constraints from the Fresque into each candidate, including allowed
 paths, blocked paths, validation commands, acceptance criteria, decisions,
 risks, and declared task dependencies.
+
+`croquis draft` emits a proposed single-PR implementation sketch without
+writing it:
+
+```bash
+speculoos croquis draft \
+  --task pr-180-example \
+  --objective "Plan one bounded implementation PR" \
+  --target-path src/speculoos/croquis.py \
+  --read-path docs/carte-blanche-roadmap.md \
+  --allowed-path tests/test_croquis.py \
+  --acceptance "Draft command emits valid Croquis YAML" \
+  --step "Wire CLI support" \
+  --validation "python -m unittest tests.test_croquis -q" \
+  --json
+```
+
+`croquis status` reads and validates a committed Croquis artifact:
+
+```bash
+speculoos croquis status --task pr-180-example --json
+```
 
 ## Boussole Metadata
 
@@ -163,6 +186,25 @@ Questions must include `id`, `field`, `reason`, `required_for_ready`, and
 `status`. Answers are keyed by question id. `ready_state.status` is `blocked`,
 `ready`, or `not_evaluated`; blocked artifacts must include
 `ready_state.missing`.
+
+## Croquis
+
+`croquis` artifacts require:
+
+- `objective`
+- `target_paths`
+- `read_paths`
+- `acceptance_criteria`
+- `implementation_steps`
+- `validation`
+- `risk_notes`
+- `ready_state`
+
+`target_paths`, `read_paths`, `allowed_paths`, and `blocked_paths` must stay
+inside the repository. `acceptance_criteria`, `implementation_steps`, and
+`validation` must be lists; they may be empty only when `ready_state.status` is
+`blocked`. `ready_state.status` is `blocked`, `ready`, or `not_evaluated`;
+blocked artifacts must include `ready_state.missing`.
 
 ## Embranchements
 
