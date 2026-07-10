@@ -5,10 +5,10 @@ branch: speculoos/pr-221-v0-5-13-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 221
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgybAhY
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgybAhY
   project_status: In Progress
   head_sha: null
 scope:
@@ -68,6 +68,8 @@ evidence:
   - Plancha readback passed with no active ordinary task and drift 0
   - speculoos validate passed with private-data scan, closeout residue gate, and commit-identity checks
   - publish-check passed with changed-files, release-flow, publication-boundary, task-reference, scope, and scrub-pattern checks
+  - 'PR #221 opened for pr-221-v0-5-13-release-closeout'
+  - 'PR #221 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgybAhY'
 notes:
   - Release publication used the approved broker lane; no package-index publication or public repository switch was performed.
   - PR #220 is the reviewed promotion lane for release policy purposes. PR #219 is retained as duplicate evidence only because GitHub marked it merged once the same dev head reached main.

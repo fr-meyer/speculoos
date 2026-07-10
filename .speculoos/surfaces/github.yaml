@@ -19,9 +19,9 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-221-v0-5-13-release-closeout
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 221
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgybAhY
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgybAhY
   branch: speculoos/pr-221-v0-5-13-release-closeout
   status: In Progress
   project_status: In Progress
@@ -35,7 +35,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: null
+pull_request: 221
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
