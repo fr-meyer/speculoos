@@ -1,0 +1,46 @@
+id: pr-197-pr-196-closeout-metadata
+title: Close PR 196 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-197-pr-196-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 197
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyX6C0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyX6C0
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark PR #196 as merged in repo-local task metadata
+  - record PR #196 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the Feuilleton advance PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Feuilleton command behavior
+  - implementing Feuilleton write/apply advancement
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #196 task metadata is marked merged with merge commit dfabe4e519020a9cd2d72e73c3683b4fc68431f0
+  - PR #196 Project item PVTI_lAHOAZY4Cs4BbaXvzgyX1jk is recorded as Done
+  - manifest canonical_task and working_branch are null after closeout
+  - GitHub and Vibe surfaces show no active current task after closeout
+  - Plancha reports no active task and reports this PR as last_metadata_closeout after merge
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #196 opened at https://github.com/fr-meyer/speculoos/pull/196
+  - PR #196 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyX1jk with Status In Progress
+  - PR #196 exact-head Mergeguez review approved with 0 findings and 0 blockers
+  - PR #196 Mergeguez review: https://github.com/fr-meyer/speculoos/pull/196#pullrequestreview-4669757567
+  - PR #196 check run: https://github.com/fr-meyer/speculoos/runs/86318842961
+  - PR #196 merged to dev with merge commit dfabe4e519020a9cd2d72e73c3683b4fc68431f0 by mergeguez[bot]
+  - PR #196 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyX1jk moved to Done through the broker
+  - remote branch speculoos/pr-196-feuilleton-advance-no-write deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - post-merge validation passed on clean dev with focused tests, full tests, compileall, private-data scan, and metadata_closeout_residue gate
+  - metadata parse, git diff --check, compileall, focused tests, full unittest suite, plancha-status readback, and metadata_closeout_residue gate passed locally
+  - publish-check passed for PR body and commit message
+  - 'PR #197 opened for pr-197-pr-196-closeout-metadata'
+  - 'PR #197 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyX6C0'
