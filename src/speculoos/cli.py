@@ -517,6 +517,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     feuilleton_ready_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
     feuilleton_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_advance_parser = feuilleton_subparsers.add_parser(
+        "advance",
+        help="Read a Feuilleton artifact and emit a no-write advancement proposal.",
+    )
+    add_common_repo_options(feuilleton_advance_parser)
+    feuilleton_advance_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_advance_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_advance_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     feuilleton_status_parser = feuilleton_subparsers.add_parser(
         "status",
         help="Read and validate an existing Feuilleton artifact without writing.",

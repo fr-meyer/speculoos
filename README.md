@@ -57,6 +57,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton draft --task pr-192-ex
 PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton critique --task pr-192-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton revise --task pr-192-example --episode "id=ready-loop;depends=validators;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton ready --task pr-192-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton advance --task pr-192-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton status --task pr-192-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
@@ -199,11 +200,14 @@ Fresque artifacts and emit structured weak points, sanitized answer/decision
 proposals, and PRêt-à-Coder readiness. `revise` emits a proposed revised
 artifact and YAML only; it does not write `.speculoos/fresques/...`.
 
-`feuilleton critique`, `feuilleton revise`, and `feuilleton ready` inspect
-committed Feuilleton artifacts and emit ordered-episode weak points, revised
-artifact YAML, and multi-episode readiness. `revise` patches episodes from
-sanitized `--episode id=...;...` inputs only; it does not write
-`.speculoos/feuilletons/...` or advance execution state.
+`feuilleton critique`, `feuilleton revise`, `feuilleton ready`, and
+`feuilleton advance` inspect committed Feuilleton artifacts and emit
+ordered-episode weak points, revised artifact YAML, multi-episode readiness, and
+the next advancement proposal. `revise` patches episodes from sanitized
+`--episode id=...;...` inputs only; `advance` requires readiness and evidence
+refs for completed episodes before moving later. Neither command writes
+`.speculoos/feuilletons/...`, creates branches, opens PRs, or advances execution
+state.
 
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract

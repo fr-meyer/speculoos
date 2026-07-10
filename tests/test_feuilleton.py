@@ -213,6 +213,52 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertEqual(report["command"], "feuilleton ready")
         self.assertIn("feuilleton ready missing episode:validators:allowed_paths", report["blockers"])
 
+    def test_advance_reports_current_episode_without_writing(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "advance"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton advance")
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["facts"]["feuilleton_advance_action"], "start_episode")
+        self.assertEqual(report["advancement"]["current_episode"]["id"], "validators")
+        self.assertEqual(report["advancement"]["following_episode"]["id"], "draft-status")
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_advance_blocks_completed_episode_without_evidence(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["status"] = "completed"
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "advance"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["command"], "feuilleton advance")
+        self.assertIn("feuilleton advance needs evidence_refs for completed episode:validators", report["blockers"])
+        self.assertEqual(report["advancement"]["action"], "blocked")
+
+    def test_advance_moves_to_next_episode_after_completed_evidence(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["status"] = "completed"
+        payload["episodes"][0]["evidence_refs"] = ["https://github.com/fr-meyer/speculoos/pull/192"]
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "advance"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton advance")
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["advancement"]["current_episode"]["id"], "draft-status")
+        self.assertEqual(report["advancement"]["completed_episode_ids"], ["validators"])
+        self.assertEqual(report["advancement"]["dependency_statuses"], [{"id": "validators", "status": "completed"}])
+
     def test_revise_emits_yaml_without_writing(self) -> None:
         repo = self.make_repo()
         artifact_path = self.write_feuilleton_artifact(repo)

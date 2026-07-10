@@ -1,0 +1,40 @@
+id: pr-196-feuilleton-advance-no-write
+title: Add Feuilleton no-write advance command
+status: implementation
+branch: speculoos/pr-196-feuilleton-advance-no-write
+base_branch: dev
+github:
+  issue: null
+  pull_request: 196
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyX1jk
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyX1jk
+  project_status: In Progress
+  head_sha: null
+scope:
+  - implement read-only `speculoos feuilleton advance`
+  - emit the current episode and transition proposal for a committed Feuilleton artifact
+  - require PRêt-à-Coder readiness before proposing advancement
+  - require evidence refs for completed episodes before moving to later episodes
+  - document advance behavior and command-map coverage
+non_goals:
+  - writing Feuilleton artifacts or changing episode status
+  - executing episodes, creating branches, opening follow-up PRs, or applying transition state
+  - implementing Compagnonnage, Reprise, Fil d'Ariane storage, or Moulinette
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos feuilleton advance` reads a committed Feuilleton artifact and emits a no-write advancement proposal"
+  - "advance blocks when the artifact is not PRêt-à-Coder ready"
+  - "advance blocks before later episodes if completed episodes lack evidence refs"
+  - "focused Feuilleton, CLI, and artifact tests pass"
+evidence:
+  - branch created from dev at PR #195 merge commit f68ccea565d1fd21451fcc134af6d57a1df93004
+  - focused tests passed: .venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli -q
+  - full unittest discovery passed with 297 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status readback reports pr-196-feuilleton-advance-no-write as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - 'PR #196 opened for pr-196-feuilleton-advance-no-write'
+  - 'PR #196 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyX1jk'
