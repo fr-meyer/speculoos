@@ -172,6 +172,43 @@ class CliTests(unittest.TestCase):
         self.assertEqual(split.branch_prefix, "speculoos/fresque")
         self.assertTrue(split.json)
 
+    def test_boussole_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])
+        self.assertEqual(listed.command, "boussole")
+        self.assertEqual(listed.boussole_command, "list")
+        self.assertTrue(listed.include_steps)
+        self.assertTrue(listed.json)
+
+        shown = parser.parse_args(["boussole", "show", "--profile", "balanced", "--json"])
+        self.assertEqual(shown.command, "boussole")
+        self.assertEqual(shown.boussole_command, "show")
+        self.assertEqual(shown.profile, "balanced")
+        self.assertTrue(shown.json)
+
+        resolved = parser.parse_args(
+            [
+                "boussole",
+                "resolve",
+                "--profile",
+                "advisory",
+                "--step",
+                "review",
+                "--task",
+                "pr-174-boussole-profile-commands",
+                "--context",
+                "safe context",
+                "--advisory",
+                "--json",
+            ]
+        )
+        self.assertEqual(resolved.command, "boussole")
+        self.assertEqual(resolved.boussole_command, "resolve")
+        self.assertEqual(resolved.profile, "advisory")
+        self.assertEqual(resolved.step, "review")
+        self.assertTrue(resolved.advisory)
+        self.assertTrue(resolved.json)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -202,6 +239,7 @@ class CliTests(unittest.TestCase):
             "publish-check",
             "artifact",
             "fresque",
+            "boussole",
             "start",
             "cockpit-plan",
             "cockpit-run",

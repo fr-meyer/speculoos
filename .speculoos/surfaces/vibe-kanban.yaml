@@ -7,9 +7,9 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
+  status: in_review
   id: null
-  speculoos_task: null
+  speculoos_task: pr-174-boussole-profile-commands
   command: null
 notes:
   - Vibe remains a local Plancha surface.

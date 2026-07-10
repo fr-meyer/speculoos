@@ -108,11 +108,11 @@
 
 ### Next Slice: Boussole
 
-- [ ] Add `.speculoos/boussole.yaml`.
-- [ ] Implement `speculoos boussole list`.
-- [ ] Implement `speculoos boussole show`.
-- [ ] Implement `speculoos boussole resolve`.
-- [ ] Implement a no-secret advisory bridge shape for `model-a-la-carte`.
+- [x] Add `.speculoos/boussole.yaml`.
+- [x] Implement `speculoos boussole list`.
+- [x] Implement `speculoos boussole show`.
+- [x] Implement `speculoos boussole resolve`.
+- [x] Implement a no-secret advisory bridge shape for `model-a-la-carte`.
 
 ### Next Slice: Embranchements
 

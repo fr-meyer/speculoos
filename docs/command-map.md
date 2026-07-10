@@ -20,6 +20,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | broad-objective readiness | `speculoos fresque ready` | reads a Fresque artifact and reports PRêt-à-Coder ready/blocked state |
 | broad-objective split | `speculoos fresque split` | reads an explicitly ready Fresque artifact and emits bounded candidate tasks/PRs without writing |
 | broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
+| model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
+| model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
+| model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
 
 ## Dry-Run Planners
 

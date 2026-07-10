@@ -58,6 +58,23 @@ accepted constraints from the Fresque into each candidate, including allowed
 paths, blocked paths, validation commands, acceptance criteria, decisions,
 risks, and declared task dependencies.
 
+## Boussole Metadata
+
+`.speculoos/boussole.yaml` is committed model-profile metadata, not a secret or
+runtime route file. It declares required workflow steps, named profiles such as
+`balanced`, `cheap`, `frontier`, and `advisory`, and a no-secret
+`model-a-la-carte` advisory request/response shape.
+
+```bash
+speculoos boussole list --json
+speculoos boussole show --profile balanced --json
+speculoos boussole resolve --profile advisory --step review --advisory --json
+```
+
+The Boussole commands are read-only. They do not call models, change active
+model routes, read credentials, touch GitHub or Plancha, create worktrees, or
+run executors.
+
 The first supported `schema_version` is `0.1`.
 
 ## Shared Envelope
