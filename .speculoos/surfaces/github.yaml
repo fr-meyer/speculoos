@@ -17,27 +17,17 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-178-closeout-self-finalization
-  issue: null
-  pull_request: 178
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWUhw
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWUhw
-  branch: speculoos/pr-178-closeout-self-finalization
-  status: local-implementation
-  project_status: In Progress
+current_task: null
 last_closeout_task:
-  id: pr-177-pr-176-closeout-metadata
+  id: pr-179-pr-178-closeout-metadata
   issue: null
-  pull_request: 177
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWBMU
+  pull_request: 179
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWBMU
-  branch: speculoos/pr-177-pr-176-closeout-metadata
-  status: Done
-  merge_commit: 8b6f611c7a9f0e12b0d12a45ef192077394f8b20
-pull_request: 178
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
+  branch: speculoos/pr-179-pr-178-closeout-metadata
+  status: self_finalizing_closeout
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

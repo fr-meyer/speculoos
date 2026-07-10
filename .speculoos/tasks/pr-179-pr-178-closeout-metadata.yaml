@@ -1,0 +1,40 @@
+id: pr-179-pr-178-closeout-metadata
+title: Close PR 178 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-179-pr-178-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 179
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
+  project_status: In Progress
+  head_sha: c6775609649652d6a0b97684eee3655e1ff28913
+scope:
+  - mark PR #178 as merged in repo-local task metadata
+  - record PR #178 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged closeout-state hygiene PR
+  - keep Speculoos idle before the next autonomous Carte Blanche slice
+non_goals:
+  - changing closeout self-finalization behavior
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #178 task metadata is marked merged with merge commit 0d79c394a3f2a52ee1a786a04927ff46f2b1ab53
+  - PR #178 Project item PVTI_lAHOAZY4Cs4BbaXvzgyWUhw is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - Plancha reports no active task and last_metadata_closeout from task history
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #179 opened at https://github.com/fr-meyer/speculoos/pull/179
+  - PR #179 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWX3c with Status In Progress
+  - PR #179 head SHA is c6775609649652d6a0b97684eee3655e1ff28913
+  - PR #178 merged to dev with merge commit 0d79c394a3f2a52ee1a786a04927ff46f2b1ab53 by mergeguez[bot]
+  - PR #178 exact-head Mergeguez review approved d2e8e7ea5a34754b30db46e81015ded3ccd3dc6a with 0 findings and 0 blockers
+  - PR #178 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWUhw moved to Done through the broker
+  - remote branch speculoos/pr-178-closeout-self-finalization deleted after merge
+  - metadata parse, git diff --check, compileall, full unittest suite, publish-check, and plancha-status readback passed locally
+  - speculoos validate passed with private-data scan, commit identity, and metadata_closeout_residue gate
