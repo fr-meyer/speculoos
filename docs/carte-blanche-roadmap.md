@@ -215,10 +215,11 @@ Current implemented slices:
 - `speculoos feuilleton critique`
 - `speculoos feuilleton revise`
 - `speculoos feuilleton ready`
+- `speculoos feuilleton advance`
 
 Remaining Feuilleton work:
 
-- advance for moving between episodes with verification and adaptation history
+- write/apply support for moving between episodes with verification and adaptation history
 
 ### Loupe
 

@@ -347,6 +347,7 @@ speculoos feuilleton revise \
   --carry-forward "Advance remains a later explicit slice." \
   --json
 speculoos feuilleton ready --task pr-192-example --json
+speculoos feuilleton advance --task pr-192-example --json
 ```
 
 `critique` reports missing objective, episode fields, dependency order, and run
@@ -355,6 +356,11 @@ episodes from sanitized `--episode id=...;...` inputs, then emits revised
 artifact/YAML without writing it. `ready` reports multi-episode readiness and
 exits blocked when objective, active episode objective, acceptance criteria,
 allowed paths, validation, dependency order, or run location is missing.
+`advance` emits the current episode, following episode, dependency statuses,
+and required evidence before a later write/apply slice may move forward. It
+blocks if the artifact is not ready or if a completed episode lacks
+`evidence_refs`; it does not mutate episode status, create branches, open PRs,
+or write the artifact.
 
 `feuilleton` artifacts require:
 

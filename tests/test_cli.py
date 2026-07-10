@@ -488,6 +488,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(ready.task, "pr-192-feuilleton-no-write-draft")
         self.assertTrue(ready.json)
 
+        advance = parser.parse_args(
+            [
+                "feuilleton",
+                "advance",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(advance.command, "feuilleton")
+        self.assertEqual(advance.feuilleton_command, "advance")
+        self.assertEqual(advance.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(advance.json)
+
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])
