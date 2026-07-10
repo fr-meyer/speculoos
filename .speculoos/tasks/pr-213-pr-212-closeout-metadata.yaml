@@ -1,0 +1,42 @@
+id: pr-213-pr-212-closeout-metadata
+title: Close PR 212 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-213-pr-212-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 213
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
+  project_status: In Progress
+  head_sha: null
+scope:
+  - archive PR 212 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep the closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR 212 task metadata records merged, Project Done, exact reviewed head, and merge commit
+  - repo-local active task surfaces are idle
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - .venv/bin/python -m unittest tests.test_plancha_status tests.test_validation -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --repo . --task pr-213-pr-212-closeout-metadata --validation "git diff --check" --json
+  - speculoos publish-check
+evidence:
+  - PR 212 merged to dev with merge commit 32b6513c70d72f8a7d9d9d172e1bcc815dfcaf77
+  - PR 212 Mergeguez review approved exact head 2e9c6df090c8a6e83e0ed7febef08286236bee3d
+  - PR 212 check run passed at https://github.com/fr-meyer/speculoos/runs/86362161717
+  - PR 212 branch cleanup deleted speculoos/pr-212-moulinette-plan-no-write
+  - PR 212 Project item PVTI_lAHOAZY4Cs4BbaXvzgyZffs is Done
+  - Plancha reports no active task and drift 0 after surface-sync
+  - 'PR #213 opened for pr-213-pr-212-closeout-metadata'
+  - 'PR #213 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZxZI'
