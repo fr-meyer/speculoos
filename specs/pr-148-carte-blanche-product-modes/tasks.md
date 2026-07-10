@@ -191,11 +191,11 @@
 
 ### Next Slice: Reprise Commands
 
-- [ ] Implement `speculoos reprise plan`.
-- [ ] Implement `speculoos reprise apply`.
-- [ ] Implement `speculoos reprise verify`.
-- [ ] Implement `speculoos reprise request-review`.
-- [ ] Require selected Épingles, explicit apply approval, and fresh exact-head
+- [x] Implement `speculoos reprise plan`.
+- [x] Implement guarded no-write `speculoos reprise apply`.
+- [x] Implement `speculoos reprise verify`.
+- [x] Implement `speculoos reprise request-review`.
+- [x] Require selected Épingles, explicit apply approval, and fresh exact-head
       review.
 
 ### Next Slice: Moulinette Planner

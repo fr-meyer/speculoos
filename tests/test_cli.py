@@ -511,6 +511,55 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.compagnon, "codex-handoff")
         self.assertTrue(args.json)
 
+    def test_reprise_apply_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "apply",
+                "--task",
+                "pr-210-reprise-apply-guard",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/reprise/missing-guard",
+                "--target-head-sha",
+                "e" * 40,
+                "--allowed-path",
+                "src/speculoos/loupe.py",
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--stop-condition",
+                "stop after one bounded fix pass",
+                "--evidence-ref",
+                "tmp/speculoos/reprise/pr-204/plan.json",
+                "--approval",
+                "approve no-write Reprise apply guard for missing-guard",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "codex-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "apply")
+        self.assertEqual(args.task, "pr-210-reprise-apply-guard")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/reprise/missing-guard")
+        self.assertEqual(args.target_head_sha, "e" * 40)
+        self.assertEqual(args.allowed_paths, ["src/speculoos/loupe.py"])
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.stop_conditions, ["stop after one bounded fix pass"])
+        self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-204/plan.json"])
+        self.assertEqual(args.approval, "approve no-write Reprise apply guard for missing-guard")
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "codex-handoff")
+        self.assertTrue(args.json)
+
     def test_reprise_verify_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

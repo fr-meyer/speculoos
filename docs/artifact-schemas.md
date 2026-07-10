@@ -407,6 +407,49 @@ after fix commits. `reprise plan` never writes files, applies fixes, creates
 commits, pushes, merges, releases, changes credentials/model routes, updates
 GitHub Projects, or mutates Plancha/Vibe.
 
+## Reprise Apply Guard Report
+
+`reprise apply` reads selected Épingles and previously captured Reprise plan
+evidence, then emits a no-write apply guard report:
+
+```bash
+speculoos reprise apply \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --target-branch speculoos/reprise/missing-guard \
+  --target-head-sha eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --stop-condition "stop after one bounded fix pass" \
+  --evidence-ref tmp/speculoos/reprise/pr-204/plan.json \
+  --approval "approve no-write Reprise apply guard for missing-guard" \
+  --json
+```
+
+The emitted `reprise_apply` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `scope`
+- `evidence`
+- `approval`
+- `policy`
+
+The command requires selected findings that are marked for Reprise, a safe
+target branch, a 40-character lowercase target head SHA, at least one allowed
+repo path, at least one validation command, at least one stop condition, at
+least one sanitized plan evidence reference, and explicit one-line approval
+text. Allowed path and evidence sanitization follow the same rules as
+`reprise plan` and `reprise verify`.
+
+`policy.no_write` is always true and `policy.live_apply_not_implemented`
+records that this command is a guard only. It never modifies source files,
+updates Épingles or Fil d'Ariane artifacts, creates commits, pushes, requests
+review, merges, releases, changes credentials/model routes, updates GitHub
+Projects, or mutates Plancha/Vibe. Any future live apply implementation must
+add an explicit confirmation flag and still require verification plus fresh
+exact-head review after a fix commit.
+
 ## Reprise Verify Report
 
 `reprise verify` reads the same committed Épingles artifact and emits a no-write
