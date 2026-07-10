@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-213-pr-212-closeout-metadata
+canonical_task: pr-214-carte-blanche-task-checklist-reconcile
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-213-pr-212-closeout-metadata
+  working_branch: speculoos/pr-214-carte-blanche-task-checklist-reconcile
   default_branch: main
 status:
   phase: in_review
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-213-pr-212-closeout-metadata
+    head_branch: speculoos/pr-214-carte-blanche-task-checklist-reconcile
     default_branch: main
   vibe_kanban:
     enabled: planned

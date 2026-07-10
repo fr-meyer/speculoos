@@ -18,24 +18,24 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-213-pr-212-closeout-metadata
-  pull_request: 213
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
-  branch: speculoos/pr-213-pr-212-closeout-metadata
+  id: pr-214-carte-blanche-task-checklist-reconcile
+  pull_request: 214
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
+  branch: speculoos/pr-214-carte-blanche-task-checklist-reconcile
   status: In Progress
   project_status: In Progress
   head_sha: null
 last_closeout_task:
-  id: pr-179-pr-178-closeout-metadata
+  id: pr-213-pr-212-closeout-metadata
   issue: null
-  pull_request: 179
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
+  pull_request: 213
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
-  branch: speculoos/pr-179-pr-178-closeout-metadata
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
+  branch: speculoos/pr-213-pr-212-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 213
+pull_request: 214
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

@@ -1,0 +1,34 @@
+id: pr-214-carte-blanche-task-checklist-reconcile
+title: Reconcile Carte Blanche task checklist
+status: implementation
+branch: speculoos/pr-214-carte-blanche-task-checklist-reconcile
+base_branch: dev
+github:
+  issue: null
+  pull_request: 214
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark already-landed Carte Blanche command slices complete in the original PR #148 task checklist
+  - keep true future runner, executor-adapter, resume, and dogfood work unchecked
+  - record PR 214 as the active metadata/docs hygiene task
+non_goals:
+  - changing product behavior or command implementations
+  - promoting dev to main, tagging, publishing v0.5.13, or preparing a release PR
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - Feuilleton checklist entries match the implemented artifact validator and no-write command surface
+  - Embranchements and Compagnonnage checklist entries distinguish completed read-only/profile validation from future executor-adapter work
+  - Épingles and Fil d'Ariane checklist entries match the implemented schema, validators, status reports, handoff, and evidence-ref model
+  - Moulinette runner and dogfood tasks remain explicitly future work
+validation:
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-214-carte-blanche-task-checklist-reconcile --validation "git diff --check" --json
+  - .venv/bin/python -m speculoos publish-check
+evidence:
+  - start planner passed on dev at a1d6a3a for branch speculoos/pr-214-carte-blanche-task-checklist-reconcile
+  - 'PR #214 opened for pr-214-carte-blanche-task-checklist-reconcile'
+  - 'PR #214 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo'
