@@ -1,6 +1,6 @@
 id: pr-200-compagnonnage-profile-commands
 title: Add Compagnonnage profile commands
-status: implementation
+status: merged
 branch: speculoos/pr-200-compagnonnage-profile-commands
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYOqk
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYOqk
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 6b411f92690269d354d3b48e59c2552f24f23a70
 scope:
   - add committed `.speculoos/compagnonnage.yaml` executor-profile metadata
   - implement read-only `speculoos compagnonnage list`
@@ -39,3 +40,6 @@ evidence:
   - branch created from dev at PR #199 merge commit a929d254aeef095a289ee9743afe7a74899aa792
   - 'PR #200 opened for pr-200-compagnonnage-profile-commands'
   - 'PR #200 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYOqk'
+  - 'PR #200 merged with merge commit 6b411f92690269d354d3b48e59c2552f24f23a70'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyYOqk moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
