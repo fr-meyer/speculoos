@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from argparse import Namespace
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -25,6 +26,12 @@ def _list(values: object) -> list[str]:
     if not isinstance(values, list):
         return []
     return [str(value).strip() for value in values if str(value).strip()]
+
+
+def _items(value: object) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, dict)]
 
 
 def _safe_slug(value: str) -> str:
@@ -61,6 +68,283 @@ def _artifact_file(repo: Path, file_value: str, task: str) -> Path | None:
     if task:
         return repo / _default_artifact_path(task)
     return None
+
+
+def _read_fresque_artifact(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    warnings = list(status["warnings"])
+    blockers = list(status["blockers"])
+    checks: list[dict[str, str]] = list(status["checks"])
+    task = _text(getattr(args, "task", None))
+    path = _artifact_file(repo, _text(getattr(args, "artifact_file", None)), task)
+    facts["artifact_file"] = str(path.relative_to(repo)) if path and path.is_relative_to(repo) else (str(path) if path else "missing")
+
+    artifact: dict[str, Any] | None = None
+    if path is None:
+        blockers.append("fresque command needs --file or --task")
+        checks.append(_check("fresque_artifact_file", "blocked", "missing"))
+    elif not path.exists():
+        blockers.append(f"missing Fresque artifact file: {path}")
+        checks.append(_check("fresque_artifact_file", "blocked", str(path)))
+    else:
+        try:
+            payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            blockers.append(f"cannot read Fresque artifact file {path}: {exc}")
+            checks.append(_check("fresque_artifact_file", "blocked", str(exc)))
+        except yaml.YAMLError as exc:
+            blockers.append(f"invalid Fresque artifact YAML: {exc}")
+            checks.append(_check("fresque_artifact_yaml", "blocked", str(exc)))
+        else:
+            if not isinstance(payload, dict):
+                blockers.append("Fresque artifact YAML must contain a mapping")
+                checks.append(_check("fresque_artifact_mapping", "blocked", "not mapping"))
+            else:
+                artifact = payload
+                checks.append(_check("fresque_artifact_file", "passed", str(path)))
+
+    if artifact is not None:
+        validation = validate_artifact(artifact, "fresque")
+        warnings.extend(validation["warnings"])
+        blockers.extend(validation["blockers"])
+        checks.extend(validation["checks"])
+        facts.update(validation["facts"])
+        ready_state = artifact.get("ready_state")
+        if isinstance(ready_state, dict):
+            facts["fresque_ready_state"] = _text(ready_state.get("status")) or "missing"
+            missing = ready_state.get("missing")
+            facts["fresque_missing"] = str(len(missing)) if isinstance(missing, list) else "0"
+        facts["fresque_questions"] = str(len(artifact.get("questions", []))) if isinstance(artifact.get("questions"), list) else "missing"
+
+    return {
+        "repo": repo,
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+        "task": task,
+        "artifact": artifact,
+    }
+
+
+def _has_content(value: object) -> bool:
+    if isinstance(value, list):
+        return any(_text(item) for item in value)
+    if isinstance(value, dict):
+        return bool(value)
+    return bool(_text(value))
+
+
+READY_FIELDS = ("objective", "context", "acceptance_criteria", "allowed_paths", "validation")
+
+
+def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
+    missing = [field for field in READY_FIELDS if not _has_content(artifact.get(field))]
+    answers = artifact.get("answers")
+    answers = answers if isinstance(answers, dict) else {}
+    for question in _items(artifact.get("questions")):
+        if question.get("required_for_ready") is not True:
+            continue
+        question_id = _text(question.get("id"))
+        if not question_id:
+            continue
+        answer = answers.get(question_id)
+        if _text(question.get("status")) != "answered" or not isinstance(answer, dict):
+            missing.append(f"question:{question_id}")
+    if missing:
+        return {"status": "blocked", "missing": missing}
+    return {"status": "ready"}
+
+
+def _question_for(field: str, reason: str, *, required_for_ready: bool = True) -> dict[str, Any]:
+    return {
+        "id": _safe_slug(field.replace("_", "-")),
+        "field": field,
+        "reason": reason,
+        "required_for_ready": required_for_ready,
+        "status": "open",
+    }
+
+
+def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
+    weak_points: list[dict[str, Any]] = []
+    proposed_questions: list[dict[str, Any]] = []
+    question_fields = {_text(item.get("field")) for item in _items(artifact.get("questions"))}
+    readiness = _readiness(artifact)
+    field_reasons = {
+        "objective": "The broad objective is required before a Fresque can guide later work.",
+        "context": "Context anchors keep future split tasks from drifting.",
+        "acceptance_criteria": "Acceptance criteria define when future split tasks are complete.",
+        "allowed_paths": "Allowed paths bound future implementation changes.",
+        "validation": "Validation commands define the future verification contract.",
+    }
+    for field in readiness.get("missing", []):
+        if not str(field).startswith("question:"):
+            reason = field_reasons.get(str(field), f"{field} is required for readiness.")
+            weak_points.append(
+                {
+                    "id": _safe_slug(f"missing-{field}"),
+                    "field": field,
+                    "severity": "blocker",
+                    "reason": reason,
+                    "required_for_ready": True,
+                }
+            )
+            if field not in question_fields:
+                proposed_questions.append(_question_for(str(field), reason, required_for_ready=True))
+
+    answers = artifact.get("answers")
+    answers = answers if isinstance(answers, dict) else {}
+    for question in _items(artifact.get("questions")):
+        if question.get("required_for_ready") is not True:
+            continue
+        question_id = _text(question.get("id"))
+        if question_id and (_text(question.get("status")) != "answered" or not isinstance(answers.get(question_id), dict)):
+            weak_points.append(
+                {
+                    "id": _safe_slug(f"unanswered-{question_id}"),
+                    "field": _text(question.get("field")) or question_id,
+                    "severity": "blocker",
+                    "reason": _text(question.get("reason")) or "Required readiness question is unanswered.",
+                    "question_id": question_id,
+                    "required_for_ready": True,
+                }
+            )
+
+    if not _has_content(artifact.get("risks")):
+        weak_points.append(
+            {
+                "id": "missing-risks",
+                "field": "risks",
+                "severity": "warning",
+                "reason": "No risk notes are recorded; future split tasks may miss known failure modes.",
+                "required_for_ready": False,
+            }
+        )
+        if "risks" not in question_fields:
+            proposed_questions.append(
+                _question_for(
+                    "risks",
+                    "Which risks or failure modes should future tasks preserve?",
+                    required_for_ready=False,
+                )
+            )
+
+    return {
+        "status": "clear" if not weak_points else "needs_revision",
+        "weak_points": weak_points,
+        "proposed_questions": proposed_questions,
+        "ready_state": readiness,
+    }
+
+
+def _extend_unique(target: list[Any], values: list[str]) -> None:
+    existing = {_text(item) for item in target}
+    for value in values:
+        if value not in existing:
+            target.append(value)
+            existing.add(value)
+
+
+def _parse_answer_arg(raw: str, blockers: list[str]) -> tuple[str, dict[str, Any]] | None:
+    if "=" not in raw:
+        blockers.append("fresque revise --answer must use question-id=summary")
+        return None
+    question_id, summary = raw.split("=", 1)
+    question_id = _text(question_id)
+    summary = _text(summary)
+    if not _safe_slug(question_id):
+        blockers.append("fresque revise --answer needs a non-empty question id")
+        return None
+    if not summary:
+        blockers.append(f"fresque revise --answer for {question_id} needs a non-empty summary")
+        return None
+    return question_id, {"summary": summary}
+
+
+def _load_answers(args: Namespace, repo: Path, blockers: list[str]) -> dict[str, dict[str, Any]]:
+    answers: dict[str, dict[str, Any]] = {}
+    for raw in _list(getattr(args, "answers", [])):
+        parsed = _parse_answer_arg(raw, blockers)
+        if parsed is not None:
+            answers[parsed[0]] = parsed[1]
+
+    for file_value in _list(getattr(args, "answer_files", [])):
+        path = Path(file_value)
+        path = path if path.is_absolute() else repo / path
+        try:
+            payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            blockers.append(f"cannot read Fresque answer file {path}: {exc}")
+            continue
+        except yaml.YAMLError as exc:
+            blockers.append(f"invalid Fresque answer YAML {path}: {exc}")
+            continue
+        if not isinstance(payload, dict):
+            blockers.append("fresque revise --answer-file must contain a mapping")
+            continue
+        for question_id, value in payload.items():
+            qid = _text(question_id)
+            if not qid:
+                blockers.append("fresque revise answer file contains an empty question id")
+                continue
+            if isinstance(value, dict):
+                answers[qid] = dict(value)
+            elif _text(value):
+                answers[qid] = {"summary": _text(value)}
+            else:
+                blockers.append(f"fresque revise answer file value for {qid} must be non-empty")
+    return answers
+
+
+def _revise_artifact(artifact: dict[str, Any], args: Namespace, repo: Path, blockers: list[str]) -> dict[str, Any]:
+    revised = deepcopy(artifact)
+    if not isinstance(revised.get("answers"), dict):
+        revised["answers"] = {}
+    if not isinstance(revised.get("questions"), list):
+        revised["questions"] = []
+
+    question_ids = {_text(question.get("id")) for question in _items(revised.get("questions"))}
+    for question_id, answer in _load_answers(args, repo, blockers).items():
+        if question_id not in question_ids:
+            blockers.append(f"fresque revise answer {question_id} does not match a declared question id")
+            continue
+        revised["answers"][question_id] = answer
+        for question in _items(revised.get("questions")):
+            if _text(question.get("id")) == question_id:
+                question["status"] = "answered"
+
+    for key, argument_name in (
+        ("assumptions", "assumptions"),
+        ("risks", "risks"),
+        ("acceptance_criteria", "acceptance"),
+        ("allowed_paths", "allowed_paths"),
+        ("blocked_paths", "blocked_paths"),
+        ("validation", "validations"),
+        ("decisions", "decisions"),
+    ):
+        current = revised.get(key)
+        if not isinstance(current, list):
+            current = []
+            revised[key] = current
+        _extend_unique(current, _list(getattr(args, argument_name, [])))
+
+    tasks = revised.get("tasks")
+    if not isinstance(tasks, list):
+        tasks = []
+        revised["tasks"] = tasks
+    for summary in _list(getattr(args, "candidate_tasks", [])):
+        task_id = _safe_slug(summary)[:48].strip("-") or f"candidate-{len(tasks) + 1}"
+        existing_ids = {_text(item.get("id")) for item in _items(tasks)}
+        if task_id in existing_ids:
+            task_id = f"{task_id}-{len(existing_ids) + 1}"
+        tasks.append({"id": task_id, "summary": summary})
+
+    revised["ready_state"] = _readiness(revised)
+    revised["status"] = "ready" if revised["ready_state"]["status"] == "ready" else "draft"
+    return revised
 
 
 def build_fresque_draft(args: Namespace, repo: Path, blockers: list[str]) -> dict[str, Any]:
@@ -181,52 +465,14 @@ def collect_fresque_draft(args: Namespace) -> dict[str, Any]:
 
 
 def collect_fresque_status(args: Namespace) -> dict[str, Any]:
-    status = collect_status(args.repo, args.base, args.repo_slug)
-    repo = Path(status["repo"])
-    facts = dict(status["facts"])
-    warnings = list(status["warnings"])
-    blockers = list(status["blockers"])
-    checks: list[dict[str, str]] = list(status["checks"])
-    task = _text(getattr(args, "task", None))
-    path = _artifact_file(repo, _text(getattr(args, "artifact_file", None)), task)
-    facts["artifact_file"] = str(path.relative_to(repo)) if path and path.is_relative_to(repo) else (str(path) if path else "missing")
-
-    artifact: dict[str, Any] | None = None
-    if path is None:
-        blockers.append("fresque status needs --file or --task")
-        checks.append(_check("fresque_artifact_file", "blocked", "missing"))
-    elif not path.exists():
-        blockers.append(f"missing Fresque artifact file: {path}")
-        checks.append(_check("fresque_artifact_file", "blocked", str(path)))
-    else:
-        try:
-            payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except OSError as exc:
-            blockers.append(f"cannot read Fresque artifact file {path}: {exc}")
-            checks.append(_check("fresque_artifact_file", "blocked", str(exc)))
-        except yaml.YAMLError as exc:
-            blockers.append(f"invalid Fresque artifact YAML: {exc}")
-            checks.append(_check("fresque_artifact_yaml", "blocked", str(exc)))
-        else:
-            if not isinstance(payload, dict):
-                blockers.append("Fresque artifact YAML must contain a mapping")
-                checks.append(_check("fresque_artifact_mapping", "blocked", "not mapping"))
-            else:
-                artifact = payload
-                checks.append(_check("fresque_artifact_file", "passed", str(path)))
-
-    if artifact is not None:
-        validation = validate_artifact(artifact, "fresque")
-        warnings.extend(validation["warnings"])
-        blockers.extend(validation["blockers"])
-        checks.extend(validation["checks"])
-        facts.update(validation["facts"])
-        ready_state = artifact.get("ready_state")
-        if isinstance(ready_state, dict):
-            facts["fresque_ready_state"] = _text(ready_state.get("status")) or "missing"
-            missing = ready_state.get("missing")
-            facts["fresque_missing"] = str(len(missing)) if isinstance(missing, list) else "0"
-        facts["fresque_questions"] = str(len(artifact.get("questions", []))) if isinstance(artifact.get("questions"), list) else "missing"
+    loaded = _read_fresque_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    task = loaded["task"]
+    artifact = loaded["artifact"]
 
     return {
         "command": "fresque status",
@@ -242,10 +488,132 @@ def collect_fresque_status(args: Namespace) -> dict[str, Any]:
     }
 
 
+def collect_fresque_critique(args: Namespace) -> dict[str, Any]:
+    loaded = _read_fresque_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    critique: dict[str, Any] | None = None
+    if artifact is not None:
+        critique = _critique(artifact)
+        facts["fresque_weak_points"] = str(len(critique["weak_points"]))
+        facts["fresque_proposed_questions"] = str(len(critique["proposed_questions"]))
+        facts["pret_a_coder"] = critique["ready_state"]["status"]
+
+    return {
+        "command": "fresque critique",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "critique command performed no writes")],
+        "planned_actions": [
+            "answer required weak-point questions with fresque revise",
+            "run fresque ready before using fresque split",
+        ],
+        "artifact": artifact,
+        "critique": critique,
+    }
+
+
+def collect_fresque_revise(args: Namespace) -> dict[str, Any]:
+    loaded = _read_fresque_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    revised: dict[str, Any] | None = None
+    artifact_yaml: str | None = None
+    if artifact is not None and not blockers:
+        revised = _revise_artifact(artifact, args, repo, blockers)
+        validation = validate_artifact(revised, "fresque")
+        warnings.extend(validation["warnings"])
+        blockers.extend(validation["blockers"])
+        checks.extend(validation["checks"])
+        facts.update({f"revised_{key}": value for key, value in validation["facts"].items()})
+        facts["fresque_revised_ready_state"] = revised["ready_state"]["status"]
+        facts["fresque_revised_missing"] = str(len(revised["ready_state"].get("missing", [])))
+        artifact_yaml = yaml.safe_dump(revised, sort_keys=False)
+
+    return {
+        "command": "fresque revise",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("no_write_boundary", "passed", "revise command emitted artifact only")],
+        "planned_actions": [
+            "review revised artifact_yaml",
+            "commit the revised Fresque artifact only in a later explicit artifact-writing slice",
+        ],
+        "artifact": revised,
+        "artifact_yaml": artifact_yaml,
+    }
+
+
+def collect_fresque_ready(args: Namespace) -> dict[str, Any]:
+    loaded = _read_fresque_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    pret_a_coder: dict[str, Any] | None = None
+    if artifact is not None:
+        readiness = _readiness(artifact)
+        missing = readiness.get("missing", [])
+        pret_a_coder = {
+            "status": readiness["status"],
+            "ready": readiness["status"] == "ready",
+            "blockers": missing,
+            "ready_state": readiness,
+        }
+        facts["pret_a_coder"] = readiness["status"]
+        facts["pret_a_coder_blockers"] = str(len(missing))
+        for item in missing:
+            blockers.append(f"fresque ready missing {item}")
+        checks.append(_check("pret_a_coder", "passed" if not missing else "blocked", readiness["status"]))
+
+    return {
+        "command": "fresque ready",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "ready" if not blockers and pret_a_coder and pret_a_coder["ready"] else "blocked",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "ready command performed no writes")],
+        "planned_actions": [
+            "use fresque split only after pret_a_coder is ready",
+        ],
+        "artifact": artifact,
+        "pret_a_coder": pret_a_coder,
+    }
+
+
 def fresque_command(args: Namespace) -> int:
     action = getattr(args, "fresque_command", None)
     if action == "draft":
         report = collect_fresque_draft(args)
+    elif action == "critique":
+        report = collect_fresque_critique(args)
+    elif action == "revise":
+        report = collect_fresque_revise(args)
+    elif action == "ready":
+        report = collect_fresque_ready(args)
     elif action == "status":
         report = collect_fresque_status(args)
     else:
@@ -255,7 +623,7 @@ def fresque_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["fresque command needs a subcommand such as draft or status"],
+            "blockers": ["fresque command needs a subcommand such as draft, critique, revise, ready, or status"],
             "checks": [_check("fresque_subcommand", "blocked", "missing")],
         }
     emit_report(report, bool(getattr(args, "json", False)))

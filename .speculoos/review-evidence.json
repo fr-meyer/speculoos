@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-169 records PR #168 closeout metadata and validates repo-local surfaces.",
-      "evidence_ref": ".speculoos/tasks/pr-169-pr-168-closeout-metadata.yaml",
-      "updated_at": "pr-169-pr-168-closeout-metadata"
+      "summary": "Speculoos PR-170 adds no-write Fresque critique/revise/ready commands and focused tests.",
+      "evidence_ref": ".speculoos/tasks/pr-170-fresque-critique-revise-ready.yaml",
+      "updated_at": "pr-170-fresque-critique-revise-ready"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-169-pr-168-closeout-metadata"
+      "updated_at": "pr-170-fresque-critique-revise-ready"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-169-pr-168-closeout-metadata/self-managed-review.json",
-      "updated_at": "pr-169-pr-168-closeout-metadata"
+      "evidence_ref": "tmp/speculoos/reviews/pr-170-fresque-critique-revise-ready/self-managed-review.json",
+      "updated_at": "pr-170-fresque-critique-revise-ready"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-169-pr-168-closeout-metadata"
+      "updated_at": "pr-170-fresque-critique-revise-ready"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata-only closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this Fresque command branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-169-pr-168-closeout-metadata"
+      "updated_at": "pr-170-fresque-critique-revise-ready"
     }
   }
 }

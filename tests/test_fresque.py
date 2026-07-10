@@ -72,6 +72,35 @@ class FresqueCommandTests(unittest.TestCase):
         values.update(overrides)
         return argparse.Namespace(**values)
 
+    def existing_artifact_args(self, repo: Path, command: str, **overrides: object) -> argparse.Namespace:
+        values: dict[str, Any] = {
+            "fresque_command": command,
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": "pr-168-fresque-no-write-mvp",
+            "artifact_file": None,
+            "answers": [],
+            "answer_files": [],
+            "decisions": [],
+            "assumptions": [],
+            "risks": [],
+            "acceptance": [],
+            "allowed_paths": [],
+            "blocked_paths": [],
+            "validations": [],
+            "candidate_tasks": [],
+            "json": True,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def write_fresque(self, repo: Path, artifact: dict[str, Any]) -> Path:
+        artifact_path = repo / ".speculoos/fresques/pr-168-fresque-no-write-mvp.yaml"
+        artifact_path.parent.mkdir(parents=True, exist_ok=True)
+        artifact_path.write_text(yaml.safe_dump(artifact, sort_keys=False), encoding="utf-8")
+        return artifact_path
+
     def run_fresque(self, args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -109,9 +138,7 @@ class FresqueCommandTests(unittest.TestCase):
     def test_status_validates_existing_artifact(self) -> None:
         repo = self.make_repo()
         _, draft = self.run_fresque(self.draft_args(repo))
-        artifact_path = repo / ".speculoos/fresques/pr-168-fresque-no-write-mvp.yaml"
-        artifact_path.parent.mkdir(parents=True, exist_ok=True)
-        artifact_path.write_text(yaml.safe_dump(draft["artifact"], sort_keys=False), encoding="utf-8")
+        self.write_fresque(repo, draft["artifact"])
 
         exit_code, report = self.run_fresque(self.status_args(repo))
 
@@ -119,6 +146,93 @@ class FresqueCommandTests(unittest.TestCase):
         self.assertEqual(report["command"], "fresque status")
         self.assertEqual(report["facts"]["artifact_id"], "pr-168-fresque-no-write-mvp")
         self.assertEqual(report["facts"]["fresque_ready_state"], "not_evaluated")
+
+    def test_critique_reports_structured_weak_points(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_fresque(
+            self.draft_args(repo, context=[], acceptance=[], allowed_paths=[], validations=[])
+        )
+        self.write_fresque(repo, draft["artifact"])
+
+        exit_code, report = self.run_fresque(self.existing_artifact_args(repo, "critique"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "fresque critique")
+        self.assertEqual(report["critique"]["status"], "needs_revision")
+        weak_point_fields = {item["field"] for item in report["critique"]["weak_points"]}
+        self.assertIn("context", weak_point_fields)
+        self.assertIn("acceptance_criteria", weak_point_fields)
+        self.assertEqual(report["critique"]["ready_state"]["status"], "blocked")
+
+    def test_ready_blocks_unanswered_required_question(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_fresque(self.draft_args(repo))
+        artifact = draft["artifact"]
+        artifact["questions"].append(
+            {
+                "id": "scope",
+                "field": "scope",
+                "reason": "Confirm the first pass stays bounded.",
+                "required_for_ready": True,
+                "status": "open",
+            }
+        )
+        artifact["ready_state"] = {"status": "blocked", "missing": ["question:scope"]}
+        self.write_fresque(repo, artifact)
+
+        exit_code, report = self.run_fresque(self.existing_artifact_args(repo, "ready"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["command"], "fresque ready")
+        self.assertEqual(report["pret_a_coder"]["status"], "blocked")
+        self.assertIn("fresque ready missing question:scope", report["blockers"])
+
+    def test_revise_applies_sanitized_answer_and_emits_ready_artifact(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_fresque(self.draft_args(repo))
+        artifact = draft["artifact"]
+        artifact["questions"].append(
+            {
+                "id": "scope",
+                "field": "scope",
+                "reason": "Confirm the first pass stays bounded.",
+                "required_for_ready": True,
+                "status": "open",
+            }
+        )
+        artifact["ready_state"] = {"status": "blocked", "missing": ["question:scope"]}
+        self.write_fresque(repo, artifact)
+
+        exit_code, report = self.run_fresque(
+            self.existing_artifact_args(
+                repo,
+                "revise",
+                answers=["scope=Keep this as no-write command support."],
+                decisions=["Keep artifact writes for a later explicit slice."],
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "fresque revise")
+        self.assertEqual(report["artifact"]["answers"]["scope"]["summary"], "Keep this as no-write command support.")
+        self.assertEqual(report["artifact"]["questions"][-1]["status"], "answered")
+        self.assertEqual(report["artifact"]["decisions"], ["Keep artifact writes for a later explicit slice."])
+        self.assertEqual(report["artifact"]["ready_state"]["status"], "ready")
+        self.assertIsNotNone(report["artifact_yaml"])
+
+    def test_ready_passes_after_revised_artifact_is_written_by_operator(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_fresque(self.draft_args(repo))
+        artifact = draft["artifact"]
+        artifact["ready_state"] = {"status": "ready"}
+        artifact["status"] = "ready"
+        self.write_fresque(repo, artifact)
+
+        exit_code, report = self.run_fresque(self.existing_artifact_args(repo, "ready"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertTrue(report["pret_a_coder"]["ready"])
 
     def test_status_blocks_missing_artifact(self) -> None:
         repo = self.make_repo()

@@ -28,6 +28,24 @@ speculoos fresque draft \
 speculoos fresque status --task pr-168-example --json
 ```
 
+`fresque critique`, `fresque revise`, and `fresque ready` extend that no-write
+flow:
+
+```bash
+speculoos fresque critique --task pr-168-example --json
+speculoos fresque revise --task pr-168-example \
+  --answer "scope=Keep the first slice no-write." \
+  --decision "Commit artifacts only in a later explicit slice." \
+  --json
+speculoos fresque ready --task pr-168-example --json
+```
+
+`critique` reports weak points and proposed questions. `revise` accepts
+sanitized answers through `--answer question-id=summary` or `--answer-file`,
+then emits a proposed revised artifact/YAML without writing it. `ready` reports
+PRêt-à-Coder state and exits blocked when required fields or required questions
+are still missing.
+
 The first supported `schema_version` is `0.1`.
 
 ## Shared Envelope

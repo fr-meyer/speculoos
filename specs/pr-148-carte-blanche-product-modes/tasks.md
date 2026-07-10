@@ -94,11 +94,11 @@
 
 ### Next Slice: Fresque Critique, Revise, Ready
 
-- [ ] Implement `speculoos fresque critique`.
-- [ ] Implement `speculoos fresque revise`.
-- [ ] Implement `speculoos fresque ready`.
-- [ ] Store sanitized answers and decisions.
-- [ ] Produce readiness blockers and PRêt-à-Coder state.
+- [x] Implement `speculoos fresque critique`.
+- [x] Implement `speculoos fresque revise`.
+- [x] Implement `speculoos fresque ready`.
+- [x] Store sanitized answers and decisions.
+- [x] Produce readiness blockers and PRêt-à-Coder state.
 
 ### Next Slice: Fresque Split
 

@@ -102,6 +102,56 @@ class CliTests(unittest.TestCase):
         self.assertEqual(status.task, "pr-168-fresque-no-write-mvp")
         self.assertTrue(status.json)
 
+        critique = parser.parse_args(
+            [
+                "fresque",
+                "critique",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(critique.command, "fresque")
+        self.assertEqual(critique.fresque_command, "critique")
+        self.assertEqual(critique.task, "pr-168-fresque-no-write-mvp")
+        self.assertTrue(critique.json)
+
+        revise = parser.parse_args(
+            [
+                "fresque",
+                "revise",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--answer",
+                "scope=Keep it bounded.",
+                "--decision",
+                "Use no-write proposals first.",
+                "--candidate-task",
+                "Add split command later.",
+                "--json",
+            ]
+        )
+        self.assertEqual(revise.command, "fresque")
+        self.assertEqual(revise.fresque_command, "revise")
+        self.assertEqual(revise.answers, ["scope=Keep it bounded."])
+        self.assertEqual(revise.decisions, ["Use no-write proposals first."])
+        self.assertEqual(revise.candidate_tasks, ["Add split command later."])
+        self.assertTrue(revise.json)
+
+        ready = parser.parse_args(
+            [
+                "fresque",
+                "ready",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(ready.command, "fresque")
+        self.assertEqual(ready.fresque_command, "ready")
+        self.assertEqual(ready.task, "pr-168-fresque-no-write-mvp")
+        self.assertTrue(ready.json)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
