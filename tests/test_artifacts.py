@@ -159,6 +159,53 @@ class ArtifactValidationTests(unittest.TestCase):
             "ready_state": {"status": "not_evaluated"},
         }
 
+    def loupe_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "loupe",
+            "id": "pr-186-loupe",
+            "task_id": "pr-186-loupe-no-write-draft",
+            "status": "draft",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/review",
+            },
+            "objective": "Review a PR and classify findings for later fixer handoff.",
+            "review_target": {
+                "kind": "pull_request",
+                "ref": "185",
+                "base_ref": "dev",
+                "head_ref": "speculoos/pr-185-pr-184-closeout-metadata",
+                "paths": ["src/speculoos/loupe.py", "tests/test_loupe.py"],
+                "evidence_refs": ["https://github.com/fr-meyer/speculoos/pull/185"],
+            },
+            "categories": ["bug", "performance", "security", "clarity", "maintainability"],
+            "severity_levels": ["blocker", "high", "medium", "low", "info"],
+            "findings": [
+                {
+                    "id": "example-finding",
+                    "category": "clarity",
+                    "severity": "low",
+                    "status": "open",
+                    "summary": "Example finding summary.",
+                    "affected_paths": ["docs/artifact-schemas.md"],
+                    "evidence_ref": "docs/artifact-schemas.md",
+                }
+            ],
+            "selected_epingles": [],
+            "fix_handoff": {
+                "status": "not_selected",
+                "target_lane": "reprise",
+                "selected_findings": [],
+                "notes": [],
+            },
+            "verification": ["python -m unittest tests.test_loupe -q"],
+            "verification_state": {"status": "not_evaluated", "findings": []},
+            "ready_state": {"status": "not_evaluated"},
+        }
+
     def test_validates_fresque_artifact(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", self.fresque_payload())
@@ -208,6 +255,24 @@ class ArtifactValidationTests(unittest.TestCase):
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["facts"]["artifact_declared_kind"], "croquis")
         self.assertEqual(report["facts"]["artifact_task_id"], "pr-180-croquis-no-write-mvp")
+
+    def test_validates_loupe_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/loupes/pr-186.yaml", self.loupe_payload())
+        exit_code, report = self.run_artifact(self.args(repo, path, "loupe"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "loupe")
+        self.assertEqual(report["facts"]["artifact_task_id"], "pr-186-loupe-no-write-draft")
+
+    def test_blocks_invalid_loupe_finding_category(self) -> None:
+        repo = self.make_repo()
+        payload = self.loupe_payload()
+        payload["findings"][0]["category"] = "style"
+        path = self.write_artifact(repo, ".speculoos/loupes/pr-186.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "loupe"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("category must be one of", " ".join(report["blockers"]))
 
     def test_blocks_feature_prs_that_do_not_target_dev(self) -> None:
         repo = self.make_repo()

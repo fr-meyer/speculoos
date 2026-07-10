@@ -8,6 +8,7 @@ models, touch GitHub or Plancha, create worktrees, run executors, or publish.
 speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
 speculoos artifact validate --kind croquis --file .speculoos/croquis/example.yaml --json
 speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
+speculoos artifact validate --kind loupe --file .speculoos/loupes/example.yaml --json
 ```
 
 `fresque draft` can emit a proposed Fresque artifact without writing it:
@@ -226,6 +227,54 @@ blocked artifacts must include `ready_state.missing`.
 `acceptance_criteria`, `implementation_steps`, and `validation` to be
 non-empty. `read_paths` and `risk_notes` are critique warnings rather than
 readiness blockers.
+
+## Loupe
+
+`loupe draft` emits a proposed first-class review task artifact without
+writing it:
+
+```bash
+speculoos loupe draft \
+  --task pr-186-example \
+  --objective "Review one PR and classify findings" \
+  --target-kind pull_request \
+  --target-ref 185 \
+  --base-ref dev \
+  --head-ref speculoos/pr-185-pr-184-closeout-metadata \
+  --path src/speculoos/loupe.py \
+  --evidence-ref https://github.com/fr-meyer/speculoos/pull/185 \
+  --validation "python -m unittest tests.test_loupe -q" \
+  --json
+```
+
+`loupe` artifacts require:
+
+- `objective`
+- `review_target`
+- `categories`
+- `severity_levels`
+- `findings`
+- `selected_epingles`
+- `fix_handoff`
+- `verification`
+- `verification_state`
+- `ready_state`
+
+`review_target.kind` is one of `diff`, `branch`, `pull_request`,
+`commit_range`, or `paths`. It must include a safe `ref`, `base_ref` /
+`head_ref`, or repo-relative `paths`. `evidence_refs` may point to
+repo-relative files, GitHub URLs, check runs, PR reviews, or
+`openclaw-private://` references.
+
+Loupe finding categories are `bug`, `performance`, `security`, `clarity`, and
+`maintainability`. Severities are `blocker`, `high`, `medium`, `low`, and
+`info`. Finding states are `open`, `selected`, `resolved`, `outdated`,
+`accepted-risk`, and `still-failing`.
+
+The first Loupe slice does not run reviews, push fixes, or write artifacts.
+`fix_handoff` is only a selected-Épingle handoff shape for a later Reprise
+lane, and `verification_state` records whether fixes are not evaluated,
+blocked, passed, or failed.
 
 ### Croquis Verification Report Format
 
