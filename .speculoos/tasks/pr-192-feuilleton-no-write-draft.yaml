@@ -1,6 +1,6 @@
 id: pr-192-feuilleton-no-write-draft
 title: Add Feuilleton no-write draft and validators
-status: implementation
+status: merged
 branch: speculoos/pr-192-feuilleton-no-write-draft
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXZO0
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXZO0
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: ccd2fe7176221c15e57f2fc87223023d6ac930c4
 scope:
   - add validators for Feuilleton multi-PR episode artifacts
   - implement `speculoos feuilleton draft` as a no-write artifact proposal command
@@ -45,3 +46,6 @@ evidence:
   - publish-check passed for PR body and commit message
   - 'PR #192 opened for pr-192-feuilleton-no-write-draft'
   - 'PR #192 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyXZO0'
+  - 'PR #192 merged with merge commit ccd2fe7176221c15e57f2fc87223023d6ac930c4'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyXZO0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
