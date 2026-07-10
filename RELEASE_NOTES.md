@@ -1,5 +1,49 @@
 ## Unreleased
 
+## v0.5.13
+
+## Added
+
+- Added the Carte Blanche command surface for broader planning work: Fresque
+  draft/status/critique/revise/ready/split, Croquis validation/readiness flows,
+  Loupe artifact review basics, Feuilleton phased planning, Boussole and
+  Compagnonnage profile commands, Embranchements, Epingles/Fil d'Ariane status,
+  Reprise planning/review/apply guards, and a no-write Moulinette planner.
+- Added artifact schema and validator coverage for the new planning artifacts.
+- Added policy-gated dev-lane automation for exact-head Mergeguez review,
+  Mergeguez app auto-merge to `dev`, and post-merge branch cleanup.
+
+## Changed
+
+- Made PR authoring, review, feature-branch merge, and stable-branch promotion
+  actor policy explicit in repo-local metadata.
+- Hardened publish, review, merge, auto-merge, and branch-cleanup planners so
+  they report exact actor, base, head, SHA, and policy evidence before writes.
+- Reconciled the Carte Blanche roadmap/checklist so current command coverage and
+  remaining downstream dogfood tasks are visible before release.
+
+## Fixed
+
+- Added self-finalizing metadata closeouts so closeout PRs no longer create an
+  ordinary `implementation` residue loop after they merge.
+- Taught Plancha status to report `last_metadata_closeout` from the newest
+  self-finalizing closeout instead of silently falling back to the last
+  functional task.
+- Added validation/release blockers for merged closeout PRs that still look like
+  ordinary implementation residue.
+- Dogfooded the closeout fix through the later Carte Blanche closeout/readback
+  train so release prep starts from drift `0`.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No Vibe cloud/org API migration or new credential route.
+- No ruleset, branch-protection, GitHub App permission, credential, model-route,
+  or Le Commis setup change.
+- Stable promotion, tag creation, and GitHub Release publication are allowed for
+  this `v0.5.13` train only by Franck's explicit 2026-07-10 approval.
+
 ## v0.5.12
 
 ## Added
