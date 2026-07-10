@@ -1,6 +1,6 @@
 id: pr-214-carte-blanche-task-checklist-reconcile
 title: Reconcile Carte Blanche task checklist
-status: implementation
+status: merged
 branch: speculoos/pr-214-carte-blanche-task-checklist-reconcile
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: 233d3afe6a81bdbe6b2445ad3d7ae7c45e377697
+  merge_commit: 878acf79e36d1ce9c41dfcbd5782af459c246eec
 scope:
   - mark already-landed Carte Blanche command slices complete in the original PR #148 task checklist
   - keep true future runner, executor-adapter, resume, and dogfood work unchecked
@@ -32,3 +33,9 @@ evidence:
   - start planner passed on dev at a1d6a3a for branch speculoos/pr-214-carte-blanche-task-checklist-reconcile
   - 'PR #214 opened for pr-214-carte-blanche-task-checklist-reconcile'
   - 'PR #214 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo'
+  - 'PR #214 reviewed at exact head 233d3afe6a81bdbe6b2445ad3d7ae7c45e377697 with Mergeguez review https://github.com/fr-meyer/speculoos/pull/214#pullrequestreview-4671821772'
+  - 'Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86372028722'
+  - 'PR #214 merged with merge commit 878acf79e36d1ce9c41dfcbd5782af459c246eec'
+  - remote branch speculoos/pr-214-carte-blanche-task-checklist-reconcile deleted by policy-gated branch cleanup
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

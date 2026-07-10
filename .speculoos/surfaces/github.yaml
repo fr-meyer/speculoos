@@ -18,11 +18,11 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-214-carte-blanche-task-checklist-reconcile
-  pull_request: 214
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ3xo
-  branch: speculoos/pr-214-carte-blanche-task-checklist-reconcile
+  id: pr-215-pr-214-closeout-metadata
+  pull_request: 215
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ7lI
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZ7lI
+  branch: speculoos/pr-215-pr-214-closeout-metadata
   status: In Progress
   project_status: In Progress
   head_sha: null
@@ -35,7 +35,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZxZI
   branch: speculoos/pr-213-pr-212-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 214
+pull_request: 215
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
