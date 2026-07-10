@@ -1,6 +1,6 @@
 id: pr-186-loupe-no-write-draft
 title: Add Loupe no-write draft and validators
-status: implementation
+status: merged
 branch: speculoos/pr-186-loupe-no-write-draft
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyW5yc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyW5yc
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 8a32a95dedd46f6c23bdade7d7f519b38ca296a5
 scope:
   - add validators for Loupe review-task artifacts
   - implement `speculoos loupe draft` as a no-write artifact proposal command
@@ -42,3 +43,6 @@ evidence:
   - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
   - PR #186 opened at https://github.com/fr-meyer/speculoos/pull/186
   - PR #186 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyW5yc with Status In Progress
+  - 'PR #186 merged with merge commit 8a32a95dedd46f6c23bdade7d7f519b38ca296a5'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyW5yc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
