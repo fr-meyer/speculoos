@@ -190,10 +190,11 @@ Older `0.1` artifacts remain accepted. Token and cost aliases such as
 
 `artifact validate` checks committed YAML planning artifacts without writing,
 calling models, touching GitHub or Plancha, creating worktrees, or running
-executors. The first `0.1` schemas cover `fresque` and `embranchements`
-artifacts, including orchestration ownership, structured questions/answers,
-ready-state checks, safe private evidence pointers, and release-flow policy.
-See `docs/artifact-schemas.md` for field details.
+executors. The first `0.1` schemas cover Fresque, Croquis, Embranchements,
+Feuilleton, Loupe, Épingles, and Fil d'Ariane artifacts, including
+orchestration ownership, structured questions/answers, ready-state checks, safe
+private evidence pointers, finding ledgers, evidence trails, and release-flow
+policy. See `docs/artifact-schemas.md` for field details.
 
 `fresque critique`, `fresque revise`, and `fresque ready` inspect committed
 Fresque artifacts and emit structured weak points, sanitized answer/decision
@@ -210,6 +211,12 @@ default, and `--apply` writes only the loaded `.speculoos/feuilletons/...`
 artifact after `--complete-episode` and `--evidence-ref` guards pass. It still
 does not create branches, open PRs, change external surfaces, or advance
 execution outside that artifact.
+
+`epingles status` and `fil-ariane status` inspect committed finding-ledger and
+evidence-trail artifacts. They report selected/resolved/outdated/failing
+finding counts, evidence entry counts, and private-reference counts without
+applying fixes, reading private evidence, changing external surfaces, or
+writing files.
 
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract

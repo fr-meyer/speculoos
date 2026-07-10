@@ -206,6 +206,75 @@ class ArtifactValidationTests(unittest.TestCase):
             "ready_state": {"status": "not_evaluated"},
         }
 
+    def epingles_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "epingles",
+            "id": "pr-202-epingles",
+            "task_id": "pr-202-epingles-fil-ariane-status",
+            "status": "reviewed",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/review",
+            },
+            "source_loupe": {
+                "kind": "loupe",
+                "artifact": ".speculoos/loupes/pr-190-loupe.yaml",
+                "review_target": "pull_request:200",
+            },
+            "findings": [
+                {
+                    "id": "missing-guard",
+                    "source_finding_id": "missing-guard",
+                    "category": "bug",
+                    "severity": "high",
+                    "status": "selected",
+                    "summary": "Missing guard before applying fixes.",
+                    "affected_paths": ["src/speculoos/loupe.py"],
+                    "evidence_refs": ["https://github.com/fr-meyer/speculoos/pull/200"],
+                    "selected_for_reprise": True,
+                    "fil_ariane_refs": [".speculoos/fil-ariane/pr-202.yaml#review"],
+                }
+            ],
+            "verification": ["python -m unittest tests.test_epingles -q"],
+            "ready_state": {"status": "not_evaluated"},
+        }
+
+    def fil_ariane_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "fil_ariane",
+            "id": "pr-202-trail",
+            "task_id": "pr-202-epingles-fil-ariane-status",
+            "status": "current",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/review",
+            },
+            "trail": [
+                {
+                    "id": "review",
+                    "kind": "review",
+                    "ref": "https://github.com/fr-meyer/speculoos/pull/200#pullrequestreview-4670163377",
+                    "summary": "Mergeguez approved the exact head.",
+                    "status": "current",
+                },
+                {
+                    "id": "private-session",
+                    "kind": "private_ref",
+                    "ref": "openclaw-private://sessions/speculoos/pr-202",
+                    "summary": "Private session trace retained outside the repository.",
+                    "status": "current",
+                    "sha256": "a" * 64,
+                },
+            ],
+            "ready_state": {"status": "not_evaluated"},
+        }
+
     def feuilleton_payload(self) -> dict[str, Any]:
         return {
             "schema_version": "0.1",
@@ -310,6 +379,24 @@ class ArtifactValidationTests(unittest.TestCase):
         self.assertEqual(report["facts"]["artifact_declared_kind"], "loupe")
         self.assertEqual(report["facts"]["artifact_task_id"], "pr-186-loupe-no-write-draft")
 
+    def test_validates_epingles_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+        exit_code, report = self.run_artifact(self.args(repo, path, "epingles"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "epingles")
+        self.assertEqual(report["facts"]["artifact_task_id"], "pr-202-epingles-fil-ariane-status")
+
+    def test_validates_fil_ariane_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", self.fil_ariane_payload())
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "fil_ariane")
+        self.assertEqual(report["facts"]["artifact_task_id"], "pr-202-epingles-fil-ariane-status")
+
     def test_validates_feuilleton_artifact(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", self.feuilleton_payload())
@@ -336,6 +423,24 @@ class ArtifactValidationTests(unittest.TestCase):
         exit_code, report = self.run_artifact(self.args(repo, path, "loupe"))
         self.assertEqual(exit_code, 1)
         self.assertIn("category must be one of", " ".join(report["blockers"]))
+
+    def test_blocks_invalid_epingles_status(self) -> None:
+        repo = self.make_repo()
+        payload = self.epingles_payload()
+        payload["findings"][0]["status"] = "verified-ish"
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "epingles"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("status must be one of", " ".join(report["blockers"]))
+
+    def test_blocks_fil_ariane_private_ref_without_private_scheme(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][1]["ref"] = "docs/private-session.md"
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+        self.assertEqual(exit_code, 1)
+        self.assertIn("must use openclaw-private://", " ".join(report["blockers"]))
 
     def test_blocks_feature_prs_that_do_not_target_dev(self) -> None:
         repo = self.make_repo()

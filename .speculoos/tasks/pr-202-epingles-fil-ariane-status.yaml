@@ -1,0 +1,39 @@
+id: pr-202-epingles-fil-ariane-status
+title: Add Epingles and Fil d'Ariane status commands
+status: implementation
+branch: speculoos/pr-202-epingles-fil-ariane-status
+base_branch: dev
+github:
+  issue: null
+  pull_request: 202
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYeaM
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYeaM
+  project_status: In Progress
+  head_sha: a4732358f8df55aea78734a315d9dee560fdec62
+scope:
+  - add committed schema validation for Epingles and Fil d'Ariane artifacts
+  - implement read-only `speculoos epingles status`
+  - implement read-only `speculoos fil-ariane status`
+  - report selected/resolved/outdated/failing finding counts and evidence trail counts
+  - document the no-write evidence-ledger boundary
+non_goals:
+  - creating, mutating, resolving, or applying Epingles
+  - implementing Reprise fix-plan/apply/verify commands
+  - running executors or verification commands
+  - storing raw logs, prompts, transcripts, credentials, SecretRefs, stdout, stderr, or host paths
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos artifact validate --kind epingles` validates a committed Epingles ledger"
+  - "`speculoos artifact validate --kind fil_ariane` validates a committed Fil d'Ariane trail"
+  - "`speculoos epingles status` reports finding counts without writes"
+  - "`speculoos fil-ariane status` reports trail/evidence counts without writes"
+  - focused Epingles, Fil d'Ariane, artifact, and CLI tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_epingles tests.test_artifacts tests.test_cli -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+evidence:
+  - branch created from dev at PR #201 merge commit 69b3e57227d5f6289d781dde4465d335e2d1b1e4
+  - 'PR #202 opened for pr-202-epingles-fil-ariane-status'
+  - 'PR #202 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYeaM'

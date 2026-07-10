@@ -97,6 +97,40 @@ class CliTests(unittest.TestCase):
         self.assertEqual(feuilleton.artifact_file, ".speculoos/feuilletons/pr-192.yaml")
         self.assertTrue(feuilleton.json)
 
+        epingles = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "epingles",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(epingles.command, "artifact")
+        self.assertEqual(epingles.artifact_command, "validate")
+        self.assertEqual(epingles.kind, "epingles")
+        self.assertEqual(epingles.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertTrue(epingles.json)
+
+        fil_ariane = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "fil_ariane",
+                "--file",
+                ".speculoos/fil-ariane/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(fil_ariane.command, "artifact")
+        self.assertEqual(fil_ariane.artifact_command, "validate")
+        self.assertEqual(fil_ariane.kind, "fil_ariane")
+        self.assertEqual(fil_ariane.artifact_file, ".speculoos/fil-ariane/pr-202.yaml")
+        self.assertTrue(fil_ariane.json)
+
     def test_fresque_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(
@@ -398,6 +432,42 @@ class CliTests(unittest.TestCase):
         self.assertEqual(handoff.notes, ["Fix only after Reprise is explicit."])
         self.assertTrue(handoff.json)
 
+    def test_epingles_and_fil_ariane_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        epingles = parser.parse_args(
+            [
+                "epingles",
+                "status",
+                "--task",
+                "pr-202-epingles-fil-ariane-status",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(epingles.command, "epingles")
+        self.assertEqual(epingles.epingles_command, "status")
+        self.assertEqual(epingles.task, "pr-202-epingles-fil-ariane-status")
+        self.assertEqual(epingles.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertTrue(epingles.json)
+
+        fil_ariane = parser.parse_args(
+            [
+                "fil-ariane",
+                "status",
+                "--task",
+                "pr-202-epingles-fil-ariane-status",
+                "--file",
+                ".speculoos/fil-ariane/pr-202.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(fil_ariane.command, "fil-ariane")
+        self.assertEqual(fil_ariane.fil_ariane_command, "status")
+        self.assertEqual(fil_ariane.task, "pr-202-epingles-fil-ariane-status")
+        self.assertEqual(fil_ariane.artifact_file, ".speculoos/fil-ariane/pr-202.yaml")
+        self.assertTrue(fil_ariane.json)
+
     def test_feuilleton_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(
@@ -652,6 +722,8 @@ class CliTests(unittest.TestCase):
             "artifact",
             "fresque",
             "croquis",
+            "epingles",
+            "fil-ariane",
             "boussole",
             "compagnonnage",
             "embranchements",

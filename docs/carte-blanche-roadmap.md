@@ -64,8 +64,10 @@ Speculoos lacks:
 - Boussole as per-step model-selection metadata
 - Embranchements as first-class branch/worktree run-location contracts
 - Compagnonnage as an executor registry and handoff system
-- Fil d'Ariane evidence trails tied to artifacts and runs
-- Épingles with severity, state, and selected-fix handoff
+- richer Fil d'Ariane evidence trails tied to artifacts and runs beyond the
+  initial read-only status view
+- richer Épingles with severity, state, and selected-fix handoff beyond the
+  initial read-only status view
 - Reprise as an explicit fixer lane after review, separate from Mergeguez
   review authority
 - Moulinette as a bounded run/review/fix/verify automation loop
@@ -376,6 +378,19 @@ Fil d'Ariane records should link artifacts, validations, Épingles, Compagnons,
 Moulinette runs, and closeout evidence with sanitized paths or private evidence
 references.
 
+Current implemented slice:
+
+- `speculoos artifact validate --kind fil_ariane`
+- `speculoos fil-ariane status`
+- grouped evidence-trail counts by kind/status and private reference count
+
+Remaining Fil d'Ariane work:
+
+- explicit artifact writers for trail entries
+- integration with Loupe, Épingles, Reprise, Compagnonnage, and closeout
+  evidence
+- private evidence readback only through approved private-reference adapters
+
 ### Épingles
 
 Goal: normalize findings and verification comments.
@@ -393,6 +408,20 @@ Selected Épingles are the handoff unit between review and fixing. Each selected
 finding should record the target branch/head, proposed fix scope, allowed paths,
 validation commands, and whether the fix should be attempted by a human, a
 local coding agent, or a bounded executor.
+
+Current implemented slice:
+
+- `speculoos artifact validate --kind epingles`
+- `speculoos epingles status`
+- grouped finding counts by status/severity/category, including selected,
+  resolved, outdated, and still-failing counts
+
+Remaining Épingles work:
+
+- explicit handoff from Loupe into committed Épingles artifacts
+- Reprise planning from selected findings
+- verification updates after fixes land
+- branch/head/scope/run-location binding for selected-fix attempts
 
 ### Reprise
 
