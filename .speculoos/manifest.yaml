@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-216-carte-blanche-dogfood-readback
+canonical_task: pr-217-dogfood-closeout-metadata
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-216-carte-blanche-dogfood-readback
+  working_branch: speculoos/pr-217-pr-216-closeout-metadata
   default_branch: main
 status:
   phase: in_review
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-216-carte-blanche-dogfood-readback
+    head_branch: speculoos/pr-217-pr-216-closeout-metadata
     default_branch: main
   vibe_kanban:
     enabled: planned
