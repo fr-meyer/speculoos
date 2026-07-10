@@ -131,6 +131,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(fil_ariane.artifact_file, ".speculoos/fil-ariane/pr-202.yaml")
         self.assertTrue(fil_ariane.json)
 
+        moulinette = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "moulinette",
+                "--file",
+                ".speculoos/moulinettes/pr-212.yaml",
+                "--json",
+            ]
+        )
+        self.assertEqual(moulinette.command, "artifact")
+        self.assertEqual(moulinette.artifact_command, "validate")
+        self.assertEqual(moulinette.kind, "moulinette")
+        self.assertEqual(moulinette.artifact_file, ".speculoos/moulinettes/pr-212.yaml")
+        self.assertTrue(moulinette.json)
+
     def test_fresque_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(
@@ -635,6 +652,63 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
         self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-206/validation.json"])
         self.assertEqual(args.reviewer, "mergeguez")
+        self.assertTrue(args.json)
+
+    def test_moulinette_plan_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "moulinette",
+                "plan",
+                "--task",
+                "pr-212-moulinette-plan-no-write",
+                "--objective",
+                "Plan one bounded loop.",
+                "--source-artifact",
+                "croquis:.speculoos/croquis/pr-212.yaml",
+                "--fix-target",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/pr-212-moulinette-plan-no-write",
+                "--target-head-sha",
+                "f" * 40,
+                "--allowed-path",
+                "src/speculoos/moulinette.py",
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_moulinette -q",
+                "--stop-condition",
+                "stop after one no-write planning pass",
+                "--shell-policy",
+                "argv_only_no_shell",
+                "--max-iterations",
+                "1",
+                "--max-parallelism",
+                "1",
+                "--embranchements-strategy",
+                "new-branch",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "codex-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "moulinette")
+        self.assertEqual(args.moulinette_command, "plan")
+        self.assertEqual(args.task, "pr-212-moulinette-plan-no-write")
+        self.assertEqual(args.source_artifacts, ["croquis:.speculoos/croquis/pr-212.yaml"])
+        self.assertEqual(args.fix_targets, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/pr-212-moulinette-plan-no-write")
+        self.assertEqual(args.target_head_sha, "f" * 40)
+        self.assertEqual(args.allowed_paths, ["src/speculoos/moulinette.py"])
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_moulinette -q"])
+        self.assertEqual(args.stop_conditions, ["stop after one no-write planning pass"])
+        self.assertEqual(args.shell_policy, "argv_only_no_shell")
+        self.assertEqual(args.max_iterations, "1")
+        self.assertEqual(args.max_parallelism, "1")
+        self.assertEqual(args.embranchements_strategy, "new-branch")
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "codex-handoff")
         self.assertTrue(args.json)
 
     def test_feuilleton_arguments_are_registered(self) -> None:

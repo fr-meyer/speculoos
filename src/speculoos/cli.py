@@ -27,6 +27,7 @@ from .feuilleton import feuilleton_command
 from .loupe import loupe_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
+from .moulinette import moulinette_command
 from .plancha_status import (
     DEFAULT_SERVICE_URL,
     plancha_apply_command,
@@ -864,6 +865,69 @@ def build_parser() -> argparse.ArgumentParser:
     reprise_review_parser.add_argument("--reviewer", default="mergeguez", help="Reviewer alias. Supports mergeguez.")
     reprise_review_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    moulinette_parser = subparsers.add_parser(
+        "moulinette",
+        help="Plan bounded no-write automation loops.",
+    )
+    moulinette_subparsers = moulinette_parser.add_subparsers(dest="moulinette_command")
+    moulinette_plan_parser = moulinette_subparsers.add_parser(
+        "plan",
+        help="Validate and emit a no-write Moulinette loop plan.",
+    )
+    add_common_repo_options(moulinette_plan_parser)
+    moulinette_plan_parser.add_argument("--task", help="Task id for the plan report.")
+    moulinette_plan_parser.add_argument("--objective", help="Explicit loop objective.")
+    moulinette_plan_parser.add_argument(
+        "--source-artifact",
+        action="append",
+        default=[],
+        dest="source_artifacts",
+        help="Ready source artifact in kind:path form. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--fix-target",
+        action="append",
+        default=[],
+        dest="fix_targets",
+        help="Selected finding or explicit fix target. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument("--target-branch", help="Target branch before any future run.")
+    moulinette_plan_parser.add_argument("--target-head-sha", help="Exact target branch head SHA before any future run.")
+    moulinette_plan_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path a future run may modify. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command a future run must execute. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--stop-condition",
+        action="append",
+        default=[],
+        dest="stop_conditions",
+        help="Condition that stops the future loop. Repeatable.",
+    )
+    moulinette_plan_parser.add_argument(
+        "--shell-policy",
+        choices=("argv_only_no_shell", "no_shell", "manual_only"),
+        help="Shell execution policy for any future runner.",
+    )
+    moulinette_plan_parser.add_argument("--max-iterations", help="Positive max iteration limit.")
+    moulinette_plan_parser.add_argument("--max-parallelism", help="Positive max parallelism limit.")
+    moulinette_plan_parser.add_argument("--embranchements-strategy", help="Embranchements strategy alias.")
+    moulinette_plan_parser.add_argument("--boussole-profile", help="Boussole profile alias.")
+    moulinette_plan_parser.add_argument("--compagnon", help="Compagnon profile alias.")
+    moulinette_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     boussole_parser = subparsers.add_parser(
         "boussole",
         help="Inspect read-only Boussole model-profile metadata.",
@@ -1671,6 +1735,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return fil_ariane_command(args)
     if args.command == "reprise":
         return reprise_command(args)
+    if args.command == "moulinette":
+        return moulinette_command(args)
     if args.command == "boussole":
         return boussole_command(args)
     if args.command == "compagnonnage":
