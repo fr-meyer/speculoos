@@ -146,9 +146,9 @@
 - [x] Add validators for Croquis artifacts.
 - [x] Implement `speculoos croquis draft`.
 - [x] Implement `speculoos croquis status`.
-- [ ] Implement `speculoos croquis critique`.
-- [ ] Implement `speculoos croquis revise`.
-- [ ] Implement `speculoos croquis ready`.
+- [x] Implement `speculoos croquis critique`.
+- [x] Implement `speculoos croquis revise`.
+- [x] Implement `speculoos croquis ready`.
 - [ ] Define `speculoos croquis verify` output format.
 
 ### Next Slice: Loupe

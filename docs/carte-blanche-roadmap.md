@@ -464,18 +464,19 @@ Next implementation order:
    future `model-a-la-carte` advisory bridge.
 5. **Embranchements.** Implement read-only branch/worktree strategy planning;
    later slices can add explicit prepare/apply and cleanup-plan commands.
-6. **Croquis and Loupe.** Add single-PR planning and first-class review task
-   commands.
-7. **Feuilleton.** Add phase split/adapt/advance commands.
-8. **Compagnonnage.** Generalize `cockpit-run` beyond one local command while
+6. **Croquis.** Add single-PR draft/status first, then critique/revise/ready,
+   keeping `verify` as a later output-format slice.
+7. **Loupe.** Add first-class review task commands.
+8. **Feuilleton.** Add phase split/adapt/advance commands.
+9. **Compagnonnage.** Generalize `cockpit-run` beyond one local command while
    keeping strict evidence boundaries.
-9. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
+10. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
    resolved/outdated status, re-verification, and evidence trails.
-10. **Reprise commands.** Add explicit fix-plan/apply/verify/request-review
+11. **Reprise commands.** Add explicit fix-plan/apply/verify/request-review
     commands that consume selected Épingles while keeping review and
     code-writing authority separate.
-11. **Moulinette.** Add loop planning first, then bounded loop execution.
-12. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
+12. **Moulinette.** Add loop planning first, then bounded loop execution.
+13. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
     `zotero-docai-pipeline` / Millefeuille repo onboarding.
 
 ## Release Policy
