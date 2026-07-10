@@ -511,6 +511,43 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.compagnon, "codex-handoff")
         self.assertTrue(args.json)
 
+    def test_reprise_verify_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "reprise",
+                "verify",
+                "--task",
+                "pr-206-reprise-verify-no-write",
+                "--file",
+                ".speculoos/epingles/pr-202.yaml",
+                "--select-finding",
+                "missing-guard",
+                "--target-branch",
+                "speculoos/reprise/missing-guard",
+                "--target-head-sha",
+                "c" * 40,
+                "--validation",
+                ".venv/bin/python -m unittest tests.test_reprise -q",
+                "--evidence-ref",
+                "tmp/speculoos/reprise/pr-206/validation.json",
+                "--outcome",
+                "resolved",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "reprise")
+        self.assertEqual(args.reprise_command, "verify")
+        self.assertEqual(args.task, "pr-206-reprise-verify-no-write")
+        self.assertEqual(args.artifact_file, ".speculoos/epingles/pr-202.yaml")
+        self.assertEqual(args.selected_findings, ["missing-guard"])
+        self.assertEqual(args.target_branch, "speculoos/reprise/missing-guard")
+        self.assertEqual(args.target_head_sha, "c" * 40)
+        self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
+        self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-206/validation.json"])
+        self.assertEqual(args.outcome, "resolved")
+        self.assertTrue(args.json)
+
     def test_feuilleton_arguments_are_registered(self) -> None:
         parser = build_parser()
         draft = parser.parse_args(

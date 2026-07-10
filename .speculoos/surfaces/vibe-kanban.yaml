@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
+  status: implementation
   id: null
-  speculoos_task: null
-  command: null
+  speculoos_task: pr-206-reprise-verify-no-write
+  command: Add no-write Reprise verification command
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

@@ -407,6 +407,46 @@ after fix commits. `reprise plan` never writes files, applies fixes, creates
 commits, pushes, merges, releases, changes credentials/model routes, updates
 GitHub Projects, or mutates Plancha/Vibe.
 
+## Reprise Verify Report
+
+`reprise verify` reads the same committed Épingles artifact and emits a no-write
+verification report for explicit selected findings:
+
+```bash
+speculoos reprise verify \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --target-branch speculoos/reprise/missing-guard \
+  --target-head-sha cccccccccccccccccccccccccccccccccccccccc \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --evidence-ref tmp/speculoos/reprise/pr-206/validation.json \
+  --outcome resolved \
+  --json
+```
+
+The emitted `reprise_verification` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `evidence`
+- `requested_outcome`
+- `proposed_transitions`
+- `policy`
+
+The command requires selected findings that are marked for Reprise, a safe
+target branch, a 40-character lowercase target head SHA, at least one validation
+command, at least one sanitized evidence reference, and an outcome of
+`fixed-pending-verify`, `resolved`, `accepted-risk`, or `still-failing`.
+Evidence references may be safe repo-relative paths, `http`/`https` URLs, or
+sanitized `openclaw-private://...` references; local absolute paths, traversal,
+Windows-drive paths, backslashes, and unsafe schemes are refused.
+
+`policy.no_write` is always true. The report proposes Épingles state
+transitions only; it never updates the artifact, applies fixes, creates commits,
+pushes, merges, requests review, releases, changes credentials/model routes,
+updates GitHub Projects, or mutates Plancha/Vibe.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without

@@ -112,6 +112,30 @@ class ReprisePlanTests(unittest.TestCase):
             exit_code = reprise_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def run_verify(self, repo: Path, path: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
+        defaults = {
+            "command": "reprise",
+            "reprise_command": "verify",
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": None,
+            "artifact_file": str(path.relative_to(repo)),
+            "selected_findings": ["missing-guard"],
+            "target_branch": "speculoos/reprise/missing-guard",
+            "target_head_sha": "c" * 40,
+            "validations": [".venv/bin/python -m unittest tests.test_reprise -q"],
+            "evidence_refs": ["tmp/speculoos/reprise/pr-206/validation.json"],
+            "outcome": "resolved",
+            "json": True,
+        }
+        defaults.update(overrides)
+        args = argparse.Namespace(**defaults)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = reprise_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
     def test_reprise_plan_emits_ready_no_write_plan_from_selected_epingle(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
@@ -171,6 +195,67 @@ class ReprisePlanTests(unittest.TestCase):
         blockers = " ".join(report["blockers"])
         self.assertIn("at least one --validation", blockers)
         self.assertIn("at least one --stop-condition", blockers)
+
+    def test_reprise_verify_emits_no_write_transition_proposal(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+        before = path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_verify(repo, path)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        verification = report["reprise_verification"]
+        self.assertEqual(verification["status"], "ready")
+        self.assertEqual(verification["target"]["head_sha"], "c" * 40)
+        self.assertEqual(verification["requested_outcome"], "resolved")
+        self.assertEqual(verification["selected_findings"][0]["id"], "missing-guard")
+        self.assertEqual(
+            verification["proposed_transitions"],
+            [
+                {
+                    "finding_id": "missing-guard",
+                    "from": "selected",
+                    "to": "resolved",
+                    "evidence_refs": ["tmp/speculoos/reprise/pr-206/validation.json"],
+                }
+            ],
+        )
+        self.assertTrue(verification["policy"]["no_write"])
+        self.assertFalse(verification["policy"]["auto_push"])
+        self.assertFalse(verification["policy"]["auto_merge"])
+        self.assertEqual(report["facts"]["reprise_verify_selected_findings"], "1")
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
+
+    def test_reprise_verify_blocks_missing_evidence_and_unsafe_outcome(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_verify(repo, path, evidence_refs=[], outcome="merged")
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("at least one --evidence-ref", blockers)
+        self.assertIn("needs --outcome", blockers)
+        self.assertEqual(report["reprise_verification"]["status"], "blocked")
+
+    def test_reprise_verify_blocks_unselected_finding_and_unsafe_evidence(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_verify(
+            repo,
+            path,
+            selected_findings=["stale-doc"],
+            evidence_refs=["file:///home/node/private.log"],
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("not selected for Reprise: stale-doc", blockers)
+        self.assertIn("evidence_refs[1] must use http, https, or openclaw-private scheme", blockers)
 
 
 if __name__ == "__main__":

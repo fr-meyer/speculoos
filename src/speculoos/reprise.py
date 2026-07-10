@@ -1,4 +1,4 @@
-"""No-write Reprise fixer-lane planning commands."""
+"""No-write Reprise fixer-lane planning and verification commands."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from .status import collect_status
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+SAFE_EVIDENCE_SCHEMES = {"http", "https", "openclaw-private"}
+VERIFY_OUTCOMES = {"fixed-pending-verify", "resolved", "accepted-risk", "still-failing"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -88,7 +90,33 @@ def _extend_unique(target: list[str], values: list[str]) -> None:
             existing.add(value)
 
 
-def _load_epingles_artifact(args: Namespace) -> dict[str, Any]:
+def _validate_evidence_ref(value: str, label: str, blockers: list[str]) -> None:
+    if not value:
+        blockers.append(f"{label} must not be empty")
+        return
+    if any(character in value for character in "\r\n\t") or "\\" in value or re.match(r"^[A-Za-z]:", value):
+        blockers.append(f"{label} must be a sanitized evidence reference")
+        return
+    scheme_match = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*)://", value)
+    if scheme_match:
+        scheme = scheme_match.group(1).lower()
+        if scheme not in SAFE_EVIDENCE_SCHEMES:
+            blockers.append(f"{label} must use http, https, or openclaw-private scheme")
+        return
+    _validate_repo_path(value, label, blockers)
+
+
+def _finding_selected_for_reprise(finding: dict[str, Any]) -> bool:
+    status = _text(finding.get("status")).lower()
+    return finding.get("selected_for_reprise") is True or status in {
+        "selected",
+        "selected-for-fix",
+        "fixed-pending-verify",
+        "still-failing",
+    }
+
+
+def _load_epingles_artifact(args: Namespace, subcommand: str) -> dict[str, Any]:
     status = collect_status(args.repo, args.base, args.repo_slug)
     repo = Path(status["repo"])
     facts = dict(status["facts"])
@@ -101,7 +129,7 @@ def _load_epingles_artifact(args: Namespace) -> dict[str, Any]:
 
     artifact: dict[str, Any] | None = None
     if path is None:
-        blockers.append("reprise plan needs --file or --task")
+        blockers.append(f"reprise {subcommand} needs --file or --task")
         checks.append(_check("reprise_epingles_file", "blocked", "missing"))
     elif not path.exists():
         blockers.append(f"missing Epingles artifact file: {path}")
@@ -244,7 +272,7 @@ def _build_plan(
 
 
 def collect_reprise_plan(args: Namespace) -> dict[str, Any]:
-    loaded = _load_epingles_artifact(args)
+    loaded = _load_epingles_artifact(args, "plan")
     repo = loaded["repo"]
     facts = loaded["facts"]
     warnings = loaded["warnings"]
@@ -279,10 +307,136 @@ def collect_reprise_plan(args: Namespace) -> dict[str, Any]:
     }
 
 
+def _build_verification(
+    artifact: dict[str, Any],
+    args: Namespace,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> dict[str, Any]:
+    selected_ids = _list(getattr(args, "selected_findings", []))
+    if not selected_ids:
+        blockers.append("reprise verify needs at least one --select-finding")
+    selected = _selected_findings(artifact, selected_ids, blockers)
+    for finding in selected:
+        if not _finding_selected_for_reprise(finding):
+            blockers.append(f"selected Epingles finding is not selected for Reprise: {_text(finding.get('id'))}")
+
+    target_branch = _text(getattr(args, "target_branch", None))
+    target_head_sha = _text(getattr(args, "target_head_sha", None))
+    if not target_branch or not _safe_branch(target_branch):
+        blockers.append("reprise verify needs a safe --target-branch")
+    if not HEX40_RE.fullmatch(target_head_sha):
+        blockers.append("reprise verify needs --target-head-sha as a 40-character lowercase hex SHA")
+
+    validations = _list(getattr(args, "validations", []))
+    if not validations:
+        blockers.append("reprise verify needs at least one --validation")
+
+    evidence_refs = _list(getattr(args, "evidence_refs", []))
+    if not evidence_refs:
+        blockers.append("reprise verify needs at least one --evidence-ref")
+    for index, evidence_ref in enumerate(evidence_refs, start=1):
+        _validate_evidence_ref(evidence_ref, f"evidence_refs[{index}]", blockers)
+
+    outcome = _text(getattr(args, "outcome", None)).lower().replace("_", "-")
+    if outcome not in VERIFY_OUTCOMES:
+        blockers.append(
+            "reprise verify needs --outcome fixed-pending-verify, resolved, accepted-risk, or still-failing"
+        )
+
+    selected_payload = [
+        {
+            "id": _text(finding.get("id")),
+            "source_finding_id": _text(finding.get("source_finding_id")),
+            "category": _text(finding.get("category")),
+            "severity": _text(finding.get("severity")),
+            "current_status": _text(finding.get("status")),
+            "summary": _text(finding.get("summary")),
+            "affected_paths": _list(finding.get("affected_paths")),
+        }
+        for finding in selected
+    ]
+    proposed_transitions = [
+        {
+            "finding_id": item["id"],
+            "from": item["current_status"] or "unknown",
+            "to": outcome or None,
+            "evidence_refs": evidence_refs,
+        }
+        for item in selected_payload
+    ]
+    checks.append(_check("reprise_verify_selected_findings", "passed" if selected else "blocked", str(len(selected))))
+
+    return {
+        "status": "blocked" if blockers else "ready",
+        "source_epingles": {
+            "id": _text(artifact.get("id")) or "missing",
+            "task_id": _text(artifact.get("task_id")) or "missing",
+        },
+        "selected_findings": selected_payload,
+        "target": {
+            "base_branch": _text(getattr(args, "base", None)) or "dev",
+            "branch": target_branch or None,
+            "head_sha": target_head_sha or None,
+        },
+        "evidence": {
+            "validation": validations,
+            "evidence_refs": evidence_refs,
+        },
+        "requested_outcome": outcome or None,
+        "proposed_transitions": proposed_transitions,
+        "policy": {
+            "no_write": True,
+            "artifact_update_requires_future_explicit_command": True,
+            "fresh_exact_head_review_required_after_fix": outcome in {"resolved", "fixed-pending-verify"},
+            "auto_push": False,
+            "auto_merge": False,
+        },
+    }
+
+
+def collect_reprise_verify(args: Namespace) -> dict[str, Any]:
+    loaded = _load_epingles_artifact(args, "verify")
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    verification: dict[str, Any] | None = None
+
+    if artifact is not None:
+        verification = _build_verification(artifact, args, blockers, checks)
+        facts["reprise_verify_selected_findings"] = str(len(verification["selected_findings"]))
+        facts["reprise_verify_validation_commands"] = str(len(verification["evidence"]["validation"]))
+        facts["reprise_verify_evidence_refs"] = str(len(verification["evidence"]["evidence_refs"]))
+        facts["reprise_verify_outcome"] = str(verification["requested_outcome"] or "")
+
+    return {
+        "command": "reprise verify",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("no_write_boundary", "passed", "verify command emitted Reprise verification only")],
+        "planned_actions": [
+            "review reprise_verification before any future artifact update command exists",
+            "write Epingles state transitions only through a later explicit apply-capable command",
+            "request fresh exact-head review after any future fix commit",
+        ],
+        "reprise_verification": verification,
+    }
+
+
 def reprise_command(args: Namespace) -> int:
     command = getattr(args, "reprise_command", None)
     if command == "plan":
         report = collect_reprise_plan(args)
+    elif command == "verify":
+        report = collect_reprise_verify(args)
     else:
         report = {
             "command": "reprise",
