@@ -116,7 +116,8 @@ The first useful commands should:
 
 ### Slice 6: Croquis and Loupe
 
-Future PRs. Add bounded non-autonomous modes:
+Croquis is landing in bounded no-write PRs; Loupe remains a future PR. Add
+bounded non-autonomous modes:
 
 - Croquis for single-PR implementation planning
 - Loupe for review findings and selected-fix handoff

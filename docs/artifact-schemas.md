@@ -81,6 +81,22 @@ speculoos croquis draft \
 speculoos croquis status --task pr-180-example --json
 ```
 
+`croquis critique`, `croquis revise`, and `croquis ready` mirror the Fresque
+readiness loop for a single PR. They report weak points, emit revised artifact
+YAML, and report PRêt-à-Coder state without writing files:
+
+```bash
+speculoos croquis critique --task pr-180-example --json
+speculoos croquis revise \
+  --task pr-180-example \
+  --allowed-path src/speculoos/croquis.py \
+  --acceptance "Ready command reports PRêt-à-Coder state" \
+  --step "Port the Fresque readiness pattern" \
+  --validation "python -m unittest tests.test_croquis -q" \
+  --json
+speculoos croquis ready --task pr-180-example --json
+```
+
 ## Boussole Metadata
 
 `.speculoos/boussole.yaml` is committed model-profile metadata, not a secret or
@@ -205,6 +221,11 @@ inside the repository. `acceptance_criteria`, `implementation_steps`, and
 `validation` must be lists; they may be empty only when `ready_state.status` is
 `blocked`. `ready_state.status` is `blocked`, `ready`, or `not_evaluated`;
 blocked artifacts must include `ready_state.missing`.
+
+`croquis ready` requires `objective`, `target_paths`, `allowed_paths`,
+`acceptance_criteria`, `implementation_steps`, and `validation` to be
+non-empty. `read_paths` and `risk_notes` are critique warnings rather than
+readiness blockers.
 
 ## Embranchements
 

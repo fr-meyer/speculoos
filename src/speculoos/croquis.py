@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from argparse import Namespace
+from copy import deepcopy
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -61,6 +62,177 @@ def _artifact_file(repo: Path, file_value: str, task: str) -> Path | None:
     if task:
         return repo / _default_artifact_path(task)
     return None
+
+
+def _read_croquis_artifact(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    warnings = list(status["warnings"])
+    blockers = list(status["blockers"])
+    checks: list[dict[str, str]] = list(status["checks"])
+    task = _text(getattr(args, "task", None))
+    path = _artifact_file(repo, _text(getattr(args, "artifact_file", None)), task)
+    facts["artifact_file"] = str(path.relative_to(repo)) if path and path.is_relative_to(repo) else (str(path) if path else "missing")
+
+    artifact: dict[str, Any] | None = None
+    if path is None:
+        blockers.append("croquis command needs --file or --task")
+        checks.append(_check("croquis_artifact_file", "blocked", "missing"))
+    elif not path.exists():
+        blockers.append(f"missing Croquis artifact file: {path}")
+        checks.append(_check("croquis_artifact_file", "blocked", str(path)))
+    else:
+        try:
+            payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            blockers.append(f"cannot read Croquis artifact file {path}: {exc}")
+            checks.append(_check("croquis_artifact_file", "blocked", str(exc)))
+        except yaml.YAMLError as exc:
+            blockers.append(f"invalid Croquis artifact YAML: {exc}")
+            checks.append(_check("croquis_artifact_yaml", "blocked", str(exc)))
+        else:
+            if not isinstance(payload, dict):
+                blockers.append("Croquis artifact YAML must contain a mapping")
+                checks.append(_check("croquis_artifact_mapping", "blocked", "not mapping"))
+            else:
+                artifact = payload
+                checks.append(_check("croquis_artifact_file", "passed", str(path)))
+
+    if artifact is not None:
+        validation = validate_artifact(artifact, "croquis")
+        warnings.extend(validation["warnings"])
+        blockers.extend(validation["blockers"])
+        checks.extend(validation["checks"])
+        facts.update(validation["facts"])
+        ready_state = artifact.get("ready_state")
+        if isinstance(ready_state, dict):
+            facts["croquis_ready_state"] = _text(ready_state.get("status")) or "missing"
+            missing = ready_state.get("missing")
+            facts["croquis_missing"] = str(len(missing)) if isinstance(missing, list) else "0"
+        facts["croquis_target_paths"] = str(len(artifact.get("target_paths", []))) if isinstance(artifact.get("target_paths"), list) else "missing"
+
+    return {
+        "repo": repo,
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+        "task": task,
+        "artifact": artifact,
+    }
+
+
+def _has_content(value: object) -> bool:
+    if isinstance(value, list):
+        return any(_text(item) for item in value)
+    if isinstance(value, dict):
+        return bool(value)
+    return bool(_text(value))
+
+
+CROQUIS_READY_FIELDS = (
+    "objective",
+    "target_paths",
+    "allowed_paths",
+    "acceptance_criteria",
+    "implementation_steps",
+    "validation",
+)
+
+
+def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
+    missing = [field for field in CROQUIS_READY_FIELDS if not _has_content(artifact.get(field))]
+    if missing:
+        return {"status": "blocked", "missing": missing}
+    return {"status": "ready"}
+
+
+def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
+    weak_points: list[dict[str, Any]] = []
+    readiness = _readiness(artifact)
+    field_reasons = {
+        "objective": "The single-PR objective is required before Croquis can guide implementation.",
+        "target_paths": "Target paths bound which files or modules the PR intends to change.",
+        "allowed_paths": "Allowed paths define the implementation write boundary.",
+        "acceptance_criteria": "Acceptance criteria define when the single PR is complete.",
+        "implementation_steps": "Implementation steps make the handoff executable.",
+        "validation": "Validation commands define the verification contract.",
+    }
+    for field in readiness.get("missing", []):
+        reason = field_reasons.get(str(field), f"{field} is required for readiness.")
+        weak_points.append(
+            {
+                "id": _safe_slug(f"missing-{field}"),
+                "field": field,
+                "severity": "blocker",
+                "reason": reason,
+                "required_for_ready": True,
+            }
+        )
+
+    if not _has_content(artifact.get("read_paths")):
+        weak_points.append(
+            {
+                "id": "missing-read-paths",
+                "field": "read_paths",
+                "severity": "warning",
+                "reason": "No read paths are recorded; implementers may miss relevant context.",
+                "required_for_ready": False,
+            }
+        )
+
+    if not _has_content(artifact.get("risk_notes")):
+        weak_points.append(
+            {
+                "id": "missing-risk-notes",
+                "field": "risk_notes",
+                "severity": "warning",
+                "reason": "No risk notes are recorded; implementation may miss expected failure modes.",
+                "required_for_ready": False,
+            }
+        )
+
+    return {
+        "status": "clear" if not weak_points else "needs_revision",
+        "weak_points": weak_points,
+        "ready_state": readiness,
+    }
+
+
+def _extend_unique(target: list[Any], values: list[str]) -> None:
+    existing = {_text(item) for item in target}
+    for value in values:
+        if value not in existing:
+            target.append(value)
+            existing.add(value)
+
+
+def _revise_artifact(artifact: dict[str, Any], args: Namespace) -> dict[str, Any]:
+    revised = deepcopy(artifact)
+    for key, argument_name in (
+        ("target_paths", "target_paths"),
+        ("read_paths", "read_paths"),
+        ("allowed_paths", "allowed_paths"),
+        ("blocked_paths", "blocked_paths"),
+        ("acceptance_criteria", "acceptance"),
+        ("implementation_steps", "implementation_steps"),
+        ("validation", "validations"),
+        ("risk_notes", "risks"),
+    ):
+        current = revised.get(key)
+        if not isinstance(current, list):
+            current = []
+            revised[key] = current
+        _extend_unique(current, _list(getattr(args, argument_name, [])))
+
+    objective = _text(getattr(args, "objective", None))
+    if objective:
+        revised["objective"] = objective
+
+    revised["ready_state"] = _readiness(revised)
+    revised["status"] = "ready" if revised["ready_state"]["status"] == "ready" else "draft"
+    return revised
 
 
 def build_croquis_draft(args: Namespace, repo: Path, blockers: list[str]) -> dict[str, Any]:
@@ -158,50 +330,14 @@ def collect_croquis_draft(args: Namespace) -> dict[str, Any]:
 
 
 def collect_croquis_status(args: Namespace) -> dict[str, Any]:
-    status = collect_status(args.repo, args.base, args.repo_slug)
-    repo = Path(status["repo"])
-    facts = dict(status["facts"])
-    warnings = list(status["warnings"])
-    blockers = list(status["blockers"])
-    checks: list[dict[str, str]] = list(status["checks"])
-    task = _text(getattr(args, "task", None))
-    path = _artifact_file(repo, _text(getattr(args, "artifact_file", None)), task)
-    facts["artifact_file"] = str(path.relative_to(repo)) if path and path.is_relative_to(repo) else (str(path) if path else "missing")
-
-    artifact: dict[str, Any] | None = None
-    if path is None:
-        blockers.append("croquis status needs --file or --task")
-        checks.append(_check("croquis_artifact_file", "blocked", "missing"))
-    elif not path.exists():
-        blockers.append(f"missing Croquis artifact file: {path}")
-        checks.append(_check("croquis_artifact_file", "blocked", str(path)))
-    else:
-        try:
-            payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except OSError as exc:
-            blockers.append(f"cannot read Croquis artifact file {path}: {exc}")
-            checks.append(_check("croquis_artifact_file", "blocked", str(exc)))
-        except yaml.YAMLError as exc:
-            blockers.append(f"invalid Croquis artifact YAML: {exc}")
-            checks.append(_check("croquis_artifact_yaml", "blocked", str(exc)))
-        else:
-            if not isinstance(payload, dict):
-                blockers.append("Croquis artifact YAML must contain a mapping")
-                checks.append(_check("croquis_artifact_mapping", "blocked", "not mapping"))
-            else:
-                artifact = payload
-                checks.append(_check("croquis_artifact_file", "passed", str(path)))
-
-    if artifact is not None:
-        validation = validate_artifact(artifact, "croquis")
-        warnings.extend(validation["warnings"])
-        blockers.extend(validation["blockers"])
-        checks.extend(validation["checks"])
-        facts.update(validation["facts"])
-        ready_state = artifact.get("ready_state")
-        if isinstance(ready_state, dict):
-            facts["croquis_ready_state"] = _text(ready_state.get("status")) or "missing"
-        facts["croquis_target_paths"] = str(len(artifact.get("target_paths", []))) if isinstance(artifact.get("target_paths"), list) else "missing"
+    loaded = _read_croquis_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    task = loaded["task"]
+    artifact = loaded["artifact"]
 
     return {
         "command": "croquis status",
@@ -217,10 +353,131 @@ def collect_croquis_status(args: Namespace) -> dict[str, Any]:
     }
 
 
+def collect_croquis_critique(args: Namespace) -> dict[str, Any]:
+    loaded = _read_croquis_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    critique: dict[str, Any] | None = None
+    if artifact is not None:
+        critique = _critique(artifact)
+        facts["croquis_weak_points"] = str(len(critique["weak_points"]))
+        facts["pret_a_coder"] = critique["ready_state"]["status"]
+
+    return {
+        "command": "croquis critique",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "critique command performed no writes")],
+        "planned_actions": [
+            "apply missing fields with croquis revise",
+            "run croquis ready before handing the artifact to an implementation lane",
+        ],
+        "artifact": artifact,
+        "critique": critique,
+    }
+
+
+def collect_croquis_revise(args: Namespace) -> dict[str, Any]:
+    loaded = _read_croquis_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    revised: dict[str, Any] | None = None
+    artifact_yaml: str | None = None
+    if artifact is not None and not blockers:
+        revised = _revise_artifact(artifact, args)
+        validation = validate_artifact(revised, "croquis")
+        warnings.extend(validation["warnings"])
+        blockers.extend(validation["blockers"])
+        checks.extend(validation["checks"])
+        facts.update({f"revised_{key}": value for key, value in validation["facts"].items()})
+        facts["croquis_revised_ready_state"] = revised["ready_state"]["status"]
+        facts["croquis_revised_missing"] = str(len(revised["ready_state"].get("missing", [])))
+        artifact_yaml = yaml.safe_dump(revised, sort_keys=False)
+
+    return {
+        "command": "croquis revise",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("no_write_boundary", "passed", "revise command emitted artifact only")],
+        "planned_actions": [
+            "review revised artifact_yaml",
+            "commit the revised Croquis artifact only in a later explicit artifact-writing slice",
+        ],
+        "artifact": revised,
+        "artifact_yaml": artifact_yaml,
+    }
+
+
+def collect_croquis_ready(args: Namespace) -> dict[str, Any]:
+    loaded = _read_croquis_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    pret_a_coder: dict[str, Any] | None = None
+    if artifact is not None:
+        readiness = _readiness(artifact)
+        missing = readiness.get("missing", [])
+        pret_a_coder = {
+            "status": readiness["status"],
+            "ready": readiness["status"] == "ready",
+            "blockers": missing,
+            "ready_state": readiness,
+        }
+        facts["pret_a_coder"] = readiness["status"]
+        facts["pret_a_coder_blockers"] = str(len(missing))
+        for item in missing:
+            blockers.append(f"croquis ready missing {item}")
+        checks.append(_check("pret_a_coder", "passed" if not missing else "blocked", readiness["status"]))
+
+    return {
+        "command": "croquis ready",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "ready" if not blockers and pret_a_coder and pret_a_coder["ready"] else "blocked",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "ready command performed no writes")],
+        "planned_actions": [
+            "hand off to implementation only after pret_a_coder is ready",
+        ],
+        "artifact": artifact,
+        "pret_a_coder": pret_a_coder,
+    }
+
+
 def croquis_command(args: Namespace) -> int:
     command = getattr(args, "croquis_command", None)
     if command == "draft":
         report = collect_croquis_draft(args)
+    elif command == "critique":
+        report = collect_croquis_critique(args)
+    elif command == "revise":
+        report = collect_croquis_revise(args)
+    elif command == "ready":
+        report = collect_croquis_ready(args)
     elif command == "status":
         report = collect_croquis_status(args)
     else:
@@ -229,7 +486,7 @@ def croquis_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["croquis needs a subcommand such as draft or status"],
+            "blockers": ["croquis needs a subcommand such as draft, critique, revise, ready, or status"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))

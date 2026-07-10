@@ -340,6 +340,68 @@ def build_parser() -> argparse.ArgumentParser:
     croquis_draft_parser.add_argument("--model-profile", default="boussole/implementation_handoff")
     croquis_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    croquis_critique_parser = croquis_subparsers.add_parser(
+        "critique",
+        help="Read a Croquis artifact and report weak points without writing.",
+    )
+    add_common_repo_options(croquis_critique_parser)
+    croquis_critique_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_critique_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
+    croquis_critique_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_revise_parser = croquis_subparsers.add_parser(
+        "revise",
+        help="Emit a revised Croquis artifact proposal without writing it.",
+    )
+    add_common_repo_options(croquis_revise_parser)
+    croquis_revise_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_revise_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to revise.")
+    croquis_revise_parser.add_argument("--objective", help="Replacement single-PR implementation objective.")
+    croquis_revise_parser.add_argument("--target-path", action="append", default=[], dest="target_paths")
+    croquis_revise_parser.add_argument("--read-path", action="append", default=[], dest="read_paths")
+    croquis_revise_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the task may modify. Repeatable.",
+    )
+    croquis_revise_parser.add_argument(
+        "--blocked-path",
+        action="append",
+        default=[],
+        dest="blocked_paths",
+        help="Repo path the task must not modify. Repeatable.",
+    )
+    croquis_revise_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion. Repeatable.")
+    croquis_revise_parser.add_argument(
+        "--step",
+        action="append",
+        default=[],
+        dest="implementation_steps",
+        help="Implementation step. Repeatable.",
+    )
+    croquis_revise_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command future tasks should run. Repeatable.",
+    )
+    croquis_revise_parser.add_argument("--risk", action="append", default=[], dest="risks")
+    croquis_revise_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    croquis_ready_parser = croquis_subparsers.add_parser(
+        "ready",
+        help="Read a Croquis artifact and report PRêt-à-Coder readiness.",
+    )
+    add_common_repo_options(croquis_ready_parser)
+    croquis_ready_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/croquis/<task>.yaml.")
+    croquis_ready_parser.add_argument("--file", dest="artifact_file", help="Croquis artifact file to inspect.")
+    croquis_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     croquis_status_parser = croquis_subparsers.add_parser(
         "status",
         help="Read and validate an existing Croquis artifact without writing.",

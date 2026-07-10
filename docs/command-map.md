@@ -21,6 +21,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | broad-objective split | `speculoos fresque split` | reads an explicitly ready Fresque artifact and emits bounded candidate tasks/PRs without writing |
 | broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
 | single-PR planning draft | `speculoos croquis draft` | emits a proposed Croquis implementation sketch without writing it |
+| single-PR planning critique | `speculoos croquis critique` | reads a Croquis artifact and reports weak points without writing |
+| single-PR planning revision | `speculoos croquis revise` | emits a revised Croquis artifact proposal without writing |
+| single-PR planning readiness | `speculoos croquis ready` | reads a Croquis artifact and reports PRêt-à-Coder ready/blocked state |
 | single-PR planning status | `speculoos croquis status` | reads and validates an existing Croquis artifact without writing |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |

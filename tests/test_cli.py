@@ -211,6 +211,62 @@ class CliTests(unittest.TestCase):
         self.assertEqual(draft.implementation_steps, ["Wire CLI arguments."])
         self.assertTrue(draft.json)
 
+        critique = parser.parse_args(
+            [
+                "croquis",
+                "critique",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(critique.command, "croquis")
+        self.assertEqual(critique.croquis_command, "critique")
+        self.assertEqual(critique.task, "pr-180-croquis-no-write-mvp")
+        self.assertTrue(critique.json)
+
+        revise = parser.parse_args(
+            [
+                "croquis",
+                "revise",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--target-path",
+                "src/speculoos/croquis.py",
+                "--allowed-path",
+                "tests/test_croquis.py",
+                "--acceptance",
+                "Ready reports PRêt-à-Coder state.",
+                "--step",
+                "Port Fresque readiness.",
+                "--validation",
+                "python -m unittest tests.test_croquis -q",
+                "--risk",
+                "Keep revise no-write.",
+                "--json",
+            ]
+        )
+        self.assertEqual(revise.command, "croquis")
+        self.assertEqual(revise.croquis_command, "revise")
+        self.assertEqual(revise.target_paths, ["src/speculoos/croquis.py"])
+        self.assertEqual(revise.allowed_paths, ["tests/test_croquis.py"])
+        self.assertEqual(revise.implementation_steps, ["Port Fresque readiness."])
+        self.assertTrue(revise.json)
+
+        ready = parser.parse_args(
+            [
+                "croquis",
+                "ready",
+                "--task",
+                "pr-180-croquis-no-write-mvp",
+                "--json",
+            ]
+        )
+        self.assertEqual(ready.command, "croquis")
+        self.assertEqual(ready.croquis_command, "ready")
+        self.assertEqual(ready.task, "pr-180-croquis-no-write-mvp")
+        self.assertTrue(ready.json)
+
         status = parser.parse_args(
             [
                 "croquis",

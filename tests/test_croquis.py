@@ -72,6 +72,28 @@ class CroquisCommandTests(unittest.TestCase):
         values.update(overrides)
         return argparse.Namespace(**values)
 
+    def existing_artifact_args(self, repo: Path, command: str, **overrides: object) -> argparse.Namespace:
+        values: dict[str, Any] = {
+            "croquis_command": command,
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": "pr-180-croquis-no-write-mvp",
+            "artifact_file": None,
+            "objective": None,
+            "target_paths": [],
+            "read_paths": [],
+            "allowed_paths": [],
+            "blocked_paths": [],
+            "acceptance": [],
+            "implementation_steps": [],
+            "validations": [],
+            "risks": [],
+            "json": True,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
     def write_croquis(self, repo: Path, artifact: dict[str, Any]) -> Path:
         artifact_path = repo / ".speculoos/croquis/pr-180-croquis-no-write-mvp.yaml"
         artifact_path.parent.mkdir(parents=True, exist_ok=True)
@@ -127,6 +149,90 @@ class CroquisCommandTests(unittest.TestCase):
         self.assertEqual(report["command"], "croquis status")
         self.assertEqual(report["facts"]["artifact_id"], "pr-180-croquis-no-write-mvp")
         self.assertEqual(report["facts"]["croquis_ready_state"], "not_evaluated")
+
+    def test_critique_reports_structured_weak_points(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_croquis(
+            self.draft_args(repo, target_paths=[], allowed_paths=[], acceptance=[], implementation_steps=[], validations=[])
+        )
+        self.write_croquis(repo, draft["artifact"])
+
+        exit_code, report = self.run_croquis(self.existing_artifact_args(repo, "critique"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "croquis critique")
+        self.assertEqual(report["critique"]["status"], "needs_revision")
+        weak_point_fields = {item["field"] for item in report["critique"]["weak_points"]}
+        self.assertIn("target_paths", weak_point_fields)
+        self.assertIn("allowed_paths", weak_point_fields)
+        self.assertIn("acceptance_criteria", weak_point_fields)
+        self.assertEqual(report["critique"]["ready_state"]["status"], "blocked")
+
+    def test_ready_blocks_missing_allowed_paths(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_croquis(self.draft_args(repo, allowed_paths=[]))
+        artifact = draft["artifact"]
+        artifact["allowed_paths"] = []
+        artifact["ready_state"] = {"status": "blocked", "missing": ["allowed_paths"]}
+        self.write_croquis(repo, artifact)
+
+        exit_code, report = self.run_croquis(self.existing_artifact_args(repo, "ready"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["command"], "croquis ready")
+        self.assertEqual(report["pret_a_coder"]["status"], "blocked")
+        self.assertIn("croquis ready missing allowed_paths", report["blockers"])
+
+    def test_revise_adds_missing_inputs_and_emits_ready_artifact(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_croquis(
+            self.draft_args(
+                repo,
+                target_paths=[],
+                read_paths=[],
+                allowed_paths=[],
+                acceptance=[],
+                implementation_steps=[],
+                validations=[],
+                risks=[],
+            )
+        )
+        self.write_croquis(repo, draft["artifact"])
+
+        exit_code, report = self.run_croquis(
+            self.existing_artifact_args(
+                repo,
+                "revise",
+                target_paths=["src/speculoos/croquis.py"],
+                read_paths=["docs/carte-blanche-roadmap.md"],
+                allowed_paths=["src/speculoos/croquis.py", "tests/test_croquis.py"],
+                acceptance=["Croquis ready reports PRêt-à-Coder state."],
+                implementation_steps=["Port the Fresque ready pattern."],
+                validations=["python -m unittest tests.test_croquis -q"],
+                risks=["Keep the command no-write."],
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "croquis revise")
+        self.assertEqual(report["artifact"]["ready_state"]["status"], "ready")
+        self.assertEqual(report["artifact"]["status"], "ready")
+        self.assertIn("src/speculoos/croquis.py", report["artifact"]["allowed_paths"])
+        self.assertIsNotNone(report["artifact_yaml"])
+
+    def test_ready_passes_for_complete_artifact(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_croquis(self.draft_args(repo))
+        artifact = draft["artifact"]
+        artifact["ready_state"] = {"status": "ready"}
+        artifact["status"] = "ready"
+        self.write_croquis(repo, artifact)
+
+        exit_code, report = self.run_croquis(self.existing_artifact_args(repo, "ready"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertTrue(report["pret_a_coder"]["ready"])
 
 
 if __name__ == "__main__":
