@@ -430,10 +430,19 @@ Mergeguez review authority.
 
 Proposed commands:
 
-- `speculoos reprise plan`
+- `speculoos reprise plan` (implemented as a no-write planner)
 - `speculoos reprise apply`
 - `speculoos reprise verify`
 - `speculoos reprise request-review`
+
+Current implemented slice:
+
+- `speculoos reprise plan` reads committed Épingles, requires explicit selected
+  finding ids, target branch/head SHA, allowed paths, validation, Boussole and
+  Compagnon profile aliases, and stop conditions, then emits a no-write plan.
+  It refuses unsafe branch/path inputs and does not apply fixes, push, merge,
+  release, update credentials/model routes, mutate GitHub Projects, or mutate
+  Vibe/Plancha.
 
 Default flow:
 
@@ -455,6 +464,13 @@ Safety policy:
   GitHub Projects by default.
 - Any fix commit invalidates previous review evidence until a fresh exact-head
   review is ready.
+
+Remaining Reprise work:
+
+- explicit apply command with approval and branch/worktree guards
+- verification command that updates Épingle state only after evidence
+- request-review command that binds fresh exact-head Mergeguez review
+- Fil d'Ariane evidence capture for each plan/apply/verify transition
 
 ### Moulinette
 

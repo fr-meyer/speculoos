@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from speculoos.reprise import reprise_command
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+
+
+class ReprisePlanTests(unittest.TestCase):
+    def make_repo(self) -> Path:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = Path(temp.name)
+        subprocess.run(["git", "init", "-b", "dev", str(repo)], check=True, stdout=subprocess.PIPE)
+        git(repo, "config", "user.name", "Franck MEYER")
+        git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")
+        (repo / ".speculoos").mkdir()
+        (repo / "README.md").write_text("# Test\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "initial")
+        return repo
+
+    def write_artifact(self, repo: Path, relative: str, payload: dict[str, Any]) -> Path:
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        return path
+
+    def epingles_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "epingles",
+            "id": "pr-202-epingles",
+            "task_id": "pr-202-epingles-fil-ariane-status",
+            "status": "reviewed",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "boussole/review",
+            },
+            "source_loupe": {
+                "kind": "loupe",
+                "artifact": ".speculoos/loupes/pr-190-loupe.yaml",
+                "review_target": "pull_request:200",
+            },
+            "findings": [
+                {
+                    "id": "missing-guard",
+                    "source_finding_id": "missing-guard",
+                    "category": "bug",
+                    "severity": "high",
+                    "status": "selected",
+                    "summary": "Missing guard before applying fixes.",
+                    "affected_paths": ["src/speculoos/loupe.py", "tests/test_loupe.py"],
+                    "evidence_refs": ["https://github.com/fr-meyer/speculoos/pull/200"],
+                    "selected_for_reprise": True,
+                    "fil_ariane_refs": [".speculoos/fil-ariane/pr-202.yaml#review"],
+                },
+                {
+                    "id": "stale-doc",
+                    "source_finding_id": "stale-doc",
+                    "category": "clarity",
+                    "severity": "low",
+                    "status": "resolved",
+                    "summary": "Documentation was stale.",
+                    "affected_paths": ["docs/artifact-schemas.md"],
+                    "evidence_refs": ["docs/artifact-schemas.md"],
+                    "selected_for_reprise": False,
+                },
+            ],
+            "verification": [".venv/bin/python -m unittest tests.test_epingles -q"],
+            "ready_state": {"status": "not_evaluated"},
+        }
+
+    def run_reprise(self, repo: Path, path: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
+        defaults = {
+            "command": "reprise",
+            "reprise_command": "plan",
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": None,
+            "artifact_file": str(path.relative_to(repo)),
+            "selected_findings": ["missing-guard"],
+            "target_branch": "speculoos/reprise/missing-guard",
+            "target_head_sha": "b" * 40,
+            "allowed_paths": [],
+            "validations": [".venv/bin/python -m unittest tests.test_reprise -q"],
+            "stop_conditions": ["stop after one bounded fix pass"],
+            "boussole_profile": "balanced",
+            "compagnon": "codex-handoff",
+            "json": True,
+        }
+        defaults.update(overrides)
+        args = argparse.Namespace(**defaults)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = reprise_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
+    def test_reprise_plan_emits_ready_no_write_plan_from_selected_epingle(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+        before = path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_reprise(repo, path)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        plan = report["reprise_plan"]
+        self.assertEqual(plan["status"], "ready")
+        self.assertEqual(plan["selected_findings"][0]["id"], "missing-guard")
+        self.assertEqual(plan["scope"]["allowed_paths"], ["src/speculoos/loupe.py", "tests/test_loupe.py"])
+        self.assertEqual(plan["target"]["branch"], "speculoos/reprise/missing-guard")
+        self.assertTrue(plan["policy"]["no_write"])
+        self.assertFalse(plan["policy"]["auto_push"])
+        self.assertFalse(plan["policy"]["auto_merge"])
+        self.assertEqual(report["facts"]["reprise_selected_findings"], "1")
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
+
+    def test_reprise_plan_blocks_missing_selected_finding(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_reprise(repo, path, selected_findings=["not-there"])
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("selected Epingles finding is missing: not-there", " ".join(report["blockers"]))
+        self.assertEqual(report["reprise_plan"]["status"], "blocked")
+
+    def test_reprise_plan_blocks_unsafe_target_and_host_paths(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_reprise(
+            repo,
+            path,
+            target_branch="../bad",
+            allowed_paths=["C:/Users/franck/private.txt"],
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("safe --target-branch", blockers)
+        self.assertIn("allowed_paths[1] must stay inside the repository", blockers)
+
+    def test_reprise_plan_blocks_without_validation_or_stop_condition(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
+
+        exit_code, report = self.run_reprise(repo, path, validations=[], stop_conditions=[])
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blockers = " ".join(report["blockers"])
+        self.assertIn("at least one --validation", blockers)
+        self.assertIn("at least one --stop-condition", blockers)
+
+
+if __name__ == "__main__":
+    unittest.main()

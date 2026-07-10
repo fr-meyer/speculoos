@@ -370,6 +370,43 @@ The status report includes total entries, private reference count, and grouped
 counts by kind and status. It does not read private evidence, call external
 services, or update other surfaces.
 
+## Reprise Plan Report
+
+`reprise plan` reads a committed Épingles artifact and emits a no-write fix
+plan for one or more explicit selected findings:
+
+```bash
+speculoos reprise plan \
+  --file .speculoos/epingles/pr-202.yaml \
+  --select-finding missing-guard \
+  --target-branch speculoos/reprise/missing-guard \
+  --target-head-sha bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb \
+  --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
+  --stop-condition "stop after one bounded fix pass" \
+  --json
+```
+
+The emitted `reprise_plan` contains:
+
+- `source_epingles`
+- `selected_findings`
+- `target`
+- `scope`
+- `policy`
+
+The command requires at least one selected finding, a safe target branch, a
+40-character lowercase target head SHA, at least one allowed repo path, at least
+one validation command, and at least one stop condition. Allowed paths may come
+from `--allowed-path` or the selected Épingles' `affected_paths`; absolute
+paths, traversal paths, URL-shaped paths, Windows-drive paths, and backslash
+paths are refused.
+
+`policy.no_write` is always true. The plan also records that any later fix pass
+requires a future explicit apply-capable command and fresh exact-head review
+after fix commits. `reprise plan` never writes files, applies fixes, creates
+commits, pushes, merges, releases, changes credentials/model routes, updates
+GitHub Projects, or mutates Plancha/Vibe.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without
