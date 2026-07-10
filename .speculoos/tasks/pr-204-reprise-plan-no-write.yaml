@@ -1,0 +1,43 @@
+id: pr-204-reprise-plan-no-write
+title: Add no-write Reprise planning command
+status: implementation
+branch: speculoos/pr-204-reprise-plan-no-write
+base_branch: dev
+github:
+  issue: null
+  pull_request: 204
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYvlA
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYvlA
+  project_status: In Progress
+  head_sha: 70c7ad232f5d420bd8297938f068b3204e520711
+scope:
+  - add read-only `speculoos reprise plan`
+  - read a committed Epingles ledger and select explicit findings by id
+  - emit a Reprise plan with target branch/head, allowed paths, validation, Boussole profile, Compagnon profile, and stop conditions
+  - block unsafe or incomplete selected-fix inputs before any future apply command exists
+  - document Reprise as planning-only in the command map, roadmap, schema docs, and README
+non_goals:
+  - applying fixes or modifying source files from Reprise output
+  - committing, pushing, opening follow-up PRs, requesting review, or updating GitHub/Project/Vibe from Reprise
+  - adding Reprise apply, verify, request-review, Moulinette, or parallel execution loops
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos reprise plan` emits a no-write plan for selected Epingles"
+  - missing selected findings, unsafe branch/head inputs, or empty validation/stop conditions block the plan
+  - CLI registration and focused Reprise tests pass
+  - publish-check and metadata closeout residue validation pass
+validation:
+  - .venv/bin/python -m unittest tests.test_reprise tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - speculoos validate with focused/full tests, compileall, diff check, private-data scan, commit identity, and metadata_closeout_residue
+  - speculoos publish-check
+evidence:
+  - branch created from dev at PR #203 merge commit 7643e2e8a529a6600274f471cdd8537001ee151f
+  - focused Reprise/CLI tests passed locally before PR publish
+  - full 319-test suite passed locally before PR publish
+  - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, and task identity/scope consistency
+  - 'PR #204 opened for pr-204-reprise-plan-no-write'
+  - 'PR #204 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYvlA'

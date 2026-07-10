@@ -218,6 +218,12 @@ finding counts, evidence entry counts, and private-reference counts without
 applying fixes, reading private evidence, changing external surfaces, or
 writing files.
 
+`reprise plan` consumes selected Épingles and emits an explicit no-write fix
+plan. The report binds the future fix pass to a target branch/head SHA, allowed
+repo paths, validation commands, Boussole/Compagnon profiles, and stop
+conditions. It does not apply fixes, create commits, push, merge, update
+GitHub Projects, release, or change credentials/model routes.
+
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
 profile policy for workflow steps without changing runtime routes, calling

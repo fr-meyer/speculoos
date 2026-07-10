@@ -46,6 +46,7 @@ from .preflight import preflight_command
 from .publish_check import publish_check_command
 from .release_evidence import release_evidence_command
 from .request_review import request_review_command
+from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
 from .self_review import self_review_evidence_command
@@ -691,6 +692,54 @@ def build_parser() -> argparse.ArgumentParser:
     fil_ariane_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fil-ariane/<task>.yaml.")
     fil_ariane_status_parser.add_argument("--file", dest="artifact_file", help="Fil d'Ariane artifact file to inspect.")
     fil_ariane_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    reprise_parser = subparsers.add_parser(
+        "reprise",
+        help="Plan explicit no-write fixer passes from selected Épingles.",
+    )
+    reprise_subparsers = reprise_parser.add_subparsers(dest="reprise_command")
+    reprise_plan_parser = reprise_subparsers.add_parser(
+        "plan",
+        help="Read selected Épingles and emit a no-write fix plan.",
+    )
+    add_common_repo_options(reprise_plan_parser)
+    reprise_plan_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
+    reprise_plan_parser.add_argument("--file", dest="artifact_file", help="Épingles artifact file to inspect.")
+    reprise_plan_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Épingles finding id to include in the plan. Repeatable.",
+    )
+    reprise_plan_parser.add_argument("--target-branch", help="Planned fix branch.")
+    reprise_plan_parser.add_argument("--target-head-sha", help="Exact target branch head SHA before fixes.")
+    reprise_plan_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo path the future fix may modify. Repeatable.",
+    )
+    reprise_plan_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command the future fix must run. Repeatable.",
+    )
+    reprise_plan_parser.add_argument(
+        "--stop-condition",
+        action="append",
+        default=[],
+        dest="stop_conditions",
+        help="Condition that stops the future fix pass. Repeatable.",
+    )
+    reprise_plan_parser.add_argument("--boussole-profile", help="Boussole profile alias for the future fix pass.")
+    reprise_plan_parser.add_argument("--compagnon", help="Compagnon profile alias for the future fix pass.")
+    reprise_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",
@@ -1497,6 +1546,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return epingles_command(args)
     if args.command == "fil-ariane":
         return fil_ariane_command(args)
+    if args.command == "reprise":
+        return reprise_command(args)
     if args.command == "boussole":
         return boussole_command(args)
     if args.command == "compagnonnage":
