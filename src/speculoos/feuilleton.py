@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from argparse import Namespace
+from copy import deepcopy
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -25,6 +26,14 @@ def _list(values: object) -> list[str]:
     if not isinstance(values, list):
         return []
     return [str(value).strip() for value in values if str(value).strip()]
+
+
+def _has_content(value: object) -> bool:
+    if isinstance(value, list):
+        return any(_text(item) for item in value)
+    if isinstance(value, dict):
+        return bool(value)
+    return bool(_text(value))
 
 
 def _safe_slug(value: str) -> str:
@@ -141,6 +150,106 @@ def _episode_from_input(raw: str, index: int, blockers: list[str]) -> dict[str, 
     return episode
 
 
+def _episode_patch_from_input(raw: str, index: int, blockers: list[str]) -> dict[str, Any]:
+    payload = _parse_key_values(raw, index, blockers)
+    episode_id = _safe_slug(_first(payload, "id"))
+    if not episode_id:
+        blockers.append(f"feuilleton revise episode {index} needs id=<episode-id>")
+
+    patch: dict[str, Any] = {"id": episode_id}
+    objective = _first(payload, "objective", "summary")
+    if objective:
+        patch["objective"] = objective
+    status = _first(payload, "status")
+    if status:
+        patch["status"] = status
+    dependencies = _split_many(_values(payload, "depends", "dependency", "dependencies"))
+    if dependencies:
+        patch["dependencies"] = dependencies
+    acceptance = _split_many(_values(payload, "acceptance", "acceptance_criteria"), "|")
+    if acceptance:
+        patch["acceptance_criteria"] = acceptance
+    allowed_paths = _split_many(_values(payload, "path", "paths", "allowed_path", "allowed_paths"))
+    if allowed_paths:
+        for path in allowed_paths:
+            _validate_relative_path(path, f"feuilleton revise episode {index} allowed path", blockers)
+        patch["allowed_paths"] = allowed_paths
+    validations = _values(payload, "validation", "validations")
+    if validations:
+        patch["validation"] = validations
+    run_location: dict[str, Any] = {}
+    strategy = _first(payload, "run_location", "strategy")
+    branch = _first(payload, "branch")
+    if strategy:
+        run_location["strategy"] = strategy
+    if branch:
+        run_location["branch"] = branch
+    if run_location:
+        patch["run_location"] = run_location
+    title = _first(payload, "title")
+    if title:
+        patch["title"] = title
+    evidence_refs = _split_many(_values(payload, "evidence_ref", "evidence_refs"))
+    if evidence_refs:
+        patch["evidence_refs"] = evidence_refs
+    return patch
+
+
+def _extend_unique(target: list[Any], values: list[str]) -> None:
+    existing = {_text(item) for item in target}
+    for value in values:
+        if value not in existing:
+            target.append(value)
+            existing.add(value)
+
+
+def _merge_run_location(current: object, patch: object) -> dict[str, Any]:
+    merged = dict(current) if isinstance(current, dict) else {}
+    if isinstance(patch, dict):
+        merged.update(patch)
+    if "strategy" not in merged or not _text(merged.get("strategy")):
+        merged["strategy"] = "feature_branch"
+    if "branch" not in merged:
+        merged["branch"] = None
+    return merged
+
+
+def _merge_episode_patch(episodes: list[Any], patch: dict[str, Any]) -> None:
+    episode_id = _text(patch.get("id"))
+    for episode in episodes:
+        if isinstance(episode, dict) and _text(episode.get("id")) == episode_id:
+            for key in ("objective", "status", "title"):
+                if key in patch:
+                    episode[key] = patch[key]
+            for key in ("dependencies", "acceptance_criteria", "allowed_paths", "validation", "evidence_refs"):
+                if key in patch:
+                    current = episode.get(key)
+                    if not isinstance(current, list):
+                        current = []
+                        episode[key] = current
+                    _extend_unique(current, _list(patch.get(key)))
+            if "run_location" in patch:
+                episode["run_location"] = _merge_run_location(episode.get("run_location"), patch["run_location"])
+            return
+
+    episodes.append(
+        {
+            "id": episode_id,
+            "status": _text(patch.get("status")) or "planned",
+            "objective": _text(patch.get("objective")),
+            "dependencies": _list(patch.get("dependencies")),
+            "acceptance_criteria": _list(patch.get("acceptance_criteria")),
+            "allowed_paths": _list(patch.get("allowed_paths")),
+            "validation": _list(patch.get("validation")),
+            "run_location": _merge_run_location({}, patch.get("run_location")),
+        }
+    )
+
+
+def _episode_label(episode: dict[str, Any], index: int) -> str:
+    return _text(episode.get("id")) or f"episode-{index}"
+
+
 def _ready_state(objective: str, episodes: list[dict[str, Any]]) -> dict[str, Any]:
     missing: list[str] = []
     if not objective:
@@ -150,6 +259,128 @@ def _ready_state(objective: str, episodes: list[dict[str, Any]]) -> dict[str, An
     if missing:
         return {"status": "blocked", "missing": missing}
     return {"status": "not_evaluated"}
+
+
+def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
+    missing: list[str] = []
+    if not _text(artifact.get("objective")):
+        missing.append("objective")
+
+    episodes = artifact.get("episodes")
+    if not isinstance(episodes, list) or not episodes:
+        missing.append("episodes")
+        return {"status": "blocked", "missing": missing}
+
+    seen_ids: set[str] = set()
+    for index, episode in enumerate(episodes, start=1):
+        if not isinstance(episode, dict):
+            missing.append(f"episode:{index}:mapping")
+            continue
+        label = _episode_label(episode, index)
+        episode_id = _text(episode.get("id"))
+        status = _text(episode.get("status"))
+        if not episode_id:
+            missing.append(f"episode:{label}:id")
+        if status == "blocked":
+            missing.append(f"episode:{label}:status")
+        if status == "skipped":
+            if episode_id:
+                seen_ids.add(episode_id)
+            continue
+        for field in ("objective", "acceptance_criteria", "allowed_paths", "validation"):
+            if not _has_content(episode.get(field)):
+                missing.append(f"episode:{label}:{field}")
+        dependencies = episode.get("dependencies")
+        if isinstance(dependencies, list):
+            for dependency in dependencies:
+                dependency_id = _text(dependency)
+                if dependency_id and dependency_id not in seen_ids:
+                    missing.append(f"episode:{label}:dependencies")
+                    break
+        run_location = episode.get("run_location")
+        if not isinstance(run_location, dict) or not _text(run_location.get("strategy")):
+            missing.append(f"episode:{label}:run_location")
+        if episode_id:
+            seen_ids.add(episode_id)
+
+    if missing:
+        return {"status": "blocked", "missing": missing}
+    return {"status": "ready"}
+
+
+def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
+    weak_points: list[dict[str, Any]] = []
+    readiness = _readiness(artifact)
+    field_reasons = {
+        "objective": "The multi-episode objective is required before Feuilleton can guide long-running work.",
+        "episodes": "At least one ordered episode is required before Feuilleton can guide execution.",
+        "id": "Each episode needs a stable id so dependencies and future advancement can reference it.",
+        "status": "Blocked episodes must be resolved or explicitly skipped before the sequence is ready.",
+        "acceptance_criteria": "Each active episode needs acceptance criteria.",
+        "allowed_paths": "Each active episode needs allowed paths to bound future changes.",
+        "validation": "Each active episode needs validation commands.",
+        "dependencies": "Episode dependencies must only reference earlier episodes.",
+        "run_location": "Each active episode needs a run strategy.",
+    }
+    for field in readiness.get("missing", []):
+        field_name = str(field).split(":")[-1]
+        reason = field_reasons.get(field_name, f"{field_name} is required for Feuilleton readiness.")
+        weak_points.append(
+            {
+                "id": _safe_slug(f"missing-{field}"),
+                "field": field,
+                "severity": "blocker",
+                "reason": reason,
+                "required_for_ready": True,
+            }
+        )
+
+    if not _has_content(artifact.get("carry_forward")):
+        weak_points.append(
+            {
+                "id": "missing-carry-forward",
+                "field": "carry_forward",
+                "severity": "warning",
+                "reason": "No carry-forward decisions are recorded; later episodes may lose important context.",
+                "required_for_ready": False,
+            }
+        )
+
+    return {
+        "status": "clear" if not weak_points else "needs_revision",
+        "weak_points": weak_points,
+        "ready_state": readiness,
+    }
+
+
+def _revise_artifact(artifact: dict[str, Any], args: Namespace, blockers: list[str]) -> dict[str, Any]:
+    revised = deepcopy(artifact)
+    objective = _text(getattr(args, "objective", None))
+    if objective:
+        revised["objective"] = objective
+
+    episodes = revised.get("episodes")
+    if not isinstance(episodes, list):
+        episodes = []
+        revised["episodes"] = episodes
+    for index, raw in enumerate(_list(getattr(args, "episodes", [])), start=1):
+        patch = _episode_patch_from_input(raw, index, blockers)
+        if _text(patch.get("id")):
+            _merge_episode_patch(episodes, patch)
+
+    for key, argument_name in (
+        ("carry_forward", "carry_forward"),
+        ("adaptation_history", "adaptation_history"),
+    ):
+        current = revised.get(key)
+        if not isinstance(current, list):
+            current = []
+            revised[key] = current
+        _extend_unique(current, _list(getattr(args, argument_name, [])))
+
+    revised["ready_state"] = _readiness(revised)
+    revised["status"] = "ready" if revised["ready_state"]["status"] == "ready" else "draft"
+    return revised
 
 
 def build_feuilleton_draft(args: Namespace, repo: Path, blockers: list[str]) -> dict[str, Any]:
@@ -306,10 +537,125 @@ def collect_feuilleton_status(args: Namespace) -> dict[str, Any]:
         "blockers": loaded["blockers"],
         "checks": loaded["checks"] + [_check("no_write_boundary", "passed", "status command inspected artifact only")],
         "planned_actions": [
-            "use a later feuilleton critique/revise/ready slice before declaring the sequence ready",
+            "run feuilleton critique/revise/ready before declaring the sequence ready",
             "use a later feuilleton advance slice before moving between episodes",
         ],
         "artifact": loaded["artifact"],
+    }
+
+
+def collect_feuilleton_critique(args: Namespace) -> dict[str, Any]:
+    loaded = _read_feuilleton_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    critique: dict[str, Any] | None = None
+    if artifact is not None:
+        critique = _critique(artifact)
+        facts["feuilleton_weak_points"] = str(len(critique["weak_points"]))
+        facts["pret_a_coder"] = critique["ready_state"]["status"]
+
+    return {
+        "command": "feuilleton critique",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "critique command performed no writes")],
+        "planned_actions": [
+            "apply missing episode fields with feuilleton revise",
+            "run feuilleton ready before using a future advance command",
+        ],
+        "artifact": artifact,
+        "critique": critique,
+    }
+
+
+def collect_feuilleton_revise(args: Namespace) -> dict[str, Any]:
+    loaded = _read_feuilleton_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    revised: dict[str, Any] | None = None
+    artifact_yaml: str | None = None
+    if artifact is not None and not blockers:
+        revised = _revise_artifact(artifact, args, blockers)
+        validation = validate_artifact(revised, "feuilleton")
+        warnings.extend(validation["warnings"])
+        blockers.extend(validation["blockers"])
+        checks.extend(validation["checks"])
+        facts.update({f"revised_{key}": value for key, value in validation["facts"].items()})
+        facts["feuilleton_revised_ready_state"] = revised["ready_state"]["status"]
+        facts["feuilleton_revised_missing"] = str(len(revised["ready_state"].get("missing", [])))
+        artifact_yaml = yaml.safe_dump(revised, sort_keys=False)
+
+    return {
+        "command": "feuilleton revise",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("no_write_boundary", "passed", "revise command emitted artifact only")],
+        "planned_actions": [
+            "review revised artifact_yaml",
+            "commit the revised Feuilleton artifact only in a later explicit artifact-writing slice",
+        ],
+        "artifact": revised,
+        "artifact_yaml": artifact_yaml,
+    }
+
+
+def collect_feuilleton_ready(args: Namespace) -> dict[str, Any]:
+    loaded = _read_feuilleton_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    pret_a_coder: dict[str, Any] | None = None
+    if artifact is not None:
+        readiness = _readiness(artifact)
+        missing = readiness.get("missing", [])
+        pret_a_coder = {
+            "status": readiness["status"],
+            "ready": readiness["status"] == "ready",
+            "blockers": missing,
+            "ready_state": readiness,
+        }
+        facts["pret_a_coder"] = readiness["status"]
+        facts["pret_a_coder_blockers"] = str(len(missing))
+        for item in missing:
+            blockers.append(f"feuilleton ready missing {item}")
+        checks.append(_check("pret_a_coder", "passed" if not missing else "blocked", readiness["status"]))
+
+    return {
+        "command": "feuilleton ready",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "ready" if not blockers and pret_a_coder and pret_a_coder["ready"] else "blocked",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "ready command performed no writes")],
+        "planned_actions": [
+            "use a later feuilleton advance command only after pret_a_coder is ready",
+        ],
+        "artifact": artifact,
+        "pret_a_coder": pret_a_coder,
     }
 
 
@@ -317,6 +663,12 @@ def feuilleton_command(args: Namespace) -> int:
     command = getattr(args, "feuilleton_command", None)
     if command == "draft":
         report = collect_feuilleton_draft(args)
+    elif command == "critique":
+        report = collect_feuilleton_critique(args)
+    elif command == "revise":
+        report = collect_feuilleton_revise(args)
+    elif command == "ready":
+        report = collect_feuilleton_ready(args)
     elif command == "status":
         report = collect_feuilleton_status(args)
     else:
@@ -325,7 +677,7 @@ def feuilleton_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["feuilleton needs a subcommand such as draft or status"],
+            "blockers": ["feuilleton needs a subcommand such as draft, critique, revise, ready, or status"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))

@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from speculoos.feuilleton import feuilleton_command
 
 
@@ -75,6 +77,23 @@ class FeuilletonCommandTests(unittest.TestCase):
             "repo_slug": "fr-meyer/speculoos",
             "task": "pr-192-feuilleton-no-write-draft",
             "artifact_file": None,
+            "json": True,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def existing_artifact_args(self, repo: Path, command: str, **overrides: object) -> argparse.Namespace:
+        values: dict[str, Any] = {
+            "feuilleton_command": command,
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "task": "pr-192-feuilleton-no-write-draft",
+            "artifact_file": None,
+            "objective": None,
+            "episodes": [],
+            "carry_forward": [],
+            "adaptation_history": [],
             "json": True,
         }
         values.update(overrides)
@@ -154,6 +173,76 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["facts"]["feuilleton_episodes"], "2")
         self.assertEqual(report["facts"]["feuilleton_next_episode"], "validators")
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_critique_reports_readiness_without_writing(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "critique"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton critique")
+        self.assertEqual(report["critique"]["ready_state"]["status"], "ready")
+        self.assertEqual(report["facts"]["pret_a_coder"], "ready")
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_ready_reports_ready_for_complete_artifact(self) -> None:
+        repo = self.make_repo()
+        self.write_feuilleton_artifact(repo)
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "ready"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton ready")
+        self.assertEqual(report["status"], "ready")
+        self.assertTrue(report["pret_a_coder"]["ready"])
+        self.assertEqual(report["facts"]["pret_a_coder_blockers"], "0")
+
+    def test_ready_blocks_incomplete_episode(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["allowed_paths"] = []
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "ready"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["command"], "feuilleton ready")
+        self.assertIn("feuilleton ready missing episode:validators:allowed_paths", report["blockers"])
+
+    def test_revise_emits_yaml_without_writing(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(
+            self.existing_artifact_args(
+                repo,
+                "revise",
+                objective="Plan ordered Feuilleton episodes with explicit readiness.",
+                episodes=[
+                    (
+                        "id=ready-loop;depends=draft-status;objective=Add critique revise ready commands;"
+                        "acceptance=ready reports ready state;"
+                        "path=src/speculoos/feuilleton.py,tests/test_feuilleton.py;"
+                        "validation=python -m unittest tests.test_feuilleton -q;"
+                        "strategy=feature_branch"
+                    )
+                ],
+                carry_forward=["Keep advance out of scope."],
+                adaptation_history=["Added readiness loop episode."],
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton revise")
+        self.assertEqual(report["artifact"]["status"], "ready")
+        self.assertEqual(report["artifact"]["episodes"][2]["id"], "ready-loop")
+        self.assertIn("Keep advance out of scope.", report["artifact"]["carry_forward"])
+        self.assertIn("artifact_yaml", report)
         self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
 
 

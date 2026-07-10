@@ -26,6 +26,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | single-PR planning readiness | `speculoos croquis ready` | reads a Croquis artifact and reports PRêt-à-Coder ready/blocked state |
 | single-PR planning status | `speculoos croquis status` | reads and validates an existing Croquis artifact without writing |
 | multi-PR episode draft | `speculoos feuilleton draft` | emits a proposed ordered Feuilleton episode artifact without writing it |
+| multi-PR episode critique | `speculoos feuilleton critique` | reads a Feuilleton artifact and reports ordered-episode weak points without writing |
+| multi-PR episode revision | `speculoos feuilleton revise` | emits a revised Feuilleton artifact proposal from sanitized episode patches without writing |
+| multi-PR episode readiness | `speculoos feuilleton ready` | reads a Feuilleton artifact and reports multi-episode ready/blocked state |
 | multi-PR episode status | `speculoos feuilleton status` | reads and validates an existing Feuilleton artifact without writing |
 | review-task draft | `speculoos loupe draft` | emits a proposed Loupe review-task artifact without writing it |
 | review-task run | `speculoos loupe run` | reads a Loupe artifact and emits a categorized no-write review report |

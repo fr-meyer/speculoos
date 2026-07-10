@@ -336,6 +336,26 @@ speculoos feuilleton draft \
 speculoos feuilleton status --task pr-192-example --json
 ```
 
+`feuilleton critique`, `feuilleton revise`, and `feuilleton ready` add the
+no-write readiness loop for ordered episodes:
+
+```bash
+speculoos feuilleton critique --task pr-192-example --json
+speculoos feuilleton revise \
+  --task pr-192-example \
+  --episode "id=ready-loop;depends=draft-status;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" \
+  --carry-forward "Advance remains a later explicit slice." \
+  --json
+speculoos feuilleton ready --task pr-192-example --json
+```
+
+`critique` reports missing objective, episode fields, dependency order, and run
+location weak points. `revise` patches existing episodes by `id` or appends new
+episodes from sanitized `--episode id=...;...` inputs, then emits revised
+artifact/YAML without writing it. `ready` reports multi-episode readiness and
+exits blocked when objective, active episode objective, acceptance criteria,
+allowed paths, validation, dependency order, or run location is missing.
+
 `feuilleton` artifacts require:
 
 - `objective`
@@ -351,9 +371,9 @@ Episodes are ordered by their list position. Each episode has an `id`,
 ids, which keeps the first Feuilleton shape a true ordered sequence rather than
 an unconstrained phase bucket.
 
-The first Feuilleton slice is no-write and no-execution. It does not critique,
-revise, mark ready, advance episodes, create branches, open follow-up PRs, call
-models, or push changes.
+The Feuilleton readiness loop remains no-write and no-execution. It does not
+advance episodes, create branches, open follow-up PRs, call models, or push
+changes.
 
 ### Croquis Verification Report Format
 
