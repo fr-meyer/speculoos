@@ -414,7 +414,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     loupe_parser = subparsers.add_parser(
         "loupe",
-        help="Draft no-write Loupe review-task artifacts.",
+        help="Draft or run no-write Loupe review-task artifacts.",
     )
     loupe_subparsers = loupe_parser.add_subparsers(dest="loupe_command")
     loupe_draft_parser = loupe_subparsers.add_parser(
@@ -468,6 +468,24 @@ def build_parser() -> argparse.ArgumentParser:
     loupe_draft_parser.add_argument("--agent-adapter", default="codex")
     loupe_draft_parser.add_argument("--model-profile", default="boussole/review")
     loupe_draft_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    loupe_run_parser = loupe_subparsers.add_parser(
+        "run",
+        help="Read a Loupe artifact and emit a no-write review report.",
+    )
+    add_common_repo_options(loupe_run_parser)
+    loupe_run_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/loupes/<task>.yaml.")
+    loupe_run_parser.add_argument("--file", dest="artifact_file", help="Loupe artifact file to review.")
+    loupe_run_parser.add_argument(
+        "--finding",
+        action="append",
+        default=[],
+        dest="findings",
+        help=(
+            "Sanitized finding in semicolon-separated key=value form, for example "
+            "category=bug;severity=high;summary=Missing guard;path=src/example.py."
+        ),
+    )
+    loupe_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",

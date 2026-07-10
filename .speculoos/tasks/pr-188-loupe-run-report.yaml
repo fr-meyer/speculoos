@@ -1,0 +1,48 @@
+id: pr-188-loupe-run-report
+title: Add Loupe no-write run reports
+status: implementation
+branch: speculoos/pr-188-loupe-run-report
+base_branch: dev
+github:
+  issue: null
+  pull_request: 188
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXExg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXExg
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+scope:
+  - implement `speculoos loupe run` as a no-write review report command
+  - load and validate committed Loupe artifacts before reviewing
+  - accept sanitized categorized findings for bug, performance, security, clarity, and maintainability
+  - emit an updated Loupe artifact proposal and review summary without writing files
+  - update docs and Carte Blanche task tracking for the Loupe run slice
+non_goals:
+  - implementing `speculoos loupe handoff`
+  - implementing `speculoos loupe verify-fixes`
+  - calling model providers or changing model routes
+  - pushing fixes or granting review authority to code-writing lanes
+  - implementing Feuilleton, Compagnonnage, Epingles, Fil d'Ariane, Reprise, or Moulinette
+  - changing GitHub rulesets, branch protection, credentials, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos loupe run` reads and validates an existing Loupe artifact"
+  - "`speculoos loupe run` accepts sanitized categorized findings and reports category/severity counts"
+  - "`speculoos loupe run` emits proposed artifact YAML without writing files"
+  - invalid categories, severities, or unsafe paths block the run report
+  - docs describe the Loupe run command and no-write boundary
+  - Carte Blanche task tracking marks Loupe run and finding categorization complete only
+  - validation passes before PR publication
+evidence:
+  - branch created from dev at PR #187 merge commit b87aee095cabc2e69933f2723a61ae70aa147936
+  - focused tests passed: .venv/bin/python -m unittest tests.test_loupe tests.test_artifacts tests.test_cli -q
+  - real loupe draft and loupe run sample emitted valid no-write review report JSON
+  - .speculoos YAML metadata parsed successfully with PyYAML in the repo venv
+  - full unittest discovery passed with 280 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status readback reports pr-188-loupe-run-report as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - PR #188 opened at https://github.com/fr-meyer/speculoos/pull/188
+  - PR #188 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXExg with Status In Progress
