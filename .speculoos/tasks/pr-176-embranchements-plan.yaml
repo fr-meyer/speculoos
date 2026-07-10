@@ -1,6 +1,6 @@
 id: pr-176-embranchements-plan
 title: Add Embranchements plan command
-status: in_review
+status: merged
 branch: speculoos/pr-176-embranchements-plan
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: 1be4f0f6f8d1027db9a3f2a8c02840c683bd2ded
+  merge_commit: b5f8b5edac343a0aa767c1fb9c99921d29a1801e
 scope:
   - implement read-only `speculoos embranchements plan`
   - detect existing git worktrees without creating or deleting any
@@ -38,3 +39,7 @@ evidence:
   - publish-check passed for PR body and commit message
   - "PR #176 opened at https://github.com/fr-meyer/speculoos/pull/176"
   - "PR #176 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc with Status In Progress"
+  - PR #176 merged to dev with merge commit b5f8b5edac343a0aa767c1fb9c99921d29a1801e by mergeguez[bot]
+  - PR #176 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc moved to Done through the broker
+  - remote branch speculoos/pr-176-embranchements-plan deleted after merge
+  - surface-sync --close-merged-task clears repo-local active task metadata in PR #177

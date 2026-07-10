@@ -17,11 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-176-embranchements-plan
-  title: Add Embranchements plan command
-  branch: speculoos/pr-176-embranchements-plan
-  status: in_review
+current_task: null
 last_closeout_task:
   id: pr-144-v0-5-12-release-closeout
   issue: null
@@ -31,13 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgxgJkc
   branch: speculoos/pr-144-v0-5-12-release-closeout
   status: Done
-pull_request:
-  number: 176
-  url: https://github.com/fr-meyer/speculoos/pull/176
-  base_branch: dev
-  head_branch: speculoos/pr-176-embranchements-plan
-  status: open
-  head_sha: null
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
