@@ -11,6 +11,7 @@ from .artifacts import artifact_command
 from .auth_status import auth_command
 from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
+from .boussole import BOUSSOLE_STEPS, boussole_command
 from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
 from .fresque import fresque_command
@@ -279,6 +280,47 @@ def build_parser() -> argparse.ArgumentParser:
     fresque_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fresques/<task>.yaml.")
     fresque_status_parser.add_argument("--file", dest="artifact_file", help="Fresque artifact file to inspect.")
     fresque_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    boussole_parser = subparsers.add_parser(
+        "boussole",
+        help="Inspect read-only Boussole model-profile metadata.",
+    )
+    boussole_subparsers = boussole_parser.add_subparsers(dest="boussole_command")
+
+    boussole_list_parser = boussole_subparsers.add_parser(
+        "list",
+        help="List configured Boussole profiles without resolving a step.",
+    )
+    add_common_repo_options(boussole_list_parser)
+    boussole_list_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_list_parser.add_argument("--include-steps", action="store_true", help="Include declared step names.")
+    boussole_list_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    boussole_show_parser = boussole_subparsers.add_parser(
+        "show",
+        help="Show one resolved Boussole profile without calling a model.",
+    )
+    add_common_repo_options(boussole_show_parser)
+    boussole_show_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_show_parser.add_argument("--profile", help="Profile name. Defaults to default_profile.")
+    boussole_show_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    boussole_resolve_parser = boussole_subparsers.add_parser(
+        "resolve",
+        help="Resolve one Boussole profile step without changing runtime routes.",
+    )
+    add_common_repo_options(boussole_resolve_parser)
+    boussole_resolve_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_resolve_parser.add_argument("--profile", help="Profile name. Defaults to default_profile.")
+    boussole_resolve_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
+    boussole_resolve_parser.add_argument("--task", help="Optional Speculoos task id for advisory context.")
+    boussole_resolve_parser.add_argument("--context", action="append", default=[], help="Safe context note. Repeatable.")
+    boussole_resolve_parser.add_argument(
+        "--advisory",
+        action="store_true",
+        help="Emit no-secret model-a-la-carte advisory request shape.",
+    )
+    boussole_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     publish_check_parser = subparsers.add_parser(
         "publish-check",
@@ -946,6 +988,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return artifact_command(args)
     if args.command == "fresque":
         return fresque_command(args)
+    if args.command == "boussole":
+        return boussole_command(args)
     if args.command == "publish-check":
         return publish_check_command(args)
     if args.command == "start":

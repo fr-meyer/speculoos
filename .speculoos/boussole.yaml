@@ -1,0 +1,120 @@
+schema_version: 0.1
+kind: boussole
+status: active
+default_profile: balanced
+required_steps:
+  - orchestration
+  - planning
+  - critique
+  - review
+  - verification
+  - summarization
+  - implementation_handoff
+  - fallback
+advisory_bridge:
+  provider: model-a-la-carte
+  mode: no-secret-advisory
+  writes: false
+  request_fields:
+    - step
+    - task
+    - context
+    - candidate_profiles
+    - constraints
+  response_fields:
+    - ranked_recommendations
+    - rationale
+    - caveats
+profiles:
+  balanced:
+    mode: profile
+    description: Balanced default for normal Speculoos planning and review work.
+    steps:
+      orchestration:
+        route_policy: current_default
+        capability: balanced
+        effort: medium
+      planning:
+        route_policy: current_default
+        capability: structured_planning
+        effort: medium
+      critique:
+        route_policy: current_default
+        capability: critique
+        effort: medium
+      review:
+        route_policy: current_default
+        capability: code_review
+        effort: medium
+      verification:
+        route_policy: current_default
+        capability: verification
+        effort: low
+      summarization:
+        route_policy: current_default
+        capability: summarization
+        effort: low
+      implementation_handoff:
+        route_policy: current_default
+        capability: handoff
+        effort: medium
+      fallback:
+        route_policy: current_default
+        capability: fallback
+        effort: medium
+  cheap:
+    mode: custom-profile
+    inherits: balanced
+    description: Prefer low-cost policies for low-risk summary and metadata work.
+    overrides:
+      orchestration:
+        capability: economical_orchestration
+        effort: low
+      planning:
+        capability: concise_planning
+        effort: low
+      critique:
+        capability: light_critique
+        effort: low
+      review:
+        capability: lightweight_review
+        effort: low
+      verification:
+        capability: deterministic_checks_first
+        effort: low
+      summarization:
+        capability: concise_summarization
+        effort: low
+      implementation_handoff:
+        capability: concise_handoff
+        effort: low
+  frontier:
+    mode: custom-profile
+    inherits: balanced
+    description: Prefer highest capability for complex design, review, or recovery.
+    overrides:
+      orchestration:
+        capability: frontier_orchestration
+        effort: high
+      planning:
+        capability: deep_planning
+        effort: high
+      critique:
+        capability: adversarial_critique
+        effort: high
+      review:
+        capability: deep_code_review
+        effort: high
+      verification:
+        capability: broad_verification
+        effort: medium
+      implementation_handoff:
+        capability: detailed_handoff
+        effort: high
+      fallback:
+        capability: recovery
+        effort: high
+  advisory:
+    mode: advisory
+    inherits: balanced
+    description: Emit a no-secret model-a-la-carte advisory request before choosing.

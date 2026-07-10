@@ -192,3 +192,9 @@ See `docs/artifact-schemas.md` for field details.
 Fresque artifacts and emit structured weak points, sanitized answer/decision
 proposals, and PRêt-à-Coder readiness. `revise` emits a proposed revised
 artifact and YAML only; it does not write `.speculoos/fresques/...`.
+
+`boussole list`, `boussole show`, and `boussole resolve` inspect committed
+`.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
+profile policy for workflow steps without changing runtime routes, calling
+models, or carrying secrets. Advisory mode emits only a no-secret
+`model-a-la-carte` request shape for a later bridge.
