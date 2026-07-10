@@ -17,16 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-210-reprise-apply-guard
-  issue: null
-  pull_request: 210
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZUt4
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyZUt4
-  branch: speculoos/pr-210-reprise-apply-guard
-  status: In Progress
-  project_status: In Progress
+current_task: null
 last_closeout_task:
   id: pr-179-pr-178-closeout-metadata
   issue: null
@@ -36,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
   branch: speculoos/pr-179-pr-178-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 210
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
