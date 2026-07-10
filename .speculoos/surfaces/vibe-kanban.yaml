@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: local-implementation
+  status: idle
   id: null
-  speculoos_task: pr-182-croquis-critique-revise-ready
-  command: speculoos croquis critique/revise/ready
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

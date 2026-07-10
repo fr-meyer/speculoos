@@ -1,6 +1,6 @@
 id: pr-182-croquis-critique-revise-ready
 title: Add Croquis critique, revise, and ready commands
-status: implementation
+status: merged
 branch: speculoos/pr-182-croquis-critique-revise-ready
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWnc0
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWnc0
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: cd3d6e5198e9eb5fc09f82699e6e97647ac17a48
 scope:
   - implement read-only `speculoos croquis critique`
   - implement no-write `speculoos croquis revise`
@@ -42,3 +43,6 @@ evidence:
   - PR #182 opened at https://github.com/fr-meyer/speculoos/pull/182
   - PR #182 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 with Status In Progress
   - PR #182 initial head SHA at open was 624f916635d5709962170717b1a95724f618e16b; exact-head gates use live broker readback
+  - 'PR #182 merged with merge commit cd3d6e5198e9eb5fc09f82699e6e97647ac17a48'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

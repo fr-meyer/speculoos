@@ -1,0 +1,43 @@
+id: pr-183-pr-182-closeout-metadata
+title: Close PR 182 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-183-pr-182-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 183
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWrug
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWrug
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark PR #182 as merged in repo-local task metadata
+  - record PR #182 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged Croquis readiness command PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Croquis command behavior
+  - implementing `speculoos croquis verify`
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #182 task metadata is marked merged with merge commit cd3d6e5198e9eb5fc09f82699e6e97647ac17a48
+  - PR #182 Project item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - Plancha reports no active task and reports this PR as last_metadata_closeout after merge
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #182 opened at https://github.com/fr-meyer/speculoos/pull/182
+  - PR #182 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 with Status In Progress
+  - PR #182 exact-head Mergeguez review approved with 0 findings and 0 blockers
+  - PR #182 merged to dev with merge commit cd3d6e5198e9eb5fc09f82699e6e97647ac17a48 by mergeguez[bot]
+  - PR #182 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWnc0 moved to Done through the broker
+  - remote branch speculoos/pr-182-croquis-critique-revise-ready deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - metadata parse, git diff --check, compileall, focused tests, full unittest suite, plancha-status readback, and metadata_closeout_residue gate passed locally
+  - publish-check passed for PR body and commit message
+  - PR #183 opened at https://github.com/fr-meyer/speculoos/pull/183
+  - PR #183 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWrug with Status In Progress
