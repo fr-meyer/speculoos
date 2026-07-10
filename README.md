@@ -191,7 +191,7 @@ Older `0.1` artifacts remain accepted. Token and cost aliases such as
 `artifact validate` checks committed YAML planning artifacts without writing,
 calling models, touching GitHub or Plancha, creating worktrees, or running
 executors. The first `0.1` schemas cover Fresque, Croquis, Embranchements,
-Feuilleton, Loupe, Épingles, and Fil d'Ariane artifacts, including
+Feuilleton, Loupe, Épingles, Fil d'Ariane, and Moulinette artifacts, including
 orchestration ownership, structured questions/answers, ready-state checks, safe
 private evidence pointers, finding ledgers, evidence trails, and release-flow
 policy. See `docs/artifact-schemas.md` for field details.
@@ -244,6 +244,14 @@ findings to a target PR, target branch, target head SHA, reviewer, and evidence,
 then shows the equivalent top-level `speculoos request-review` dry-run and
 `--confirm-request` command shapes. It does not post comments, request review,
 push, merge, release, or mutate external surfaces.
+
+`moulinette plan` validates a bounded automation-loop envelope and emits a
+no-write loop plan. It requires a ready Fresque/Croquis/Feuilleton/Loupe source
+artifact, an explicit objective or fix target, target branch/head SHA, allowed
+paths, validation commands, shell policy, max iterations, max parallelism,
+Embranchements strategy, Boussole profile, Compagnon profile, and stop
+conditions. It does not run loops, spawn agents, apply fixes, commit, push,
+request review, merge, release, change credentials, or alter model routes.
 
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract

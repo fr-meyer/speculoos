@@ -12,7 +12,16 @@ import yaml
 from .reporting import emit_report
 from .status import collect_status
 
-SUPPORTED_KINDS = ("fresque", "croquis", "embranchements", "feuilleton", "loupe", "epingles", "fil_ariane")
+SUPPORTED_KINDS = (
+    "fresque",
+    "croquis",
+    "embranchements",
+    "feuilleton",
+    "loupe",
+    "epingles",
+    "fil_ariane",
+    "moulinette",
+)
 SUPPORTED_SCHEMA_VERSIONS = {"0.1"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
@@ -117,6 +126,18 @@ FIL_ARIANE_FIELDS = (
     "trail",
     "ready_state",
 )
+MOULINETTE_FIELDS = (
+    "objective",
+    "source_artifacts",
+    "fix_targets",
+    "allowed_paths",
+    "validation",
+    "shell_policy",
+    "limits",
+    "stop_conditions",
+    "profiles",
+    "ready_state",
+)
 FEUILLETON_FIELDS = (
     "objective",
     "episodes",
@@ -135,6 +156,8 @@ EPINGLE_STATUSES = LOUPE_FINDING_STATUSES | {"selected-for-fix", "fixed-pending-
 EPINGLE_SOURCE_KINDS = {"loupe", "review", "mergeguez_review", "manual"}
 FIL_ARIANE_ENTRY_KINDS = {"artifact", "pull_request", "review", "validation", "decision", "private_ref"}
 FIL_ARIANE_ENTRY_STATUSES = {"current", "superseded", "resolved", "failed", "pending"}
+MOULINETTE_SOURCE_KINDS = {"fresque", "croquis", "feuilleton", "loupe"}
+MOULINETTE_SHELL_POLICIES = {"argv_only_no_shell", "no_shell", "manual_only"}
 FEUILLETON_EPISODE_STATUSES = {"planned", "in_progress", "blocked", "completed", "skipped"}
 
 
@@ -860,6 +883,102 @@ def _validate_fil_ariane_artifact(
     _validate_ready_state(data.get("ready_state"), blockers, checks)
 
 
+def _validate_positive_int(value: object, label: str, blockers: list[str]) -> None:
+    try:
+        parsed = int(str(value))
+    except (TypeError, ValueError):
+        blockers.append(f"{label} must be a positive integer")
+        return
+    if parsed <= 0:
+        blockers.append(f"{label} must be a positive integer")
+
+
+def _validate_moulinette_source_artifacts(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if not isinstance(value, list):
+        blockers.append("moulinette.source_artifacts must be a list")
+        checks.append(_check("moulinette_source_artifacts", "blocked", "not list"))
+        return
+    seen_source = False
+    for index, item in enumerate(value, start=1):
+        label = f"moulinette.source_artifacts[{index}]"
+        if not isinstance(item, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+        kind = _text(item.get("kind"))
+        if kind not in MOULINETTE_SOURCE_KINDS:
+            blockers.append(f"{label}.kind must be one of {sorted(MOULINETTE_SOURCE_KINDS)}")
+        else:
+            seen_source = True
+        if "path" in item:
+            _validate_repo_path(item.get("path"), f"{label}.path", blockers)
+        elif "ref" in item:
+            _validate_ref_string(item.get("ref"), f"{label}.ref", blockers)
+        else:
+            blockers.append(f"{label} needs path or ref")
+        ready_state = item.get("ready_state")
+        if ready_state is not None and _text(ready_state) != "ready":
+            blockers.append(f"{label}.ready_state must be ready when present")
+    if not seen_source:
+        blockers.append("moulinette.source_artifacts needs at least one Fresque, Croquis, Feuilleton, or Loupe source")
+    checks.append(_check("moulinette_source_artifacts", "passed" if value else "blocked", str(len(value))))
+
+
+def _validate_moulinette_artifact(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, MOULINETTE_FIELDS, "moulinette", blockers, checks)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+    _validate_moulinette_source_artifacts(data.get("source_artifacts"), blockers, checks)
+
+    objective = _text(data.get("objective"))
+    fix_targets = data.get("fix_targets")
+    if not objective and not isinstance(fix_targets, list):
+        blockers.append("moulinette needs objective or fix_targets")
+    elif isinstance(fix_targets, list):
+        for index, target in enumerate(fix_targets, start=1):
+            if not _text(target):
+                blockers.append(f"moulinette.fix_targets[{index}] must not be empty")
+
+    allowed_paths = data.get("allowed_paths")
+    if not isinstance(allowed_paths, list) or not allowed_paths:
+        blockers.append("moulinette.allowed_paths must be a non-empty list")
+    _validate_path_value(allowed_paths, "moulinette.allowed_paths", blockers)
+
+    validation = data.get("validation")
+    if not isinstance(validation, list) or not validation:
+        blockers.append("moulinette.validation must be a non-empty list")
+
+    stop_conditions = data.get("stop_conditions")
+    if not isinstance(stop_conditions, list) or not stop_conditions:
+        blockers.append("moulinette.stop_conditions must be a non-empty list")
+
+    shell_policy = _text(data.get("shell_policy"))
+    if shell_policy not in MOULINETTE_SHELL_POLICIES:
+        blockers.append(f"moulinette.shell_policy must be one of {sorted(MOULINETTE_SHELL_POLICIES)}")
+
+    limits = data.get("limits")
+    if not isinstance(limits, dict):
+        blockers.append("moulinette.limits must be an object")
+    else:
+        _validate_positive_int(limits.get("max_iterations"), "moulinette.limits.max_iterations", blockers)
+        _validate_positive_int(limits.get("max_parallelism"), "moulinette.limits.max_parallelism", blockers)
+
+    profiles = data.get("profiles")
+    if not isinstance(profiles, dict):
+        blockers.append("moulinette.profiles must be an object")
+    else:
+        for key in ("embranchements_strategy", "boussole_profile", "compagnon"):
+            value = _text(profiles.get(key))
+            if not value or not SAFE_ALIAS_RE.fullmatch(value) or "://" in value or "@" in value:
+                blockers.append(f"moulinette.profiles.{key} must be a safe alias")
+
+
 def _validate_feuilleton_run_location(
     value: object,
     label: str,
@@ -1050,6 +1169,8 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
         _validate_epingles(data, blockers, checks)
     elif requested_kind == "fil_ariane":
         _validate_fil_ariane_artifact(data, blockers, checks)
+    elif requested_kind == "moulinette":
+        _validate_moulinette_artifact(data, blockers, checks)
     else:
         blockers.append(f"unsupported artifact kind: {requested_kind}")
         checks.append(_check("artifact_supported_kind", "blocked", requested_kind or "missing"))

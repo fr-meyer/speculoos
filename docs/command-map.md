@@ -13,7 +13,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates ported |
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
-| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, Embranchements, Feuilleton, Loupe, Épingles, and Fil d'Ariane artifacts |
+| committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, Embranchements, Feuilleton, Loupe, Épingles, Fil d'Ariane, and Moulinette artifacts |
 | broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
 | broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
 | broad-objective revision | `speculoos fresque revise` | emits a revised Fresque artifact proposal from sanitized answers/decisions without writing |
@@ -40,6 +40,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | fix-pass apply guard | `speculoos reprise apply` | reads selected Épingles and emits a no-write apply guard with approval, plan evidence, target branch/head, allowed paths, validation, and stop conditions |
 | fix-pass verification | `speculoos reprise verify` | reads selected Épingles and emits no-write proposed state transitions from validation evidence |
 | fix-pass review request planning | `speculoos reprise request-review` | reads selected Épingles and emits a no-write exact-head Mergeguez review request plan |
+| automation-loop planning | `speculoos moulinette plan` | validates ready source artifacts, branch/head, paths, validation, shell policy, limits, profiles, and stop conditions before emitting a no-write loop plan |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |

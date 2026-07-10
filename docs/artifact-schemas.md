@@ -530,6 +530,56 @@ never posts comments, requests review, applies fixes, creates commits, pushes,
 merges, releases, changes credentials/model routes, updates GitHub Projects, or
 mutates Plancha/Vibe.
 
+## Moulinette Plan Report
+
+`moulinette plan` validates a bounded automation-loop envelope and emits a
+no-write loop plan:
+
+```bash
+speculoos moulinette plan \
+  --source-artifact croquis:.speculoos/croquis/pr-212.yaml \
+  --objective "Plan one bounded loop" \
+  --fix-target missing-guard \
+  --target-branch speculoos/pr-212-moulinette-plan-no-write \
+  --target-head-sha ffffffffffffffffffffffffffffffffffffffff \
+  --allowed-path src/speculoos/moulinette.py \
+  --validation ".venv/bin/python -m unittest tests.test_moulinette -q" \
+  --stop-condition "stop after one no-write planning pass" \
+  --shell-policy argv_only_no_shell \
+  --max-iterations 1 \
+  --max-parallelism 1 \
+  --embranchements-strategy new-branch \
+  --boussole-profile balanced \
+  --compagnon codex-handoff \
+  --json
+```
+
+The emitted `moulinette_plan` contains:
+
+- `objective`
+- `fix_targets`
+- `source_artifacts`
+- `target`
+- `scope`
+- `limits`
+- `profiles`
+- `policy`
+
+The command requires at least one ready Fresque, Croquis, Feuilleton, or Loupe
+source artifact, an objective or explicit fix target, a safe target branch,
+40-character lowercase target head SHA, allowed repo paths, validation commands,
+stop conditions, shell policy, positive max iterations, positive max
+parallelism, Embranchements strategy, Boussole profile, and Compagnon profile.
+
+The committed `moulinette` artifact validator checks the same bounded state:
+source artifacts, objective or fix targets, allowed paths, validation,
+shell policy, limits, stop conditions, profile aliases, and ready state.
+
+`policy.no_write` is always true. The planner never runs loops, spawns agents,
+applies fixes, creates commits, pushes, requests review, merges, releases,
+changes credentials/model routes, updates GitHub Projects, or mutates
+Plancha/Vibe.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without

@@ -494,11 +494,21 @@ Compagnonnage, Reprise, and verification exist.
 
 Proposed commands:
 
-- `speculoos moulinette plan`
+- `speculoos moulinette plan` (implemented as a no-write planner)
 - `speculoos moulinette run`
 - `speculoos moulinette resume`
 - `speculoos moulinette pause`
 - `speculoos moulinette status`
+
+Current implemented slice:
+
+- `speculoos moulinette plan` reads ready Fresque/Croquis/Feuilleton/Loupe
+  source artifacts and requires explicit objective or fix targets, target
+  branch/head SHA, allowed paths, validation commands, shell policy, max
+  iterations, max parallelism, Embranchements strategy, Boussole profile,
+  Compagnon profile, and stop conditions. It emits a no-write plan and does not
+  run loops, spawn agents, apply fixes, commit, push, request review, merge,
+  release, change credentials, or alter model routes.
 
 Hard gates:
 

@@ -200,12 +200,12 @@
 
 ### Next Slice: Moulinette Planner
 
-- [ ] Add validators for Moulinette state.
-- [ ] Implement `speculoos moulinette plan`.
-- [ ] Require ready artifact, Embranchements, Boussole profile, Compagnon
+- [x] Add validators for Moulinette state.
+- [x] Implement `speculoos moulinette plan`.
+- [x] Require ready artifact, Embranchements, Boussole profile, Compagnon
       profile, allowed paths, validation, shell policy, limits, and stop
       conditions.
-- [ ] Report planned actions and blockers without executing.
+- [x] Report planned actions and blockers without executing.
 
 ### Next Slice: Moulinette Runner
 
