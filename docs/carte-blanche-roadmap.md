@@ -353,6 +353,21 @@ Each Compagnon can describe:
 - evidence expectations
 - private command adapter key, if needed
 
+Current implemented slice:
+
+- committed `.speculoos/compagnonnage.yaml` profile metadata
+- `speculoos compagnonnage list`
+- `speculoos compagnonnage show`
+- `speculoos compagnonnage resolve`
+- no-execution handoff policy reporting for a mode/task/profile combination
+
+Remaining Compagnonnage work:
+
+- prepare/apply guards for future executor-profile changes
+- integration with Reprise and Fil d'Ariane evidence trails
+- broader adapters beyond the current local-command and handoff policy shapes
+- explicit worker-run selection once profile resolution and evidence storage are stable
+
 ### Fil d'Ariane
 
 Goal: keep reviewable evidence trails without committing raw private logs.
@@ -491,8 +506,10 @@ Next implementation order:
 8. **Feuilleton.** Add phase split/adapt/advance commands. Validators,
    `draft`/`status`, critique/revise/ready, and artifact-only guarded advance
    are implemented; execution handoff remains a later slice.
-9. **Compagnonnage.** Generalize `cockpit-run` beyond one local command while
-   keeping strict evidence boundaries.
+9. **Compagnonnage.** Implemented read-only profile list/show/resolve and the
+   committed no-execution handoff policy file. Remaining work is to connect
+   those profiles to Reprise/Fil d'Ariane evidence and later broaden executor
+   adapters while keeping strict evidence boundaries.
 10. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
    resolved/outdated status, re-verification, and evidence trails.
 11. **Reprise commands.** Add explicit fix-plan/apply/verify/request-review

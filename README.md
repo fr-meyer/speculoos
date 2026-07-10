@@ -217,6 +217,12 @@ profile policy for workflow steps without changing runtime routes, calling
 models, or carrying secrets. Advisory mode emits only a no-secret
 `model-a-la-carte` request shape for a later bridge.
 
+`compagnonnage list`, `compagnonnage show`, and `compagnonnage resolve` inspect
+committed `.speculoos/compagnonnage.yaml` executor-profile metadata. They report
+available Compagnon profiles and resolve no-execution handoff policy for a task
+and mode without running commands, changing branches, publishing, merging, or
+emitting private adapter command material.
+
 `embranchements plan` inspects git branch/worktree state and emits a no-write
 execution-location plan. It detects dirty current worktrees, existing git
 worktrees, branch checkouts elsewhere, supported branch/worktree strategies,

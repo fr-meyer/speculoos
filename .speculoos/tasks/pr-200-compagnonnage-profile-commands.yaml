@@ -1,0 +1,41 @@
+id: pr-200-compagnonnage-profile-commands
+title: Add Compagnonnage profile commands
+status: implementation
+branch: speculoos/pr-200-compagnonnage-profile-commands
+base_branch: dev
+github:
+  issue: null
+  pull_request: 200
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYOqk
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYOqk
+  project_status: In Progress
+  head_sha: null
+scope:
+  - add committed `.speculoos/compagnonnage.yaml` executor-profile metadata
+  - implement read-only `speculoos compagnonnage list`
+  - implement read-only `speculoos compagnonnage show`
+  - implement read-only `speculoos compagnonnage resolve`
+  - emit no-execution handoff policy without private command material
+non_goals:
+  - running executors, agents, validation commands, or shell commands
+  - storing private adapter commands, prompts, raw logs, credentials, SecretRefs, or host paths
+  - implementing Reprise, Fil d'Ariane storage, Epingles, Moulinette, or broader execution loops
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`.speculoos/compagnonnage.yaml` declares safe Compagnon profiles and required modes"
+  - "`speculoos compagnonnage list` reports configured Compagnons without writes"
+  - "`speculoos compagnonnage show` resolves one Compagnon profile"
+  - "`speculoos compagnonnage resolve` emits a no-execution handoff policy for a mode/task"
+  - focused Compagnonnage and CLI tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_compagnonnage tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - "PYTHONPATH=src .venv/bin/python -m speculoos compagnonnage list --repo . --json >/tmp/speculoos-pr-200-compagnonnage-list.json"
+  - "PYTHONPATH=src .venv/bin/python -m speculoos compagnonnage resolve --repo . --compagnon codex-handoff --mode implementation_handoff --task pr-200-compagnonnage-profile-commands --boussole-profile balanced --context 'safe task summary' --json >/tmp/speculoos-pr-200-compagnonnage-resolve.json"
+evidence:
+  - branch created from dev at PR #199 merge commit a929d254aeef095a289ee9743afe7a74899aa792
+  - 'PR #200 opened for pr-200-compagnonnage-profile-commands'
+  - 'PR #200 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYOqk'
