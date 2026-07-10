@@ -8,6 +8,7 @@ models, touch GitHub or Plancha, create worktrees, run executors, or publish.
 speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
 speculoos artifact validate --kind croquis --file .speculoos/croquis/example.yaml --json
 speculoos artifact validate --kind embranchements --file .speculoos/embranchements/example.yaml --json
+speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 speculoos artifact validate --kind loupe --file .speculoos/loupes/example.yaml --json
 ```
 
@@ -313,6 +314,46 @@ findings are marked with `status: selected`, `selected_epingles` receives a
 sanitized handoff summary for each selected finding, and `fix_handoff.status`
 becomes `handoff_ready` when all selected ids exist. The command still does not
 commit artifacts, apply fixes, verify fixes, call models, or push changes.
+
+## Feuilleton
+
+`feuilleton draft` emits a proposed ordered multi-PR episode artifact without
+writing it:
+
+```bash
+speculoos feuilleton draft \
+  --task pr-192-example \
+  --objective "Split a larger implementation into verified episodes" \
+  --episode "id=validators;objective=Add artifact validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" \
+  --episode "id=draft-status;depends=validators;objective=Add draft and status commands;acceptance=draft emits YAML|status reads it;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" \
+  --carry-forward "Advance episodes only after explicit later commands." \
+  --json
+```
+
+`feuilleton status` reads and validates a committed Feuilleton artifact:
+
+```bash
+speculoos feuilleton status --task pr-192-example --json
+```
+
+`feuilleton` artifacts require:
+
+- `objective`
+- `episodes`
+- `carry_forward`
+- `adaptation_history`
+- `artifacts_to_create`
+- `ready_state`
+
+Episodes are ordered by their list position. Each episode has an `id`,
+`status`, `objective`, `dependencies`, `acceptance_criteria`, `allowed_paths`,
+`validation`, and `run_location`. Dependencies must refer to earlier episode
+ids, which keeps the first Feuilleton shape a true ordered sequence rather than
+an unconstrained phase bucket.
+
+The first Feuilleton slice is no-write and no-execution. It does not critique,
+revise, mark ready, advance episodes, create branches, open follow-up PRs, call
+models, or push changes.
 
 ### Croquis Verification Report Format
 

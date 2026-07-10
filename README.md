@@ -53,6 +53,9 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos fresque ready --task pr-168-examp
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque split --task pr-168-example --max-tasks 4 --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos fresque status --task pr-168-example --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton draft --task pr-192-example --objective "Split a larger implementation into verified episodes" --episode "id=validators;objective=Add validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton status --task pr-192-example --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
