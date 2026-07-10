@@ -553,6 +553,44 @@ class CliTests(unittest.TestCase):
         self.assertTrue(resolved.advisory)
         self.assertTrue(resolved.json)
 
+    def test_compagnonnage_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        listed = parser.parse_args(["compagnonnage", "list", "--include-modes", "--json"])
+        self.assertEqual(listed.command, "compagnonnage")
+        self.assertEqual(listed.compagnonnage_command, "list")
+        self.assertTrue(listed.include_modes)
+        self.assertTrue(listed.json)
+
+        shown = parser.parse_args(["compagnonnage", "show", "--compagnon", "local-command", "--json"])
+        self.assertEqual(shown.command, "compagnonnage")
+        self.assertEqual(shown.compagnonnage_command, "show")
+        self.assertEqual(shown.compagnon, "local-command")
+        self.assertTrue(shown.json)
+
+        resolved = parser.parse_args(
+            [
+                "compagnonnage",
+                "resolve",
+                "--compagnon",
+                "codex-handoff",
+                "--mode",
+                "implementation_handoff",
+                "--task",
+                "pr-200-compagnonnage-profile-commands",
+                "--boussole-profile",
+                "balanced",
+                "--context",
+                "safe context",
+                "--json",
+            ]
+        )
+        self.assertEqual(resolved.command, "compagnonnage")
+        self.assertEqual(resolved.compagnonnage_command, "resolve")
+        self.assertEqual(resolved.compagnon, "codex-handoff")
+        self.assertEqual(resolved.mode, "implementation_handoff")
+        self.assertEqual(resolved.boussole_profile, "balanced")
+        self.assertTrue(resolved.json)
+
     def test_embranchements_arguments_are_registered(self) -> None:
         parser = build_parser()
         plan = parser.parse_args(
@@ -615,6 +653,7 @@ class CliTests(unittest.TestCase):
             "fresque",
             "croquis",
             "boussole",
+            "compagnonnage",
             "embranchements",
             "start",
             "cockpit-plan",

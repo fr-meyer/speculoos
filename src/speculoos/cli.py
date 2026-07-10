@@ -13,6 +13,7 @@ from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
 from .boussole import BOUSSOLE_STEPS, boussole_command
 from .closeout_evidence import closeout_evidence_command
+from .compagnonnage import COMPAGNONNAGE_MODES, compagnonnage_command
 from .croquis import croquis_command
 from .executors import cockpit_run_command
 from .embranchements import (
@@ -702,6 +703,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit no-secret model-a-la-carte advisory request shape.",
     )
     boussole_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_parser = subparsers.add_parser(
+        "compagnonnage",
+        help="Inspect no-execution Compagnonnage executor-profile metadata.",
+    )
+    compagnonnage_subparsers = compagnonnage_parser.add_subparsers(dest="compagnonnage_command")
+
+    compagnonnage_list_parser = compagnonnage_subparsers.add_parser(
+        "list",
+        help="List configured Compagnon profiles without running executors.",
+    )
+    add_common_repo_options(compagnonnage_list_parser)
+    compagnonnage_list_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_list_parser.add_argument("--include-modes", action="store_true", help="Include supported modes.")
+    compagnonnage_list_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_show_parser = compagnonnage_subparsers.add_parser(
+        "show",
+        help="Show one configured Compagnon profile without private command material.",
+    )
+    add_common_repo_options(compagnonnage_show_parser)
+    compagnonnage_show_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_show_parser.add_argument("--compagnon", help="Compagnon name. Defaults to default_compagnon.")
+    compagnonnage_show_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_resolve_parser = compagnonnage_subparsers.add_parser(
+        "resolve",
+        help="Resolve one no-execution handoff policy for a mode and task.",
+    )
+    add_common_repo_options(compagnonnage_resolve_parser)
+    compagnonnage_resolve_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_resolve_parser.add_argument("--compagnon", help="Compagnon name. Defaults to default_compagnon.")
+    compagnonnage_resolve_parser.add_argument("--mode", choices=COMPAGNONNAGE_MODES, required=True)
+    compagnonnage_resolve_parser.add_argument("--task", help="Optional Speculoos task id for handoff context.")
+    compagnonnage_resolve_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check.")
+    compagnonnage_resolve_parser.add_argument("--context", action="append", default=[], help="Safe context note. Repeatable.")
+    compagnonnage_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     embranchements_parser = subparsers.add_parser(
         "embranchements",
@@ -1428,6 +1466,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return loupe_command(args)
     if args.command == "boussole":
         return boussole_command(args)
+    if args.command == "compagnonnage":
+        return compagnonnage_command(args)
     if args.command == "embranchements":
         return embranchements_command(args)
     if args.command == "publish-check":
