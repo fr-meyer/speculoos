@@ -1,6 +1,6 @@
 id: pr-180-croquis-no-write-mvp
 title: Add Croquis no-write draft and status commands
-status: implementation
+status: merged
 branch: speculoos/pr-180-croquis-no-write-mvp
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWd0k
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWd0k
-  project_status: In Progress
+  project_status: Done
   head_sha: 9089ccf5cfa69c035c8899f70d1fe6907faba27d
-  merge_commit: null
+  merge_commit: 2d0c51115af806779ea1cfcc4cf188b618f1f0da
 scope:
   - add read-only Croquis artifact validation
   - implement no-write `speculoos croquis draft`
@@ -42,3 +42,6 @@ evidence:
   - publish-check passed for PR body and commit message
   - 'PR #180 opened for pr-180-croquis-no-write-mvp'
   - 'PR #180 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k'
+  - 'PR #180 merged with merge commit 2d0c51115af806779ea1cfcc4cf188b618f1f0da'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

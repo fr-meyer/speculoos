@@ -1,0 +1,44 @@
+id: pr-181-pr-180-closeout-metadata
+title: Close PR 180 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-181-pr-180-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 181
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWh5Q
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWh5Q
+  project_status: In Progress
+  head_sha: 0ef053f0798ba4138f3a3fa31cf812c7cc224022
+scope:
+  - mark PR #180 as merged in repo-local task metadata
+  - record PR #180 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the merged Croquis no-write command PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Croquis command behavior
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+acceptance:
+  - PR #180 task metadata is marked merged with merge commit 2d0c51115af806779ea1cfcc4cf188b618f1f0da
+  - PR #180 Project item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k is recorded as Done
+  - manifest canonical_task and working_branch are null
+  - GitHub and Vibe surfaces show no active current task
+  - Plancha reports no active task and keeps last_metadata_closeout from task history
+  - metadata parse, diff check, publish-check, validate, compileall, and tests pass before publication
+evidence:
+  - PR #181 opened at https://github.com/fr-meyer/speculoos/pull/181
+  - PR #181 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWh5Q with Status In Progress
+  - PR #181 head SHA is 0ef053f0798ba4138f3a3fa31cf812c7cc224022
+  - PR #180 opened at https://github.com/fr-meyer/speculoos/pull/180
+  - PR #180 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k with Status In Progress
+  - PR #180 head SHA is 9f070dd387d27ad957857b9989235bb03b09b415
+  - PR #180 exact-head Mergeguez review approved with 2 findings and 0 blockers
+  - PR #180 merged to dev with merge commit 2d0c51115af806779ea1cfcc4cf188b618f1f0da by mergeguez[bot]
+  - PR #180 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyWd0k moved to Done through the broker
+  - remote branch speculoos/pr-180-croquis-no-write-mvp deleted after merge
+  - metadata parse, git diff --check, compileall, full unittest suite, plancha-status readback, and metadata_closeout_residue gate passed locally
+  - publish-check passed for PR body and commit message
+  - speculoos validate passed with full tests, private-data scan, commit identity, and metadata_closeout_residue gate
