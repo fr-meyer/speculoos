@@ -1,0 +1,49 @@
+id: pr-201-pr-200-closeout-metadata
+title: Close PR 200 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-201-pr-200-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 201
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYSl0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYSl0
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark PR #200 as merged in repo-local task metadata
+  - record PR #200 merge, Project Done, review, and branch cleanup evidence
+  - clear active manifest, GitHub, and Vibe task mirrors after the Compagnonnage profile-command PR
+  - keep the closeout PR self-finalizing so Plancha reports it as metadata closeout, not active implementation work
+non_goals:
+  - changing Compagnonnage command behavior
+  - adding executor run/apply behavior
+  - promoting dev to main
+  - cutting or tagging v0.5.13
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - PR #200 task metadata is marked merged with merge commit 6b411f92690269d354d3b48e59c2552f24f23a70
+  - PR #200 Project item PVTI_lAHOAZY4Cs4BbaXvzgyYOqk is recorded as Done
+  - manifest canonical_task and working_branch are null after closeout
+  - GitHub and Vibe surfaces show no active current task after closeout
+  - Plancha reports no active implementation task and reports this PR as last_metadata_closeout after merge
+  - metadata parse, diff check, publish-check, validate, compileall, and focused tests pass before publication
+validation:
+  - .venv/bin/python -m unittest tests.test_compagnonnage tests.test_cli -q
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - PYTHONPATH=src .venv/bin/python -m speculoos validate --repo . --task pr-201-pr-200-closeout-metadata --validation ".venv/bin/python -m unittest tests.test_compagnonnage tests.test_cli -q" --validation ".venv/bin/python -m compileall -q src tests" --validation "git diff --check" --json
+evidence:
+  - PR #200 opened at https://github.com/fr-meyer/speculoos/pull/200
+  - PR #200 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyYOqk with Status In Progress
+  - PR #200 exact-head Mergeguez review approved with 0 findings and 0 blockers
+  - PR #200 Mergeguez review: https://github.com/fr-meyer/speculoos/pull/200#pullrequestreview-4670163377
+  - PR #200 check run: https://github.com/fr-meyer/speculoos/runs/86329114671
+  - PR #200 merged to dev with merge commit 6b411f92690269d354d3b48e59c2552f24f23a70 by mergeguez[bot]
+  - PR #200 Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyYOqk moved to Done through the broker
+  - remote branch speculoos/pr-200-compagnonnage-profile-commands deleted after merge
+  - local branch speculoos/pr-200-compagnonnage-profile-commands deleted after merge
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - 'PR #201 opened for pr-201-pr-200-closeout-metadata'
+  - 'PR #201 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYSl0'
