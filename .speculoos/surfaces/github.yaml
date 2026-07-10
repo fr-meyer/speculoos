@@ -17,17 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-180-croquis-no-write-mvp
-  issue: null
-  pull_request: 180
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWd0k
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWd0k
-  branch: speculoos/pr-180-croquis-no-write-mvp
-  status: In Progress
-  project_status: In Progress
-  head_sha: 9089ccf5cfa69c035c8899f70d1fe6907faba27d
+current_task: null
 last_closeout_task:
   id: pr-179-pr-178-closeout-metadata
   issue: null
@@ -37,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
   branch: speculoos/pr-179-pr-178-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 180
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
