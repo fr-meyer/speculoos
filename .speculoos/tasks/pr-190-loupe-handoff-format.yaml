@@ -1,0 +1,49 @@
+id: pr-190-loupe-handoff-format
+title: Add Loupe selected handoff reports
+status: implementation
+branch: speculoos/pr-190-loupe-handoff-format
+base_branch: dev
+github:
+  issue: null
+  pull_request: 190
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXM3c
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyXM3c
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+scope:
+  - implement `speculoos loupe handoff` as a no-write selected-finding handoff report command
+  - read and validate committed Loupe artifacts before handoff
+  - require explicit finding ids before marking selected Épingles
+  - emit proposed Loupe artifact YAML with `selected_epingles` and `fix_handoff` populated
+  - update docs and Carte Blanche task tracking for the Loupe handoff slice
+non_goals:
+  - implementing `speculoos loupe verify-fixes`
+  - implementing Reprise commands or applying fixes
+  - calling model providers or changing model routes
+  - pushing fixes or granting review authority to code-writing lanes
+  - implementing Feuilleton, Compagnonnage, Fil d'Ariane, Moulinette, or broader Épingle storage
+  - changing GitHub rulesets, branch protection, credentials, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos loupe handoff` reads and validates an existing Loupe artifact"
+  - "`speculoos loupe handoff` requires selected finding ids"
+  - selected findings are marked with status `selected`
+  - emitted artifact YAML records `selected_epingles` and a `handoff_ready` fix handoff
+  - invalid or missing finding ids block the handoff report
+  - docs describe the no-write handoff command and boundary
+  - Carte Blanche task tracking marks selected-Épingle handoff format complete
+  - validation passes before PR publication
+evidence:
+  - branch created from dev at PR #189 merge commit 2a916d369aa6b18c49b32a9d172c733e36e54f90
+  - focused tests passed: .venv/bin/python -m unittest tests.test_loupe tests.test_artifacts tests.test_cli -q
+  - real loupe draft, loupe run, and loupe handoff sample emitted valid no-write handoff report JSON
+  - .speculoos YAML metadata parsed successfully with PyYAML in the repo venv
+  - full unittest discovery passed with 283 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status readback reports pr-190-loupe-handoff-format as active with no drift
+  - speculoos validate passed with focused tests, full tests, compileall, private-data scan, commit identity, and metadata_closeout_residue gate
+  - publish-check passed for PR body and commit message
+  - PR #190 opened at https://github.com/fr-meyer/speculoos/pull/190
+  - PR #190 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyXM3c with Status In Progress

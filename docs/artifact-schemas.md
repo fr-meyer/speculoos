@@ -296,6 +296,24 @@ The run report includes category counts, severity counts, selected finding
 counts, and proposed `artifact_yaml`. It does not commit the artifact, call
 models, select fixes, verify fixes, or push changes.
 
+`loupe handoff` reads a Loupe artifact with findings and emits a selected
+Épingle handoff proposal without writing files:
+
+```bash
+speculoos loupe handoff \
+  --task pr-186-example \
+  --select-finding missing-guard \
+  --target-lane reprise \
+  --note "Fix only after Reprise is explicit." \
+  --json
+```
+
+The command requires at least one explicit `--select-finding` id. Selected
+findings are marked with `status: selected`, `selected_epingles` receives a
+sanitized handoff summary for each selected finding, and `fix_handoff.status`
+becomes `handoff_ready` when all selected ids exist. The command still does not
+commit artifacts, apply fixes, verify fixes, call models, or push changes.
+
 ### Croquis Verification Report Format
 
 `croquis verify` is a future command. Its first implementation should emit a

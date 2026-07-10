@@ -358,6 +358,29 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run.findings, ["id=missing-guard;category=bug;severity=high;summary=Missing guard"])
         self.assertTrue(run.json)
 
+        handoff = parser.parse_args(
+            [
+                "loupe",
+                "handoff",
+                "--task",
+                "pr-186-loupe-no-write-draft",
+                "--select-finding",
+                "missing-guard",
+                "--target-lane",
+                "reprise",
+                "--note",
+                "Fix only after Reprise is explicit.",
+                "--json",
+            ]
+        )
+        self.assertEqual(handoff.command, "loupe")
+        self.assertEqual(handoff.loupe_command, "handoff")
+        self.assertEqual(handoff.task, "pr-186-loupe-no-write-draft")
+        self.assertEqual(handoff.selected_findings, ["missing-guard"])
+        self.assertEqual(handoff.target_lane, "reprise")
+        self.assertEqual(handoff.notes, ["Fix only after Reprise is explicit."])
+        self.assertTrue(handoff.json)
+
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])

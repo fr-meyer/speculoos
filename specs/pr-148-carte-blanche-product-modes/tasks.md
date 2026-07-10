@@ -158,7 +158,7 @@
 - [x] Implement `speculoos loupe run`.
 - [x] Categorize findings by bug, performance, security, clarity, and
       maintainability.
-- [ ] Implement selected-Épingle handoff format.
+- [x] Implement selected-Épingle handoff format.
 
 ### Next Slice: Feuilleton
 

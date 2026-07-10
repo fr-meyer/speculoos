@@ -227,10 +227,11 @@ Outputs:
 - resolved, outdated, accepted-risk, or still-failing status after fixes
 
 Loupe and Mergeguez review should never directly push fixes. They produce
-findings and review evidence. The first `loupe run` command is no-write: it
-reads a Loupe artifact and emits categorized findings plus an updated artifact
-proposal. A human or policy-approved workflow must select which Épingles enter
-a fixer lane.
+findings and review evidence. `loupe run` is no-write: it reads a Loupe artifact
+and emits categorized findings plus an updated artifact proposal. `loupe
+handoff` is also no-write: it selects explicit findings into a future Reprise
+handoff shape. A human or policy-approved workflow must still control which
+Épingles enter a fixer lane and when fixes are applied.
 
 ### Enchaînements
 

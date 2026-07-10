@@ -27,6 +27,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | single-PR planning status | `speculoos croquis status` | reads and validates an existing Croquis artifact without writing |
 | review-task draft | `speculoos loupe draft` | emits a proposed Loupe review-task artifact without writing it |
 | review-task run | `speculoos loupe run` | reads a Loupe artifact and emits a categorized no-write review report |
+| review-task handoff | `speculoos loupe handoff` | selects explicit findings for a no-write future Reprise handoff |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |

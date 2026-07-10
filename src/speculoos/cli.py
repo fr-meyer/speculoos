@@ -486,6 +486,23 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     loupe_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    loupe_handoff_parser = loupe_subparsers.add_parser(
+        "handoff",
+        help="Emit a no-write selected-finding handoff report.",
+    )
+    add_common_repo_options(loupe_handoff_parser)
+    loupe_handoff_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/loupes/<task>.yaml.")
+    loupe_handoff_parser.add_argument("--file", dest="artifact_file", help="Loupe artifact file to hand off.")
+    loupe_handoff_parser.add_argument(
+        "--select-finding",
+        action="append",
+        default=[],
+        dest="selected_findings",
+        help="Finding id to include in the selected Épingle handoff. Repeatable.",
+    )
+    loupe_handoff_parser.add_argument("--target-lane", default="reprise", help="Future fixer lane. Defaults to reprise.")
+    loupe_handoff_parser.add_argument("--note", action="append", default=[], dest="notes", help="Sanitized handoff note.")
+    loupe_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",
