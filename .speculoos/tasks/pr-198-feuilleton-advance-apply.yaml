@@ -1,0 +1,33 @@
+id: pr-198-feuilleton-advance-apply
+title: Add Feuilleton guarded advance apply
+status: implementation
+branch: speculoos/pr-198-feuilleton-advance-apply
+base_branch: dev
+github:
+  issue: null
+  pull_request: 198
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYBhg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYBhg
+  project_status: In Progress
+  head_sha: null
+scope:
+  - add explicit `--apply` support to `speculoos feuilleton advance`
+  - allow advancing only by marking the current episode completed with supplied evidence refs
+  - move the following planned episode to in_progress when an advancement is applied
+  - emit revised artifact YAML without writing when `--apply` is absent
+  - document the artifact-only write boundary
+non_goals:
+  - creating branches, worktrees, issues, Project items, or PRs from `feuilleton advance`
+  - running episode validation commands or checking external evidence URLs
+  - implementing Compagnonnage, Reprise, Fil d'Ariane storage, or Moulinette
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+acceptance:
+  - "`speculoos feuilleton advance --complete-episode <id> --evidence-ref <ref>` emits revised YAML without writing by default"
+  - "`speculoos feuilleton advance --apply` writes only the target Feuilleton artifact"
+  - apply blocks unless the completed episode is the current episode and at least one evidence ref is supplied
+  - focused Feuilleton, CLI, and artifact tests pass
+evidence:
+  - branch created from dev at PR #197 merge commit 053f2bc6a5a85eb5d238c76f47d5afeb0fafa55f
+  - 'PR #198 opened for pr-198-feuilleton-advance-apply'
+  - 'PR #198 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyYBhg'

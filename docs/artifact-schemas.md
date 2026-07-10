@@ -348,6 +348,17 @@ speculoos feuilleton revise \
   --json
 speculoos feuilleton ready --task pr-192-example --json
 speculoos feuilleton advance --task pr-192-example --json
+speculoos feuilleton advance \
+  --task pr-192-example \
+  --complete-episode validators \
+  --evidence-ref https://github.com/fr-meyer/speculoos/pull/198 \
+  --json
+speculoos feuilleton advance \
+  --task pr-192-example \
+  --complete-episode validators \
+  --evidence-ref https://github.com/fr-meyer/speculoos/pull/198 \
+  --apply \
+  --json
 ```
 
 `critique` reports missing objective, episode fields, dependency order, and run
@@ -357,10 +368,13 @@ artifact/YAML without writing it. `ready` reports multi-episode readiness and
 exits blocked when objective, active episode objective, acceptance criteria,
 allowed paths, validation, dependency order, or run location is missing.
 `advance` emits the current episode, following episode, dependency statuses,
-and required evidence before a later write/apply slice may move forward. It
-blocks if the artifact is not ready or if a completed episode lacks
-`evidence_refs`; it does not mutate episode status, create branches, open PRs,
-or write the artifact.
+and required evidence. With `--complete-episode` and `--evidence-ref`, it emits
+revised artifact YAML marking only the current episode completed and the
+following planned episode `in_progress`. With `--apply`, it writes only the
+loaded Feuilleton artifact after the same guards pass. It blocks if the
+artifact is not ready, if the requested completed episode is not the current
+episode, or if completion evidence is missing. It never creates branches, opens
+PRs, changes GitHub/Project/Vibe surfaces, or runs episode validation commands.
 
 `feuilleton` artifacts require:
 
@@ -377,9 +391,9 @@ Episodes are ordered by their list position. Each episode has an `id`,
 ids, which keeps the first Feuilleton shape a true ordered sequence rather than
 an unconstrained phase bucket.
 
-The Feuilleton readiness loop remains no-write and no-execution. It does not
-advance episodes, create branches, open follow-up PRs, call models, or push
-changes.
+The Feuilleton readiness and advancement loop remains artifact-bounded and
+no-execution. It does not create branches, open follow-up PRs, call models,
+push changes, or touch external surfaces.
 
 ### Croquis Verification Report Format
 
