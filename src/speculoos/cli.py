@@ -14,6 +14,11 @@ from .branch_cleanup_execute import branch_cleanup_execute_command
 from .boussole import BOUSSOLE_STEPS, boussole_command
 from .closeout_evidence import closeout_evidence_command
 from .executors import cockpit_run_command
+from .embranchements import (
+    EMBRANCHEMENTS_PR_KINDS,
+    EMBRANCHEMENTS_STRATEGIES,
+    embranchements_command,
+)
 from .fresque import fresque_command
 from .merge_execute import merge_execute_command
 from .merge_plan import merge_plan_command
@@ -321,6 +326,57 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit no-secret model-a-la-carte advisory request shape.",
     )
     boussole_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    embranchements_parser = subparsers.add_parser(
+        "embranchements",
+        help="Plan read-only branch and worktree execution strategy.",
+    )
+    embranchements_subparsers = embranchements_parser.add_subparsers(dest="embranchements_command")
+    embranchements_plan_parser = embranchements_subparsers.add_parser(
+        "plan",
+        help="Inspect git branch/worktree state and emit a no-write execution-location plan.",
+    )
+    add_common_repo_options(embranchements_plan_parser)
+    embranchements_plan_parser.add_argument("--task", help="Task id for the Embranchements artifact proposal.")
+    embranchements_plan_parser.add_argument("--branch", help="Planned execution branch.")
+    embranchements_plan_parser.add_argument(
+        "--strategy",
+        choices=EMBRANCHEMENTS_STRATEGIES,
+        default="current-branch",
+        help="Execution location strategy to model.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--pr-kind",
+        choices=EMBRANCHEMENTS_PR_KINDS,
+        default="feature",
+        help="PR flow to model. Feature targets dev; release/promotion targets main.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--worktree-path",
+        "--worktree",
+        help="Relative planned or existing worktree path. Absolute host paths are refused.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--stable-branch",
+        default="main",
+        help="Stable release branch. Defaults to main.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--carry-uncommitted",
+        action="store_true",
+        help="Explicitly model carrying current uncommitted changes into a new worktree.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--allow-dirty-current",
+        action="store_true",
+        help="Allow current-branch/new-branch planning even when the current worktree is dirty.",
+    )
+    embranchements_plan_parser.add_argument(
+        "--cleanup-policy",
+        default="delete-merged-remote-branch-after-policy-gated-merge",
+        help="Cleanup policy text for the artifact proposal.",
+    )
+    embranchements_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     publish_check_parser = subparsers.add_parser(
         "publish-check",
@@ -990,6 +1046,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return fresque_command(args)
     if args.command == "boussole":
         return boussole_command(args)
+    if args.command == "embranchements":
+        return embranchements_command(args)
     if args.command == "publish-check":
         return publish_check_command(args)
     if args.command == "start":

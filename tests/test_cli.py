@@ -209,6 +209,36 @@ class CliTests(unittest.TestCase):
         self.assertTrue(resolved.advisory)
         self.assertTrue(resolved.json)
 
+    def test_embranchements_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        plan = parser.parse_args(
+            [
+                "embranchements",
+                "plan",
+                "--repo",
+                ".",
+                "--task",
+                "pr-176-embranchements-plan",
+                "--strategy",
+                "new-worktree",
+                "--branch",
+                "speculoos/pr-176-embranchements-plan",
+                "--pr-kind",
+                "feature",
+                "--worktree-path",
+                "../worktrees/pr-176-embranchements-plan",
+                "--json",
+            ]
+        )
+        self.assertEqual(plan.command, "embranchements")
+        self.assertEqual(plan.embranchements_command, "plan")
+        self.assertEqual(plan.task, "pr-176-embranchements-plan")
+        self.assertEqual(plan.strategy, "new-worktree")
+        self.assertEqual(plan.branch, "speculoos/pr-176-embranchements-plan")
+        self.assertEqual(plan.pr_kind, "feature")
+        self.assertEqual(plan.worktree_path, "../worktrees/pr-176-embranchements-plan")
+        self.assertTrue(plan.json)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -240,6 +270,7 @@ class CliTests(unittest.TestCase):
             "artifact",
             "fresque",
             "boussole",
+            "embranchements",
             "start",
             "cockpit-plan",
             "cockpit-run",

@@ -116,13 +116,13 @@
 
 ### Next Slice: Embranchements
 
-- [ ] Implement `speculoos embranchements plan`.
-- [ ] Detect existing worktrees.
-- [ ] Detect dirty current worktree.
-- [ ] Model `current-branch`, `new-branch`, `new-worktree`,
+- [x] Implement `speculoos embranchements plan`.
+- [x] Detect existing worktrees.
+- [x] Detect dirty current worktree.
+- [x] Model `current-branch`, `new-branch`, `new-worktree`,
       `existing-worktree`, and `carry-uncommitted-to-new-worktree`.
-- [ ] Model feature PRs to `dev` and release/promotion PRs to `main`.
-- [ ] Keep absolute host paths out of committed metadata.
+- [x] Model feature PRs to `dev` and release/promotion PRs to `main`.
+- [x] Keep absolute host paths out of committed metadata.
 
 ### Next Slice: Croquis
 

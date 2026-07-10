@@ -1,0 +1,40 @@
+id: pr-176-embranchements-plan
+title: Add Embranchements plan command
+status: in_review
+branch: speculoos/pr-176-embranchements-plan
+base_branch: dev
+github:
+  issue: null
+  pull_request: 176
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc
+  project_status: In Progress
+  head_sha: null
+scope:
+  - implement read-only `speculoos embranchements plan`
+  - detect existing git worktrees without creating or deleting any
+  - detect current worktree dirtiness and branch checkouts elsewhere
+  - model current-branch, new-branch, new-worktree, existing-worktree, and carry-uncommitted-to-new-worktree strategies
+  - model feature PR targets to `dev` and release/promotion PR targets to `main`
+  - keep absolute host paths out of committed artifact proposals
+non_goals:
+  - creating branches or worktrees
+  - carrying uncommitted changes for real
+  - implementing `embranchements prepare`, `status`, or `cleanup-plan`
+  - changing GitHub rulesets, branch protection, credentials, model routes, app permissions, releases, main, or master
+  - deleting or pruning any existing worktree
+acceptance:
+  - "`speculoos embranchements plan` reports current branch, dirtiness, worktree inventory, and branch checkout conflicts"
+  - current-branch and new-branch strategies block dirty current worktrees unless explicitly waived
+  - new-worktree planning detects branches already checked out in another worktree
+  - release-flow modeling keeps feature PRs pointed at `dev` and release/promotion PRs pointed at `main`
+  - artifact proposals validate as Embranchements artifacts and refuse absolute worktree paths
+  - focused Embranchements and CLI tests pass
+evidence:
+  - branch created from dev at PR #175 merge commit fe5e9402feb783b9a10cb8e0ab12d369961748d3
+  - focused tests passed: ./.venv/bin/python -m unittest tests.test_embranchements tests.test_cli -v
+  - metadata parse, git diff --check, compileall, full unittest suite, plancha-status readback, private-data scan, and speculoos validate passed locally
+  - publish-check passed for PR body and commit message
+  - "PR #176 opened at https://github.com/fr-meyer/speculoos/pull/176"
+  - "PR #176 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyV9Xc with Status In Progress"

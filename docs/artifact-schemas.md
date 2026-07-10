@@ -75,6 +75,28 @@ The Boussole commands are read-only. They do not call models, change active
 model routes, read credentials, touch GitHub or Plancha, create worktrees, or
 run executors.
 
+## Embranchements Planning
+
+`embranchements plan` inspects the current git branch, current worktree
+dirtiness, and `git worktree list --porcelain` state, then emits a no-write
+execution-location plan:
+
+```bash
+speculoos embranchements plan \
+  --task pr-176-embranchements-plan \
+  --strategy new-worktree \
+  --branch speculoos/pr-176-embranchements-plan \
+  --worktree-path ../worktrees/pr-176-embranchements-plan \
+  --json
+```
+
+The command models `current-branch`, `new-branch`, `new-worktree`,
+`existing-worktree`, and `carry-uncommitted-to-new-worktree`. It does not create
+branches or worktrees; creation still needs a later explicit apply-capable
+path. The artifact proposal stores branch names, release flow, strategy,
+carry/cleanup policy, and a sanitized worktree alias. Absolute host paths are
+refused for worktree planning.
+
 The first supported `schema_version` is `0.1`.
 
 ## Shared Envelope

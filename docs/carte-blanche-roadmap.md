@@ -461,8 +461,8 @@ Next implementation order:
    is explicit.
 4. **Boussole.** Implement model-profile read/resolve/report commands and a
    future `model-a-la-carte` advisory bridge.
-5. **Embranchements.** Implement read-only and prepare-plan commands for branch
-   and worktree strategy.
+5. **Embranchements.** Implement read-only branch/worktree strategy planning;
+   later slices can add explicit prepare/apply and cleanup-plan commands.
 6. **Croquis and Loupe.** Add single-PR planning and first-class review task
    commands.
 7. **Feuilleton.** Add phase split/adapt/advance commands.
