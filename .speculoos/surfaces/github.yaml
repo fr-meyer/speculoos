@@ -18,11 +18,11 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-197-pr-196-closeout-metadata
-  pull_request: 197
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyX6C0
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyX6C0
-  branch: speculoos/pr-197-pr-196-closeout-metadata
+  id: pr-198-feuilleton-advance-apply
+  pull_request: 198
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYBhg
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyYBhg
+  branch: speculoos/pr-198-feuilleton-advance-apply
   status: In Progress
   project_status: In Progress
   head_sha: null
@@ -35,7 +35,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyWX3c
   branch: speculoos/pr-179-pr-178-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 197
+pull_request: 198
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

@@ -205,9 +205,11 @@ artifact and YAML only; it does not write `.speculoos/fresques/...`.
 ordered-episode weak points, revised artifact YAML, multi-episode readiness, and
 the next advancement proposal. `revise` patches episodes from sanitized
 `--episode id=...;...` inputs only; `advance` requires readiness and evidence
-refs for completed episodes before moving later. Neither command writes
-`.speculoos/feuilletons/...`, creates branches, opens PRs, or advances execution
-state.
+refs for completed episodes before moving later. `advance` remains no-write by
+default, and `--apply` writes only the loaded `.speculoos/feuilletons/...`
+artifact after `--complete-episode` and `--evidence-ref` guards pass. It still
+does not create branches, open PRs, change external surfaces, or advance
+execution outside that artifact.
 
 `boussole list`, `boussole show`, and `boussole resolve` inspect committed
 `.speculoos/boussole.yaml` model-profile metadata. They resolve abstract

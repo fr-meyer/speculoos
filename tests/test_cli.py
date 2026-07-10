@@ -494,12 +494,26 @@ class CliTests(unittest.TestCase):
                 "advance",
                 "--task",
                 "pr-192-feuilleton-no-write-draft",
+                "--complete-episode",
+                "validators",
+                "--evidence-ref",
+                "https://github.com/fr-meyer/speculoos/pull/198",
+                "--carry-forward",
+                "Validators landed.",
+                "--adaptation",
+                "Advance apply proposed.",
+                "--apply",
                 "--json",
             ]
         )
         self.assertEqual(advance.command, "feuilleton")
         self.assertEqual(advance.feuilleton_command, "advance")
         self.assertEqual(advance.task, "pr-192-feuilleton-no-write-draft")
+        self.assertEqual(advance.complete_episode, "validators")
+        self.assertEqual(advance.evidence_refs, ["https://github.com/fr-meyer/speculoos/pull/198"])
+        self.assertEqual(advance.carry_forward, ["Validators landed."])
+        self.assertEqual(advance.adaptation_history, ["Advance apply proposed."])
+        self.assertTrue(advance.apply)
         self.assertTrue(advance.json)
 
     def test_boussole_arguments_are_registered(self) -> None:

@@ -515,6 +515,98 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _completion_requested(args: Namespace) -> bool:
+    return any(
+        (
+            _text(getattr(args, "complete_episode", None)),
+            _list(getattr(args, "evidence_refs", [])),
+            _list(getattr(args, "carry_forward", [])),
+            _list(getattr(args, "adaptation_history", [])),
+            bool(getattr(args, "apply", False)),
+        )
+    )
+
+
+def _advance_completion_artifact(
+    artifact: dict[str, Any],
+    advancement: dict[str, Any],
+    args: Namespace,
+    blockers: list[str],
+) -> dict[str, Any] | None:
+    if not _completion_requested(args):
+        return None
+
+    complete_episode = _text(getattr(args, "complete_episode", None))
+    evidence_refs = _list(getattr(args, "evidence_refs", []))
+    apply = bool(getattr(args, "apply", False))
+
+    if not complete_episode:
+        if apply:
+            blockers.append("feuilleton advance --apply needs --complete-episode")
+        else:
+            blockers.append("feuilleton advance needs --complete-episode when adding episode completion evidence")
+        return None
+    if not evidence_refs:
+        blockers.append("feuilleton advance needs --evidence-ref when completing an episode")
+        return None
+    if advancement.get("blockers"):
+        return None
+
+    current_episode = advancement.get("current_episode")
+    if not isinstance(current_episode, dict):
+        blockers.append("feuilleton advance has no current episode to complete")
+        return None
+    current_id = _text(current_episode.get("id"))
+    if complete_episode != current_id:
+        blockers.append(f"feuilleton advance can only complete the current episode: {current_id}")
+        return None
+
+    revised = deepcopy(artifact)
+    episodes = revised.get("episodes")
+    if not isinstance(episodes, list):
+        blockers.append("feuilleton advance needs an episode list")
+        return None
+
+    completed_episode: dict[str, Any] | None = None
+    for episode in episodes:
+        if isinstance(episode, dict) and _text(episode.get("id")) == complete_episode:
+            completed_episode = episode
+            break
+    if completed_episode is None:
+        blockers.append(f"feuilleton advance cannot find episode:{complete_episode}")
+        return None
+
+    completed_episode["status"] = "completed"
+    current_refs = completed_episode.get("evidence_refs")
+    if not isinstance(current_refs, list):
+        current_refs = []
+        completed_episode["evidence_refs"] = current_refs
+    _extend_unique(current_refs, evidence_refs)
+
+    following_episode = advancement.get("following_episode")
+    following_id = _text(following_episode.get("id")) if isinstance(following_episode, dict) else ""
+    if following_id:
+        for episode in episodes:
+            if isinstance(episode, dict) and _text(episode.get("id")) == following_id:
+                if _episode_status(episode) == "planned":
+                    episode["status"] = "in_progress"
+                break
+
+    for key, argument_name in (
+        ("carry_forward", "carry_forward"),
+        ("adaptation_history", "adaptation_history"),
+    ):
+        current = revised.get(key)
+        if not isinstance(current, list):
+            current = []
+            revised[key] = current
+        _extend_unique(current, _list(getattr(args, argument_name, [])))
+
+    revised["ready_state"] = _readiness(revised)
+    revised["status"] = "ready" if revised["ready_state"]["status"] == "ready" else "draft"
+    return revised
+
+
 def build_feuilleton_draft(args: Namespace, repo: Path, blockers: list[str]) -> dict[str, Any]:
     objective = _text(getattr(args, "objective", None))
     task = _text(getattr(args, "task", None))
@@ -609,6 +701,7 @@ def _read_feuilleton_artifact(args: Namespace) -> dict[str, Any]:
 
     return {
         "repo": repo,
+        "artifact_path": path,
         "facts": facts,
         "warnings": warnings,
         "blockers": blockers,
@@ -800,6 +893,9 @@ def collect_feuilleton_advance(args: Namespace) -> dict[str, Any]:
     checks = loaded["checks"]
     artifact = loaded["artifact"]
     advancement: dict[str, Any] | None = None
+    revised: dict[str, Any] | None = None
+    artifact_yaml: str | None = None
+    applied = False
     if artifact is not None:
         advancement = _advance_plan(artifact)
         blockers.extend(advancement["blockers"])
@@ -820,6 +916,52 @@ def collect_feuilleton_advance(args: Namespace) -> dict[str, Any]:
                 advancement["action"],
             )
         )
+        revised = _advance_completion_artifact(artifact, advancement, args, blockers)
+        if revised is not None and not blockers:
+            validation = validate_artifact(revised, "feuilleton")
+            warnings.extend(validation["warnings"])
+            blockers.extend(validation["blockers"])
+            checks.extend(validation["checks"])
+            facts.update({f"advanced_{key}": value for key, value in validation["facts"].items()})
+            facts["feuilleton_advanced_ready_state"] = revised["ready_state"]["status"]
+            facts["feuilleton_advance_applied"] = "false"
+            artifact_yaml = yaml.safe_dump(revised, sort_keys=False)
+
+        if bool(getattr(args, "apply", False)) and revised is not None and not blockers:
+            artifact_path = loaded.get("artifact_path")
+            if not isinstance(artifact_path, Path):
+                blockers.append("feuilleton advance --apply needs --file or --task")
+            else:
+                try:
+                    artifact_path.write_text(artifact_yaml or "", encoding="utf-8")
+                except OSError as exc:
+                    blockers.append(f"cannot write Feuilleton artifact file {artifact_path}: {exc}")
+                else:
+                    applied = True
+                    facts["feuilleton_advance_applied"] = "true"
+                    facts["feuilleton_advance_artifact_write"] = (
+                        str(artifact_path.relative_to(repo))
+                        if artifact_path.is_relative_to(repo)
+                        else str(artifact_path)
+                    )
+                    checks.append(_check("artifact_write_boundary", "passed", "wrote Feuilleton artifact only"))
+
+    boundary_check = (
+        _check("artifact_write_boundary", "passed", "wrote Feuilleton artifact only")
+        if applied
+        else _check("no_write_boundary", "passed", "advance command emitted a proposal only")
+    )
+    planned_actions = [
+        "review advancement.current_episode before starting or continuing work",
+        "record evidence_refs with --complete-episode and --evidence-ref after an episode completes",
+        "use --apply only for the loaded Feuilleton artifact; never mutate branches, PRs, or external surfaces from advance",
+    ]
+    if applied:
+        planned_actions = [
+            "review the artifact-only episode status update",
+            "run feuilleton status/ready before starting the following episode",
+            "keep branch, PR, and external surface changes in separate Speculoos PR metadata steps",
+        ]
 
     return {
         "command": "feuilleton advance",
@@ -830,13 +972,11 @@ def collect_feuilleton_advance(args: Namespace) -> dict[str, Any]:
         "facts": facts,
         "warnings": warnings,
         "blockers": blockers,
-        "checks": checks + [_check("no_write_boundary", "passed", "advance command emitted a proposal only")],
-        "planned_actions": [
-            "review advancement.current_episode before starting or continuing work",
-            "record evidence_refs in a later explicit artifact-writing slice after an episode completes",
-            "do not mutate Feuilleton artifacts, branches, PRs, or external surfaces from advance",
-        ],
-        "artifact": artifact,
+        "checks": checks + ([] if applied else [boundary_check]),
+        "planned_actions": planned_actions,
+        "artifact": revised if revised is not None else artifact,
+        "artifact_yaml": artifact_yaml,
+        "applied": applied,
         "advancement": advancement,
     }
 

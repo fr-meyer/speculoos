@@ -94,6 +94,9 @@ class FeuilletonCommandTests(unittest.TestCase):
             "episodes": [],
             "carry_forward": [],
             "adaptation_history": [],
+            "complete_episode": None,
+            "evidence_refs": [],
+            "apply": False,
             "json": True,
         }
         values.update(overrides)
@@ -258,6 +261,89 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertEqual(report["advancement"]["current_episode"]["id"], "draft-status")
         self.assertEqual(report["advancement"]["completed_episode_ids"], ["validators"])
         self.assertEqual(report["advancement"]["dependency_statuses"], [{"id": "validators", "status": "completed"}])
+
+    def test_advance_completion_proposal_emits_yaml_without_writing(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(
+            self.existing_artifact_args(
+                repo,
+                "advance",
+                complete_episode="validators",
+                evidence_refs=["https://github.com/fr-meyer/speculoos/pull/198"],
+                carry_forward=["Validators landed."],
+                adaptation_history=["Advance apply proposed."],
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton advance")
+        self.assertFalse(report["applied"])
+        self.assertEqual(report["artifact"]["episodes"][0]["status"], "completed")
+        self.assertEqual(report["artifact"]["episodes"][1]["status"], "in_progress")
+        self.assertIn("https://github.com/fr-meyer/speculoos/pull/198", report["artifact"]["episodes"][0]["evidence_refs"])
+        self.assertIn("Validators landed.", report["artifact"]["carry_forward"])
+        self.assertIn("Advance apply proposed.", report["artifact"]["adaptation_history"])
+        self.assertIn("artifact_yaml", report)
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+        self.assertIn("no_write_boundary", {check["name"] for check in report["checks"]})
+
+    def test_advance_apply_writes_artifact_only(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+
+        exit_code, report = self.run_feuilleton(
+            self.existing_artifact_args(
+                repo,
+                "advance",
+                complete_episode="validators",
+                evidence_refs=["https://github.com/fr-meyer/speculoos/pull/198"],
+                carry_forward=["Validators landed."],
+                adaptation_history=["Advance apply applied."],
+                apply=True,
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "feuilleton advance")
+        self.assertTrue(report["applied"])
+        written = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        self.assertEqual(written["episodes"][0]["status"], "completed")
+        self.assertEqual(written["episodes"][1]["status"], "in_progress")
+        self.assertEqual(written["episodes"][0]["evidence_refs"], ["https://github.com/fr-meyer/speculoos/pull/198"])
+        self.assertIn("Validators landed.", written["carry_forward"])
+        self.assertIn("Advance apply applied.", written["adaptation_history"])
+        self.assertIn("artifact_write_boundary", {check["name"] for check in report["checks"]})
+
+    def test_advance_apply_requires_current_episode_and_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_feuilleton_artifact(repo)
+
+        missing_evidence_exit, missing_evidence_report = self.run_feuilleton(
+            self.existing_artifact_args(repo, "advance", complete_episode="validators", apply=True)
+        )
+        self.assertEqual(missing_evidence_exit, 1)
+        self.assertIn(
+            "feuilleton advance needs --evidence-ref when completing an episode",
+            missing_evidence_report["blockers"],
+        )
+
+        wrong_episode_exit, wrong_episode_report = self.run_feuilleton(
+            self.existing_artifact_args(
+                repo,
+                "advance",
+                complete_episode="draft-status",
+                evidence_refs=["https://github.com/fr-meyer/speculoos/pull/198"],
+                apply=True,
+            )
+        )
+        self.assertEqual(wrong_episode_exit, 1)
+        self.assertIn(
+            "feuilleton advance can only complete the current episode: validators",
+            wrong_episode_report["blockers"],
+        )
 
     def test_revise_emits_yaml_without_writing(self) -> None:
         repo = self.make_repo()

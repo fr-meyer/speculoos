@@ -519,7 +519,7 @@ def build_parser() -> argparse.ArgumentParser:
     feuilleton_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     feuilleton_advance_parser = feuilleton_subparsers.add_parser(
         "advance",
-        help="Read a Feuilleton artifact and emit a no-write advancement proposal.",
+        help="Read a Feuilleton artifact and emit or apply a guarded artifact-only advancement.",
     )
     add_common_repo_options(feuilleton_advance_parser)
     feuilleton_advance_parser.add_argument(
@@ -527,6 +527,36 @@ def build_parser() -> argparse.ArgumentParser:
         help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
     )
     feuilleton_advance_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_advance_parser.add_argument(
+        "--complete-episode",
+        help="Current episode id to mark completed in the emitted proposal.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--evidence-ref",
+        action="append",
+        default=[],
+        dest="evidence_refs",
+        help="Safe evidence reference proving the completed episode. Repeatable.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--carry-forward",
+        action="append",
+        default=[],
+        dest="carry_forward",
+        help="Sanitized decision or constraint to carry into following episodes. Repeatable.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--adaptation",
+        action="append",
+        default=[],
+        dest="adaptation_history",
+        help="Sanitized adaptation history entry. Repeatable.",
+    )
+    feuilleton_advance_parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Write only the loaded Feuilleton artifact after all advance guards pass.",
+    )
     feuilleton_advance_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     feuilleton_status_parser = feuilleton_subparsers.add_parser(
         "status",
