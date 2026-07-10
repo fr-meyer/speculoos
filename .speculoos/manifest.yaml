@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-170-fresque-critique-revise-ready
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: in_progress
   blocker_summary: []
 publication_policy:

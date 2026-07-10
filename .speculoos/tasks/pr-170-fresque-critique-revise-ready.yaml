@@ -5,12 +5,12 @@ branch: speculoos/pr-170-fresque-critique-revise-ready
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 170
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyVg7o
   project_status: In Progress
-  head_sha: null
+  head_sha: f46dc073e277a2c1c290a54450204c843e035f97
 scope:
   - implement no-write `speculoos fresque critique`
   - implement no-write `speculoos fresque revise`
@@ -32,3 +32,5 @@ acceptance:
   - full test suite, compileall, publish-check, validate, and diff checks pass before publication
 evidence:
   - branch created from dev at PR #169 merge commit 260af4c1f68d9e0692a6ad7250018f686d577b9c
+  - 'PR #170 opened for pr-170-fresque-critique-revise-ready'
+  - 'PR #170 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyVg7o'
