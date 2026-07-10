@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-171 records PR-170 closeout metadata and returns repo-local surfaces to idle.",
-      "evidence_ref": ".speculoos/tasks/pr-171-pr-170-closeout-metadata.yaml",
-      "updated_at": "pr-171-pr-170-closeout-metadata"
+      "summary": "Speculoos PR-172 adds no-write Fresque split candidate task/PR reporting with focused tests.",
+      "evidence_ref": ".speculoos/tasks/pr-172-fresque-split.yaml",
+      "updated_at": "pr-172-fresque-split"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before user_api merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-171-pr-170-closeout-metadata"
+      "updated_at": "pr-172-fresque-split"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-171-pr-170-closeout-metadata/self-managed-review.json",
-      "updated_at": "pr-171-pr-170-closeout-metadata"
+      "evidence_ref": "tmp/speculoos/reviews/pr-172-fresque-split/self-managed-review.json",
+      "updated_at": "pr-172-fresque-split"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-171-pr-170-closeout-metadata"
+      "updated_at": "pr-172-fresque-split"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata-only closeout branch.",
+      "summary": "Native Ponytail review evidence is optional for this Fresque split command branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-171-pr-170-closeout-metadata"
+      "updated_at": "pr-172-fresque-split"
     }
   }
 }

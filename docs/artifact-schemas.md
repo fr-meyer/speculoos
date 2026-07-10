@@ -46,6 +46,18 @@ then emits a proposed revised artifact/YAML without writing it. `ready` reports
 PRêt-à-Coder state and exits blocked when required fields or required questions
 are still missing.
 
+`fresque split` reads a committed Fresque artifact and emits bounded
+`candidate_tasks` plus `candidate_prs` without writing:
+
+```bash
+speculoos fresque split --task pr-168-example --max-tasks 4 --json
+```
+
+The split command requires explicit `ready_state.status: ready`. It carries
+accepted constraints from the Fresque into each candidate, including allowed
+paths, blocked paths, validation commands, acceptance criteria, decisions,
+risks, and declared task dependencies.
+
 The first supported `schema_version` is `0.1`.
 
 ## Shared Envelope

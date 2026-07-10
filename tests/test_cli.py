@@ -152,6 +152,26 @@ class CliTests(unittest.TestCase):
         self.assertEqual(ready.task, "pr-168-fresque-no-write-mvp")
         self.assertTrue(ready.json)
 
+        split = parser.parse_args(
+            [
+                "fresque",
+                "split",
+                "--task",
+                "pr-168-fresque-no-write-mvp",
+                "--max-tasks",
+                "4",
+                "--branch-prefix",
+                "speculoos/fresque",
+                "--json",
+            ]
+        )
+        self.assertEqual(split.command, "fresque")
+        self.assertEqual(split.fresque_command, "split")
+        self.assertEqual(split.task, "pr-168-fresque-no-write-mvp")
+        self.assertEqual(split.max_tasks, 4)
+        self.assertEqual(split.branch_prefix, "speculoos/fresque")
+        self.assertTrue(split.json)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

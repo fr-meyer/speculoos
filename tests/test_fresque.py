@@ -234,6 +234,57 @@ class FresqueCommandTests(unittest.TestCase):
         self.assertEqual(report["status"], "ready")
         self.assertTrue(report["pret_a_coder"]["ready"])
 
+    def test_split_emits_bounded_candidate_tasks_from_ready_artifact(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_fresque(self.draft_args(repo))
+        artifact = draft["artifact"]
+        artifact["status"] = "ready"
+        artifact["ready_state"] = {"status": "ready"}
+        artifact["decisions"] = ["Carry accepted constraints into each candidate."]
+        artifact["tasks"] = [
+            {
+                "id": "draft-status",
+                "summary": "Add Fresque draft/status support.",
+                "allowed_paths": ["src/speculoos/fresque.py"],
+            },
+            {
+                "id": "split",
+                "summary": "Add Fresque split support.",
+                "depends_on": ["draft-status"],
+            },
+        ]
+        self.write_fresque(repo, artifact)
+
+        exit_code, report = self.run_fresque(
+            self.existing_artifact_args(repo, "split", max_tasks=4, branch_prefix="speculoos")
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "fresque split")
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["split"]["status"], "ready")
+        self.assertEqual(len(report["split"]["candidate_tasks"]), 2)
+        first = report["split"]["candidate_tasks"][0]
+        second = report["split"]["candidate_tasks"][1]
+        self.assertEqual(first["allowed_paths"], ["src/speculoos/fresque.py"])
+        self.assertEqual(first["blocked_paths"], ["tmp/private"])
+        self.assertEqual(first["validation"], ["python -m unittest discover -s tests"])
+        self.assertEqual(first["constraints"]["decisions"], ["Carry accepted constraints into each candidate."])
+        self.assertEqual(second["depends_on"], ["draft-status"])
+        self.assertEqual(report["split"]["candidate_prs"][1]["head"], second["branch"])
+
+    def test_split_requires_explicit_ready_artifact(self) -> None:
+        repo = self.make_repo()
+        _, draft = self.run_fresque(self.draft_args(repo))
+        artifact = draft["artifact"]
+        self.write_fresque(repo, artifact)
+
+        exit_code, report = self.run_fresque(self.existing_artifact_args(repo, "split"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["command"], "fresque split")
+        self.assertIn("fresque split needs explicit ready_state.status=ready", report["blockers"])
+
     def test_status_blocks_missing_artifact(self) -> None:
         repo = self.make_repo()
         exit_code, report = self.run_fresque(self.status_args(repo))

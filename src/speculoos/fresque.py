@@ -28,6 +28,13 @@ def _list(values: object) -> list[str]:
     return [str(value).strip() for value in values if str(value).strip()]
 
 
+def _listish(value: object) -> list[str]:
+    if isinstance(value, list):
+        return _list(value)
+    text = _text(value)
+    return [text] if text else []
+
+
 def _items(value: object) -> list[dict[str, Any]]:
     if not isinstance(value, list):
         return []
@@ -347,6 +354,139 @@ def _revise_artifact(artifact: dict[str, Any], args: Namespace, repo: Path, bloc
     return revised
 
 
+def _field_list(task: dict[str, Any], field: str, fallback: object) -> list[str]:
+    if field in task:
+        return _listish(task.get(field))
+    return _listish(fallback)
+
+
+def _combined_field_list(task: dict[str, Any], field: str, fallback: object) -> list[str]:
+    values: list[str] = []
+    _extend_unique(values, _listish(fallback))
+    if field in task:
+        _extend_unique(values, _listish(task.get(field)))
+    return values
+
+
+def _dependency_list(task: dict[str, Any]) -> list[str]:
+    for field in ("depends_on", "dependencies", "after"):
+        values = _listish(task.get(field))
+        if values:
+            return values
+    return []
+
+
+def _branch_prefix(value: object) -> str:
+    text = _text(value) or "speculoos"
+    parts = [_safe_slug(part) for part in text.strip("/").split("/")]
+    parts = [part for part in parts if part]
+    return "/".join(parts) or "speculoos"
+
+
+def _unique_task_id(raw: str, fallback: str, used: set[str]) -> str:
+    base = (_safe_slug(raw) or _safe_slug(fallback) or "candidate-task")[:64].strip("-") or "candidate-task"
+    task_id = base
+    suffix = 2
+    while task_id in used:
+        suffix_text = f"-{suffix}"
+        task_id = f"{base[: 64 - len(suffix_text)]}{suffix_text}".strip("-")
+        suffix += 1
+    used.add(task_id)
+    return task_id
+
+
+def _task_payload(raw: object) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return dict(raw)
+    text = _text(raw)
+    return {"summary": text} if text else {}
+
+
+def _build_split(artifact: dict[str, Any], args: Namespace, blockers: list[str]) -> dict[str, Any] | None:
+    raw_tasks = artifact.get("tasks")
+    tasks = raw_tasks if isinstance(raw_tasks, list) else []
+    max_tasks = int(getattr(args, "max_tasks", 12) or 0)
+    if max_tasks < 1:
+        blockers.append("fresque split --max-tasks must be at least 1")
+        return None
+    if not tasks:
+        blockers.append("fresque split needs at least one artifact.tasks candidate")
+        return None
+    if len(tasks) > max_tasks:
+        blockers.append(f"fresque split has {len(tasks)} task(s), above --max-tasks {max_tasks}")
+        return None
+
+    artifact_id = _text(artifact.get("id")) or _text(artifact.get("task_id")) or "fresque"
+    branch_prefix = _branch_prefix(getattr(args, "branch_prefix", None))
+    base_branch = _text(getattr(args, "base", None)) or "dev"
+    used: set[str] = set()
+    candidates: list[dict[str, Any]] = []
+    candidate_prs: list[dict[str, Any]] = []
+
+    for index, raw_task in enumerate(tasks, start=1):
+        task = _task_payload(raw_task)
+        summary = _text(task.get("summary")) or _text(task.get("title"))
+        if not summary:
+            blockers.append(f"fresque split task {index} needs a summary or title")
+            continue
+        task_id = _unique_task_id(_text(task.get("id")), summary, used)
+        title = _text(task.get("title")) or summary
+        branch_tail = _safe_slug(f"{artifact_id}-{task_id}")[:96].strip("-") or task_id
+        branch = f"{branch_prefix}/{branch_tail}"
+        allowed_paths = _field_list(task, "allowed_paths", artifact.get("allowed_paths"))
+        blocked_paths = _combined_field_list(task, "blocked_paths", artifact.get("blocked_paths"))
+        validation = _field_list(task, "validation", artifact.get("validation"))
+        acceptance = _field_list(task, "acceptance_criteria", artifact.get("acceptance_criteria"))
+        candidate = {
+            "order": index,
+            "id": task_id,
+            "title": title,
+            "summary": summary,
+            "status": "candidate",
+            "base_branch": base_branch,
+            "branch": branch,
+            "depends_on": _dependency_list(task),
+            "acceptance_criteria": acceptance,
+            "allowed_paths": allowed_paths,
+            "blocked_paths": blocked_paths,
+            "validation": validation,
+            "constraints": {
+                "assumptions": _listish(artifact.get("assumptions")),
+                "decisions": _listish(artifact.get("decisions")),
+                "risks": _listish(artifact.get("risks")),
+            },
+            "source": {
+                "fresque_id": artifact_id,
+                "task_index": index,
+            },
+        }
+        candidates.append(candidate)
+        candidate_prs.append(
+            {
+                "task_id": task_id,
+                "title": title,
+                "base": base_branch,
+                "head": branch,
+                "depends_on": candidate["depends_on"],
+            }
+        )
+
+    if blockers:
+        return None
+    return {
+        "status": "ready",
+        "source_fresque": artifact_id,
+        "candidate_tasks": candidates,
+        "candidate_prs": candidate_prs,
+        "constraints": {
+            "allowed_paths": _listish(artifact.get("allowed_paths")),
+            "blocked_paths": _listish(artifact.get("blocked_paths")),
+            "validation": _listish(artifact.get("validation")),
+            "acceptance_criteria": _listish(artifact.get("acceptance_criteria")),
+        },
+    }
+
+
 def build_fresque_draft(args: Namespace, repo: Path, blockers: list[str]) -> dict[str, Any]:
     objective = _text(getattr(args, "objective", None))
     task = _text(getattr(args, "task", None))
@@ -604,6 +744,56 @@ def collect_fresque_ready(args: Namespace) -> dict[str, Any]:
     }
 
 
+def collect_fresque_split(args: Namespace) -> dict[str, Any]:
+    loaded = _read_fresque_artifact(args)
+    repo = loaded["repo"]
+    facts = loaded["facts"]
+    warnings = loaded["warnings"]
+    blockers = loaded["blockers"]
+    checks = loaded["checks"]
+    artifact = loaded["artifact"]
+    split: dict[str, Any] | None = None
+    if artifact is not None:
+        stored_ready_state = artifact.get("ready_state")
+        stored_ready_status = _text(stored_ready_state.get("status")) if isinstance(stored_ready_state, dict) else ""
+        readiness = _readiness(artifact)
+        facts["pret_a_coder"] = readiness["status"]
+        facts["fresque_explicit_ready_state"] = stored_ready_status or "missing"
+        if stored_ready_status != "ready":
+            blockers.append("fresque split needs explicit ready_state.status=ready")
+            checks.append(_check("fresque_explicit_ready_state", "blocked", stored_ready_status or "missing"))
+        else:
+            checks.append(_check("fresque_explicit_ready_state", "passed", "ready"))
+        for item in readiness.get("missing", []):
+            blockers.append(f"fresque split missing {item}")
+        checks.append(_check("pret_a_coder", "passed" if readiness["status"] == "ready" else "blocked", readiness["status"]))
+        if not blockers:
+            split = _build_split(artifact, args, blockers)
+        raw_tasks = artifact.get("tasks")
+        task_count = len(raw_tasks) if isinstance(raw_tasks, list) else 0
+        facts["fresque_split_tasks"] = str(len(split["candidate_tasks"]) if split else task_count)
+        checks.append(_check("fresque_split_task_count", "passed" if split else "blocked", str(task_count)))
+
+    return {
+        "command": "fresque split",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "ready" if split and not blockers else "blocked",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks + [_check("read_only_boundary", "passed", "split command performed no writes")],
+        "planned_actions": [
+            "review candidate_tasks and candidate_prs",
+            "start each accepted candidate as a normal PR to dev",
+            "preserve carried constraints in future task metadata",
+        ],
+        "artifact": artifact,
+        "split": split,
+    }
+
+
 def fresque_command(args: Namespace) -> int:
     action = getattr(args, "fresque_command", None)
     if action == "draft":
@@ -614,6 +804,8 @@ def fresque_command(args: Namespace) -> int:
         report = collect_fresque_revise(args)
     elif action == "ready":
         report = collect_fresque_ready(args)
+    elif action == "split":
+        report = collect_fresque_split(args)
     elif action == "status":
         report = collect_fresque_status(args)
     else:
@@ -623,7 +815,7 @@ def fresque_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["fresque command needs a subcommand such as draft, critique, revise, ready, or status"],
+            "blockers": ["fresque command needs a subcommand such as draft, critique, revise, ready, split, or status"],
             "checks": [_check("fresque_subcommand", "blocked", "missing")],
         }
     emit_report(report, bool(getattr(args, "json", False)))

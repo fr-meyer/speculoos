@@ -102,9 +102,9 @@
 
 ### Next Slice: Fresque Split
 
-- [ ] Implement `speculoos fresque split`.
-- [ ] Produce bounded candidate tasks/PRs from ready Fresque artifacts.
-- [ ] Preserve dependencies and accepted constraints.
+- [x] Implement `speculoos fresque split`.
+- [x] Produce bounded candidate tasks/PRs from ready Fresque artifacts.
+- [x] Preserve dependencies and accepted constraints.
 
 ### Next Slice: Boussole
 

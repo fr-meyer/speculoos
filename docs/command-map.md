@@ -18,6 +18,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
 | broad-objective revision | `speculoos fresque revise` | emits a revised Fresque artifact proposal from sanitized answers/decisions without writing |
 | broad-objective readiness | `speculoos fresque ready` | reads a Fresque artifact and reports PRêt-à-Coder ready/blocked state |
+| broad-objective split | `speculoos fresque split` | reads an explicitly ready Fresque artifact and emits bounded candidate tasks/PRs without writing |
 | broad-objective status | `speculoos fresque status` | reads and validates an existing Fresque artifact without writing |
 
 ## Dry-Run Planners
