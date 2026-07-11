@@ -1143,6 +1143,23 @@ def build_parser() -> argparse.ArgumentParser:
     tourniquet_plan_parser.add_argument("--maintainer-opt-in", action="store_true")
     tourniquet_plan_parser.add_argument("--global-kill-switch", action="store_true")
     tourniquet_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    tourniquet_bootstrap_parser = tourniquet_subparsers.add_parser(
+        "bootstrap",
+        help="Emit webhook verification, dry-run queue/worker, and service-template bootstrap artifacts without deploying them.",
+    )
+    add_common_repo_options(tourniquet_bootstrap_parser)
+    tourniquet_bootstrap_parser.add_argument("--task", help="Task id for this bootstrap report.")
+    tourniquet_bootstrap_parser.add_argument("--webhook-url", help="Final HTTPS webhook URL; defaults to a blocked placeholder.")
+    tourniquet_bootstrap_parser.add_argument("--queue-root", default="state:speculoos-tourniquet/queue")
+    tourniquet_bootstrap_parser.add_argument("--budget-profile", default="private-low")
+    tourniquet_bootstrap_parser.add_argument("--service-user", default="openclaw")
+    tourniquet_bootstrap_parser.add_argument("--config-path", default="/etc/speculoos/le-commis-tourniquet.yaml")
+    tourniquet_bootstrap_parser.add_argument(
+        "--webhook-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/webhook-secret",
+        help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
+    )
+    tourniquet_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     le_commis_parser = subparsers.add_parser(
         "le-commis",
@@ -1171,6 +1188,62 @@ def build_parser() -> argparse.ArgumentParser:
         help="GitHub App permission such as contents:write. Repeatable.",
     )
     le_commis_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    le_commis_bootstrap_parser = le_commis_subparsers.add_parser(
+        "bootstrap",
+        help="Emit App manifest, config schema, SecretRefs, bridge contracts, and dry-run service plan without creating the App.",
+    )
+    add_common_repo_options(le_commis_bootstrap_parser)
+    le_commis_bootstrap_parser.add_argument("--task", help="Task id for this bootstrap report.")
+    le_commis_bootstrap_parser.add_argument("--app-name", default="Le Commis")
+    le_commis_bootstrap_parser.add_argument("--owner", default="fr-meyer")
+    le_commis_bootstrap_parser.add_argument("--github-repo", help="Repository scope for the selected-repos install proposal.")
+    le_commis_bootstrap_parser.add_argument("--dogfood-repo", help="Repository to use for the first Le Commis-authored PR proof.")
+    le_commis_bootstrap_parser.add_argument(
+        "--install-scope",
+        choices=("selected-repos", "all-repos"),
+        default="selected-repos",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--permission",
+        action="append",
+        default=[],
+        help="GitHub App permission such as contents:write. Repeatable.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--event",
+        action="append",
+        default=[],
+        help="GitHub App webhook event such as issue_comment. Repeatable.",
+    )
+    le_commis_bootstrap_parser.add_argument("--webhook-url", help="Final HTTPS webhook URL; defaults to a blocked placeholder.")
+    le_commis_bootstrap_parser.add_argument("--callback-url", help="Manifest callback URL; defaults to a blocked placeholder.")
+    le_commis_bootstrap_parser.add_argument("--homepage-url", default="https://github.com/fr-meyer/speculoos")
+    le_commis_bootstrap_parser.add_argument("--webhook-active", action="store_true")
+    le_commis_bootstrap_parser.add_argument("--queue-root", default="state:speculoos-tourniquet/queue")
+    le_commis_bootstrap_parser.add_argument("--budget-profile", default="private-low")
+    le_commis_bootstrap_parser.add_argument("--service-user", default="openclaw")
+    le_commis_bootstrap_parser.add_argument("--config-path", default="/etc/speculoos/le-commis-tourniquet.yaml")
+    le_commis_bootstrap_parser.add_argument(
+        "--app-id-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/app-id",
+        help="SecretRef name for the GitHub App ID; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--installation-id-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/installation-id",
+        help="SecretRef name for the installation ID; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--private-key-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/private-key-pem",
+        help="SecretRef name for the private key PEM; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--webhook-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/webhook-secret",
+        help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     ruleset_parser = subparsers.add_parser(
         "ruleset",

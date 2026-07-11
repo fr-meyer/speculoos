@@ -575,11 +575,14 @@ Current implemented slice:
   duplicate-run policy, public-repo maintainer opt-in policy, fork policy,
   budget counters, and review-job state model without deploying a webhook,
   writing a queue, calling a model, publishing a review, or mutating GitHub.
+- `speculoos tourniquet bootstrap` emits the webhook signature contract,
+  dry-run queue/worker plan, service templates, and manual actions without
+  installing a receiver or worker.
 
 Remaining Tourniquet work:
 
 - durable queue storage and worker claim implementation
-- webhook signature verification and sanitized envelope persistence
+- sanitized envelope persistence behind a live receiver
 - live budget ledger and kill-switch integration
 - public-sandbox dogfood before any broad public-repo rollout
 
@@ -593,6 +596,9 @@ Current implemented slice:
 - `speculoos le-commis plan` emits approval-gated app identity, installation
   scope, permissions, host SecretRef requirements, forced-bridge commands, and
   dogfood evidence without creating or installing the app.
+- `speculoos le-commis bootstrap` emits the config schema, GitHub App manifest
+  draft, required events/permissions, SecretRef name validation, forced-bridge
+  command contracts, systemd templates, and Tourniquet dry-run worker plan.
 
 Remaining Le Commis work:
 

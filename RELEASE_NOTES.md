@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Added code-only Le Commis/Tourniquet bootstrap commands for config schema,
+  GitHub App manifest draft, SecretRef validation, forced-bridge command
+  contracts, systemd templates, webhook verification, dry-run worker planning,
+  tests, and docs. This still does not create a GitHub App, install secrets, or
+  deploy a live webhook service.
+
 ## v0.5.14
 
 ## Added

@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-227-le-commis-tourniquet-bootstrap
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-227-le-commis-tourniquet-bootstrap
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: implementation
+  pret_a_coder: ready
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -119,11 +119,11 @@ gates:
     - private-data-check-pass
     - review-policy-recorded
 current_task:
-  id: pr-225-v0-5-14-release-prep
-  title: Prepare v0.5.14 release
-  type: release-prep
-  branch: speculoos/pr-225-v0-5-14-release-prep
+  id: pr-227-le-commis-tourniquet-bootstrap
+  title: Bootstrap Le Commis App and Tourniquet live-service prerequisites
+  type: implementation
+  branch: speculoos/pr-227-le-commis-tourniquet-bootstrap
   base_branch: dev
-  task_file: .speculoos/tasks/pr-225-v0-5-14-release-prep.yaml
+  task_file: .speculoos/tasks/pr-227-le-commis-tourniquet-bootstrap.yaml
   status: implementation
-  pull_request: 225
+  pull_request: 227
