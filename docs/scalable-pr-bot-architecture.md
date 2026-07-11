@@ -183,6 +183,17 @@ review evidence and budget records.
 
 ## Implementation Slices
 
+0. **No-write Tourniquet planner**
+   - `speculoos tourniquet plan` emits the local event envelope, review-job
+     schema, idempotency key, PR/head duplicate-run key, policy decision, budget
+     counters, and dry-run worker boundaries.
+   - The command performs no webhook deployment, GitHub App administration,
+     queue writes, model calls, PR review publication, push, merge, release,
+     ProjectV2 mutation, ruleset mutation, or credential changes.
+   - This is the safe code-only skeleton for testing event selection, duplicate
+     run handling, public-repo maintainer opt-in policy, fork policy, and budget
+     limits before any live service exists.
+
 1. **Harden current polling MVP**
    - Share the same lock between manual and scheduled listener paths.
    - Add local claim files keyed by repo/PR/head/comment URL.
@@ -195,6 +206,8 @@ review evidence and budget records.
    - Move repo/base/head/actor/fork rules into a policy object.
    - Add dry-run budget estimates and per-repo/per-actor counters.
    - Add a global kill switch.
+   - Keep the `tourniquet plan` report as the no-write acceptance shape for
+     policy/budget changes.
 
 3. **Introduce durable queue**
    - Replace direct immediate execution with queued jobs.

@@ -43,35 +43,52 @@ YAML fields, and filenames.
 | Queue / gate variant | Tourniquet | `tourniquet` |
 | Recurring scheduled loop | Ritournelle | `ritournelle` |
 
-## Current Speculoos Gap
+## Current Speculoos State
 
-Speculoos currently has:
+Speculoos currently has the core PR-gated workflow surface:
 
 - `status`, `preflight`, `ready`, and `validate`
 - `start`, `cockpit-plan`, and `cockpit-run`
 - surface sync, PR sync, Plancha status/apply/readback
 - review evidence, Mergeguez review evidence, self-managed fallback evidence
-- merge planning/execution gates
+- merge planning/execution gates and post-merge metadata closeout
 - release planning/evidence/closeout gates
 
-Speculoos lacks:
+Carte Blanche MVP surfaces that now exist:
 
-- Fresque artifacts for broad-objective refinement and task splitting
-- Croquis artifacts for single-PR planning and verification
-- Feuilleton artifacts for ordered multi-PR work and adaptation
-- Loupe as a review task type, separate from merge-gate evidence
-- Enchaînements as reusable workflow-command files
-- Boussole as per-step model-selection metadata
-- Embranchements as first-class branch/worktree run-location contracts
-- Compagnonnage as an executor registry and handoff system
-- richer Fil d'Ariane evidence trails tied to artifacts and runs beyond the
-  initial read-only status view
-- richer Épingles with severity, state, and selected-fix handoff beyond the
-  initial read-only status view
-- Reprise as an explicit fixer lane after review, separate from Mergeguez
-  review authority
-- Moulinette as a bounded run/review/fix/verify automation loop
-- Manège coordination for safe parallel worktrees
+- Fresque draft, critique, revise, ready, split, and status
+- Croquis draft, critique, revise, ready, verify-output documentation, and
+  status
+- Feuilleton draft, critique, revise, ready, advance, and status
+- Loupe draft, run, and selected-Épingle handoff
+- Embranchements branch/worktree planning
+- Boussole per-step model-profile metadata resolution
+- Compagnonnage executor-profile metadata resolution
+- Fil d'Ariane and Épingles status readback
+- Reprise plan/apply/verify/request-review no-write lanes
+- Moulinette plan plus conservative local run/status/pause/resume validation
+  loop
+- Tourniquet webhook/queue/policy/budget no-write planning
+- Le Commis GitHub App setup no-write planning
+- GitHub ruleset/branch-protection no-write planning
+- Enchaînements reusable workflow-command no-write planning
+- Manège parallel-worktree coordination no-write planning
+
+Remaining depth is no longer the first MVP surface. The important future work
+is richer live execution, evidence writing, and admin-gated rollout:
+
+- live webhook service and durable queue after Tourniquet policy/budget
+  hardening
+- Le Commis GitHub App creation, installation, host config, secrets, webhook,
+  and dogfood, all approval-gated
+- GitHub ruleset or branch-protection application, approval-gated
+- richer Plancha/Vibe cockpit views for artifacts, assignments, timelines,
+  execution history, and collaboration
+- generalized `cockpit-run` evidence capture and resume metadata for more
+  executor adapters
+- optional Moulinette auto-commit only after validation passes
+- future release packaging for the merged closeout, review, Moulinette, and
+  planner slices
 
 ## Product Principles
 
@@ -271,6 +288,19 @@ Command metadata should include:
 - default Boussole profile
 - output artifact type
 - safety policy
+
+Current implemented slice:
+
+- `speculoos enchainements plan` emits the proposed workflow id, command file
+  layout, arguments, workflow steps, next-step suggestions, default Boussole
+  profile, output artifact, and safety policy without writing files.
+
+Remaining Enchaînements work:
+
+- an explicit artifact writer for approved workflow-command files
+- command discovery/status once files exist
+- execution-mode routing that can hand off to planner, reviewer, executor, or
+  verifier lanes without bypassing approval gates
 
 ### Embranchements
 
@@ -528,9 +558,82 @@ Hard gates:
 
 Related future patterns:
 
-- `manege`: parallel worktree pattern
-- `tourniquet`: queue or admission gate variant
+- `manege`: parallel worktree pattern, currently available as no-write
+  `speculoos manege plan`
+- `tourniquet`: queue or admission gate variant, currently available as
+  no-write `speculoos tourniquet plan`
 - `ritournelle`: recurring scheduled loop
+
+### Tourniquet
+
+Goal: model webhook/queue/policy/budget admission before a live Mergeguez review
+service exists.
+
+Current implemented slice:
+
+- `speculoos tourniquet plan` emits the event envelope, idempotency key,
+  duplicate-run policy, public-repo maintainer opt-in policy, fork policy,
+  budget counters, and review-job state model without deploying a webhook,
+  writing a queue, calling a model, publishing a review, or mutating GitHub.
+
+Remaining Tourniquet work:
+
+- durable queue storage and worker claim implementation
+- webhook signature verification and sanitized envelope persistence
+- live budget ledger and kill-switch integration
+- public-sandbox dogfood before any broad public-repo rollout
+
+### Le Commis
+
+Goal: split PR authorship/publishing from Mergeguez review authority with a
+dedicated GitHub App.
+
+Current implemented slice:
+
+- `speculoos le-commis plan` emits approval-gated app identity, installation
+  scope, permissions, host SecretRef requirements, forced-bridge commands, and
+  dogfood evidence without creating or installing the app.
+
+Remaining Le Commis work:
+
+- GitHub App creation and installation after explicit approval
+- host-held private key and webhook secret configuration
+- forced-bridge command implementation and dogfood with a Le Commis-authored PR
+- evidence that Mergeguez native review can approve Le Commis-authored PRs
+
+### Rulesets
+
+Goal: make required Mergeguez review and conversation-resolution gates
+inspectable before changing GitHub repository admin settings.
+
+Current implemented slice:
+
+- `speculoos ruleset plan` emits a dry-run proposal for required checks,
+  pull-request review, conversation resolution, enforcement mode, and rollback
+  notes without applying rulesets or branch protection.
+
+Remaining Ruleset work:
+
+- exact maintainer-approved broker path for ruleset/ruleset-readback changes
+- dry-run comparison against live GitHub settings
+- rollback proof before any active enforcement is applied
+
+### Manège
+
+Goal: coordinate parallel worktree execution without losing isolation,
+evidence, or merge ordering.
+
+Current implemented slice:
+
+- `speculoos manege plan` emits lanes, branch names, relative worktree paths,
+  per-lane evidence directories, conflict policy, budget profile, and controlled
+  merge sequencing without creating worktrees or running executors.
+
+Remaining Manège work:
+
+- explicit worktree prepare/teardown adapters
+- cross-lane overlap detection from real changed-file evidence
+- controlled rebase/merge sequencing after per-lane review evidence
 
 ## Implementation Order
 
@@ -558,36 +661,41 @@ Completed groundwork:
 9. **PR #166: roadmap reconciliation.** Reconcile this roadmap and the task
    breakdown after the real PR sequence diverged from the original sketch.
 
-Next implementation order:
+Landed implementation order after reconciliation:
 
-1. **Fresque no-write MVP.** Implement the smallest useful `fresque draft` and
-   `fresque status` proposal commands.
-2. **Fresque critique/revise/ready.** Add structured weak-point questions,
-   sanitized answers, readiness blockers, and PRêt-à-Coder state.
-3. **Fresque split.** Produce bounded candidate tasks/PRs only after readiness
-   is explicit.
-4. **Boussole.** Implement model-profile read/resolve/report commands and a
-   future `model-a-la-carte` advisory bridge.
-5. **Embranchements.** Implement read-only branch/worktree strategy planning;
-   later slices can add explicit prepare/apply and cleanup-plan commands.
-6. **Croquis.** Add single-PR draft/status, critique/revise/ready, and the
-   future `verify` report format before implementing a verifier command.
-7. **Loupe.** Add first-class review task commands.
-8. **Feuilleton.** Add phase split/adapt/advance commands. Validators,
-   `draft`/`status`, critique/revise/ready, and artifact-only guarded advance
-   are implemented; execution handoff remains a later slice.
-9. **Compagnonnage.** Implemented read-only profile list/show/resolve and the
-   committed no-execution handoff policy file. Remaining work is to connect
-   those profiles to Reprise/Fil d'Ariane evidence and later broaden executor
-   adapters while keeping strict evidence boundaries.
-10. **Épingles and Fil d'Ariane.** Track findings, selected fixes,
-   resolved/outdated status, re-verification, and evidence trails.
-11. **Reprise commands.** Add explicit fix-plan/apply/verify/request-review
-    commands that consume selected Épingles while keeping review and
-    code-writing authority separate.
-12. **Moulinette.** Add loop planning first, then bounded loop execution.
-13. **Dogfood.** Use the flow on `model-a-la-carte` stale-branch recovery and
-    `zotero-docai-pipeline` / Millefeuille repo onboarding.
+1. **Fresque.** Draft/status, critique/revise/ready, and split landed.
+2. **Boussole.** Model-profile metadata list/show/resolve landed.
+3. **Embranchements.** Branch/worktree strategy planning landed.
+4. **Croquis.** Draft/status, critique/revise/ready, and verify-output format
+   landed.
+5. **Loupe.** Review-task draft/run/handoff landed.
+6. **Feuilleton.** Draft/status, critique/revise/ready, and advance landed.
+7. **Compagnonnage.** Read-only executor-profile metadata list/show/resolve
+   landed.
+8. **Épingles and Fil d'Ariane.** Status readback and validators landed.
+9. **Reprise.** Plan/apply/verify/request-review no-write lanes landed.
+10. **Moulinette.** Planning and conservative local run/status/pause/resume
+    landed.
+11. **Mergeguez review output.** Compact verdict-led summaries and inline
+    comments landed in the bridge and were dogfooded.
+12. **Closeout contract.** Pre-merge `post_merge_expected`, post-merge
+    readback, and optional direct `.speculoos` metadata commit landed.
+13. **Platform/product planners.** Tourniquet, Le Commis, ruleset,
+    Enchaînements, and Manège no-write planners landed.
+
+Remaining implementation order:
+
+1. **Generalized evidence capture.** Extend `cockpit-run`, Fil d'Ariane, and
+   Compagnonnage so executor runs have resume metadata and reusable evidence.
+2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
+   engine, budget ledger, and worker claim handling after no-write dogfood.
+3. **Le Commis App.** Create/install/configure only after explicit approval and
+   host-held SecretRef setup.
+4. **GitHub rulesets.** Compare and apply only through an approved admin lane.
+5. **Plancha/Vibe cockpit depth.** Add artifact comments, assignments,
+   timelines, execution history, and collaboration views.
+6. **Optional release packaging.** Cut a later release once the merged slices
+   are stable and dogfood evidence is complete.
 
 ## Release Policy
 

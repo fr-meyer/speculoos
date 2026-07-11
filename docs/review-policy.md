@@ -202,6 +202,16 @@ that check in GitHub branch protection or rulesets for `dev`. Speculoos should
 prepare exact recommended settings, but changing GitHub rulesets remains an
 explicit maintainer action.
 
+`speculoos ruleset plan` is the dry-run proposal surface for that action. It
+can spell out required Mergeguez review checks, pull-request review settings,
+conversation-resolution gates, enforcement mode, and rollback notes without
+calling GitHub or mutating repository admin settings.
+
+`speculoos tourniquet plan` is the no-write policy/budget counterpart for the
+future webhook queue. It should be used to test public-repo maintainer opt-in,
+fork policy, duplicate-run keys, and budget counters before any live webhook
+or paid review worker is enabled.
+
 ## Boundaries
 
 - Do not open artificial PRs just to exercise reviewers.
