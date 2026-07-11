@@ -927,6 +927,46 @@ def build_parser() -> argparse.ArgumentParser:
     moulinette_plan_parser.add_argument("--boussole-profile", help="Boussole profile alias.")
     moulinette_plan_parser.add_argument("--compagnon", help="Compagnon profile alias.")
     moulinette_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    moulinette_run_parser = moulinette_subparsers.add_parser(
+        "run",
+        help="Run one conservative local Moulinette validation pass and record state.",
+    )
+    add_common_repo_options(moulinette_run_parser)
+    moulinette_run_parser.add_argument("--file", dest="artifact_file", required=True, help="Moulinette artifact YAML file.")
+    moulinette_run_parser.add_argument("--run-id", help="Stable run-state id under .speculoos/moulinettes/runs/.")
+    moulinette_run_parser.add_argument(
+        "--max-validation-seconds",
+        default="120",
+        help="Per-validation timeout in seconds. Defaults to 120.",
+    )
+    moulinette_run_parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Allow local validation against a dirty worktree.",
+    )
+    moulinette_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    moulinette_status_parser = moulinette_subparsers.add_parser(
+        "status",
+        help="Read a local Moulinette run-state file.",
+    )
+    add_common_repo_options(moulinette_status_parser)
+    moulinette_status_parser.add_argument("--run-id", required=True, help="Run-state id to read.")
+    moulinette_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    moulinette_pause_parser = moulinette_subparsers.add_parser(
+        "pause",
+        help="Pause a local Moulinette run-state file.",
+    )
+    add_common_repo_options(moulinette_pause_parser)
+    moulinette_pause_parser.add_argument("--run-id", required=True, help="Run-state id to pause.")
+    moulinette_pause_parser.add_argument("--reason", help="Short pause reason.")
+    moulinette_pause_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    moulinette_resume_parser = moulinette_subparsers.add_parser(
+        "resume",
+        help="Resume a paused local Moulinette run-state file.",
+    )
+    add_common_repo_options(moulinette_resume_parser)
+    moulinette_resume_parser.add_argument("--run-id", required=True, help="Run-state id to resume.")
+    moulinette_resume_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     boussole_parser = subparsers.add_parser(
         "boussole",

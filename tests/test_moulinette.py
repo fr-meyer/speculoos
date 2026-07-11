@@ -86,7 +86,7 @@ class MoulinettePlanTests(unittest.TestCase):
             ],
             "fix_targets": ["missing-guard"],
             "allowed_paths": ["src/speculoos/moulinette.py", "tests/test_moulinette.py"],
-            "validation": [".venv/bin/python -m unittest tests.test_moulinette -q"],
+            "validation": ["python3 -c 'print(\"moulinette-ok\")'"],
             "shell_policy": "argv_only_no_shell",
             "limits": {"max_iterations": 1, "max_parallelism": 1},
             "stop_conditions": ["stop after one no-write planning pass"],
@@ -129,6 +129,13 @@ class MoulinettePlanTests(unittest.TestCase):
             exit_code = moulinette_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def run_moulinette(self, **values: Any) -> tuple[int, dict[str, Any]]:
+        args = argparse.Namespace(**values)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = moulinette_command(args)
+        return exit_code, json.loads(stdout.getvalue())
+
     def test_moulinette_plan_emits_ready_no_write_report(self) -> None:
         repo = self.make_repo()
         source = self.write_artifact(repo, ".speculoos/croquis/pr-212.yaml", self.croquis_payload())
@@ -145,6 +152,7 @@ class MoulinettePlanTests(unittest.TestCase):
         self.assertEqual(plan["limits"]["max_parallelism"], 1)
         self.assertEqual(plan["profiles"]["embranchements_strategy"], "new-branch")
         self.assertTrue(plan["policy"]["no_write"])
+        self.assertTrue(plan["policy"]["local_runner_available"])
         self.assertFalse(plan["policy"]["auto_push"])
         self.assertFalse(plan["policy"]["auto_merge"])
         self.assertEqual(report["facts"]["moulinette_source_artifacts"], "1")
@@ -227,6 +235,84 @@ class MoulinettePlanTests(unittest.TestCase):
         self.assertIn("limits.max_parallelism", blockers)
         self.assertIn("shell_policy", blockers)
         self.assertIn("profiles.compagnon", blockers)
+
+    def test_moulinette_run_status_pause_resume_records_local_state(self) -> None:
+        repo = self.make_repo()
+        artifact = self.write_artifact(repo, ".speculoos/moulinettes/pr-223.yaml", self.moulinette_payload())
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "add moulinette artifact")
+
+        base_args = {
+            "command": "moulinette",
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": "fr-meyer/speculoos",
+            "json": True,
+        }
+        exit_code, report = self.run_moulinette(
+            **base_args,
+            moulinette_command="run",
+            artifact_file=str(artifact.relative_to(repo)),
+            run_id="pr-223-run",
+            max_validation_seconds="30",
+            allow_dirty=False,
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "passed")
+        run = report["moulinette_run"]
+        self.assertEqual(run["status"], "passed")
+        self.assertFalse(run["paused"])
+        self.assertEqual(run["policy"]["auto_push"], False)
+        self.assertEqual(run["validations"][0]["status"], "passed")
+        state_path = repo / ".speculoos/moulinettes/runs/pr-223-run.yaml"
+        self.assertTrue(state_path.exists())
+
+        exit_code, status_report = self.run_moulinette(
+            **base_args,
+            moulinette_command="status",
+            run_id="pr-223-run",
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(status_report["status"], "passed")
+
+        exit_code, pause_report = self.run_moulinette(
+            **base_args,
+            moulinette_command="pause",
+            run_id="pr-223-run",
+            reason="operator review",
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(pause_report["status"], "paused")
+        self.assertTrue(pause_report["moulinette_run"]["paused"])
+
+        exit_code, resume_report = self.run_moulinette(
+            **base_args,
+            moulinette_command="resume",
+            run_id="pr-223-run",
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(resume_report["status"], "resumed")
+        self.assertFalse(resume_report["moulinette_run"]["paused"])
+
+    def test_moulinette_run_blocks_dirty_worktree_without_override(self) -> None:
+        repo = self.make_repo()
+        artifact = self.write_artifact(repo, ".speculoos/moulinettes/pr-223.yaml", self.moulinette_payload())
+        exit_code, report = self.run_moulinette(
+            command="moulinette",
+            moulinette_command="run",
+            repo=str(repo),
+            base="dev",
+            repo_slug="fr-meyer/speculoos",
+            artifact_file=str(artifact.relative_to(repo)),
+            run_id="pr-223-dirty",
+            max_validation_seconds="30",
+            allow_dirty=False,
+            json=True,
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("clean worktree", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":

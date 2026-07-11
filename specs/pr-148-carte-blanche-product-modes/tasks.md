@@ -211,23 +211,23 @@
 
 ### Next Slice: Moulinette Runner
 
-- [ ] Implement `speculoos moulinette run`.
-- [ ] Implement `speculoos moulinette status`.
-- [ ] Implement `speculoos moulinette pause`.
-- [ ] Implement `speculoos moulinette resume`.
+- [x] Implement `speculoos moulinette run`.
+- [x] Implement `speculoos moulinette status`.
+- [x] Implement `speculoos moulinette pause`.
+- [x] Implement `speculoos moulinette resume`.
 - [ ] Support optional auto-commit only after validation passes.
-- [ ] Keep auto-push and auto-merge disabled by default.
+- [x] Keep auto-push and auto-merge disabled by default.
 
 ## Dogfood Tasks
 
 - [x] Run no-write Embranchements, Boussole, and Compagnonnage planning
       readback against the stale `model-a-la-carte` PR #40 branch.
-- [ ] Publish or otherwise reconcile the validated `model-a-la-carte` PR #40
+- [x] Publish or otherwise reconcile the validated `model-a-la-carte` PR #40
       container diff through a host-clone sync or API commit/tree path with a
       remote-head lease check.
 - [x] Run no-write Croquis and Feuilleton onboarding readback against
       `zotero-docai-pipeline` for Millefeuille.
-- [ ] Land an actual `zotero-docai-pipeline` Speculoos metadata bootstrap PR
+- [x] Land an actual `zotero-docai-pipeline` Speculoos metadata bootstrap PR
       if Franck wants committed downstream metadata there.
 - [x] Record friction and convert only proven Speculoos gaps into follow-up
       PRs.

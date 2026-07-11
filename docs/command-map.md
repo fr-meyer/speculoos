@@ -41,6 +41,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | fix-pass verification | `speculoos reprise verify` | reads selected Épingles and emits no-write proposed state transitions from validation evidence |
 | fix-pass review request planning | `speculoos reprise request-review` | reads selected Épingles and emits a no-write exact-head Mergeguez review request plan |
 | automation-loop planning | `speculoos moulinette plan` | validates ready source artifacts, branch/head, paths, validation, shell policy, limits, profiles, and stop conditions before emitting a no-write loop plan |
+| automation-loop local validation | `speculoos moulinette run/status/pause/resume` | records bounded local run state under `.speculoos/moulinettes/runs/`; runs validation commands without shell, push, PR, merge, release, credential, or model-route actions |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
