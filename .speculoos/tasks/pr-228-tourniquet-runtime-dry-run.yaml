@@ -1,6 +1,6 @@
 id: pr-228-tourniquet-runtime-dry-run
 title: Add Tourniquet dry-run receiver and worker runtime
-status: implementation
+status: merged
 branch: speculoos/pr-228-tourniquet-runtime-dry-run
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: null
   issue_project_item: null
   pull_request_project_item: null
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
-  merge_commit: null
+  merge_commit: fe2a9284c47aa3d0755fe0832d7c2338075a5f77
 post_merge_expected:
   pull_request: 228
   base_branch: dev
@@ -44,6 +44,9 @@ validation:
   - .venv/bin/python -m compileall src tests
   - git diff --check
   - .venv/bin/python -m speculoos validate --json
-evidence: []
+evidence:
+  - 'PR #228 merged with merge commit fe2a9284c47aa3d0755fe0832d7c2338075a5f77'
+  - Project item unavailable; closeout recorded without ProjectV2 mutation
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This task prepares the dry-run service runtime after PR #227 bootstrap. It intentionally still stops before GitHub App setup, SecretRef provisioning, public endpoint exposure, or systemd installation.
