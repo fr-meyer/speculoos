@@ -5,12 +5,12 @@ branch: speculoos/pr-224-platform-product-planners
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 224
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgye3kw
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgye3kw
   project_status: local
-  head_sha: null
+  head_sha: 38aa5d6202aad0eb2a4c7325ef170d8a3abe1d78
 scope:
   - add no-write planning surfaces for webhook/queue/policy/budget architecture
   - add no-write planning surfaces for Le Commis App setup and GitHub rulesets
@@ -44,5 +44,7 @@ evidence:
   - speculoos validate passed with custom validation gates
   - tourniquet, ruleset, enchainements, and manege no-write planner dogfood commands returned ok
   - le-commis no-write planner dogfood returned blocked as expected with approval and SecretRef gates
+  - 'PR #224 opened for pr-224-platform-product-planners'
+  - 'PR #224 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgye3kw'
 notes:
   - This task intentionally turns the remaining backlog into executable no-write planners. It does not perform the gated external actions.

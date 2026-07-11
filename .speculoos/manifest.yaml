@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-224-platform-product-planners
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: active
   blocker_summary: []
 publication_policy:
@@ -91,7 +91,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: branch-active
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-224-platform-product-planners
     default_branch: main
