@@ -20,8 +20,8 @@ project:
 current_task:
   id: pr-222-inline-closeout-contract
   pull_request: 222
-  project_item: null
-  pull_request_project_item: null
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
   branch: speculoos/pr-222-inline-closeout-contract
   status: In Progress
   project_status: In Progress

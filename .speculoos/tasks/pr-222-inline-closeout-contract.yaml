@@ -6,9 +6,9 @@ base_branch: dev
 github:
   issue: null
   pull_request: 222
-  project_item: null
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
   project_status: In Progress
   head_sha: null
 post_merge_expected:
@@ -44,5 +44,7 @@ evidence:
   - branch created from dev at 8b7f4392c183bde97e18563d53748e1629bdac58
   - initial targeted compile check passed for closeout_contract, merge_plan, merge_execute, cli, and related tests
   - targeted unittest suite passed for merge_plan, merge_execute, and cli
+  - 'PR #222 opened for pr-222-inline-closeout-contract'
+  - 'PR #222 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyeRVc'
 notes:
   - The committed contract uses head_sha merge-plan-exact-head because a commit cannot contain its own final SHA. The exact SHA is supplied to merge-plan and verified against live broker PR state before merge.
