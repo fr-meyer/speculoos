@@ -1,6 +1,6 @@
 id: pr-225-v0-5-14-release-prep
 title: Prepare v0.5.14 release
-status: implementation
+status: merged
 branch: speculoos/pr-225-v0-5-14-release-prep
 base_branch: dev
 github:
@@ -9,8 +9,10 @@ github:
   project_item: null
   issue_project_item: null
   pull_request_project_item: null
-  project_status: In Progress
-  head_sha: 332261e9e5bd28969be4afc5904f3a3c67b89702
+  project_status: Done
+  head_sha: dd9c28b22869253d88b00bb311d3eb40b36cbba5
+  merge_commit: 32bf6a9d2a7547f4b87c3e14269adfae19b82bf1
+  branch_deleted: true
 post_merge_expected:
   pull_request: 225
   base_branch: dev
@@ -66,5 +68,9 @@ evidence:
   - wheel built at /tmp/speculoos-wheelhouse-v0514-pr225/speculoos-0.5.14-py3-none-any.whl
   - wheel sha256 eab53f76fa93346a5f7b986f45a78673ba65c108fb522664268183e402c01bad
   - speculoos validate passed with release-prep custom validations and private-data scan
+  - 'PR #225 merged with merge commit 32bf6a9d2a7547f4b87c3e14269adfae19b82bf1'
+  - post-merge readback verified remote branch speculoos/pr-225-v0-5-14-release-prep deleted
+  - Project item unavailable; closeout recorded without ProjectV2 mutation
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - v0.5.14 is intentionally a patch release. Use v0.6.0 for the next meaningful minor boundary, not for this compatibility hardening train.

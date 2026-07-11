@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-225-v0-5-14-release-prep
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-225-v0-5-14-release-prep
+  working_branch: null
   default_branch: main
 status:
-  phase: release-prep
-  pret_a_coder: ready
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: release-prep-active
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-225-v0-5-14-release-prep
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned

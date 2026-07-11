@@ -17,13 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-225-v0-5-14-release-prep
-  title: Prepare v0.5.14 release
-  branch: speculoos/pr-225-v0-5-14-release-prep
-  base_branch: dev
-  status: implementation
-  pull_request: 225
+current_task: null
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
@@ -33,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 225
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

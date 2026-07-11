@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: release-prep-active
+  status: idle
   id: null
-  speculoos_task: pr-225-v0-5-14-release-prep
-  command: release-prep
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
