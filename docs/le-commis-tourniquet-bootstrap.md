@@ -42,15 +42,50 @@ and SecretRef actions are complete.
 - required SecretRef names for App ID, installation ID, private key PEM, and
   webhook secret
 - forced-bridge command contracts for PR authorship/update and review enqueue
-- systemd unit templates for a webhook receiver and dry-run worker. These
-  include command placeholders and must not be installed until the live receiver
-  and worker commands are implemented.
+- systemd unit templates for the webhook receiver and dry-run worker. These
+  use real `speculoos tourniquet receiver` and `speculoos tourniquet worker`
+  commands, but must not be installed until the endpoint and SecretRefs exist.
 - a dry-run worker plan with idempotency, duplicate-run, policy, and budget
   checks
 - a manual action list
 
 `tourniquet bootstrap` emits the webhook verification contract, dry-run queue
 and worker plan, service templates, and manual actions needed before live use.
+
+## Dry-Run Runtime
+
+`speculoos tourniquet receiver` verifies `X-Hub-Signature-256` before parsing a
+payload. In bounded dry-run mode it can read a single payload file and enqueue a
+sanitized job envelope:
+
+```bash
+SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE=/run/secrets/speculoos-tourniquet-webhook-secret \
+speculoos tourniquet receiver \
+  --queue-root /var/lib/speculoos-tourniquet/queue \
+  --payload-file payload.json \
+  --signature 'sha256=...' \
+  --event issue_comment \
+  --delivery '<github-delivery-id>' \
+  --json
+```
+
+The persisted envelope records repository, installation, PR/head, event, delivery
+and idempotency metadata. It does not store raw webhook payloads or comment
+bodies.
+
+`speculoos tourniquet worker` processes those queue files only in `dry-run`
+mode:
+
+```bash
+speculoos tourniquet worker \
+  --queue-root /var/lib/speculoos-tourniquet/queue \
+  --mode dry-run \
+  --once \
+  --json
+```
+
+The dry-run worker writes queue state only. It does not call models, publish PR
+reviews, mutate GitHub, or spend provider budget.
 
 ## GitHub App Manifest Draft
 
@@ -103,8 +138,7 @@ The manual gate starts after the bootstrap PR lands:
 4. Store App ID, installation ID, private key PEM, and webhook secret in
    approved SecretRef-backed storage.
 5. Install the systemd units on the chosen host only after the endpoint and
-   SecretRefs exist and the placeholder receiver/worker commands are replaced
-   by the live implementation commands.
+   SecretRefs exist.
 6. Run Tourniquet in dry-run mode first.
 7. Dogfood a Le Commis-authored PR and verify native Mergeguez review accepts
    the distinct author/reviewer split.

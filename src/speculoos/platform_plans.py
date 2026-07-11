@@ -9,6 +9,13 @@ from typing import Any
 
 from .reporting import emit_report
 from .status import collect_status
+from .tourniquet_runtime import (
+    DEFAULT_QUEUE_ROOT,
+    DEFAULT_SECRET_ENV,
+    DEFAULT_SECRET_FILE_ENV,
+    receiver_command,
+    worker_command,
+)
 from .webhooks import GITHUB_SIGNATURE_HEADER, GITHUB_SIGNATURE_PREFIX
 
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -212,8 +219,22 @@ def _github_app_manifest(
 
 
 def _service_templates(*, service_user: str, config_path: str) -> dict[str, str]:
+    receiver_exec = (
+        "ExecStart=/usr/bin/env speculoos tourniquet receiver "
+        f"--config {config_path} "
+        f"--queue-root {DEFAULT_QUEUE_ROOT} "
+        f"--webhook-secret-env {DEFAULT_SECRET_ENV} "
+        f"--webhook-secret-file-env {DEFAULT_SECRET_FILE_ENV} "
+        "--host 127.0.0.1 --port 8765 --path /hooks/github"
+    )
+    worker_exec = (
+        "ExecStart=/usr/bin/env speculoos tourniquet worker "
+        f"--config {config_path} "
+        f"--queue-root {DEFAULT_QUEUE_ROOT} "
+        "--mode dry-run --poll-interval-seconds 15"
+    )
     webhook_service = f"""[Unit]
-Description=Speculoos Tourniquet GitHub webhook receiver (template)
+Description=Speculoos Tourniquet GitHub webhook receiver
 After=network-online.target
 Wants=network-online.target
 
@@ -221,8 +242,7 @@ Wants=network-online.target
 Type=simple
 User={service_user}
 EnvironmentFile=-/etc/speculoos/le-commis-tourniquet.env
-# Template placeholder: replace after the live receiver command is implemented.
-ExecStart=/usr/bin/env {{speculoos_tourniquet_webhook_command}} --config {config_path}
+{receiver_exec}
 Restart=on-failure
 RestartSec=10
 NoNewPrivileges=true
@@ -235,7 +255,7 @@ ReadWritePaths=/var/lib/speculoos-tourniquet
 WantedBy=multi-user.target
 """
     worker_service = f"""[Unit]
-Description=Speculoos Tourniquet dry-run worker (template)
+Description=Speculoos Tourniquet dry-run worker
 After=network-online.target
 Wants=network-online.target
 
@@ -243,8 +263,7 @@ Wants=network-online.target
 Type=simple
 User={service_user}
 EnvironmentFile=-/etc/speculoos/le-commis-tourniquet.env
-# Template placeholder: replace after the live dry-run worker command is implemented.
-ExecStart=/usr/bin/env {{speculoos_tourniquet_worker_command}} --config {config_path} --mode dry-run
+{worker_exec}
 Restart=on-failure
 RestartSec=10
 NoNewPrivileges=true
@@ -262,6 +281,9 @@ SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF=secretref:openclaw/speculoos/le-commis/app
 SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF=secretref:openclaw/speculoos/le-commis/installation-id
 SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF=secretref:openclaw/speculoos/le-commis/private-key-pem
 SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF=secretref:openclaw/speculoos/le-commis/webhook-secret
+# Runtime secret injection. Prefer file-backed SecretRef material over env
+# values; do not commit the target file or secret value.
+SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE=/run/secrets/speculoos-tourniquet-webhook-secret
 """
     return {
         "le-commis-tourniquet-webhook.service": webhook_service,
@@ -811,6 +833,10 @@ def _ruleset_plan(args: Namespace) -> int:
 
 
 def tourniquet_command(args: Namespace) -> int:
+    if getattr(args, "tourniquet_command", None) == "receiver":
+        return receiver_command(args)
+    if getattr(args, "tourniquet_command", None) == "worker":
+        return worker_command(args)
     if getattr(args, "tourniquet_command", None) == "bootstrap":
         return _tourniquet_bootstrap(args)
     if getattr(args, "tourniquet_command", None) == "plan":

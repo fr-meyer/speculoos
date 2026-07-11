@@ -1002,6 +1002,35 @@ class CliTests(unittest.TestCase):
         self.assertTrue(tourniquet.maintainer_opt_in)
         self.assertTrue(tourniquet.json)
 
+        receiver = parser.parse_args(
+            [
+                "tourniquet",
+                "receiver",
+                "--payload-file",
+                "payload.json",
+                "--signature",
+                "sha256=abc",
+                "--delivery",
+                "delivery-1",
+                "--event",
+                "issue_comment",
+                "--json",
+            ]
+        )
+        self.assertEqual(receiver.command, "tourniquet")
+        self.assertEqual(receiver.tourniquet_command, "receiver")
+        self.assertEqual(receiver.payload_file, "payload.json")
+        self.assertEqual(receiver.signature, "sha256=abc")
+        self.assertEqual(receiver.delivery, "delivery-1")
+        self.assertTrue(receiver.json)
+
+        worker = parser.parse_args(["tourniquet", "worker", "--once", "--json"])
+        self.assertEqual(worker.command, "tourniquet")
+        self.assertEqual(worker.tourniquet_command, "worker")
+        self.assertEqual(worker.mode, "dry-run")
+        self.assertTrue(worker.once)
+        self.assertTrue(worker.json)
+
         le_commis = parser.parse_args(
             [
                 "le-commis",

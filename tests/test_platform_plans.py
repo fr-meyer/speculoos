@@ -170,6 +170,19 @@ class PlatformPlanTests(unittest.TestCase):
         )
         self.assertIn("tourniquet enqueue-review", report["forced_bridge_contracts"])
         self.assertIn("le-commis-tourniquet-worker.service", report["systemd_templates"])
+        self.assertIn(
+            "speculoos tourniquet receiver",
+            report["systemd_templates"]["le-commis-tourniquet-webhook.service"],
+        )
+        self.assertIn(
+            "speculoos tourniquet worker",
+            report["systemd_templates"]["le-commis-tourniquet-worker.service"],
+        )
+        self.assertNotIn("{speculoos_tourniquet", "\n".join(report["systemd_templates"].values()))
+        self.assertIn(
+            "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE",
+            report["systemd_templates"]["le-commis-tourniquet.env.example"],
+        )
         self.assertEqual(report["dry_run_worker_plan"]["mode"], "dry-run")
         self.assertIn("register or create the Le Commis GitHub App", " ".join(report["manual_actions_required"]))
 
@@ -229,6 +242,14 @@ class PlatformPlanTests(unittest.TestCase):
         self.assertTrue(report["webhook_verification"]["verify_before_enqueue"])
         self.assertEqual(report["dry_run_worker_plan"]["budget"]["dry_run_spend"], 0)
         self.assertIn("le-commis-tourniquet-webhook.service", report["systemd_templates"])
+        self.assertIn(
+            "speculoos tourniquet receiver",
+            report["systemd_templates"]["le-commis-tourniquet-webhook.service"],
+        )
+        self.assertIn(
+            "speculoos tourniquet worker",
+            report["systemd_templates"]["le-commis-tourniquet-worker.service"],
+        )
 
     def test_ruleset_plan_is_dry_run_proposal_only(self) -> None:
         repo = self.make_repo()
