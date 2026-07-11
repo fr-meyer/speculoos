@@ -1,6 +1,6 @@
 id: pr-224-platform-product-planners
 title: Add no-write planners for remaining platform and product backlog
-status: local-implementation
+status: merged
 branch: speculoos/pr-224-platform-product-planners
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgye3kw
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgye3kw
-  project_status: local
+  project_status: Done
   head_sha: 38aa5d6202aad0eb2a4c7325ef170d8a3abe1d78
+  merge_commit: 28ade56e7b1a4dcc720498619308c48acacb9875
 post_merge_expected:
   pull_request: 224
   base_branch: dev
@@ -53,5 +54,8 @@ evidence:
   - le-commis no-write planner dogfood returned blocked as expected with approval and SecretRef gates
   - 'PR #224 opened for pr-224-platform-product-planners'
   - 'PR #224 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgye3kw'
+  - 'PR #224 merged with merge commit 28ade56e7b1a4dcc720498619308c48acacb9875'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgye3kw moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This task intentionally turns the remaining backlog into executable no-write planners. It does not perform the gated external actions.
