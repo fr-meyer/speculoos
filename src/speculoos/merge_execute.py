@@ -8,6 +8,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
+from .closeout_contract import apply_post_merge_metadata_commit, collect_post_merge_readback
 from .github_pr_state import _broker_repo_alias
 from .merge_plan import collect_merge_plan
 from .reporting import emit_report
@@ -149,6 +150,8 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
             "expected_user_login": args.expected_user_login,
             "release_pr": "true" if getattr(args, "release_pr", False) else "false",
             "merge_execution": "not-performed",
+            "post_merge_readback": "not-performed",
+            "post_merge_metadata_commit": "not-requested",
         }
     )
     blockers = list(plan["blockers"])
@@ -179,6 +182,8 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
         checks.append(_check("explicit_approval", "passed", "approval phrase matched exact PR/base/head/SHA/user"))
 
     merge_result: dict[str, Any] = {}
+    post_merge_readback: dict[str, Any] = {}
+    post_merge_metadata_commit: dict[str, Any] = {}
     if blockers:
         status = "blocked"
     elif getattr(args, "dry_run", False):
@@ -206,6 +211,41 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
                 checks.append(_check("broker_user_merge", "passed", "broker reported merged=true"))
                 checks.append(_check("merged_by_login", "passed", _safe_text(merged_by.get("login"))))
                 status = "merged"
+                expected_delete_branch = bool(getattr(args, "delete_branch", False))
+                post_merge_readback = collect_post_merge_readback(
+                    args,
+                    pr_number=pr_number,
+                    expected_base=expected_base,
+                    expected_head_branch=expected_head_branch,
+                    expected_head_sha=expected_head_sha,
+                    expected_actor_login=args.expected_user_login,
+                    expected_delete_branch_after_merge=expected_delete_branch,
+                    merge_result=merge_result,
+                )
+                facts.update(post_merge_readback["facts"])
+                warnings.extend(post_merge_readback["warnings"])
+                checks.extend(post_merge_readback["checks"])
+                if post_merge_readback["blockers"]:
+                    blockers.extend(post_merge_readback["blockers"])
+                    status = "merged_unverified"
+                elif getattr(args, "post_merge_metadata_commit", False):
+                    post_merge_metadata_commit = apply_post_merge_metadata_commit(
+                        repo=Path(plan["repo"]),
+                        task=getattr(args, "task", None) or plan["facts"].get("post_merge_contract_task"),
+                        expected_base=expected_base,
+                        merge_commit=_safe_text(post_merge_readback.get("evidence", {}).get("merge_commit"))
+                        or _safe_text(merge_result.get("sha")),
+                        readback=post_merge_readback,
+                        commit_message=getattr(args, "post_merge_commit_message", None),
+                    )
+                    facts.update(post_merge_metadata_commit["facts"])
+                    warnings.extend(post_merge_metadata_commit["warnings"])
+                    checks.extend(post_merge_metadata_commit["checks"])
+                    if post_merge_metadata_commit["blockers"]:
+                        blockers.extend(post_merge_metadata_commit["blockers"])
+                        status = "merged_metadata_blocked"
+                    elif post_merge_metadata_commit["status"] == "committed":
+                        status = "merged_metadata_recorded"
 
     report = {
         "command": "merge-execute",
@@ -218,6 +258,8 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
         "checks": checks,
         "approval_prompt": approval_prompt,
         "merge_result": merge_result,
+        "post_merge_readback": post_merge_readback,
+        "post_merge_metadata_commit": post_merge_metadata_commit,
         "preflight": {
             "command": plan["command"],
             "status": plan["status"],
@@ -226,6 +268,7 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
             "warnings": plan["warnings"],
             "review_evidence": plan["review_evidence"],
             "live_pr_state": plan["live_pr_state"],
+            "post_merge_contract": plan.get("post_merge_contract", {}),
         },
     }
     evidence_file = _safe_text(getattr(args, "evidence_file", None))
@@ -239,4 +282,4 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
 def merge_execute_command(args: Namespace) -> int:
     report = collect_merge_execute(args)
     emit_report(report, args.json)
-    return 0 if report["status"] in {"ok", "merged"} else 1
+    return 0 if report["status"] in {"ok", "merged", "merged_metadata_recorded"} else 1

@@ -142,21 +142,24 @@ speculoos close --task pr-051-example --pr 52 --issue 51 \
 This path calls `mergeguez issue-update`; it does not use container `gh`, copied
 GitHub config, or a GitHub connector.
 
-## Planned user_api Merge Lane
+## user_api Merge Lane
 
-The future merge command should be designed around:
+The merge lane is designed around:
 
 ```bash
-speculoos merge-plan --pr 123 --expected-head-sha <sha> --actor user_api
+speculoos merge-plan --task pr-123-example --pr 123 --expected-head-sha <sha> --actor user_api
 speculoos auth status --actor user_api --json
-speculoos merge-execute --approved-plan <plan-id>
+speculoos merge-execute --task pr-123-example --pr 123 --expected-head-sha <sha> --approval "<exact approval>"
 ```
 
 `merge-plan` now exists as a no-write command that validates the PR number,
-expected head SHA, selected merge actor profile, normalized review evidence, and
-optionally live PR state through the broker. `auth status` now exists as a
-no-write command that reports which generic actor profile and future broker
+expected head SHA, selected merge actor profile, normalized review evidence,
+optional `post_merge_expected` task metadata, and optionally live PR state
+through the broker. `auth status` reports which generic actor profile and broker
 shape would be used, without inspecting private host config or credentials.
-`merge-execute` remains a future write adapter. The design requirement is
-stable: exact PR/head SHA checks first, explicit approval second, private
-host-side authorization third, and sanitized evidence after execution.
+`merge-execute` re-runs the live gates, requires exact approval text, performs
+the brokered merge, reads post-merge PR state, and can optionally create a
+strict local `.speculoos`-only metadata commit after the base branch is exactly
+at the verified merge commit. The design requirement is stable: exact
+PR/head-SHA checks first, explicit approval second, private host-side
+authorization third, and sanitized evidence after execution.
