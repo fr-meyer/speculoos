@@ -709,6 +709,41 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.embranchements_strategy, "new-branch")
         self.assertEqual(args.boussole_profile, "balanced")
         self.assertEqual(args.compagnon, "codex-handoff")
+
+        run = parser.parse_args(
+            [
+                "moulinette",
+                "run",
+                "--file",
+                ".speculoos/moulinettes/pr-223.yaml",
+                "--run-id",
+                "pr-223-run",
+                "--max-validation-seconds",
+                "30",
+                "--allow-dirty",
+                "--json",
+            ]
+        )
+        self.assertEqual(run.command, "moulinette")
+        self.assertEqual(run.moulinette_command, "run")
+        self.assertEqual(run.artifact_file, ".speculoos/moulinettes/pr-223.yaml")
+        self.assertEqual(run.run_id, "pr-223-run")
+        self.assertEqual(run.max_validation_seconds, "30")
+        self.assertTrue(run.allow_dirty)
+
+        status = parser.parse_args(["moulinette", "status", "--run-id", "pr-223-run", "--json"])
+        self.assertEqual(status.moulinette_command, "status")
+        self.assertEqual(status.run_id, "pr-223-run")
+
+        pause = parser.parse_args(
+            ["moulinette", "pause", "--run-id", "pr-223-run", "--reason", "operator review", "--json"]
+        )
+        self.assertEqual(pause.moulinette_command, "pause")
+        self.assertEqual(pause.reason, "operator review")
+
+        resume = parser.parse_args(["moulinette", "resume", "--run-id", "pr-223-run", "--json"])
+        self.assertEqual(resume.moulinette_command, "resume")
+        self.assertEqual(resume.run_id, "pr-223-run")
         self.assertTrue(args.json)
 
     def test_feuilleton_arguments_are_registered(self) -> None:

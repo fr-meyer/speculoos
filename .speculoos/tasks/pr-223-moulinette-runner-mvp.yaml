@@ -1,0 +1,50 @@
+id: pr-223-moulinette-runner-mvp
+title: Add conservative Moulinette local runner MVP
+status: local-implementation
+branch: speculoos/pr-223-moulinette-runner-mvp
+base_branch: dev
+github:
+  issue: null
+  pull_request: 223
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+post_merge_expected:
+  pull_request: 223
+  base_branch: dev
+  head_branch: speculoos/pr-223-moulinette-runner-mvp
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+scope:
+  - 'add `speculoos moulinette run` as a bounded local validation/state recorder'
+  - 'add `speculoos moulinette status`, `pause`, and `resume` for local run-state files'
+  - keep run-state writes under `.speculoos/moulinettes/runs/`
+  - update the Carte Blanche checklist and command/docs surfaces
+non_goals:
+  - applying fixes or spawning agents
+  - auto-commit, auto-push, auto-merge, release, or GitHub Project writes
+  - changing credentials, model routes, GitHub rulesets, branch protection, or app permissions
+  - setting up Le Commis App
+acceptance:
+  - '`moulinette run` validates a committed Moulinette artifact and records local run state'
+  - run execution uses argv-only subprocess calls and blocks dirty worktrees unless explicitly allowed
+  - '`moulinette status`, `pause`, and `resume` operate only on the local run-state file'
+  - focused Moulinette and CLI tests cover the new commands and safety boundary
+validation:
+  - .venv/bin/python -m py_compile src/speculoos/moulinette.py src/speculoos/cli.py
+  - .venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-223-moulinette-runner-mvp --validation ".venv/bin/python -m py_compile src/speculoos/moulinette.py src/speculoos/cli.py" --validation ".venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q" --validation "git diff --check" --json
+evidence:
+  - branch created from dev at 19117aa72c05a772b0c6d77164d878f1ec649282
+  - focused Moulinette and CLI tests passed during implementation
+  - full unittest suite passed with 345 tests
+  - speculoos validate passed with no blockers
+  - 'broker sync-branch regression watch passed for `speculoos dev` with already-current `19117aa72c05a772b0c6d77164d878f1ec649282`'
+  - 'PR #223 opened for pr-223-moulinette-runner-mvp'
+notes:
+  - This is the conservative local runner slice only. It intentionally does not create commits, branches, PRs, reviews, merges, releases, or external writes.

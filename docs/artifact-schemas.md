@@ -580,6 +580,31 @@ applies fixes, creates commits, pushes, requests review, merges, releases,
 changes credentials/model routes, updates GitHub Projects, or mutates
 Plancha/Vibe.
 
+`moulinette run` is the conservative local runner MVP. It reads a committed
+Moulinette artifact, requires `shell_policy: argv_only_no_shell`, runs the
+artifact's validation commands as argument vectors without invoking a shell, and
+writes a local state file under `.speculoos/moulinettes/runs/<run-id>.yaml`.
+It does not apply fixes, spawn agents, create commits, push, request review,
+merge, release, access credentials, change model routes, or update external
+surfaces.
+
+```bash
+speculoos moulinette run \
+  --file .speculoos/moulinettes/pr-223.yaml \
+  --run-id pr-223-run \
+  --max-validation-seconds 120 \
+  --json
+```
+
+`moulinette status`, `moulinette pause`, and `moulinette resume` read or update
+only that local run-state file:
+
+```bash
+speculoos moulinette status --run-id pr-223-run --json
+speculoos moulinette pause --run-id pr-223-run --reason "operator review" --json
+speculoos moulinette resume --run-id pr-223-run --json
+```
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without
