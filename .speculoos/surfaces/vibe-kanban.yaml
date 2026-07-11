@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: implementation
-  id: pr-222-inline-closeout-contract
-  speculoos_task: pr-222-inline-closeout-contract
-  command: speculoos merge-plan post_merge_expected contract
+  status: idle
+  id: null
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

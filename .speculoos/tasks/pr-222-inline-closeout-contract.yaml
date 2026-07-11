@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
-  project_status: In Progress
+  project_status: Done
   head_sha: 35b9b3fc9250087adbdc2c81040a8b6815961b9f
   merge_commit: ea2f79ac4fa27a16725f4b1d987175a39a402fe5
   branch_deleted: true
@@ -50,6 +50,9 @@ evidence:
   - 'PR #222 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyeRVc'
   - 'post-merge readback verified PR #222 at merge commit ea2f79ac4fa27a16725f4b1d987175a39a402fe5'
   - post-merge readback verified remote branch speculoos/pr-222-inline-closeout-contract deleted
+  - 'PR #222 merged with merge commit ea2f79ac4fa27a16725f4b1d987175a39a402fe5'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyeRVc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - The committed contract uses head_sha merge-plan-exact-head because a commit cannot contain its own final SHA. The exact SHA is supplied to merge-plan and verified against live broker PR state before merge.
 post_merge_readback:
