@@ -34,6 +34,15 @@ from .plancha_status import (
     plancha_status_command,
     plancha_task_command,
 )
+from .platform_plans import (
+    RULESET_ENFORCEMENTS,
+    TOURNIQUET_ACTOR_ROLES,
+    TOURNIQUET_EVENTS,
+    TOURNIQUET_TRIGGER_MODES,
+    le_commis_command,
+    ruleset_command,
+    tourniquet_command,
+)
 from .planners import (
     close_command,
     cockpit_plan_command,
@@ -55,6 +64,12 @@ from .simplicity import simplicity_check_command
 from .status import status_command
 from .surfaces import default_broker_command
 from .validation import validate_command
+from .workflow_plans import (
+    ENCHAINEMENTS_MODES,
+    MANEGE_CONFLICT_POLICIES,
+    enchainements_command,
+    manege_command,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1097,6 +1112,135 @@ def build_parser() -> argparse.ArgumentParser:
     )
     embranchements_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    tourniquet_parser = subparsers.add_parser(
+        "tourniquet",
+        help="Plan no-write webhook/queue/policy/budget review admission.",
+    )
+    tourniquet_subparsers = tourniquet_parser.add_subparsers(dest="tourniquet_command")
+    tourniquet_plan_parser = tourniquet_subparsers.add_parser(
+        "plan",
+        help="Emit event, idempotency, duplicate-run, policy, and budget schemas without deploying a webhook.",
+    )
+    add_common_repo_options(tourniquet_plan_parser)
+    tourniquet_plan_parser.add_argument("--task", help="Task id for this platform planning report.")
+    tourniquet_plan_parser.add_argument("--repo-alias", help="Safe broker repository alias.")
+    tourniquet_plan_parser.add_argument("--event", choices=TOURNIQUET_EVENTS, default="issue_comment")
+    tourniquet_plan_parser.add_argument("--trigger-mode", choices=TOURNIQUET_TRIGGER_MODES, default="maintainer-comment")
+    tourniquet_plan_parser.add_argument("--actor-role", choices=TOURNIQUET_ACTOR_ROLES, default="maintainer")
+    tourniquet_plan_parser.add_argument("--installation-id", help="GitHub App installation id for the dry-run envelope.")
+    tourniquet_plan_parser.add_argument("--repository-id", help="GitHub repository id for the dry-run envelope.")
+    tourniquet_plan_parser.add_argument("--trigger-id", help="Comment, label, check, or event id for idempotency.")
+    tourniquet_plan_parser.add_argument("--pr", help="Pull request number for the dry-run review job.")
+    tourniquet_plan_parser.add_argument("--head-sha", help="Exact PR head SHA for the dry-run review job.")
+    tourniquet_plan_parser.add_argument("--budget-profile", default="private-low")
+    tourniquet_plan_parser.add_argument("--max-files", default="80")
+    tourniquet_plan_parser.add_argument("--max-patch-bytes", default="200000")
+    tourniquet_plan_parser.add_argument("--max-prompt-tokens", default="120000")
+    tourniquet_plan_parser.add_argument("--max-completion-tokens", default="12000")
+    tourniquet_plan_parser.add_argument("--public-repo", action="store_true")
+    tourniquet_plan_parser.add_argument("--fork", action="store_true")
+    tourniquet_plan_parser.add_argument("--allow-forks", action="store_true")
+    tourniquet_plan_parser.add_argument("--maintainer-opt-in", action="store_true")
+    tourniquet_plan_parser.add_argument("--global-kill-switch", action="store_true")
+    tourniquet_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    le_commis_parser = subparsers.add_parser(
+        "le-commis",
+        help="Plan approval-gated Le Commis GitHub App setup without creating it.",
+    )
+    le_commis_subparsers = le_commis_parser.add_subparsers(dest="le_commis_command")
+    le_commis_plan_parser = le_commis_subparsers.add_parser(
+        "plan",
+        help="Emit GitHub App identity, permissions, host-config, and dogfood requirements as a no-write proposal.",
+    )
+    add_common_repo_options(le_commis_plan_parser)
+    le_commis_plan_parser.add_argument("--task", help="Task id for this app setup planning report.")
+    le_commis_plan_parser.add_argument("--app-name", default="Le Commis")
+    le_commis_plan_parser.add_argument("--owner", default="fr-meyer")
+    le_commis_plan_parser.add_argument("--github-repo", help="Repository scope for the selected-repos install proposal.")
+    le_commis_plan_parser.add_argument("--dogfood-repo", help="Repository to use for the first Le Commis-authored PR proof.")
+    le_commis_plan_parser.add_argument(
+        "--install-scope",
+        choices=("selected-repos", "all-repos"),
+        default="selected-repos",
+    )
+    le_commis_plan_parser.add_argument(
+        "--permission",
+        action="append",
+        default=[],
+        help="GitHub App permission such as contents:write. Repeatable.",
+    )
+    le_commis_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    ruleset_parser = subparsers.add_parser(
+        "ruleset",
+        help="Plan GitHub ruleset or branch-protection requirements without applying them.",
+    )
+    ruleset_subparsers = ruleset_parser.add_subparsers(dest="ruleset_command")
+    ruleset_plan_parser = ruleset_subparsers.add_parser(
+        "plan",
+        help="Emit a dry-run proposal for required review checks and conversation gates.",
+    )
+    add_common_repo_options(ruleset_plan_parser)
+    ruleset_plan_parser.add_argument("--task", help="Task id for this ruleset planning report.")
+    ruleset_plan_parser.add_argument("--branch", default="dev", help="Target branch pattern or branch name.")
+    ruleset_plan_parser.add_argument(
+        "--required-check",
+        action="append",
+        default=[],
+        help="Required check name. Defaults to Mergeguez review if omitted.",
+    )
+    ruleset_plan_parser.add_argument("--require-conversation-resolution", action="store_true")
+    ruleset_plan_parser.add_argument("--require-pr-review", action="store_true")
+    ruleset_plan_parser.add_argument("--enforcement", choices=RULESET_ENFORCEMENTS, default="evaluate")
+    ruleset_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    enchainements_parser = subparsers.add_parser(
+        "enchainements",
+        help="Plan reusable workflow command files without writing them.",
+    )
+    enchainements_subparsers = enchainements_parser.add_subparsers(dest="enchainements_command")
+    enchainements_plan_parser = enchainements_subparsers.add_parser(
+        "plan",
+        help="Emit workflow-command layout, arguments, steps, and safety policy as a no-write proposal.",
+    )
+    add_common_repo_options(enchainements_plan_parser)
+    enchainements_plan_parser.add_argument("--task", help="Task id for this workflow-command planning report.")
+    enchainements_plan_parser.add_argument("--workflow-id", help="Workflow id under .speculoos/enchainements/.")
+    enchainements_plan_parser.add_argument("--command-name", help="Reusable command name to propose.")
+    enchainements_plan_parser.add_argument("--mode", choices=ENCHAINEMENTS_MODES, default="planning")
+    enchainements_plan_parser.add_argument("--step", action="append", default=[], help="Workflow step. Repeatable.")
+    enchainements_plan_parser.add_argument("--argument", action="append", default=[], help="Argument hint as name=description.")
+    enchainements_plan_parser.add_argument("--next-step", action="append", default=[], help="Next-step suggestion. Repeatable.")
+    enchainements_plan_parser.add_argument("--output-artifact", default="croquis")
+    enchainements_plan_parser.add_argument("--boussole-profile", default="balanced")
+    enchainements_plan_parser.add_argument("--requires-human-approval", action="store_true")
+    enchainements_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_parser = subparsers.add_parser(
+        "manege",
+        help="Plan coordinated parallel worktree execution without creating worktrees.",
+    )
+    manege_subparsers = manege_parser.add_subparsers(dest="manege_command")
+    manege_plan_parser = manege_subparsers.add_parser(
+        "plan",
+        help="Emit lane, worktree, evidence, and merge-sequencing proposals without execution.",
+    )
+    add_common_repo_options(manege_plan_parser)
+    manege_plan_parser.add_argument("--task", help="Task id for this parallel planning report.")
+    manege_plan_parser.add_argument("--lane", action="append", default=[], help="Lane spec as id[:task[:branch]]. Repeatable.")
+    manege_plan_parser.add_argument("--max-parallel", default="2")
+    manege_plan_parser.add_argument("--branch-prefix", default="speculoos/manege")
+    manege_plan_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="isolate-and-compare",
+    )
+    manege_plan_parser.add_argument("--worktree-root", default="../worktrees")
+    manege_plan_parser.add_argument("--budget-profile", default="balanced")
+    manege_plan_parser.add_argument("--allow-dirty-source", action="store_true")
+    manege_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     publish_check_parser = subparsers.add_parser(
         "publish-check",
         help="Check PR publish wording, changed files, and safety boundary.",
@@ -1799,6 +1943,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return compagnonnage_command(args)
     if args.command == "embranchements":
         return embranchements_command(args)
+    if args.command == "tourniquet":
+        return tourniquet_command(args)
+    if args.command == "le-commis":
+        return le_commis_command(args)
+    if args.command == "ruleset":
+        return ruleset_command(args)
+    if args.command == "enchainements":
+        return enchainements_command(args)
+    if args.command == "manege":
+        return manege_command(args)
     if args.command == "publish-check":
         return publish_check_command(args)
     if args.command == "start":
