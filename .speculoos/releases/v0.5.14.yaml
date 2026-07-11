@@ -1,0 +1,51 @@
+tag: v0.5.14
+status: planned
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: null
+promotion_pr: null
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.14
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: 54adc492718a76ddd2cdf7fd8418b96010a7b906
+scope:
+  - PR #222 inline closeout contract and post-merge readback support
+  - PR #223 conservative Moulinette local runner MVP and tracking hygiene
+  - PR #224 platform and product no-write planners
+out_of_scope:
+  - package-index publication
+  - public repository switch
+  - Vibe cloud/org API migration
+  - new GitHub or Vibe credential routes
+  - live Tourniquet webhook, public endpoint, queue worker, host daemon, or queue deployment
+  - Le Commis GitHub App creation, installation, private key, or webhook secret setup
+  - GitHub ruleset or branch-protection change
+  - GitHub App permission changes
+  - model-route changes
+validation:
+  - ./.venv/bin/python -m speculoos --version
+  - ./.venv/bin/python -m compileall src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - ./.venv/bin/python -m speculoos release-plan --release-tag v0.5.14 --previous-tag v0.5.13 --release-source-branch dev --release-target-branch main --dry-run --json
+  - ./.venv/bin/python -m speculoos plancha-status --repo . --json
+  - ./.venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v0514-pr225
+evidence:
+  - release prep branch created from dev at 54adc492718a76ddd2cdf7fd8418b96010a7b906
+  - 2026-07-11 guarded branch-protection apply for speculoos skipped dev/main because GitHub branch protection is unavailable for this private personal repository on the current account plan
+  - 2026-07-11 GitHub connector inventory showed the existing fr-meyer installation but no Le Commis App creation surface
+  - speculoos --version reports 0.5.14
+  - broad .speculoos YAML/JSON parse passed
+  - python compileall passed for src and tests
+  - full venv unittest discovery passed with 355 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.5.14 passed on the release-prep branch
+  - Plancha readback passed with active release-prep task and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v0514-pr225/speculoos-0.5.14-py3-none-any.whl
+  - primary wheel sha256 eab53f76fa93346a5f7b986f45a78673ba65c108fb522664268183e402c01bad
+  - speculoos validate passed with compileall, unittest, diff check, release-plan, Plancha readback, private-data scan, closeout residue gate, and commit-identity checks
+notes:
+  - v0.5.14 is a patch release because it packages compatible hardening and no-write planner commands after v0.5.13.
+  - v0.6.0 should wait for a meaningful minor boundary such as a live Tourniquet service, a real Le Commis-authored PR lane, ruleset/protection availability, or first-class product-mode execution beyond no-write planners.
