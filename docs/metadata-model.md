@@ -261,6 +261,34 @@ is limited to clearing the active task pointers in `.speculoos/manifest.yaml`,
 then recording merged/Done evidence in the task file after explicit merge
 commit, Project `Done`, and closed issue evidence is supplied.
 
+Task files can now carry an original-PR closeout contract:
+
+```yaml
+post_merge_expected:
+  pull_request: 123
+  base_branch: dev
+  head_branch: speculoos/pr-123-example
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+```
+
+`merge-plan` verifies this block before merge when task metadata is present. The
+block binds the PR number, base, head branch, merge actor profile, and
+delete-branch policy to the original PR. The `head_sha` field may contain a
+literal 40-character SHA or the `merge-plan-exact-head` sentinel. The sentinel
+is the normal committed form because a commit cannot record its own final SHA;
+the actual exact head remains mandatory in the merge-plan input and live broker
+readback.
+
+After `merge-execute` succeeds, Speculoos performs post-merge broker readback and
+verifies the closed merged PR, merge commit, `merged_by` actor, exact head SHA,
+and branch-deletion result. This readback is authoritative command evidence and
+does not have to be committed. If repo-local readback is desired,
+`merge-execute --post-merge-metadata-commit` may create a local
+`.speculoos`-only commit, but only when the current base branch is exactly at the
+verified merge commit.
+
 Metadata closeout PRs need a distinct self-finalizing terminal state. A
 closeout PR necessarily creates its own task file while the PR is still open;
 after that PR merges, creating another closeout PR for that task would create an

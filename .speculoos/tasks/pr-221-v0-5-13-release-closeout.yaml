@@ -1,0 +1,75 @@
+id: pr-221-v0-5-13-release-closeout
+title: Close v0.5.13 release metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-221-v0-5-13-release-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 221
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgybAhY
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgybAhY
+  project_status: In Progress
+  head_sha: null
+scope:
+  - mark v0.5.13 as published
+  - record release prep, promotion, tag, and GitHub Release evidence
+  - set latest_release_tag to v0.5.13
+  - record the bot-authored PR #219 duplicate promotion attempt separately from the reviewed PR #220 lane
+  - keep the release closeout task in self_finalizing_closeout state instead of ordinary implementation
+non_goals:
+  - package-index publication
+  - public repository switch
+  - changing Mergeguez review policy
+  - Vibe cloud or org API migration
+  - new GitHub or Vibe credential routes
+  - ruleset or branch-protection changes
+  - GitHub App permission changes
+  - model-route changes
+  - Le Commis setup
+acceptance:
+  - release metadata records GitHub Release URL
+  - release metadata records verified tag object and target
+  - manifest latest_release_tag is v0.5.13
+  - PR #218 release-prep task is recorded as merged and Done
+  - PR #219 duplicate promotion PR is recorded as Done without treating it as the reviewed lane
+  - PR #220 promotion is recorded as merged, reviewed, and Done
+  - closeout task status is self_finalizing_closeout
+  - local validation passes
+  - live review-evidence is satisfied by primary mergeguez_review
+validation:
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - ./.venv/bin/python -m speculoos release-plan --release-tag v0.5.13 --previous-tag v0.5.12 --release-source-branch dev --release-target-branch main --dry-run --json
+  - ./.venv/bin/python -m speculoos plancha-status --repo . --json
+  - ./.venv/bin/python -m speculoos validate --repo . --task pr-221-v0-5-13-release-closeout --validation "git diff --check" --json
+  - speculoos publish-check
+evidence:
+  - PR #218 prepared v0.5.13 and merged to dev with merge commit 0d2b0f01f7d9c20f021acd87e732da90d619a35a
+  - PR #218 Mergeguez review approved exact head a511223984b2b3649b21b272a8e117ea840a8d39 with 0 blockers
+  - PR #218 check run passed at https://github.com/fr-meyer/speculoos/runs/86396450390
+  - PR #218 Project item PVTI_lAHOAZY4Cs4BbaXvzgyazbg moved to Done
+  - PR #219 was bot-authored and not eligible for native Mergeguez approval, then closed as merged by the same main merge commit after PR #220 landed
+  - PR #219 Project item PVTI_lAHOAZY4Cs4BbaXvzgya2Tc moved to Done
+  - PR #220 promoted v0.5.13 to main with merge commit ce0828d0e392152e46178a1ac58bf1da53802d36
+  - PR #220 Mergeguez review approved exact head 0d2b0f01f7d9c20f021acd87e732da90d619a35a with 0 blockers
+  - PR #220 check run passed at https://github.com/fr-meyer/speculoos/runs/86399546665
+  - PR #220 Project item PVTI_lAHOAZY4Cs4BbaXvzgya5Yo moved to Done
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.13
+  - tag object 145a93b72d34009efdee0ca98b59234672da610e
+  - tag target ce0828d0e392152e46178a1ac58bf1da53802d36
+  - broker release readback confirmed tag_exists=true and release_exists=true
+  - broad .speculoos YAML parse passed
+  - python compileall passed for src and tests
+  - full venv unittest discovery passed with 337 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.5.13 passed on the release-closeout branch
+  - Plancha readback passed with no active ordinary task and drift 0
+  - speculoos validate passed with private-data scan, closeout residue gate, and commit-identity checks
+  - publish-check passed with changed-files, release-flow, publication-boundary, task-reference, scope, and scrub-pattern checks
+  - 'PR #221 opened for pr-221-v0-5-13-release-closeout'
+  - 'PR #221 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgybAhY'
+notes:
+  - Release publication used the approved broker lane; no package-index publication or public repository switch was performed.
+  - PR #220 is the reviewed promotion lane for release policy purposes. PR #219 is retained as duplicate evidence only because GitHub marked it merged once the same dev head reached main.

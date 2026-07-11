@@ -29,6 +29,13 @@ author. For Mergeguez native approval, `mergeguez[bot]` must not be the PR
 author. Until a separate Le Commis author app is installed, Speculoos records
 `franck_user_pr_author` as the interim PR author lane.
 
+`speculoos le-commis plan` is the no-write setup planner for that future split.
+It emits the GitHub App identity, selected-repository install scope,
+permissions, host-held SecretRef requirements, forced-bridge command shape, and
+dogfood evidence needed before Le Commis-authored PRs can become routine. It
+does not create the app, generate keys, install permissions, deploy webhooks, or
+open PRs.
+
 ## Committed Profiles
 
 Selectable, non-secret actor profiles are recorded in

@@ -29,11 +29,11 @@ Readback:
 - Compagnonnage resolved `codex-handoff` for implementation handoff with
   `writes=false`, `runs_commands=false`, and no private command material.
 
-Remaining downstream work:
+2026-07-11 reconciliation:
 
-- Publish or otherwise reconcile the validated container diff for PR #40 through
-  a host-clone sync or API commit/tree path with a remote-head lease check.
-- Refresh PR #40 metadata and review evidence after the branch actually moves.
+- Model a la Carte PR #40 was closed/unmerged/superseded and reconciled through
+  PR #52. Future selector work should start from the clean continuation worktree
+  on current `dev`, not from the old dirty branch.
 
 ### `zotero-docai-pipeline` / Millefeuille
 
@@ -57,12 +57,13 @@ Readback:
 - Carry-forward constraints explicitly keep Zotero keys, PageIndex/Mistral
   routes, provider credentials, and live ingest behavior out of onboarding.
 
-Remaining downstream work:
+2026-07-11 reconciliation:
 
-- Open a real `zotero-docai-pipeline` bootstrap PR if/when Franck wants that repo
-  to adopt committed Speculoos metadata.
-- Keep the first PR metadata-only; use later PRs for Millefeuille artifact
-  templates and real OpenKB/Zotero maintenance plans.
+- The real bootstrap path landed through `zotero-docai-pipeline` PR #36 and PR
+  #37. PR #38 added the first offline no-live-ingest implementation guard. Later
+  PRs should continue with Millefeuille artifact templates and OpenKB/Zotero
+  maintenance plans without live Zotero/PDF/OCR/PageIndex/OpenKB writes unless
+  separately approved.
 
 ## Friction
 

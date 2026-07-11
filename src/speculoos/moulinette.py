@@ -1,7 +1,10 @@
-"""No-write Moulinette automation-loop planning commands."""
+"""Bounded Moulinette automation-loop planning and local run-state commands."""
 
 from __future__ import annotations
 
+import shlex
+import subprocess
+from datetime import datetime, timezone
 import re
 from argparse import Namespace
 from pathlib import Path, PurePosixPath
@@ -16,8 +19,10 @@ from .status import collect_status
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+SAFE_RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
 SOURCE_ARTIFACT_KINDS = {"fresque", "croquis", "feuilleton", "loupe"}
 SHELL_POLICIES = {"argv_only_no_shell", "no_shell", "manual_only"}
+RUN_STATE_DIR = Path(".speculoos/moulinettes/runs")
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -83,6 +88,41 @@ def _display_path(repo: Path, path: Path) -> str:
         return str(path.relative_to(repo))
     except ValueError:
         return str(path)
+
+
+def _utc_timestamp() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _safe_run_id(value: str) -> bool:
+    return bool(SAFE_RUN_ID_RE.fullmatch(value))
+
+
+def _state_path(repo: Path, run_id: str) -> Path:
+    return repo / RUN_STATE_DIR / f"{run_id}.yaml"
+
+
+def _load_yaml_mapping(path: Path, label: str, blockers: list[str]) -> dict[str, Any] | None:
+    if not path.exists():
+        blockers.append(f"missing {label}: {path}")
+        return None
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        blockers.append(f"cannot read {label}: {exc}")
+        return None
+    except yaml.YAMLError as exc:
+        blockers.append(f"invalid {label} YAML: {exc}")
+        return None
+    if not isinstance(loaded, dict):
+        blockers.append(f"{label} must contain a mapping")
+        return None
+    return loaded
+
+
+def _write_state(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
 
 def _parse_source_artifact(value: str, index: int, blockers: list[str]) -> tuple[str, str]:
@@ -259,7 +299,7 @@ def collect_moulinette_plan(args: Namespace) -> dict[str, Any]:
         },
         "policy": {
             "no_write": True,
-            "run_not_implemented": True,
+            "local_runner_available": True,
             "auto_commit": False,
             "auto_push": False,
             "auto_merge": False,
@@ -280,11 +320,251 @@ def collect_moulinette_plan(args: Namespace) -> dict[str, Any]:
         "blockers": blockers,
         "checks": checks + [_check("no_write_boundary", "passed", "moulinette plan emitted plan only")],
         "planned_actions": [
-            "review moulinette_plan before any future runner exists",
-            "implement run/status/pause/resume only after planner evidence is stable",
+            "review moulinette_plan before running the local validation pass",
+            "use moulinette run/status/pause/resume only for local run-state and validation",
             "keep auto-push, auto-merge, releases, credentials, and model routes out of Moulinette by default",
         ],
         "moulinette_plan": plan,
+    }
+
+
+def _artifact_file(repo: Path, args: Namespace, blockers: list[str]) -> Path | None:
+    raw = _text(getattr(args, "artifact_file", None))
+    if not raw:
+        blockers.append("moulinette run needs --file")
+        return None
+    _validate_repo_path(raw, "file", blockers)
+    if blockers:
+        return None
+    return _artifact_path(repo, raw)
+
+
+def _run_id_arg(args: Namespace, blockers: list[str], *, fallback: str = "") -> str:
+    run_id = _text(getattr(args, "run_id", None)) or fallback
+    if not run_id or not _safe_run_id(run_id):
+        blockers.append("moulinette command needs safe --run-id")
+        return ""
+    return run_id
+
+
+def _validation_result(repo: Path, command: str, timeout_seconds: int) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "command": command,
+        "status": "failed",
+        "returncode": None,
+        "stdout": "",
+        "stderr": "",
+    }
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        result["stderr"] = f"invalid argv: {exc}"
+        return result
+    if not argv:
+        result["stderr"] = "empty validation command"
+        return result
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=repo,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout_seconds,
+        )
+    except FileNotFoundError as exc:
+        result["stderr"] = str(exc)
+        return result
+    except subprocess.TimeoutExpired as exc:
+        result.update(
+            {
+                "status": "timeout",
+                "stdout": (exc.stdout or "")[:2000] if isinstance(exc.stdout, str) else "",
+                "stderr": (exc.stderr or "")[:2000] if isinstance(exc.stderr, str) else "",
+            }
+        )
+        return result
+    result.update(
+        {
+            "status": "passed" if completed.returncode == 0 else "failed",
+            "returncode": completed.returncode,
+            "stdout": completed.stdout[:2000],
+            "stderr": completed.stderr[:2000],
+        }
+    )
+    return result
+
+
+def _collect_moulinette_run(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    warnings = list(status["warnings"])
+    blockers = list(status["blockers"])
+    checks: list[dict[str, str]] = list(status["checks"])
+
+    artifact_path = _artifact_file(repo, args, blockers)
+    artifact = _load_yaml_mapping(artifact_path, "moulinette artifact", blockers) if artifact_path else None
+    if artifact is not None:
+        validation = validate_artifact(artifact, "moulinette")
+        blockers.extend(validation["blockers"])
+        warnings.extend(validation["warnings"])
+        checks.extend(validation["checks"])
+
+    run_id = _run_id_arg(args, blockers, fallback=_text(artifact.get("id")) if artifact else "")
+    state_path = _state_path(repo, run_id) if run_id else None
+    if state_path and state_path.exists():
+        existing = _load_yaml_mapping(state_path, "moulinette run state", blockers) or {}
+        if existing.get("paused"):
+            blockers.append(f"moulinette run {run_id} is paused; resume it before running")
+
+    allow_dirty = bool(getattr(args, "allow_dirty", False))
+    if facts.get("worktree") == "dirty" and not allow_dirty:
+        blockers.append("moulinette run needs a clean worktree unless --allow-dirty is passed")
+
+    shell_policy = _text(artifact.get("shell_policy")) if artifact else ""
+    if shell_policy != "argv_only_no_shell":
+        blockers.append("moulinette run MVP requires shell_policy argv_only_no_shell")
+    validations = _list(artifact.get("validation")) if artifact else []
+    if not validations:
+        blockers.append("moulinette run needs at least one validation command in the artifact")
+    limits = artifact.get("limits") if isinstance(artifact, dict) else {}
+    max_iterations = _positive_int(limits.get("max_iterations") if isinstance(limits, dict) else None)
+    if max_iterations is None:
+        blockers.append("moulinette run needs positive limits.max_iterations")
+
+    timeout_seconds = _positive_int(getattr(args, "max_validation_seconds", None)) or 120
+    validation_results: list[dict[str, Any]] = []
+    run_status = "blocked" if blockers else "running"
+    started_at = _utc_timestamp()
+    if not blockers:
+        for command in validations:
+            result = _validation_result(repo, command, timeout_seconds)
+            validation_results.append(result)
+            if result["status"] != "passed":
+                blockers.append(f"validation failed: {command}")
+                break
+        run_status = "passed" if not blockers else "failed"
+
+    state = {
+        "schema_version": "0.1",
+        "kind": "moulinette_run",
+        "id": run_id or None,
+        "artifact_file": _display_path(repo, artifact_path) if artifact_path else None,
+        "status": run_status,
+        "paused": False,
+        "started_at": started_at,
+        "completed_at": _utc_timestamp(),
+        "iterations_completed": 1 if validation_results else 0,
+        "validations": validation_results,
+        "policy": {
+            "auto_commit": False,
+            "auto_push": False,
+            "auto_merge": False,
+            "shell": "argv_only_no_shell",
+        },
+        "warnings": warnings,
+        "blockers": blockers,
+    }
+    if state_path:
+        _write_state(state_path, state)
+        facts["moulinette_state_path"] = _display_path(repo, state_path)
+
+    checks.append(_check("moulinette_run_state_write", "passed" if state_path else "blocked", run_id))
+    checks.append(_check("moulinette_no_external_write", "passed", "no push, PR, merge, release, credential, or model-route action"))
+    return {
+        "command": "moulinette run",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if blockers and not validation_results else run_status,
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+        "moulinette_run": state,
+    }
+
+
+def _collect_moulinette_status(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    blockers = list(status["blockers"])
+    run_id = _run_id_arg(args, blockers)
+    state_path = _state_path(repo, run_id) if run_id else None
+    state = _load_yaml_mapping(state_path, "moulinette run state", blockers) if state_path else None
+    if state_path:
+        facts["moulinette_state_path"] = _display_path(repo, state_path)
+    return {
+        "command": "moulinette status",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if blockers else str(state.get("status") or "unknown"),
+        "facts": facts,
+        "warnings": list(status["warnings"]),
+        "blockers": blockers,
+        "checks": [_check("moulinette_state_read", "passed" if state else "blocked", run_id)],
+        "moulinette_run": state or {},
+    }
+
+
+def _collect_moulinette_pause(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    blockers = list(status["blockers"])
+    run_id = _run_id_arg(args, blockers)
+    state_path = _state_path(repo, run_id) if run_id else None
+    state = _load_yaml_mapping(state_path, "moulinette run state", blockers) if state_path else None
+    reason = _text(getattr(args, "reason", None)) or "paused manually"
+    if state is not None:
+        state["previous_status"] = state.get("status")
+        state["status"] = "paused"
+        state["paused"] = True
+        state["paused_at"] = _utc_timestamp()
+        state["pause_reason"] = reason[:300]
+        _write_state(state_path, state)
+        facts["moulinette_state_path"] = _display_path(repo, state_path)
+    return {
+        "command": "moulinette pause",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if blockers else "paused",
+        "facts": facts,
+        "warnings": list(status["warnings"]),
+        "blockers": blockers,
+        "checks": [_check("moulinette_state_pause", "passed" if state else "blocked", run_id)],
+        "moulinette_run": state or {},
+    }
+
+
+def _collect_moulinette_resume(args: Namespace) -> dict[str, Any]:
+    status = collect_status(args.repo, args.base, args.repo_slug)
+    repo = Path(status["repo"])
+    facts = dict(status["facts"])
+    blockers = list(status["blockers"])
+    run_id = _run_id_arg(args, blockers)
+    state_path = _state_path(repo, run_id) if run_id else None
+    state = _load_yaml_mapping(state_path, "moulinette run state", blockers) if state_path else None
+    if state is not None:
+        if not state.get("paused"):
+            blockers.append(f"moulinette run {run_id} is not paused")
+        else:
+            state["status"] = "resumed"
+            state["paused"] = False
+            state["resumed_at"] = _utc_timestamp()
+            _write_state(state_path, state)
+            facts["moulinette_state_path"] = _display_path(repo, state_path)
+    return {
+        "command": "moulinette resume",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if blockers else "resumed",
+        "facts": facts,
+        "warnings": list(status["warnings"]),
+        "blockers": blockers,
+        "checks": [_check("moulinette_state_resume", "passed" if state and not blockers else "blocked", run_id)],
+        "moulinette_run": state or {},
     }
 
 
@@ -292,6 +572,14 @@ def moulinette_command(args: Namespace) -> int:
     command = getattr(args, "moulinette_command", None)
     if command == "plan":
         report = collect_moulinette_plan(args)
+    elif command == "run":
+        report = _collect_moulinette_run(args)
+    elif command == "status":
+        report = _collect_moulinette_status(args)
+    elif command == "pause":
+        report = _collect_moulinette_pause(args)
+    elif command == "resume":
+        report = _collect_moulinette_resume(args)
     else:
         report = {
             "command": "moulinette",

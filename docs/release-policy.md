@@ -22,6 +22,12 @@ Speculoos uses Semantic Versioning, even before `1.0`.
 - Minor version changes add meaningful command or metadata behavior.
 - Breaking changes are allowed before `1.0`, but must be explicit in release
   notes.
+- Do not use a minor bump only for release packaging, closeout metadata, docs,
+  tracking hygiene, or no-write proposal/planner surfaces.
+- The next `v0.6.0` boundary should be a real capability boundary, such as a
+  live Tourniquet webhook/queue/worker service, a Le Commis-authored PR lane
+  with Mergeguez review dogfood, GitHub-side ruleset/protection enforcement, or
+  first-class product-mode execution beyond no-write planners.
 
 Planned early milestones:
 

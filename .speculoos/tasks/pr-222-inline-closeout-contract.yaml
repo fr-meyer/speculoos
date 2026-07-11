@@ -1,0 +1,62 @@
+id: pr-222-inline-closeout-contract
+title: Inline post-merge closeout contract
+status: merged
+branch: speculoos/pr-222-inline-closeout-contract
+base_branch: dev
+github:
+  issue: null
+  pull_request: 222
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
+  project_status: Done
+  head_sha: 35b9b3fc9250087adbdc2c81040a8b6815961b9f
+  merge_commit: ea2f79ac4fa27a16725f4b1d987175a39a402fe5
+  branch_deleted: true
+post_merge_expected:
+  pull_request: 222
+  base_branch: dev
+  head_branch: speculoos/pr-222-inline-closeout-contract
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+scope:
+  - require original PR task metadata to carry a pre-merge post_merge_expected contract
+  - verify PR number, base branch, head branch, merge actor, exact-head source, and delete-branch policy in merge-plan
+  - read broker PR state after merge-execute and verify merge commit, actor, exact head, and branch deletion evidence
+  - optionally create a strict local .speculoos-only metadata commit after verified post-merge readback
+non_goals:
+  - changing GitHub rulesets, branch protection, credentials, model routes, or app permissions
+  - changing Mergeguez broker permissions or host-side command allowlists
+  - cutting a release, promoting dev to main, tagging, or publishing package artifacts
+  - requiring committed task YAML to contain a self-referential final commit SHA
+acceptance:
+  - merge-plan reports and enforces post_merge_expected when task metadata is supplied or matched by branch
+  - merge-execute re-reads post-merge PR state and blocks on unverified merge evidence
+  - optional post-merge metadata commit touches only .speculoos and only from the exact merge commit on the expected base branch
+  - docs explain the merge-plan-exact-head sentinel and the no-follow-up-PR closeout path
+  - targeted and full tests pass
+validation:
+  - python3 -m py_compile src/speculoos/closeout_contract.py src/speculoos/merge_plan.py src/speculoos/merge_execute.py src/speculoos/cli.py
+  - .venv/bin/python -m unittest tests.test_merge_plan tests.test_merge_execute tests.test_cli
+  - .venv/bin/python -m unittest discover -s tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-222-inline-closeout-contract --validation "python3 -m py_compile src/speculoos/closeout_contract.py src/speculoos/merge_plan.py src/speculoos/merge_execute.py src/speculoos/cli.py" --validation ".venv/bin/python -m unittest discover -s tests" --validation "git diff --check" --json
+evidence:
+  - branch created from dev at 8b7f4392c183bde97e18563d53748e1629bdac58
+  - initial targeted compile check passed for closeout_contract, merge_plan, merge_execute, cli, and related tests
+  - targeted unittest suite passed for merge_plan, merge_execute, and cli
+  - 'PR #222 opened for pr-222-inline-closeout-contract'
+  - 'PR #222 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyeRVc'
+  - 'post-merge readback verified PR #222 at merge commit ea2f79ac4fa27a16725f4b1d987175a39a402fe5'
+  - post-merge readback verified remote branch speculoos/pr-222-inline-closeout-contract deleted
+  - 'PR #222 merged with merge commit ea2f79ac4fa27a16725f4b1d987175a39a402fe5'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyeRVc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - The committed contract uses head_sha merge-plan-exact-head because a commit cannot contain its own final SHA. The exact SHA is supplied to merge-plan and verified against live broker PR state before merge.
+post_merge_readback:
+  status: verified
+  merge_commit: ea2f79ac4fa27a16725f4b1d987175a39a402fe5
+  merged_by: fr-meyer
+  branch_deleted: true

@@ -1,0 +1,76 @@
+id: pr-225-v0-5-14-release-prep
+title: Prepare v0.5.14 release
+status: merged
+branch: speculoos/pr-225-v0-5-14-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 225
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: Done
+  head_sha: dd9c28b22869253d88b00bb311d3eb40b36cbba5
+  merge_commit: 32bf6a9d2a7547f4b87c3e14269adfae19b82bf1
+  branch_deleted: true
+post_merge_expected:
+  pull_request: 225
+  base_branch: dev
+  head_branch: speculoos/pr-225-v0-5-14-release-prep
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - update package version to 0.5.14
+  - update install docs to point at v0.5.14
+  - move the current Unreleased notes under v0.5.14
+  - add v0.5.14 release metadata
+  - record the post-v0.5.13 release scope and live/admin boundaries
+  - validate package and release artifacts locally
+non_goals:
+  - publishing the v0.5.14 tag or GitHub Release from this prep PR
+  - package-index publication
+  - public repository switch
+  - creating or installing Le Commis GitHub App
+  - creating private keys, webhook secrets, or SecretRefs
+  - applying GitHub rulesets or branch protection
+  - deploying a live webhook listener, queue worker, daemon, or host service
+  - changing credentials, model routes, GitHub App permissions, provider routes, main, or master
+acceptance:
+  - speculoos --version reports 0.5.14
+  - install docs reference v0.5.14
+  - release notes describe PR #222 through PR #224 hardening and planner scope
+  - release notes explicitly keep live Tourniquet, Le Commis, and rulesets out of scope
+  - release metadata records the v0.5.14 scope and validation plan
+  - release-plan dry-run for v0.5.14 passes
+  - Plancha readback shows the active release-prep task without stale closeout blockers
+  - full tests, compileall, diff check, private-data scan, and wheel build pass
+  - release publication remains gated behind the approved dev-to-main promotion and release command
+validation:
+  - .venv/bin/python -m speculoos --version
+  - .venv/bin/python -m compileall src tests
+  - .venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - .venv/bin/python -m speculoos release-plan --release-tag v0.5.14 --previous-tag v0.5.13 --release-source-branch dev --release-target-branch main --dry-run --json
+  - .venv/bin/python -m speculoos plancha-status --repo . --json
+  - .venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v0514-pr225
+evidence:
+  - branch created from dev at 54adc492718a76ddd2cdf7fd8418b96010a7b906
+  - guarded branch-protection apply for speculoos was attempted after Franck approval and skipped by GitHub because branch protection is unavailable for this private personal repository on the current account plan
+  - Le Commis setup remains blocked on GitHub App creation/manifest owner handshake and SecretRef-backed key/webhook-secret provisioning
+  - speculoos --version reports 0.5.14
+  - metadata parse passed for .speculoos YAML/JSON
+  - compileall passed for src and tests
+  - full unittest discovery passed with 355 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.5.14 passed
+  - Plancha readback passed with drift 0 and active release-prep task
+  - wheel built at /tmp/speculoos-wheelhouse-v0514-pr225/speculoos-0.5.14-py3-none-any.whl
+  - wheel sha256 eab53f76fa93346a5f7b986f45a78673ba65c108fb522664268183e402c01bad
+  - speculoos validate passed with release-prep custom validations and private-data scan
+  - 'PR #225 merged with merge commit 32bf6a9d2a7547f4b87c3e14269adfae19b82bf1'
+  - post-merge readback verified remote branch speculoos/pr-225-v0-5-14-release-prep deleted
+  - Project item unavailable; closeout recorded without ProjectV2 mutation
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - v0.5.14 is intentionally a patch release. Use v0.6.0 for the next meaningful minor boundary, not for this compatibility hardening train.

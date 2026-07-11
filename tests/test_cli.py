@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.13")
+        self.assertEqual(__version__, "0.5.14")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -709,6 +709,41 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.embranchements_strategy, "new-branch")
         self.assertEqual(args.boussole_profile, "balanced")
         self.assertEqual(args.compagnon, "codex-handoff")
+
+        run = parser.parse_args(
+            [
+                "moulinette",
+                "run",
+                "--file",
+                ".speculoos/moulinettes/pr-223.yaml",
+                "--run-id",
+                "pr-223-run",
+                "--max-validation-seconds",
+                "30",
+                "--allow-dirty",
+                "--json",
+            ]
+        )
+        self.assertEqual(run.command, "moulinette")
+        self.assertEqual(run.moulinette_command, "run")
+        self.assertEqual(run.artifact_file, ".speculoos/moulinettes/pr-223.yaml")
+        self.assertEqual(run.run_id, "pr-223-run")
+        self.assertEqual(run.max_validation_seconds, "30")
+        self.assertTrue(run.allow_dirty)
+
+        status = parser.parse_args(["moulinette", "status", "--run-id", "pr-223-run", "--json"])
+        self.assertEqual(status.moulinette_command, "status")
+        self.assertEqual(status.run_id, "pr-223-run")
+
+        pause = parser.parse_args(
+            ["moulinette", "pause", "--run-id", "pr-223-run", "--reason", "operator review", "--json"]
+        )
+        self.assertEqual(pause.moulinette_command, "pause")
+        self.assertEqual(pause.reason, "operator review")
+
+        resume = parser.parse_args(["moulinette", "resume", "--run-id", "pr-223-run", "--json"])
+        self.assertEqual(resume.moulinette_command, "resume")
+        self.assertEqual(resume.run_id, "pr-223-run")
         self.assertTrue(args.json)
 
     def test_feuilleton_arguments_are_registered(self) -> None:
@@ -934,6 +969,129 @@ class CliTests(unittest.TestCase):
         self.assertEqual(plan.worktree_path, "../worktrees/pr-176-embranchements-plan")
         self.assertTrue(plan.json)
 
+    def test_platform_planner_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        tourniquet = parser.parse_args(
+            [
+                "tourniquet",
+                "plan",
+                "--task",
+                "pr-224-platform-product-planners",
+                "--repo-alias",
+                "speculoos",
+                "--installation-id",
+                "inst-42",
+                "--repository-id",
+                "repo-99",
+                "--trigger-id",
+                "comment-123",
+                "--pr",
+                "224",
+                "--head-sha",
+                "a" * 40,
+                "--public-repo",
+                "--maintainer-opt-in",
+                "--json",
+            ]
+        )
+        self.assertEqual(tourniquet.command, "tourniquet")
+        self.assertEqual(tourniquet.tourniquet_command, "plan")
+        self.assertEqual(tourniquet.repo_alias, "speculoos")
+        self.assertEqual(tourniquet.head_sha, "a" * 40)
+        self.assertTrue(tourniquet.public_repo)
+        self.assertTrue(tourniquet.maintainer_opt_in)
+        self.assertTrue(tourniquet.json)
+
+        le_commis = parser.parse_args(
+            [
+                "le-commis",
+                "plan",
+                "--github-repo",
+                "fr-meyer/speculoos",
+                "--dogfood-repo",
+                "fr-meyer/speculoos",
+                "--permission",
+                "contents:write",
+                "--json",
+            ]
+        )
+        self.assertEqual(le_commis.command, "le-commis")
+        self.assertEqual(le_commis.le_commis_command, "plan")
+        self.assertEqual(le_commis.github_repo, "fr-meyer/speculoos")
+        self.assertEqual(le_commis.permission, ["contents:write"])
+        self.assertTrue(le_commis.json)
+
+        ruleset = parser.parse_args(
+            [
+                "ruleset",
+                "plan",
+                "--branch",
+                "dev",
+                "--required-check",
+                "Mergeguez review",
+                "--require-conversation-resolution",
+                "--enforcement",
+                "active",
+                "--json",
+            ]
+        )
+        self.assertEqual(ruleset.command, "ruleset")
+        self.assertEqual(ruleset.ruleset_command, "plan")
+        self.assertEqual(ruleset.required_check, ["Mergeguez review"])
+        self.assertTrue(ruleset.require_conversation_resolution)
+        self.assertEqual(ruleset.enforcement, "active")
+
+    def test_workflow_planner_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        enchainements = parser.parse_args(
+            [
+                "enchainements",
+                "plan",
+                "--workflow-id",
+                "review-and-fix",
+                "--command-name",
+                "review-fix-loop",
+                "--mode",
+                "review",
+                "--step",
+                "run loupe",
+                "--argument",
+                "pr=Pull request number",
+                "--next-step",
+                "request review",
+                "--requires-human-approval",
+                "--json",
+            ]
+        )
+        self.assertEqual(enchainements.command, "enchainements")
+        self.assertEqual(enchainements.enchainements_command, "plan")
+        self.assertEqual(enchainements.command_name, "review-fix-loop")
+        self.assertEqual(enchainements.step, ["run loupe"])
+        self.assertEqual(enchainements.argument, ["pr=Pull request number"])
+        self.assertTrue(enchainements.requires_human_approval)
+
+        manege = parser.parse_args(
+            [
+                "manege",
+                "plan",
+                "--lane",
+                "docs:pr-224-docs",
+                "--lane",
+                "cli:pr-224-cli:speculoos/pr-224-cli",
+                "--max-parallel",
+                "2",
+                "--conflict-policy",
+                "serialize",
+                "--allow-dirty-source",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege.command, "manege")
+        self.assertEqual(manege.manege_command, "plan")
+        self.assertEqual(manege.lane, ["docs:pr-224-docs", "cli:pr-224-cli:speculoos/pr-224-cli"])
+        self.assertEqual(manege.conflict_policy, "serialize")
+        self.assertTrue(manege.allow_dirty_source)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -970,6 +1128,11 @@ class CliTests(unittest.TestCase):
             "boussole",
             "compagnonnage",
             "embranchements",
+            "tourniquet",
+            "le-commis",
+            "ruleset",
+            "enchainements",
+            "manege",
             "start",
             "cockpit-plan",
             "cockpit-run",
@@ -1029,6 +1192,41 @@ class CliTests(unittest.TestCase):
         self.assertTrue(args.apply)
         self.assertEqual(args.github_issue_state, "closed")
         self.assertEqual(args.merge_commit, "b" * 40)
+
+    def test_merge_closeout_contract_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        plan = parser.parse_args(
+            [
+                "merge-plan",
+                "--task",
+                "pr-222-inline-closeout-contract",
+                "--pr",
+                "222",
+                "--expected-head-sha",
+                "a" * 40,
+                "--delete-branch",
+                "--json",
+            ]
+        )
+        self.assertEqual(plan.command, "merge-plan")
+        self.assertEqual(plan.task, "pr-222-inline-closeout-contract")
+        self.assertTrue(plan.delete_branch)
+
+        execute = parser.parse_args(
+            [
+                "merge-execute",
+                "--task",
+                "pr-222-inline-closeout-contract",
+                "--post-merge-metadata-commit",
+                "--post-merge-commit-message",
+                "chore: record metadata",
+                "--json",
+            ]
+        )
+        self.assertEqual(execute.command, "merge-execute")
+        self.assertEqual(execute.task, "pr-222-inline-closeout-contract")
+        self.assertTrue(execute.post_merge_metadata_commit)
+        self.assertEqual(execute.post_merge_commit_message, "chore: record metadata")
 
     def test_pr_sync_arguments_are_registered(self) -> None:
         parser = build_parser()

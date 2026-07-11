@@ -126,6 +126,8 @@ class MergePlanTests(unittest.TestCase):
             "expected_base": None,
             "expected_head_branch": "speculoos/pr-017-merge-plan-dry-run",
             "merge_method": "merge",
+            "task": None,
+            "delete_branch": False,
             "live_check": False,
             "broker_command": "mergeguez",
             "broker_repo": "speculoos",
@@ -135,6 +137,43 @@ class MergePlanTests(unittest.TestCase):
         }
         values.update(overrides)
         return argparse.Namespace(**values)
+
+    def write_post_merge_contract(
+        self,
+        repo: Path,
+        *,
+        task: str = "pr-017-merge-plan-dry-run",
+        pr: str = "17",
+        head_sha: str = "merge-plan-exact-head",
+        merge_actor: str = "user_api",
+        delete_branch_after_merge: bool = False,
+        include_contract: bool = True,
+    ) -> str:
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        contract = (
+            f"""post_merge_expected:
+  pull_request: {pr}
+  base_branch: dev
+  head_branch: speculoos/pr-017-merge-plan-dry-run
+  head_sha: {head_sha}
+  merge_actor: {merge_actor}
+  delete_branch_after_merge: {str(delete_branch_after_merge).lower()}
+"""
+            if include_contract
+            else ""
+        )
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: Merge plan dry run
+status: implementation
+branch: speculoos/pr-017-merge-plan-dry-run
+base_branch: dev
+github:
+  pull_request: {pr}
+{contract}""",
+            encoding="utf-8",
+        )
+        return task
 
     def write_merged_closeout_residue(self, repo: Path, pr: str = "11") -> None:
         task = f"pr-{pr}-pr-010-closeout-metadata"
@@ -262,6 +301,46 @@ github:
         statuses = {check["name"]: check for check in report["checks"]}
         self.assertEqual(statuses["metadata_closeout_residue"]["status"], "failed")
         self.assertTrue(any("mark them self_finalizing_closeout" in blocker for blocker in report["blockers"]))
+
+    def test_post_merge_contract_accepts_original_pr_task_metadata(self) -> None:
+        repo = self.make_repo()
+        task = self.write_post_merge_contract(repo)
+
+        exit_code, report = self.run_merge_plan(self.args(repo, task=task))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["post_merge_contract"], "ready")
+        self.assertEqual(report["facts"]["post_merge_contract_task"], task)
+        checks = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(checks["post_merge_contract_head_sha"]["status"], "passed")
+
+    def test_post_merge_contract_blocks_missing_block_when_task_is_supplied(self) -> None:
+        repo = self.make_repo()
+        task = self.write_post_merge_contract(repo, include_contract=False)
+
+        exit_code, report = self.run_merge_plan(self.args(repo, task=task))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("post_merge_expected mapping", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["post_merge_contract"], "blocked")
+
+    def test_post_merge_contract_blocks_delete_branch_policy_mismatch(self) -> None:
+        repo = self.make_repo()
+        task = self.write_post_merge_contract(repo, delete_branch_after_merge=True)
+
+        exit_code, report = self.run_merge_plan(self.args(repo, task=task))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("delete_branch_after_merge mismatch", " ".join(report["blockers"]))
+
+    def test_post_merge_contract_accepts_delete_branch_argument(self) -> None:
+        repo = self.make_repo()
+        task = self.write_post_merge_contract(repo, delete_branch_after_merge=True)
+
+        exit_code, report = self.run_merge_plan(self.args(repo, task=task, delete_branch=True))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["post_merge_delete_branch_after_merge"], "true")
 
     def test_uses_default_merge_actor(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo(), actor=None))

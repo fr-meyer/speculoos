@@ -1,5 +1,48 @@
 ## Unreleased
 
+## v0.5.14
+
+## Added
+
+- Added original-PR `post_merge_expected` contract validation to `merge-plan`.
+  When a matching task file exists, the task must name the PR, base branch, head
+  branch, merge actor, delete-branch policy, and exact-head source before merge.
+- Added post-merge broker readback to `merge-execute`, verifying the closed
+  merged PR, merge commit, merge actor, exact head SHA, and branch-deletion
+  evidence after the GitHub merge API returns.
+- Added optional `merge-execute --post-merge-metadata-commit` support for a
+  strict local `.speculoos`-only metadata commit when the base branch is exactly
+  at the merge commit.
+- Added the conservative Moulinette local runner MVP with
+  `moulinette run/status/pause/resume`, local-only run state, dirty-worktree
+  guards, argv-only validation execution, and pause/resume control files.
+- Added no-write platform planners for Tourniquet webhook/queue/policy/budget,
+  Le Commis setup, and GitHub ruleset proposals.
+- Added no-write product planners for Enchainements workflow-command files and
+  Manege parallel execution coordination.
+
+## Changed
+
+- Reconciled Speculoos tracking so completed Zotero/Millefeuille bootstrap and
+  Model a la Carte PR #40 reconciliation are not shown as open blockers.
+- Kept the post-merge closeout path in the original PR/direct metadata lane so
+  ordinary follow-up closeout PRs are no longer required for merge metadata.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch.
+- No Vibe cloud/org API migration or new credential route.
+- No live Tourniquet webhook, public endpoint, queue worker, or host daemon.
+- No Le Commis GitHub App creation, installation, private key, or webhook
+  secret setup.
+- No GitHub ruleset or branch-protection change. A guarded broker apply was
+  attempted for `speculoos` after Franck's 2026-07-11 approval and GitHub
+  skipped both `dev` and `main` because branch protection is unavailable for
+  this private personal repository on the current account plan.
+- Stable promotion, tag creation, and GitHub Release publication are allowed for
+  this `v0.5.14` train only by Franck's explicit 2026-07-11 approval.
+
 ## v0.5.13
 
 ## Added

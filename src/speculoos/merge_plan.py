@@ -10,6 +10,7 @@ from typing import Any
 from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
 from .auto_merge_policy import auto_merge_report
 from .branch_cleanup_policy import branch_cleanup_report
+from .closeout_contract import collect_post_merge_contract
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
@@ -211,6 +212,24 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         expected_head_sha=expected_head_sha,
         live_state=live_state,
     )
+    delete_branch_after_merge = bool(
+        getattr(args, "delete_branch", False)
+        or auto_merge.get("delete_branch_after_merge")
+        or branch_cleanup.get("enabled")
+    )
+    post_merge_contract = collect_post_merge_contract(
+        repo=repo,
+        task=getattr(args, "task", None),
+        pr_number=pr_number,
+        expected_base=expected_base,
+        expected_head_branch=args.expected_head_branch or "",
+        expected_head_sha=expected_head_sha,
+        merge_actor=actor_name or "unknown",
+        delete_branch_after_merge=delete_branch_after_merge,
+    )
+    blockers.extend(post_merge_contract["blockers"])
+    warnings.extend(post_merge_contract["warnings"])
+    checks.extend(post_merge_contract["checks"])
 
     facts.update(
         {
@@ -249,6 +268,9 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
             "branch_cleanup_eligible": "true" if branch_cleanup["eligible"] else "false",
             "branch_cleanup_status": str(branch_cleanup["status"]),
             "branch_cleanup_target_branch": str(branch_cleanup.get("target_branch") or "none"),
+            "post_merge_contract": str(post_merge_contract["status"]),
+            "post_merge_contract_task": str(post_merge_contract["task"] or "none"),
+            "post_merge_delete_branch_after_merge": "true" if delete_branch_after_merge else "false",
             "auth_setup": "not-performed",
             "dry_run": "true",
         }
@@ -261,15 +283,18 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         }
     )
     facts.update(live_state["facts"])
+    facts.update(post_merge_contract["facts"])
 
     planned_actions = [
         "read live PR state through the approved broker path",
         "verify PR number, base branch, head branch when supplied, and exact head SHA",
+        "verify the original PR task post_merge_expected contract when task metadata is present",
         "verify normalized reviewer, checks, and local validation evidence",
         f"ask for explicit approval naming PR #{pr_number or 'unknown'} and the expected head SHA",
         "resolve private actor credentials only after a future auth setup is approved",
         f"execute the GitHub merge API with method {args.merge_method} in a future write command",
-        "verify GitHub reports the expected merge actor and record sanitized evidence",
+        "read post-merge PR state through the broker and verify merge commit plus branch deletion evidence",
+        "optionally create a strict .speculoos-only metadata commit after local dev is exactly at the merge commit",
     ]
 
     report = {
@@ -294,6 +319,7 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         "reviewer_groups": evidence.get("reviewer_groups", []),
         "auto_merge": auto_merge,
         "branch_cleanup": branch_cleanup,
+        "post_merge_contract": post_merge_contract["contract"],
         "live_pr_state": live_state["state"],
         "planned_actions": planned_actions,
     }

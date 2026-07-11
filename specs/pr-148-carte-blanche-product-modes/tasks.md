@@ -211,23 +211,55 @@
 
 ### Next Slice: Moulinette Runner
 
-- [ ] Implement `speculoos moulinette run`.
-- [ ] Implement `speculoos moulinette status`.
-- [ ] Implement `speculoos moulinette pause`.
-- [ ] Implement `speculoos moulinette resume`.
+- [x] Implement `speculoos moulinette run`.
+- [x] Implement `speculoos moulinette status`.
+- [x] Implement `speculoos moulinette pause`.
+- [x] Implement `speculoos moulinette resume`.
 - [ ] Support optional auto-commit only after validation passes.
-- [ ] Keep auto-push and auto-merge disabled by default.
+- [x] Keep auto-push and auto-merge disabled by default.
+
+### Completed Slice: Platform And Product No-Write Planners
+
+- [x] Implement `speculoos tourniquet plan` for webhook/event, idempotency,
+      duplicate-run, policy, and budget-counter schemas.
+- [x] Implement `speculoos le-commis plan` for approval-gated GitHub App
+      identity, permissions, SecretRef, forced-bridge, and dogfood planning.
+- [x] Implement `speculoos ruleset plan` for dry-run GitHub ruleset and branch
+      protection proposals.
+- [x] Implement `speculoos enchainements plan` for reusable workflow-command
+      file layout, arguments, steps, and safety policy.
+- [x] Implement `speculoos manege plan` for parallel lane, worktree, evidence,
+      conflict-policy, budget, and merge-sequencing proposals.
+- [x] Keep all of these commands no-write: no live webhook, no GitHub App
+      setup, no ruleset writes, no worktree creation, no executor spawn, no
+      push, no merge, no release, no secret, and no model-route mutation.
+
+## Remaining Speculoos Work
+
+- [ ] Generalize `cockpit-run` evidence capture and resume metadata for future
+      executor adapters.
+- [ ] Add live Tourniquet durable queue, webhook ingress, policy engine, budget
+      ledger, and worker claim handling after no-write dogfood.
+- [ ] Create/install/configure Le Commis only after explicit approval, app
+      identity decisions, host-held SecretRefs, webhook secret handling, and
+      forced-bridge command dogfood.
+- [ ] Compare/apply GitHub rulesets only through an approved admin lane with
+      live readback and rollback evidence.
+- [ ] Add richer Plancha/Vibe cockpit views for artifact comments,
+      assignments, timelines, execution history, and collaboration.
+- [ ] Package a future release after the merged closeout, review, Moulinette,
+      and planner slices have stable dogfood evidence.
 
 ## Dogfood Tasks
 
 - [x] Run no-write Embranchements, Boussole, and Compagnonnage planning
       readback against the stale `model-a-la-carte` PR #40 branch.
-- [ ] Publish or otherwise reconcile the validated `model-a-la-carte` PR #40
+- [x] Publish or otherwise reconcile the validated `model-a-la-carte` PR #40
       container diff through a host-clone sync or API commit/tree path with a
       remote-head lease check.
 - [x] Run no-write Croquis and Feuilleton onboarding readback against
       `zotero-docai-pipeline` for Millefeuille.
-- [ ] Land an actual `zotero-docai-pipeline` Speculoos metadata bootstrap PR
+- [x] Land an actual `zotero-docai-pipeline` Speculoos metadata bootstrap PR
       if Franck wants committed downstream metadata there.
 - [x] Record friction and convert only proven Speculoos gaps into follow-up
       PRs.

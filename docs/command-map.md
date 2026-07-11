@@ -41,6 +41,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | fix-pass verification | `speculoos reprise verify` | reads selected Épingles and emits no-write proposed state transitions from validation evidence |
 | fix-pass review request planning | `speculoos reprise request-review` | reads selected Épingles and emits a no-write exact-head Mergeguez review request plan |
 | automation-loop planning | `speculoos moulinette plan` | validates ready source artifacts, branch/head, paths, validation, shell policy, limits, profiles, and stop conditions before emitting a no-write loop plan |
+| automation-loop local validation | `speculoos moulinette run/status/pause/resume` | records bounded local run state under `.speculoos/moulinettes/runs/`; runs validation commands without shell, push, PR, merge, release, credential, or model-route actions |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
@@ -48,6 +49,11 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | executor-profile show | `speculoos compagnonnage show` | resolves one Compagnon profile without private command material |
 | executor-profile resolve | `speculoos compagnonnage resolve` | resolves one no-execution handoff policy for a mode, task, and optional Boussole profile |
 | branch/worktree strategy | `speculoos embranchements plan` | inspects git branch/worktree state and emits a no-write execution-location plan |
+| review queue admission | `speculoos tourniquet plan` | emits no-write webhook/event, idempotency, duplicate-run, policy, and budget-counter schemas |
+| PR-author app setup | `speculoos le-commis plan` | emits approval-gated GitHub App identity, permission, SecretRef, forced-bridge, and dogfood requirements without creating the app |
+| GitHub ruleset proposal | `speculoos ruleset plan` | emits dry-run branch/ruleset requirements for Mergeguez review and conversation gates without applying GitHub admin settings |
+| reusable workflow command | `speculoos enchainements plan` | emits workflow-command file layout, arguments, steps, next-step suggestions, and safety policy without writing files |
+| parallel worktree coordination | `speculoos manege plan` | emits lane, worktree, evidence, budget, conflict-policy, and merge-sequencing proposals without creating worktrees |
 
 ## Dry-Run Planners
 
@@ -142,21 +148,24 @@ speculoos close --task pr-051-example --pr 52 --issue 51 \
 This path calls `mergeguez issue-update`; it does not use container `gh`, copied
 GitHub config, or a GitHub connector.
 
-## Planned user_api Merge Lane
+## user_api Merge Lane
 
-The future merge command should be designed around:
+The merge lane is designed around:
 
 ```bash
-speculoos merge-plan --pr 123 --expected-head-sha <sha> --actor user_api
+speculoos merge-plan --task pr-123-example --pr 123 --expected-head-sha <sha> --actor user_api
 speculoos auth status --actor user_api --json
-speculoos merge-execute --approved-plan <plan-id>
+speculoos merge-execute --task pr-123-example --pr 123 --expected-head-sha <sha> --approval "<exact approval>"
 ```
 
 `merge-plan` now exists as a no-write command that validates the PR number,
-expected head SHA, selected merge actor profile, normalized review evidence, and
-optionally live PR state through the broker. `auth status` now exists as a
-no-write command that reports which generic actor profile and future broker
+expected head SHA, selected merge actor profile, normalized review evidence,
+optional `post_merge_expected` task metadata, and optionally live PR state
+through the broker. `auth status` reports which generic actor profile and broker
 shape would be used, without inspecting private host config or credentials.
-`merge-execute` remains a future write adapter. The design requirement is
-stable: exact PR/head SHA checks first, explicit approval second, private
-host-side authorization third, and sanitized evidence after execution.
+`merge-execute` re-runs the live gates, requires exact approval text, performs
+the brokered merge, reads post-merge PR state, and can optionally create a
+strict local `.speculoos`-only metadata commit after the base branch is exactly
+at the verified merge commit. The design requirement is stable: exact
+PR/head-SHA checks first, explicit approval second, private host-side
+authorization third, and sanitized evidence after execution.
