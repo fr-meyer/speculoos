@@ -63,6 +63,7 @@ from .self_review import self_review_evidence_command
 from .simplicity import simplicity_check_command
 from .status import status_command
 from .surfaces import default_broker_command
+from .tourniquet_runtime import DEFAULT_QUEUE_ROOT, DEFAULT_SECRET_ENV, DEFAULT_SECRET_FILE_ENV
 from .validation import validate_command
 from .workflow_plans import (
     ENCHAINEMENTS_MODES,
@@ -1160,6 +1161,45 @@ def build_parser() -> argparse.ArgumentParser:
         help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
     )
     tourniquet_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    tourniquet_receiver_parser = tourniquet_subparsers.add_parser(
+        "receiver",
+        help="Receive signed GitHub webhook events and enqueue sanitized dry-run jobs.",
+    )
+    add_common_repo_options(tourniquet_receiver_parser)
+    tourniquet_receiver_parser.add_argument("--task", help="Task id for this receiver run.")
+    tourniquet_receiver_parser.add_argument("--config", help="Le Commis/Tourniquet config path.")
+    tourniquet_receiver_parser.add_argument("--queue-root", default=DEFAULT_QUEUE_ROOT)
+    tourniquet_receiver_parser.add_argument("--webhook-secret-env", default=DEFAULT_SECRET_ENV)
+    tourniquet_receiver_parser.add_argument("--webhook-secret-file-env", default=DEFAULT_SECRET_FILE_ENV)
+    tourniquet_receiver_parser.add_argument(
+        "--payload-file",
+        help="Read one payload file for a bounded dry run; use - for stdin.",
+    )
+    tourniquet_receiver_parser.add_argument(
+        "--signature",
+        help="Signature for --payload-file mode, such as sha256=<hex>.",
+    )
+    tourniquet_receiver_parser.add_argument("--event", default="issue_comment")
+    tourniquet_receiver_parser.add_argument("--delivery")
+    tourniquet_receiver_parser.add_argument("--host", default="127.0.0.1")
+    tourniquet_receiver_parser.add_argument("--port", type=int, default=8765)
+    tourniquet_receiver_parser.add_argument("--path", default="/hooks/github")
+    tourniquet_receiver_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    tourniquet_worker_parser = tourniquet_subparsers.add_parser(
+        "worker",
+        help="Process queued Tourniquet jobs in dry-run mode without model calls or PR review publication.",
+    )
+    add_common_repo_options(tourniquet_worker_parser)
+    tourniquet_worker_parser.add_argument("--task", help="Task id for this worker run.")
+    tourniquet_worker_parser.add_argument("--config", help="Le Commis/Tourniquet config path.")
+    tourniquet_worker_parser.add_argument("--queue-root", default=DEFAULT_QUEUE_ROOT)
+    tourniquet_worker_parser.add_argument("--mode", choices=("dry-run", "live"), default="dry-run")
+    tourniquet_worker_parser.add_argument("--once", action="store_true")
+    tourniquet_worker_parser.add_argument("--max-jobs", type=int, default=1)
+    tourniquet_worker_parser.add_argument("--poll-interval-seconds", type=float, default=15)
+    tourniquet_worker_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     le_commis_parser = subparsers.add_parser(
         "le-commis",

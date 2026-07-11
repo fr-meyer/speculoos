@@ -561,7 +561,7 @@ Related future patterns:
 - `manege`: parallel worktree pattern, currently available as no-write
   `speculoos manege plan`
 - `tourniquet`: queue or admission gate variant, currently available as
-  no-write `speculoos tourniquet plan`
+  no-write `speculoos tourniquet plan` plus dry-run receiver/worker commands
 - `ritournelle`: recurring scheduled loop
 
 ### Tourniquet
@@ -578,11 +578,16 @@ Current implemented slice:
 - `speculoos tourniquet bootstrap` emits the webhook signature contract,
   dry-run queue/worker plan, service templates, and manual actions without
   installing a receiver or worker.
+- `speculoos tourniquet receiver` verifies signed GitHub webhook payloads and
+  writes sanitized queue envelopes for dry-run jobs.
+- `speculoos tourniquet worker --mode dry-run` claims queued jobs and records
+  dry-run completion without model calls, PR review publication, or GitHub
+  mutation.
 
 Remaining Tourniquet work:
 
-- durable queue storage and worker claim implementation
-- sanitized envelope persistence behind a live receiver
+- live public endpoint deployment and systemd start
+- SecretRef-backed webhook secret materialization on the chosen host
 - live budget ledger and kill-switch integration
 - public-sandbox dogfood before any broad public-repo rollout
 

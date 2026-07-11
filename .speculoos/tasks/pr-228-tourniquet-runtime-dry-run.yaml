@@ -1,0 +1,49 @@
+id: pr-228-tourniquet-runtime-dry-run
+title: Add Tourniquet dry-run receiver and worker runtime
+status: implementation
+branch: speculoos/pr-228-tourniquet-runtime-dry-run
+base_branch: dev
+github:
+  issue: null
+  pull_request: 228
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+  merge_commit: null
+post_merge_expected:
+  pull_request: 228
+  base_branch: dev
+  head_branch: speculoos/pr-228-tourniquet-runtime-dry-run
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a Tourniquet receiver command that verifies GitHub webhook signatures
+  - enqueue sanitized dry-run review jobs without storing raw private webhook payloads
+  - add a Tourniquet worker command that claims queued jobs and writes dry-run completion evidence
+  - replace service-template placeholders with the real receiver and worker command lines
+  - keep live model calls and PR review publication disabled
+  - add focused tests and docs for the runtime path
+non_goals:
+  - creating or installing the Le Commis GitHub App
+  - storing private key or webhook secret values
+  - exposing a public webhook endpoint
+  - installing or starting systemd services
+  - calling models or publishing PR reviews from the worker
+  - changing credentials, model routes, GitHub rulesets, branch protection, main, tags, or releases
+acceptance:
+  - receiver rejects missing or invalid signatures before enqueue
+  - receiver writes only sanitized queue envelopes and idempotently handles duplicates
+  - worker dry-run claims queued jobs and records policy/budget evidence without external calls
+  - service templates use real Speculoos receiver and worker command lines
+  - tests cover receiver verification, duplicate queue behavior, dry-run worker completion, and CLI parser wiring
+validation:
+  - .venv/bin/python -m unittest tests.test_platform_plans tests.test_tourniquet_runtime -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --json
+evidence: []
+notes:
+  - This task prepares the dry-run service runtime after PR #227 bootstrap. It intentionally still stops before GitHub App setup, SecretRef provisioning, public endpoint exposure, or systemd installation.

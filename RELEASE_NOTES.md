@@ -5,6 +5,10 @@
   contracts, systemd templates, webhook verification, dry-run worker planning,
   tests, and docs. This still does not create a GitHub App, install secrets, or
   deploy a live webhook service.
+- Added the bounded Tourniquet dry-run runtime: signed payload-file receiver,
+  sanitized filesystem queue envelopes, duplicate-run idempotency, dry-run-only
+  worker claims, real systemd command templates, tests, and docs. Live endpoint,
+  SecretRefs, model calls, and PR review publication remain separately gated.
 
 ## v0.5.14
 
