@@ -1,6 +1,6 @@
 id: pr-227-le-commis-tourniquet-bootstrap
 title: Bootstrap Le Commis App and Tourniquet live-service prerequisites
-status: implementation
+status: merged
 branch: speculoos/pr-227-le-commis-tourniquet-bootstrap
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: null
   issue_project_item: null
   pull_request_project_item: null
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
-  merge_commit: null
+  merge_commit: bb8b59bd5e392b2eba2ba41fb0483eb95424df85
 post_merge_expected:
   pull_request: 227
   base_branch: dev
@@ -62,5 +62,8 @@ evidence:
   - full unittest discovery passed with 359 tests
   - plancha-status passed with drift 0 and active task pr-227-le-commis-tourniquet-bootstrap
   - PR #227 opened at https://github.com/fr-meyer/speculoos/pull/227
+  - 'PR #227 merged with merge commit bb8b59bd5e392b2eba2ba41fb0483eb95424df85'
+  - Project item unavailable; closeout recorded without ProjectV2 mutation
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This task prepares the manual Le Commis App and Tourniquet live-service step. It intentionally stops before any GitHub App creation, secret storage, or live host deployment.
