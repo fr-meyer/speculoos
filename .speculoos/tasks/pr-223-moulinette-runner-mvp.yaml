@@ -1,6 +1,6 @@
 id: pr-223-moulinette-runner-mvp
 title: Add conservative Moulinette local runner MVP
-status: local-implementation
+status: merged
 branch: speculoos/pr-223-moulinette-runner-mvp
 base_branch: dev
 github:
@@ -9,8 +9,10 @@ github:
   project_item: null
   issue_project_item: null
   pull_request_project_item: null
-  project_status: In Progress
-  head_sha: null
+  project_status: Done
+  head_sha: 00743495fd0be6f769847374af8e2e9509ec1d1f
+  merge_commit: a04d88e3db94761813e7f81a2ad744109f6df3ff
+  branch_deleted: true
 post_merge_expected:
   pull_request: 223
   base_branch: dev
@@ -46,5 +48,20 @@ evidence:
   - speculoos validate passed with no blockers
   - 'broker sync-branch regression watch passed for `speculoos dev` with already-current `19117aa72c05a772b0c6d77164d878f1ec649282`'
   - 'PR #223 opened for pr-223-moulinette-runner-mvp'
+  - 'Mergeguez review approved exact head 00743495fd0be6f769847374af8e2e9509ec1d1f with 3 non-blocking findings and 0 blockers'
+  - 'Mergeguez review body and inline-comment dogfood passed: 1 inline comment created, 2 findings left in summary, no fallback'
+  - 'Mergeguez review URL: https://github.com/fr-meyer/speculoos/pull/223#pullrequestreview-4677031597'
+  - 'Mergeguez check run URL: https://github.com/fr-meyer/speculoos/runs/86525108381'
+  - 'Mergeguez listener idempotency watch passed: second listener run reported already_processed and created no duplicate review/check'
+  - 'broker sync-branch post-merge regression watch fast-forwarded local dev from 19117aa72c05a772b0c6d77164d878f1ec649282 to a04d88e3db94761813e7f81a2ad744109f6df3ff'
+  - 'PR #223 merged with merge commit a04d88e3db94761813e7f81a2ad744109f6df3ff'
+  - post-merge readback verified remote branch speculoos/pr-223-moulinette-runner-mvp deleted
+  - Project item unavailable; closeout recorded without ProjectV2 mutation
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This is the conservative local runner slice only. It intentionally does not create commits, branches, PRs, reviews, merges, releases, or external writes.
+post_merge_readback:
+  status: verified
+  merge_commit: a04d88e3db94761813e7f81a2ad744109f6df3ff
+  merged_by: fr-meyer
+  branch_deleted: true
