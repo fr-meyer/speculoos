@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgye3kw
   project_status: local
   head_sha: 38aa5d6202aad0eb2a4c7325ef170d8a3abe1d78
+post_merge_expected:
+  pull_request: 224
+  base_branch: dev
+  head_branch: speculoos/pr-224-platform-product-planners
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add no-write planning surfaces for webhook/queue/policy/budget architecture
   - add no-write planning surfaces for Le Commis App setup and GitHub rulesets
