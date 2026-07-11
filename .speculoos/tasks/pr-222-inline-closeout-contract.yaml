@@ -1,6 +1,6 @@
 id: pr-222-inline-closeout-contract
 title: Inline post-merge closeout contract
-status: implementation
+status: merged
 branch: speculoos/pr-222-inline-closeout-contract
 base_branch: dev
 github:
@@ -10,7 +10,9 @@ github:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyeRVc
   project_status: In Progress
-  head_sha: null
+  head_sha: 35b9b3fc9250087adbdc2c81040a8b6815961b9f
+  merge_commit: ea2f79ac4fa27a16725f4b1d987175a39a402fe5
+  branch_deleted: true
 post_merge_expected:
   pull_request: 222
   base_branch: dev
@@ -46,5 +48,12 @@ evidence:
   - targeted unittest suite passed for merge_plan, merge_execute, and cli
   - 'PR #222 opened for pr-222-inline-closeout-contract'
   - 'PR #222 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyeRVc'
+  - 'post-merge readback verified PR #222 at merge commit ea2f79ac4fa27a16725f4b1d987175a39a402fe5'
+  - post-merge readback verified remote branch speculoos/pr-222-inline-closeout-contract deleted
 notes:
   - The committed contract uses head_sha merge-plan-exact-head because a commit cannot contain its own final SHA. The exact SHA is supplied to merge-plan and verified against live broker PR state before merge.
+post_merge_readback:
+  status: verified
+  merge_commit: ea2f79ac4fa27a16725f4b1d987175a39a402fe5
+  merged_by: fr-meyer
+  branch_deleted: true
