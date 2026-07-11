@@ -1293,12 +1293,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     merge_plan_parser = subparsers.add_parser("merge-plan", help="Plan a PR merge without writing.")
     add_common_repo_options(merge_plan_parser)
+    merge_plan_parser.add_argument("--task", help="Speculoos task id containing post_merge_expected metadata.")
     merge_plan_parser.add_argument("--pr", help="GitHub pull request number.")
     merge_plan_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
     merge_plan_parser.add_argument("--actor", help="Merge actor profile. Defaults to defaults.merge_actor.")
     merge_plan_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
     merge_plan_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
     merge_plan_parser.add_argument("--merge-method", choices=("merge", "squash", "rebase"), default="merge")
+    merge_plan_parser.add_argument(
+        "--delete-branch",
+        action="store_true",
+        help="Plan for the PR head branch to be deleted after merge.",
+    )
     merge_plan_parser.add_argument("--live-check", action="store_true", help="Read live PR state through the broker.")
     merge_plan_parser.add_argument(
         "--self-review-artifact",
@@ -1322,6 +1328,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Execute a user_api PR merge after live checks and exact approval.",
     )
     add_common_repo_options(merge_execute_parser)
+    merge_execute_parser.add_argument("--task", help="Speculoos task id containing post_merge_expected metadata.")
     merge_execute_parser.add_argument("--pr", help="GitHub pull request number.")
     merge_execute_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
     merge_execute_parser.add_argument("--expected-head-branch", help="Expected PR head branch.")
@@ -1346,6 +1353,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ask the broker to use its project-scope token for read-only checks.",
     )
     merge_execute_parser.add_argument("--evidence-file", help="Write sanitized merge evidence JSON.")
+    merge_execute_parser.add_argument(
+        "--post-merge-metadata-commit",
+        action="store_true",
+        help=(
+            "After verified post-merge readback, create a local .speculoos-only metadata commit "
+            "only when the base branch is exactly at the merge commit."
+        ),
+    )
+    merge_execute_parser.add_argument("--post-merge-commit-message", help="Commit message for the metadata commit.")
     merge_execute_parser.add_argument("--dry-run", action="store_true")
     merge_execute_parser.add_argument("--json", action="store_true")
 

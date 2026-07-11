@@ -62,7 +62,8 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton status --task pr-192-e
 PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --pr 72 --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --live-check --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-222/self-managed-review.json --live-check --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos merge-execute --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --approval "approve user_api merge PR #222 base dev head speculoos/pr-222-example sha <sha> as fr-meyer" --post-merge-metadata-commit --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo . --close-merged-task --pr 120 --merge-commit <merge-sha> --project-item <project-item-id> --github-project-status Done --github-issue-state closed --apply --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
@@ -135,6 +136,26 @@ for a merged task. In dry-run mode it reports the manifest, GitHub surface, Vibe
 surface, and task-file edits it would make. With `--apply`, it clears active task
 metadata only when the caller supplies merged PR evidence, a `Done` Project item,
 and `--github-issue-state closed` for a recorded issue.
+
+`merge-plan` also understands an original-PR closeout contract in the task file:
+
+```yaml
+post_merge_expected:
+  pull_request: 222
+  base_branch: dev
+  head_branch: speculoos/pr-222-example
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+```
+
+Use `head_sha: merge-plan-exact-head` for committed task metadata: the exact
+40-character SHA is supplied to `merge-plan --expected-head-sha` and verified
+against broker live PR state immediately before merge. After a real
+`merge-execute`, Speculoos re-reads broker PR state and records sanitized
+post-merge readback in the command evidence. If `--post-merge-metadata-commit`
+is passed, it may create a local commit touching only `.speculoos/`, and only
+when the local base branch is exactly at the verified merge commit.
 
 ## Release Evidence
 

@@ -1,5 +1,17 @@
 ## Unreleased
 
+## Added
+
+- Added original-PR `post_merge_expected` contract validation to `merge-plan`.
+  When a matching task file exists, the task must name the PR, base branch, head
+  branch, merge actor, delete-branch policy, and exact-head source before merge.
+- Added post-merge broker readback to `merge-execute`, verifying the closed
+  merged PR, merge commit, merge actor, exact head SHA, and branch-deletion
+  evidence after the GitHub merge API returns.
+- Added optional `merge-execute --post-merge-metadata-commit` support for a
+  strict local `.speculoos`-only metadata commit when the base branch is exactly
+  at the merge commit.
+
 ## v0.5.13
 
 ## Added

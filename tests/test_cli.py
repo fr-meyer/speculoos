@@ -1030,6 +1030,41 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.github_issue_state, "closed")
         self.assertEqual(args.merge_commit, "b" * 40)
 
+    def test_merge_closeout_contract_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        plan = parser.parse_args(
+            [
+                "merge-plan",
+                "--task",
+                "pr-222-inline-closeout-contract",
+                "--pr",
+                "222",
+                "--expected-head-sha",
+                "a" * 40,
+                "--delete-branch",
+                "--json",
+            ]
+        )
+        self.assertEqual(plan.command, "merge-plan")
+        self.assertEqual(plan.task, "pr-222-inline-closeout-contract")
+        self.assertTrue(plan.delete_branch)
+
+        execute = parser.parse_args(
+            [
+                "merge-execute",
+                "--task",
+                "pr-222-inline-closeout-contract",
+                "--post-merge-metadata-commit",
+                "--post-merge-commit-message",
+                "chore: record metadata",
+                "--json",
+            ]
+        )
+        self.assertEqual(execute.command, "merge-execute")
+        self.assertEqual(execute.task, "pr-222-inline-closeout-contract")
+        self.assertTrue(execute.post_merge_metadata_commit)
+        self.assertEqual(execute.post_merge_commit_message, "chore: record metadata")
+
     def test_pr_sync_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

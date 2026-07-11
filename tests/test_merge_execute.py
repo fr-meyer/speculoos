@@ -83,6 +83,7 @@ class MergeExecuteTests(unittest.TestCase):
             "expected_base": None,
             "expected_head_branch": "speculoos/pr-039-user-api-live-merge-lane",
             "expected_head_sha": "a" * 40,
+            "task": None,
             "actor": "user_api",
             "expected_user_login": "fr-meyer",
             "merge_method": "merge",
@@ -93,6 +94,8 @@ class MergeExecuteTests(unittest.TestCase):
             "broker_repo": "speculoos",
             "broker_with_project_token": True,
             "evidence_file": None,
+            "post_merge_metadata_commit": False,
+            "post_merge_commit_message": None,
             "dry_run": False,
             "json": True,
         }
@@ -133,6 +136,58 @@ class MergeExecuteTests(unittest.TestCase):
             "token_permission_mode": "project_scoped_token_read_only_calls",
         }
 
+    def post_merge_payload(self, merge_commit: str = "c" * 40, *, deleted_branch: bool | None = None) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "html_url": "https://github.com/fr-meyer/speculoos/pull/39",
+            "state": "closed",
+            "merged": True,
+            "merged_at": "2026-06-24T01:10:00Z",
+            "merge_commit_sha": merge_commit,
+            "merged_by": {"login": "fr-meyer"},
+            "draft": False,
+            "mergeable": True,
+            "mergeable_state": "clean",
+            "base": {"ref": "dev", "sha": "b" * 40, "repo": "fr-meyer/speculoos"},
+            "head": {
+                "ref": "speculoos/pr-039-user-api-live-merge-lane",
+                "sha": "a" * 40,
+                "repo": "fr-meyer/speculoos",
+            },
+            "checks": {"ready": True, "combined_status": {"state": "success"}, "check_runs": [], "errors": []},
+            "read_only": True,
+            "token_permission_mode": "project_scoped_token_read_only_calls",
+        }
+        if deleted_branch is not None:
+            payload["deleted_branch"] = deleted_branch
+        return payload
+
+    def write_task_contract(self, repo: Path) -> str:
+        task = "pr-039-user-api-live-merge-lane"
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / f".speculoos/tasks/{task}.yaml").write_text(
+            f"""id: {task}
+title: User API live merge lane
+status: implementation
+branch: speculoos/pr-039-user-api-live-merge-lane
+base_branch: dev
+github:
+  pull_request: 39
+post_merge_expected:
+  pull_request: 39
+  base_branch: dev
+  head_branch: speculoos/pr-039-user-api-live-merge-lane
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
+""",
+            encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos/tasks")
+        git(repo, "commit", "-m", "record task contract")
+        return task
+
     def run_merge_execute(self, args: argparse.Namespace) -> tuple[int, dict[str, object]]:
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -167,7 +222,10 @@ class MergeExecuteTests(unittest.TestCase):
             "actor_verification": "passed",
             "token_material": "not_reported",
         }
-        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(), None)],
+        ):
             with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)) as merge:
                 exit_code, report = self.run_merge_execute(
                     self.args(repo, approval=self.approval(), evidence_file=str(evidence_file))
@@ -177,10 +235,51 @@ class MergeExecuteTests(unittest.TestCase):
         self.assertEqual(report["status"], "merged")
         self.assertEqual(report["merge_result"]["merged_by"]["login"], "fr-meyer")
         self.assertEqual(report["merge_result"]["token_material"], "not_reported")
+        self.assertEqual(report["post_merge_readback"]["status"], "verified")
         self.assertTrue(evidence_file.exists())
         evidence = json.loads(evidence_file.read_text(encoding="utf-8"))
         self.assertEqual(evidence["status"], "merged")
         self.assertEqual(evidence["merge_result"]["merged_by"]["login"], "fr-meyer")
+
+    def test_records_strict_post_merge_metadata_commit(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        merge_commit = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": merge_commit,
+            "base": "dev",
+            "head_ref": "speculoos/pr-039-user-api-live-merge-lane",
+            "head_sha": "a" * 40,
+            "token_login": "fr-meyer",
+            "expected_user_login": "fr-meyer",
+            "merged_by": {"login": "fr-meyer"},
+            "actor_verification": "passed",
+            "token_material": "not_reported",
+        }
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(merge_commit), None)],
+        ):
+            with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
+                exit_code, report = self.run_merge_execute(
+                    self.args(repo, task=task, approval=self.approval(), post_merge_metadata_commit=True)
+                )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "merged_metadata_recorded")
+        self.assertEqual(report["post_merge_metadata_commit"]["status"], "committed")
+        task_text = (repo / f".speculoos/tasks/{task}.yaml").read_text(encoding="utf-8")
+        self.assertIn("post_merge_readback:", task_text)
+        self.assertIn(f"merge_commit: {merge_commit}", task_text)
 
     def test_sanitized_merge_result_overwrites_token_material(self) -> None:
         result = _sanitized_merge_result(

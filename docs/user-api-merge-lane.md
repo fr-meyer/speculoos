@@ -20,7 +20,27 @@ without writing anything.
 `speculoos merge-execute` is the live user merge command. It re-runs the same
 live gates, requires exact approval text for the PR/base/head/SHA/user tuple,
 calls the host broker's GitHub App user-token merge path, verifies
-`merged_by.login`, and emits or writes sanitized evidence.
+`merged_by.login`, re-reads the broker's post-merge PR state, and emits or
+writes sanitized evidence.
+
+When a matching `.speculoos/tasks/<task>.yaml` file is supplied with `--task` or
+can be matched from the PR head branch, `merge-plan` requires an original-PR
+`post_merge_expected` block before merge:
+
+```yaml
+post_merge_expected:
+  pull_request: 123
+  base_branch: dev
+  head_branch: speculoos/pr-123-example
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+```
+
+`head_sha` may be the exact 40-character SHA, but committed task metadata should
+normally use `merge-plan-exact-head`; a commit cannot contain its own final SHA.
+The exact SHA still remains mandatory as `--expected-head-sha` and is checked
+against live broker PR state immediately before merge.
 
 Credential setup and device flow remain outside this command. They still need a
 separate fresh approval gate before any setup starts.
@@ -190,6 +210,7 @@ Current execution command:
 
 ```bash
 speculoos merge-execute \
+  --task pr-123-example \
   --pr 123 \
   --expected-base dev \
   --expected-head-branch feature/example \
@@ -204,17 +225,26 @@ speculoos merge-execute \
 For release promotion PRs, add `--release-pr` and use the exact release base and
 integration head, for example `--expected-base main --expected-head-branch dev`.
 
+If repo-local metadata should be updated without a follow-up closeout PR, add
+`--post-merge-metadata-commit`. That path only runs after verified post-merge
+readback, only on the expected base branch, only when local `HEAD` is exactly
+the verified merge commit, and only stages `.speculoos/` paths.
+
 ## Execution Sequence
 
 1. Re-read live PR state immediately before merge.
 2. Verify PR number, base branch, head branch, and head SHA.
-3. Verify validation/check/reviewer evidence required by the repo policy.
-4. Verify the selected actor profile supports `merge_actor`.
-5. Ask for explicit approval naming the PR number and head SHA.
-6. Resolve the `user_api` credential through private host config only.
-7. Call the GitHub PR merge API with the expected SHA guard.
-8. Re-read the PR and verify GitHub reports the expected `merged_by` login.
-9. Record sanitized evidence in `.speculoos` metadata.
+3. Verify the task `post_merge_expected` contract when task metadata is present.
+4. Verify validation/check/reviewer evidence required by the repo policy.
+5. Verify the selected actor profile supports `merge_actor`.
+6. Ask for explicit approval naming the PR number and head SHA.
+7. Resolve the `user_api` credential through private host config only.
+8. Call the GitHub PR merge API with the expected SHA guard.
+9. Re-read the PR and verify GitHub reports the expected merge commit,
+   `merged_by` login, exact head SHA, and branch-deletion result.
+10. Record sanitized evidence in the command report.
+11. Optionally create a `.speculoos`-only metadata commit when the local base
+    branch is exactly at the verified merge commit.
 
 The lane must not silently fall back to a bot/app merge. `mergeguez` remains an
 explicit override only.
