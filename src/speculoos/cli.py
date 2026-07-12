@@ -1454,6 +1454,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     manege_gate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_sequence_parser = manege_subparsers.add_parser(
+        "sequence",
+        help="Plan controlled lane rebase and merge sequencing from lane run evidence without writes.",
+    )
+    add_common_repo_options(manege_sequence_parser)
+    manege_sequence_parser.add_argument("--task", help="Task id for this lane sequencing report.")
+    manege_sequence_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_sequence_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="serialize",
+    )
+    manege_sequence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_status_parser = manege_subparsers.add_parser(
         "status",
         help="Inspect prepared Manège lane worktrees from lane manifests without writes.",

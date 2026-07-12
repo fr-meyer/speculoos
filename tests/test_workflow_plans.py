@@ -314,15 +314,15 @@ class WorkflowPlanTests(unittest.TestCase):
         run_id: str = "smoke",
     ) -> str:
         path = lane_root / ".speculoos" / "manege" / lane_id / "evidence" / f"run-{run_id}.json"
+        manifest_path = lane_root / ".speculoos" / "manege" / lane_id / "evidence" / "lane-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest_ref = f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/lane-manifest.json"
         evidence = {
             "schema_version": "0.1",
             "kind": "manege_lane_run_evidence",
             "run_id": run_id,
-            "lane": {
-                "id": lane_id,
-                "task": f"pr-239-{lane_id}",
-                "branch": f"speculoos/pr-239-{lane_id}",
-            },
+            "lane": manifest["lane"],
+            "manifest": manifest_ref,
             "status": status,
             "commands": [{"command": "python3 -m unittest", "status": "passed", "returncode": 0}],
             "changed_files": changed_files,
@@ -532,6 +532,82 @@ class WorkflowPlanTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 1)
         self.assertIn("status must be completed", " ".join(report["blockers"]))
+
+    def test_manege_sequence_plans_ready_serial_integration(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        cli_root, _cli_manifest = self.make_lane_manifest(repo, "cli")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["docs/usage.md"])
+        cli_evidence = self.write_run_evidence(cli_root, "cli", changed_files=["src/speculoos/cli.py"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="sequence",
+                task="pr-241-manege-sequence-gate",
+                run_evidence=[docs_evidence, cli_evidence],
+                conflict_policy="serialize",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertFalse(report["write_boundary"]["rebase_performed"])
+        self.assertFalse(report["write_boundary"]["merge_performed"])
+        self.assertEqual([step["lane"] for step in report["integration_sequence"]], ["docs", "cli"])
+        self.assertFalse(report["integration_sequence"][0]["rebase_required"])
+        self.assertTrue(report["sequence_gate"]["ready_for_serial_integration"])
+
+    def test_manege_sequence_reports_rebase_required_when_base_advanced(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["docs/usage.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="sequence",
+                task="pr-241-manege-sequence-gate",
+                run_evidence=[docs_evidence],
+                conflict_policy="serialize",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "rebase_required")
+        self.assertEqual(report["facts"]["manege_sequence_rebase_required_count"], "1")
+        self.assertTrue(report["integration_sequence"][0]["rebase_required"])
+        self.assertIn("rebase lane branch", " ".join(report["integration_sequence"][0]["required_actions"]))
+        self.assertFalse(report["write_boundary"]["branch_updated"])
+
+    def test_manege_sequence_blocks_overlap_without_serialization(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        cli_root, _cli_manifest = self.make_lane_manifest(repo, "cli")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["README.md"])
+        cli_evidence = self.write_run_evidence(cli_root, "cli", changed_files=["README.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="sequence",
+                task="pr-241-manege-sequence-gate",
+                run_evidence=[docs_evidence, cli_evidence],
+                conflict_policy="stop-on-overlap",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["overlaps"], [{"path": "README.md", "lanes": ["cli", "docs"]}])
+        self.assertIn("--conflict-policy serialize", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["merge_performed"])
 
     def test_manege_status_reports_prepared_lane_worktree(self) -> None:
         repo = self.make_repo()

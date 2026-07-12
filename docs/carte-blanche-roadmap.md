@@ -165,6 +165,11 @@ Target progression:
    blocks overlapping writes unless an explicit conflict policy allows
    serialization, and points the operator back to fresh validation plus
    exact-head review before each accepted lane merge.
+7. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
+   no-write rebase/merge sequencing report that reads run evidence plus lane
+   manifests, detects stale lane bases, emits a serial integration order, and
+   keeps actual rebase, branch update, PR, merge, release, ruleset, credential,
+   and provider actions outside the command.
 
 The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
 Speculoos should treat those as adapters. Git worktrees, lane manifests,
@@ -714,6 +719,10 @@ Current implemented slice:
   blocks overlaps by default, allows overlap only under an explicit serialized
   integration policy, and performs no worktree, executor, branch, PR, merge,
   release, ruleset, credential, or provider writes.
+- `speculoos manege sequence` reads lane run evidence plus lane manifests,
+  verifies local lane branches, detects when a lane's recorded base SHA is stale
+  relative to the current base branch, and emits the required serial
+  rebase/validation/review/merge actions without performing them.
 - `speculoos manege status` inspects lane manifests, registered worktrees,
   branches, heads, and evidence-vs-payload changed files without writes.
 - `speculoos manege teardown` is dry-run by default and, with
@@ -725,7 +734,7 @@ Current implemented slice:
 Remaining Manège work:
 
 - Compagnon-backed per-lane executor adapters
-- controlled rebase/merge sequencing after per-lane review evidence
+- controlled rebase/merge execution after per-lane review evidence
 
 ## Implementation Order
 

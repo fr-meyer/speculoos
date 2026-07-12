@@ -1261,6 +1261,30 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(manege_gate.conflict_policy, "serialize")
 
+        manege_sequence = parser.parse_args(
+            [
+                "manege",
+                "sequence",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--run-evidence",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+                "--conflict-policy",
+                "serialize",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_sequence.command, "manege")
+        self.assertEqual(manege_sequence.manege_command, "sequence")
+        self.assertEqual(
+            manege_sequence.run_evidence,
+            [
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+            ],
+        )
+        self.assertEqual(manege_sequence.conflict_policy, "serialize")
+
         manege_status = parser.parse_args(
             [
                 "manege",
