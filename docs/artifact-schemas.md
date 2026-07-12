@@ -612,6 +612,27 @@ It does not apply fixes, spawn agents, create commits, push, request review,
 merge, release, access credentials, change model routes, or update external
 surfaces.
 
+A Moulinette artifact may opt into runtime enforcement with a sanitized
+`runtime_gate` object:
+
+```yaml
+runtime_gate:
+  required: true
+  task: pr-236-runtime-gate-wiring
+  step: verification
+  mode: validation
+  boussole_profile: balanced
+  compagnon: local-command
+  boussole_evidence: .speculoos/evidence/boussole/pr-236-verification.json
+  require_executor_available: true
+```
+
+When `required` is true, `moulinette run` calls `speculoos runtime-gate check`
+before running validations. The gate requires matching Boussole runtime evidence
+and a compatible Compagnon profile/mode; it can also require a no-execution
+availability check. Missing or mismatched evidence blocks the run before
+validation commands execute.
+
 ```bash
 speculoos moulinette run \
   --file .speculoos/moulinettes/pr-223.yaml \
@@ -628,6 +649,29 @@ speculoos moulinette status --run-id pr-223-run --json
 speculoos moulinette pause --run-id pr-223-run --reason "operator review" --json
 speculoos moulinette resume --run-id pr-223-run --json
 ```
+
+## Runtime Gate
+
+`runtime-gate check` is the reusable enforcement surface for Boussole and
+Compagnonnage runtime contracts:
+
+```bash
+speculoos runtime-gate check \
+  --task pr-236-runtime-gate-wiring \
+  --step verification \
+  --mode validation \
+  --boussole-profile balanced \
+  --compagnon local-command \
+  --boussole-evidence .speculoos/evidence/boussole/pr-236-verification.json \
+  --require-executor-available \
+  --json
+```
+
+The command performs no model calls, no executor runs, no route writes, no PR
+actions, and no merges. It aggregates `boussole evidence-check`,
+`compagnonnage resolve`, and `compagnonnage detect`; for path-based adapters the
+availability probe is a PATH lookup only and must not return host-local command
+paths.
 
 ## Feuilleton
 

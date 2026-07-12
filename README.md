@@ -291,6 +291,15 @@ no-execution handoff policy for a task and mode, and can detect adapter
 availability with PATH lookup only. They do not run executors, change branches,
 publish, merge, or emit private adapter command material.
 
+`runtime-gate check` combines those two contracts for one workflow step. It
+requires sanitized Boussole runtime evidence, checks the selected Compagnon mode
+and Boussole-profile compatibility, and can optionally require no-execution
+adapter availability. It does not call models, run executors, change model
+routes, push, request review, publish, or merge. `moulinette run` enforces the
+same gate automatically when a committed Moulinette artifact declares
+`runtime_gate.required: true`; legacy artifacts without that gate keep their
+current behavior.
+
 `embranchements plan` inspects git branch/worktree state and emits a no-write
 execution-location plan. It detects dirty current worktrees, existing git
 worktrees, branch checkouts elsewhere, supported branch/worktree strategies,

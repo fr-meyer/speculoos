@@ -144,10 +144,13 @@ Target progression:
    and evidence expectations, while private host command material stays outside
    the repo. The first slice should detect availability and emit handoff
    evidence only; live Cursor execution should be a separate approved adapter.
-3. **Execution gate wiring.** Teach `cockpit-plan`, `cockpit-run`,
-   `moulinette run`, `request-review`, and future executor adapters to reject
-   runs whose evidence does not satisfy the task's Boussole/Compagnon contract.
-   Worker output remains evidence, not merge authority.
+3. **Execution gate wiring.** First wiring slice landed with
+   `speculoos runtime-gate check`, which combines Boussole evidence-check with
+   Compagnonnage profile/mode/availability checks, plus `moulinette run`
+   enforcement when a committed artifact declares `runtime_gate.required: true`.
+   Remaining work is to have `cockpit-plan`, `cockpit-run`, `request-review`,
+   and future executor adapters call the same gate automatically. Worker output
+   remains evidence, not merge authority.
 4. **Manège apply.** Promote Manège from no-write coordination planning to an
    explicit worktree-prepare adapter that creates isolated worktrees and lane
    manifests from an approved plan. It should still avoid executor spawn, push,

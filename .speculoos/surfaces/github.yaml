@@ -17,7 +17,15 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-236-runtime-gate-wiring
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  branch: speculoos/pr-236-runtime-gate-wiring
+  status: In Progress
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null

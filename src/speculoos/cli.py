@@ -59,6 +59,7 @@ from .request_review import request_review_command
 from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
+from .runtime_gate import runtime_gate_command
 from .self_review import self_review_evidence_command
 from .simplicity import simplicity_check_command
 from .status import status_command
@@ -1085,6 +1086,31 @@ def build_parser() -> argparse.ArgumentParser:
     compagnonnage_detect_parser.add_argument("--dry-run", action="store_true", help="Plan detection without PATH lookup.")
     compagnonnage_detect_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    runtime_gate_parser = subparsers.add_parser(
+        "runtime-gate",
+        help="Check Boussole and Compagnonnage runtime evidence before a step counts.",
+    )
+    runtime_gate_subparsers = runtime_gate_parser.add_subparsers(dest="runtime_gate_command")
+    runtime_gate_check_parser = runtime_gate_subparsers.add_parser(
+        "check",
+        help="Gate one workflow step on model evidence and executor profile compatibility.",
+    )
+    add_common_repo_options(runtime_gate_check_parser)
+    runtime_gate_check_parser.add_argument("--task", required=True, help="Speculoos task id the evidence must match.")
+    runtime_gate_check_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
+    runtime_gate_check_parser.add_argument("--mode", choices=COMPAGNONNAGE_MODES, required=True)
+    runtime_gate_check_parser.add_argument("--boussole-profile", required=True, help="Required Boussole profile.")
+    runtime_gate_check_parser.add_argument("--compagnon", required=True, help="Required Compagnon profile.")
+    runtime_gate_check_parser.add_argument("--boussole-evidence", dest="boussole_evidence_file", required=True)
+    runtime_gate_check_parser.add_argument("--boussole-file", dest="boussole_config_file", help="Boussole config file.")
+    runtime_gate_check_parser.add_argument("--compagnonnage-file", dest="compagnonnage_config_file", help="Compagnonnage config file.")
+    runtime_gate_check_parser.add_argument(
+        "--require-executor-available",
+        action="store_true",
+        help="Require adapter availability to be currently available when checked without running it.",
+    )
+    runtime_gate_check_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     embranchements_parser = subparsers.add_parser(
         "embranchements",
         help="Plan read-only branch and worktree execution strategy.",
@@ -2086,6 +2112,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return boussole_command(args)
     if args.command == "compagnonnage":
         return compagnonnage_command(args)
+    if args.command == "runtime-gate":
+        return runtime_gate_command(args)
     if args.command == "embranchements":
         return embranchements_command(args)
     if args.command == "tourniquet":
