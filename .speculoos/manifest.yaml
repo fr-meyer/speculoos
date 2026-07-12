@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-231-merge-execute-checkout-guard
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-231-merge-execute-checkout-guard
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: implementation
+  pret_a_coder: in-progress
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -119,11 +119,11 @@ gates:
     - private-data-check-pass
     - review-policy-recorded
 current_task:
-  id: pr-229-tourniquet-policy-defaults
-  title: Add Tourniquet policy defaults for dry-run services
+  id: pr-231-merge-execute-checkout-guard
+  title: Guard merge-execute inline metadata checkout state
   type: implementation
-  branch: speculoos/pr-229-tourniquet-policy-defaults
+  branch: speculoos/pr-231-merge-execute-checkout-guard
   base_branch: dev
-  task_file: .speculoos/tasks/pr-229-tourniquet-policy-defaults.yaml
+  task_file: .speculoos/tasks/pr-231-merge-execute-checkout-guard.yaml
   status: implementation
-  pull_request: null
+  pull_request: 231

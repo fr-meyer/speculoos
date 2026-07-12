@@ -22,6 +22,20 @@ def _safe_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
 
+def _command_detail(result: subprocess.CompletedProcess[str]) -> str:
+    return (result.stderr or result.stdout).strip()[:500]
+
+
+def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
 def _approval_phrase(
     pr_number: str,
     expected_base: str,
@@ -126,6 +140,112 @@ def _run_user_merge(
     return _sanitized_merge_result(payload), None
 
 
+def _prepare_inline_metadata_checkout(
+    repo: Path,
+    *,
+    expected_base: str,
+    phase: str,
+    expected_head: str | None = None,
+) -> dict[str, Any]:
+    """Prepare the local base checkout before writing inline closeout metadata."""
+
+    phase_key = phase.replace("-", "_")
+    fact_key = f"post_merge_metadata_{phase_key}_checkout"
+    facts: dict[str, str] = {fact_key: "requested"}
+    warnings: list[str] = []
+    blockers: list[str] = []
+    checks: list[dict[str, str]] = []
+
+    branch_result = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch_result.returncode != 0:
+        blockers.append(f"{phase} metadata checkout could not read the current branch")
+        checks.append(_check(f"{fact_key}_branch", "blocked", _command_detail(branch_result)))
+        current_branch = ""
+    else:
+        current_branch = branch_result.stdout.strip()
+        facts[f"{fact_key}_branch_before"] = current_branch or "unknown"
+
+    status_result = _git(repo, "status", "--porcelain")
+    if status_result.returncode != 0:
+        blockers.append(f"{phase} metadata checkout could not read worktree status")
+        checks.append(_check(f"{fact_key}_clean", "blocked", _command_detail(status_result)))
+    else:
+        dirty = status_result.stdout.splitlines()
+        if dirty:
+            blockers.append(f"{phase} metadata checkout requires a clean worktree before sync/switch")
+            checks.append(_check(f"{fact_key}_clean", "blocked", ", ".join(dirty)[:300]))
+        else:
+            checks.append(_check(f"{fact_key}_clean", "passed", "clean"))
+
+    if not blockers:
+        fetch_result = _git(repo, "fetch", "origin", f"+refs/heads/{expected_base}:refs/remotes/origin/{expected_base}")
+        if fetch_result.returncode != 0:
+            detail = _command_detail(fetch_result)
+            blockers.append(f"{phase} metadata checkout could not fetch origin/{expected_base}")
+            checks.append(_check(f"{fact_key}_fetch", "blocked", detail))
+        else:
+            remote_head = _git(repo, "rev-parse", f"refs/remotes/origin/{expected_base}").stdout.strip().lower()
+            facts[f"{fact_key}_remote_head"] = remote_head or "unknown"
+            checks.append(_check(f"{fact_key}_fetch", "passed", remote_head or f"origin/{expected_base}"))
+
+    if not blockers and current_branch != expected_base:
+        switch_result = _git(repo, "switch", expected_base)
+        if switch_result.returncode != 0:
+            blockers.append(f"{phase} metadata checkout could not switch to {expected_base}")
+            checks.append(_check(f"{fact_key}_switch", "blocked", _command_detail(switch_result)))
+        else:
+            checks.append(_check(f"{fact_key}_switch", "passed", f"{current_branch or 'detached'} -> {expected_base}"))
+    elif not blockers:
+        checks.append(_check(f"{fact_key}_switch", "passed", f"already on {expected_base}"))
+
+    if not blockers:
+        sync_result = _git(repo, "merge", "--ff-only", f"refs/remotes/origin/{expected_base}")
+        if sync_result.returncode != 0:
+            blockers.append(f"{phase} metadata checkout could not fast-forward {expected_base}")
+            checks.append(_check(f"{fact_key}_sync", "blocked", _command_detail(sync_result)))
+        else:
+            head_synced = _git(repo, "rev-parse", "HEAD").stdout.strip().lower()
+            checks.append(_check(f"{fact_key}_sync", "passed", head_synced or expected_base))
+
+    if not blockers:
+        branch_after = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        head_after = _git(repo, "rev-parse", "HEAD").stdout.strip().lower()
+        dirty_after = _git(repo, "status", "--porcelain").stdout.splitlines()
+        facts[f"{fact_key}_branch_after"] = branch_after or "unknown"
+        facts[f"{fact_key}_head_after"] = head_after or "unknown"
+        if branch_after != expected_base:
+            blockers.append(f"{phase} metadata checkout expected {expected_base}, got {branch_after or 'unknown'}")
+            checks.append(_check(f"{fact_key}_branch_after", "blocked", branch_after or "unknown"))
+        else:
+            checks.append(_check(f"{fact_key}_branch_after", "passed", branch_after))
+        if dirty_after:
+            blockers.append(f"{phase} metadata checkout left a dirty worktree")
+            checks.append(_check(f"{fact_key}_clean_after", "blocked", ", ".join(dirty_after)[:300]))
+        else:
+            checks.append(_check(f"{fact_key}_clean_after", "passed", "clean"))
+        remote_head = _safe_text(facts.get(f"{fact_key}_remote_head")).lower()
+        expected_head = _safe_text(expected_head).lower()
+        if remote_head and head_after != remote_head:
+            blockers.append(f"{phase} metadata checkout local HEAD does not match origin/{expected_base}")
+            checks.append(_check(f"{fact_key}_head_after", "blocked", head_after or "unknown"))
+        elif remote_head:
+            checks.append(_check(f"{fact_key}_head_after", "passed", head_after))
+        if expected_head and head_after != expected_head:
+            blockers.append(f"{phase} metadata checkout local HEAD does not match the verified merge commit")
+            checks.append(_check(f"{fact_key}_expected_head", "blocked", head_after or "unknown"))
+        elif expected_head:
+            checks.append(_check(f"{fact_key}_expected_head", "passed", head_after))
+
+    facts[fact_key] = "blocked" if blockers else "ready"
+    return {
+        "status": "blocked" if blockers else "ready",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+    }
+
+
 def _write_evidence(path_value: object, report: dict[str, Any]) -> str | None:
     path_text = _safe_text(path_value)
     if not path_text:
@@ -206,6 +326,18 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
     merge_result: dict[str, Any] = {}
     post_merge_readback: dict[str, Any] = {}
     post_merge_metadata_commit: dict[str, Any] = {}
+    if not blockers and not getattr(args, "dry_run", False) and metadata_commit_requested:
+        checkout = _prepare_inline_metadata_checkout(
+            repo=Path(plan["repo"]),
+            expected_base=expected_base,
+            phase="pre-merge",
+        )
+        facts.update(checkout["facts"])
+        warnings.extend(checkout["warnings"])
+        checks.extend(checkout["checks"])
+        if checkout["blockers"]:
+            blockers.extend(checkout["blockers"])
+
     if blockers:
         status = "blocked"
     elif getattr(args, "dry_run", False):
@@ -251,23 +383,47 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
                     blockers.extend(post_merge_readback["blockers"])
                     status = "merged_unverified"
                 elif metadata_commit_requested:
-                    post_merge_metadata_commit = apply_post_merge_metadata_commit(
-                        repo=Path(plan["repo"]),
-                        task=getattr(args, "task", None) or plan["facts"].get("post_merge_contract_task"),
-                        expected_base=expected_base,
-                        merge_commit=_safe_text(post_merge_readback.get("evidence", {}).get("merge_commit"))
-                        or _safe_text(merge_result.get("sha")),
-                        readback=post_merge_readback,
-                        commit_message=getattr(args, "post_merge_commit_message", None),
+                    merge_commit = (
+                        _safe_text(post_merge_readback.get("evidence", {}).get("merge_commit"))
+                        or _safe_text(merge_result.get("sha"))
                     )
-                    facts.update(post_merge_metadata_commit["facts"])
-                    warnings.extend(post_merge_metadata_commit["warnings"])
-                    checks.extend(post_merge_metadata_commit["checks"])
-                    if post_merge_metadata_commit["blockers"]:
-                        blockers.extend(post_merge_metadata_commit["blockers"])
+                    checkout = _prepare_inline_metadata_checkout(
+                        repo=Path(plan["repo"]),
+                        expected_base=expected_base,
+                        phase="post-merge",
+                        expected_head=merge_commit,
+                    )
+                    facts.update(checkout["facts"])
+                    warnings.extend(checkout["warnings"])
+                    checks.extend(checkout["checks"])
+                    if checkout["blockers"]:
+                        blockers.extend(checkout["blockers"])
                         status = "merged_metadata_blocked"
-                    elif post_merge_metadata_commit["status"] == "committed":
-                        status = "merged_metadata_recorded"
+                        post_merge_metadata_commit = {
+                            "status": "blocked",
+                            "facts": checkout["facts"],
+                            "warnings": checkout["warnings"],
+                            "blockers": checkout["blockers"],
+                            "checks": checkout["checks"],
+                            "commit": {},
+                        }
+                    else:
+                        post_merge_metadata_commit = apply_post_merge_metadata_commit(
+                            repo=Path(plan["repo"]),
+                            task=getattr(args, "task", None) or plan["facts"].get("post_merge_contract_task"),
+                            expected_base=expected_base,
+                            merge_commit=merge_commit,
+                            readback=post_merge_readback,
+                            commit_message=getattr(args, "post_merge_commit_message", None),
+                        )
+                        facts.update(post_merge_metadata_commit["facts"])
+                        warnings.extend(post_merge_metadata_commit["warnings"])
+                        checks.extend(post_merge_metadata_commit["checks"])
+                        if post_merge_metadata_commit["blockers"]:
+                            blockers.extend(post_merge_metadata_commit["blockers"])
+                            status = "merged_metadata_blocked"
+                        elif post_merge_metadata_commit["status"] == "committed":
+                            status = "merged_metadata_recorded"
 
     report = {
         "command": "merge-execute",

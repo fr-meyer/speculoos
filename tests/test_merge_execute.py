@@ -14,7 +14,7 @@ from speculoos.merge_execute import _sanitized_merge_result, merge_execute_comma
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+    subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 class MergeExecuteTests(unittest.TestCase):
@@ -73,6 +73,15 @@ class MergeExecuteTests(unittest.TestCase):
         git(repo, "add", ".")
         git(repo, "commit", "-m", "initial")
         return repo
+
+    def attach_origin(self, repo: Path) -> Path:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        origin = Path(temp.name) / "origin.git"
+        subprocess.run(["git", "init", "--bare", str(origin)], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        git(repo, "remote", "add", "origin", str(origin))
+        git(repo, "push", "-u", "origin", "dev")
+        return origin
 
     def args(self, repo: Path, **overrides: object) -> argparse.Namespace:
         values = {
@@ -244,6 +253,7 @@ post_merge_expected:
     def test_records_strict_post_merge_metadata_commit(self) -> None:
         repo = self.make_repo()
         task = self.write_task_contract(repo)
+        self.attach_origin(repo)
         merge_commit = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"],
             check=True,
@@ -284,6 +294,7 @@ post_merge_expected:
     def test_task_contract_defaults_to_post_merge_metadata_commit(self) -> None:
         repo = self.make_repo()
         task = self.write_task_contract(repo)
+        self.attach_origin(repo)
         merge_commit = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"],
             check=True,
@@ -354,6 +365,67 @@ post_merge_expected:
         self.assertEqual(report["facts"]["post_merge_metadata_commit"], "not-requested")
         self.assertEqual(report["facts"]["post_merge_metadata_commit_mode"], "disabled")
         self.assertEqual(report["post_merge_metadata_commit"], {})
+
+    def test_blocks_metadata_commit_before_merge_when_checkout_dirty(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        (repo / "README.md").write_text("# Test\nDirty checkout\n", encoding="utf-8")
+
+        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+            with patch("speculoos.merge_execute._run_user_merge") as merge:
+                exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
+
+        self.assertEqual(exit_code, 1)
+        merge.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout"], "blocked")
+        self.assertIn("clean worktree", " ".join(report["blockers"]))
+
+    def test_switches_to_base_before_inline_metadata_commit(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        self.attach_origin(repo)
+        merge_commit = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        git(repo, "switch", "-c", "speculoos/temporary-clean-checkout")
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": merge_commit,
+            "base": "dev",
+            "head_ref": "speculoos/pr-039-user-api-live-merge-lane",
+            "head_sha": "a" * 40,
+            "token_login": "fr-meyer",
+            "expected_user_login": "fr-meyer",
+            "merged_by": {"login": "fr-meyer"},
+            "actor_verification": "passed",
+            "token_material": "not_reported",
+        }
+
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(merge_commit), None)],
+        ):
+            with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
+                exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
+
+        current_branch = subprocess.run(
+            ["git", "-C", str(repo), "branch", "--show-current"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "merged_metadata_recorded")
+        self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout"], "ready")
+        self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout_branch_after"], "dev")
+        self.assertEqual(current_branch, "dev")
 
     def test_sanitized_merge_result_overwrites_token_material(self) -> None:
         result = _sanitized_merge_result(
