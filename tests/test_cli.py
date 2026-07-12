@@ -1382,6 +1382,45 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_worker_output.summary, "Worker completed and left one docs change.")
         self.assertTrue(manege_worker_output.confirm_worker_output)
 
+        manege_runtime_adapter = parser.parse_args(
+            [
+                "manege",
+                "runtime-adapter",
+                "--task",
+                "pr-250-manege-runtime-adapter-contract",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--worker-id",
+                "codex",
+                "--adapter",
+                "codex-openclaw",
+                "--private-output-ref",
+                "openclaw-private://sessions/speculoos/pr-250/codex",
+                "--output-sha256",
+                "b" * 64,
+                "--result",
+                "completed",
+                "--summary",
+                "Adapter recorded private Codex worker evidence.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-current-head-sha",
+                "2222222222222222222222222222222222222222",
+                "--confirm-runtime-adapter",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_runtime_adapter.command, "manege")
+        self.assertEqual(manege_runtime_adapter.manege_command, "runtime-adapter")
+        self.assertEqual(manege_runtime_adapter.task, "pr-250-manege-runtime-adapter-contract")
+        self.assertEqual(manege_runtime_adapter.worker_id, "codex")
+        self.assertEqual(manege_runtime_adapter.backend, "codex-openclaw")
+        self.assertEqual(manege_runtime_adapter.private_output_ref, "openclaw-private://sessions/speculoos/pr-250/codex")
+        self.assertEqual(manege_runtime_adapter.output_sha256, "b" * 64)
+        self.assertEqual(manege_runtime_adapter.result, "completed")
+        self.assertEqual(manege_runtime_adapter.summary, "Adapter recorded private Codex worker evidence.")
+        self.assertTrue(manege_runtime_adapter.confirm_runtime_adapter)
+
         manege_admit_worker = parser.parse_args(
             [
                 "manege",

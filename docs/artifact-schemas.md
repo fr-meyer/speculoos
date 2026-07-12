@@ -823,10 +823,39 @@ The command verifies the launch kind/status, task, lane manifest, launch head,
 authorized runtime backend, private-ref output contract, optional output digest,
 and current lane changed files. It splits Manège evidence-file changes from
 worker payload changes and enforces launch `request.allowed_paths` against the
-payload set. The private output reference must use `openclaw-private://`; raw
-transcripts, prompts, model output, host-local paths, private command strings,
-credentials, provider payloads, and model routes must stay out of committed
-evidence.
+payload set.
+
+`manege runtime-adapter` uses the same worker-output evidence shape but records
+an explicit evidence-only private runtime contract before writing:
+
+```json
+{
+  "kind": "manege_runtime_worker_output_evidence",
+  "worker_id": "codex",
+  "backend": {
+    "key": "codex-openclaw",
+    "source": "runtime_adapter_contract",
+    "runtime_policy": "external_private_runtime"
+  },
+  "runtime_adapter": {
+    "key": "codex-openclaw",
+    "mode": "evidence_only_private_runtime",
+    "input_kind": "manege_compagnon_launch_evidence",
+    "output_kind": "manege_runtime_worker_output_evidence",
+    "supported_compagnons": ["codex-handoff"],
+    "requires_private_output_ref": true,
+    "committed_command_material": false,
+    "speculoos_executes_backend": false,
+    "operator_runtime_required": true
+  }
+}
+```
+
+The private output reference must use `openclaw-private://`; raw transcripts,
+prompts, model output, host-local paths, private command strings, credentials,
+provider payloads, and model routes must stay out of committed evidence. Neither
+`worker-output` nor `runtime-adapter` admits the worker output into run evidence;
+that still requires the later `manege admit-worker` gate.
 
 ## Manège Worker Admission Evidence
 

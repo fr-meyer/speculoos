@@ -1,0 +1,53 @@
+id: pr-250-manege-runtime-adapter-contract
+title: Add Manège evidence-only runtime adapter contract
+status: in_progress
+branch: speculoos/pr-250-manege-runtime-adapter-contract
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: Todo
+post_merge_expected:
+  pull_request: null
+  base_branch: dev
+  head_branch: speculoos/pr-250-manege-runtime-adapter-contract
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a bounded Manège runtime-adapter command for supported private runtime backends
+  - consume sanitized launch authorization evidence and verify backend contract, task, lane manifest, exact lane head, and changed-file scope
+  - emit sanitized worker output evidence using the existing worker evidence shape only behind an explicit confirmation flag
+  - support cursor-composer and codex-openclaw backend contracts without embedding private host commands, prompts, transcripts, credentials, provider payloads, or model output
+  - add parser, workflow, fixture, and documentation coverage
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, host shells, providers, pushes, PRs, merges, or releases
+  - changing public exposure, credentials, billing, model routes, rulesets, or runtime defaults
+  - admitting worker output into run evidence, opening lane PRs, rebasing lanes, merging lane PRs, deleting branches, promoting dev to main, or publishing releases
+  - committing raw prompts, raw transcripts, raw model output, host-local paths, private command strings, SecretRefs, credentials, provider payloads, or model routes
+acceptance:
+  - manege runtime-adapter validates one launch evidence artifact and a supported backend contract before writing worker evidence
+  - command stays dry-run by default and requires --confirm-runtime-adapter before worker evidence is written
+  - cursor-composer and codex-openclaw contracts both produce sanitized worker evidence without runtime/session/provider execution
+  - private output references must use openclaw-private:// and optional digests must be SHA-256
+  - worker changed files remain repo-relative and inside launch request allowed paths when paths are declared
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 5e961d621abff842d9e6760c7cb97f3f1ff25901
+  - focused parser/workflow tests passed, 107 tests
+  - broader focused Manège/Compagnonnage/runtime-gate tests passed, 118 tests
+  - full unittest discovery passed, 446 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - speculoos validate passed with four validation commands
+notes:
+  - This slice adds an evidence-only adapter contract layer. Real runtime execution remains private operator/runtime behavior outside committed command material and outside this PR.

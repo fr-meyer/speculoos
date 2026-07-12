@@ -1197,6 +1197,186 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertIn("runtime_backend", " ".join(report["blockers"]))
         self.assertFalse(report["write_boundary"]["worker_output_evidence_written"])
 
+    def test_manege_runtime_adapter_writes_cursor_worker_evidence_with_contract(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-250-manege-runtime-adapter-contract",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        docs_path = lane_root / "docs" / "adapter.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Adapter\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-adapter",
+                task="pr-250-manege-runtime-adapter-contract",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-250/cursor",
+                output_sha256="b" * 64,
+                result="completed",
+                summary="Runtime adapter recorded private worker evidence.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_runtime_adapter=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "worker_output_ready")
+        self.assertTrue(report["write_boundary"]["worker_output_evidence_written"])
+        self.assertTrue(report["write_boundary"]["runtime_adapter_evidence_written"])
+        self.assertFalse(report["write_boundary"]["speculoos_executor_spawned"])
+        self.assertEqual(report["backend"]["source"], "runtime_adapter_contract")
+        self.assertEqual(report["runtime_adapter"]["key"], "cursor-composer")
+        self.assertFalse(report["runtime_adapter"]["speculoos_executes_backend"])
+        self.assertEqual(report["changed_files"], ["docs/adapter.md"])
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["kind"], "manege_runtime_worker_output_evidence")
+        self.assertEqual(evidence["runtime_adapter"]["output_kind"], "manege_runtime_worker_output_evidence")
+        self.assertEqual(evidence["backend"]["source"], "runtime_adapter_contract")
+        self.assertFalse(evidence["runtime_adapter"]["committed_command_material"])
+        self.assertTrue(evidence["safety_boundary"]["runtime_adapter_evidence_written"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
+    def test_manege_runtime_adapter_writes_codex_worker_evidence_with_contract(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-250-manege-runtime-adapter-contract",
+            launch_id="codex",
+            backend="codex-openclaw",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-adapter",
+                task="pr-250-manege-runtime-adapter-contract",
+                launch_evidence=launch_evidence,
+                worker_id="codex",
+                backend="codex-openclaw",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-250/codex",
+                output_sha256="c" * 64,
+                result="completed",
+                summary="Runtime adapter recorded private Codex worker evidence.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_runtime_adapter=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-codex.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "worker_output_ready")
+        self.assertEqual(report["runtime_adapter"]["key"], "codex-openclaw")
+        self.assertEqual(report["runtime_adapter"]["supported_compagnons"], ["codex-handoff"])
+        self.assertEqual(report["changed_files"], [])
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        self.assertEqual(evidence["executor_profile"]["compagnon"], "codex-handoff")
+        self.assertEqual(evidence["runtime_adapter"]["key"], "codex-openclaw")
+        self.assertFalse(evidence["safety_boundary"]["speculoos_provider_call_performed"])
+
+    def test_manege_runtime_adapter_blocks_tampered_launch_profile(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-250-manege-runtime-adapter-contract",
+            launch_id="codex",
+            backend="codex-openclaw",
+        )
+        launch_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "launch-codex.json"
+        launch_payload = json.loads(launch_path.read_text(encoding="utf-8"))
+        launch_payload["executor_profile"]["compagnon"] = "cursor-composer"
+        launch_path.write_text(json.dumps(launch_payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-adapter",
+                task="pr-250-manege-runtime-adapter-contract",
+                launch_evidence=launch_evidence,
+                worker_id="codex",
+                backend="codex-openclaw",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-250/codex",
+                output_sha256="c" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_runtime_adapter=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("support the launch Compagnon", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["worker_output_evidence_written"])
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-codex.json").exists())
+
+    def test_manege_runtime_adapter_blocks_missing_launch_profile_fields(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-250-manege-runtime-adapter-contract",
+            launch_id="codex",
+            backend="codex-openclaw",
+        )
+        launch_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "launch-codex.json"
+        launch_payload = json.loads(launch_path.read_text(encoding="utf-8"))
+        del launch_payload["executor_profile"]["adapter_key"]
+        del launch_payload["executor_profile"]["permission_tier"]
+        launch_path.write_text(json.dumps(launch_payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-adapter",
+                task="pr-250-manege-runtime-adapter-contract",
+                launch_evidence=launch_evidence,
+                worker_id="codex",
+                backend="codex-openclaw",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-250/codex",
+                output_sha256="c" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_runtime_adapter=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        blocker_text = " ".join(report["blockers"])
+        self.assertIn("executor_profile.adapter_key", blocker_text)
+        self.assertIn("executor_profile.permission_tier", blocker_text)
+        self.assertFalse(report["write_boundary"]["worker_output_evidence_written"])
+
     def test_manege_worker_output_fixture_is_sanitized(self) -> None:
         fixture = Path("tests/fixtures/manege_handoff/worker-cursor.json")
         payload = json.loads(fixture.read_text(encoding="utf-8"))
@@ -1208,6 +1388,22 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertFalse(payload["private_boundary"]["committed_command_material"])
         self.assertFalse(payload["safety_boundary"]["speculoos_executor_spawned"])
         self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("OPENAI_API_KEY", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
+    def test_manege_runtime_adapter_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_handoff/runtime-adapter-codex-worker.json")
+        payload = json.loads(fixture.read_text(encoding="utf-8"))
+        serialized = json.dumps(payload)
+
+        self.assertEqual(payload["kind"], "manege_runtime_worker_output_evidence")
+        self.assertEqual(payload["backend"]["key"], "codex-openclaw")
+        self.assertEqual(payload["backend"]["source"], "runtime_adapter_contract")
+        self.assertEqual(payload["runtime_adapter"]["key"], "codex-openclaw")
+        self.assertTrue(payload["private_output"]["ref"].startswith("openclaw-private://"))
+        self.assertFalse(payload["runtime_adapter"]["committed_command_material"])
+        self.assertFalse(payload["safety_boundary"]["speculoos_executor_spawned"])
+        self.assertNotIn("/usr/bin/codex", serialized)
         self.assertNotIn("OPENAI_API_KEY", serialized)
         self.assertNotIn("transcript_text", serialized)
 

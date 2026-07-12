@@ -32,6 +32,30 @@ ENCHAINEMENTS_MODES = (
 MANEGE_CONFLICT_POLICIES = ("isolate-and-compare", "stop-on-overlap", "serialize")
 MANEGE_RUNTIME_BACKENDS = ("cursor-composer", "codex-openclaw")
 MANEGE_WORKER_RESULTS = ("completed", "blocked", "cancelled")
+MANEGE_RUNTIME_ADAPTER_CONTRACTS: dict[str, dict[str, Any]] = {
+    "cursor-composer": {
+        "key": "cursor-composer",
+        "input_kind": "manege_compagnon_launch_evidence",
+        "output_kind": "manege_runtime_worker_output_evidence",
+        "mode": "evidence_only_private_runtime",
+        "supported_compagnons": ["cursor-composer"],
+        "requires_private_output_ref": True,
+        "committed_command_material": False,
+        "speculoos_executes_backend": False,
+        "operator_runtime_required": True,
+    },
+    "codex-openclaw": {
+        "key": "codex-openclaw",
+        "input_kind": "manege_compagnon_launch_evidence",
+        "output_kind": "manege_runtime_worker_output_evidence",
+        "mode": "evidence_only_private_runtime",
+        "supported_compagnons": ["codex-handoff"],
+        "requires_private_output_ref": True,
+        "committed_command_material": False,
+        "speculoos_executes_backend": False,
+        "operator_runtime_required": True,
+    },
+}
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,180}$")
 
 
@@ -1695,18 +1719,59 @@ def _manege_launch(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
-def _manege_worker_output(args: Namespace) -> int:
-    report, facts, warnings, blockers, checks = _base_report(args, "manege worker-output")
+def _runtime_adapter_contract(
+    backend_key: str,
+    executor_profile: dict[str, Any],
+    blockers: list[str],
+) -> dict[str, Any] | None:
+    contract = MANEGE_RUNTIME_ADAPTER_CONTRACTS.get(backend_key)
+    if not contract:
+        blockers.append("runtime adapter backend must be supported")
+        return None
+
+    resolved = {
+        **contract,
+        "supported_compagnons": list(contract["supported_compagnons"]),
+    }
+    profile_adapter = _text(executor_profile.get("adapter_key"))
+    profile_compagnon = _text(executor_profile.get("compagnon"))
+    profile_permission = _text(executor_profile.get("permission_tier"))
+    if not profile_adapter:
+        blockers.append("runtime adapter requires launch executor_profile.adapter_key")
+    elif profile_adapter != backend_key:
+        blockers.append("runtime adapter backend must match launch executor_profile.adapter_key")
+    if not profile_compagnon:
+        blockers.append("runtime adapter requires launch executor_profile.compagnon")
+    elif profile_compagnon not in resolved["supported_compagnons"]:
+        blockers.append("runtime adapter backend must support the launch Compagnon")
+    if not profile_permission:
+        blockers.append("runtime adapter requires launch executor_profile.permission_tier")
+    elif profile_permission != "agent_handoff":
+        blockers.append("runtime adapter requires launch executor_profile.permission_tier agent_handoff")
+    return resolved
+
+
+def _collect_manege_worker_output(
+    args: Namespace,
+    *,
+    command: str,
+    confirm_attr: str,
+    confirm_label: str,
+    write_gate_check: str,
+    no_spawn_check: str,
+    runtime_adapter: bool = False,
+) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, command)
     repo_root = Path(report["repo"])
     raw_launch = _text(getattr(args, "launch_evidence", None))
     if not raw_launch:
-        blockers.append("manege worker-output needs --launch-evidence")
+        blockers.append(f"{command} needs --launch-evidence")
     launch_path = _lane_launch_evidence_path(repo_root, raw_launch, blockers) if raw_launch else None
     launch = _load_json_mapping(launch_path, "launch evidence", blockers) if launch_path else None
 
     worker_id = _text(getattr(args, "worker_id", None)) or "lane-worker"
     if not _safe_id(worker_id):
-        blockers.append("manege worker-output needs safe --worker-id")
+        blockers.append(f"{command} needs safe --worker-id")
     requested_backend = _text(getattr(args, "backend", None))
     private_output_ref = _private_ref(getattr(args, "private_output_ref", None), "--private-output-ref", blockers, required=True)
     output_sha256 = _optional_sha256(getattr(args, "output_sha256", None), "--output-sha256", blockers)
@@ -1722,10 +1787,10 @@ def _manege_worker_output(args: Namespace) -> int:
     if expected_current_head_sha and not SHA_RE.fullmatch(expected_current_head_sha):
         blockers.append("--expected-current-head-sha must be a 40-character SHA")
 
-    confirm_worker_output = bool(getattr(args, "confirm_worker_output", False))
-    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_worker_output
-    if confirm_worker_output and getattr(args, "dry_run", False):
-        warnings.append("--dry-run was supplied with --confirm-worker-output; no worker evidence will be written")
+    confirm_evidence = bool(getattr(args, confirm_attr, False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_evidence
+    if confirm_evidence and getattr(args, "dry_run", False):
+        warnings.append(f"--dry-run was supplied with {confirm_label}; no worker evidence will be written")
 
     lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
     launch_id = ""
@@ -1841,6 +1906,17 @@ def _manege_worker_output(args: Namespace) -> int:
                     blockers.append(f"worker changed files outside launch allowed paths: {', '.join(out_of_scope)}")
 
     backend_key = requested_backend or runtime_backend
+    runtime_adapter_contract: dict[str, Any] | None = None
+    if runtime_adapter:
+        contract_blocker_count = len(blockers)
+        runtime_adapter_contract = _runtime_adapter_contract(backend_key, executor_profile, blockers)
+        checks.append(
+            _check(
+                "manege_runtime_adapter_contract",
+                "blocked" if len(blockers) > contract_blocker_count else "passed",
+                backend_key or "missing",
+            )
+        )
     worker_path = launch_path.with_name(f"worker-{worker_id}.json") if launch_path else None
     worker_display = _lane_worker_output_evidence_display(raw_launch, worker_id) if raw_launch else None
     worker_status = "planned" if dry_run else "worker_output_ready" if result == "completed" else "worker_output_reported"
@@ -1860,7 +1936,7 @@ def _manege_worker_output(args: Namespace) -> int:
         "current_head_sha": current_head_sha or None,
         "backend": {
             "key": backend_key or None,
-            "source": "launch_evidence",
+            "source": "runtime_adapter_contract" if runtime_adapter else "launch_evidence",
             "runtime_policy": "external_private_runtime",
         },
         "request": request,
@@ -1902,20 +1978,26 @@ def _manege_worker_output(args: Namespace) -> int:
             "release_performed": False,
         },
     }
+    if runtime_adapter:
+        worker_record["runtime_adapter"] = runtime_adapter_contract
+        worker_record["safety_boundary"]["runtime_adapter_evidence_written"] = False
     if not blockers and not dry_run:
         assert worker_path is not None
         worker_record["safety_boundary"]["worker_output_evidence_written"] = True
+        if runtime_adapter:
+            worker_record["safety_boundary"]["runtime_adapter_evidence_written"] = True
         worker_path.parent.mkdir(parents=True, exist_ok=True)
         worker_path.write_text(json.dumps(worker_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-    checks.append(_check("manege_worker_output_write_gate", "passed" if confirm_worker_output else "info", "--confirm-worker-output" if confirm_worker_output else "dry-run by default"))
+    checks.append(_check(write_gate_check, "passed" if confirm_evidence else "info", confirm_label if confirm_evidence else "dry-run by default"))
     checks.append(_check("manege_worker_output_private_ref", "passed" if private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
     checks.append(_check("manege_worker_output_scope", "blocked" if out_of_scope else "passed", ", ".join(out_of_scope) if out_of_scope else "allowed paths respected"))
-    checks.append(_check("manege_worker_output_no_speculoos_spawn", "passed", "worker output evidence only"))
-    facts["manege_worker_output_dry_run"] = "true" if dry_run else "false"
-    facts["manege_worker_output_backend"] = backend_key or "missing"
-    facts["manege_worker_output_changed_files"] = str(len(payload_changed_files))
-    facts["manege_worker_output_result"] = result
+    checks.append(_check(no_spawn_check, "passed", "worker output evidence only"))
+    fact_prefix = "manege_runtime_adapter" if runtime_adapter else "manege_worker_output"
+    facts[f"{fact_prefix}_dry_run"] = "true" if dry_run else "false"
+    facts[f"{fact_prefix}_backend"] = backend_key or "missing"
+    facts[f"{fact_prefix}_changed_files"] = str(len(payload_changed_files))
+    facts[f"{fact_prefix}_result"] = result
 
     report.update(
         {
@@ -1930,6 +2012,7 @@ def _manege_worker_output(args: Namespace) -> int:
             "current_head_sha": current_head_sha or None,
             "backend": worker_record["backend"],
             "private_output": worker_record["private_output"],
+            "runtime_adapter": runtime_adapter_contract,
             "changed_files": payload_changed_files,
             "evidence_changed_files": evidence_changed_files,
             "out_of_scope_files": out_of_scope,
@@ -1937,6 +2020,7 @@ def _manege_worker_output(args: Namespace) -> int:
             "worker_authority": worker_record["worker_authority"],
             "write_boundary": {
                 "worker_output_evidence_written": bool(not blockers and not dry_run),
+                "runtime_adapter_evidence_written": bool(runtime_adapter and not blockers and not dry_run),
                 "speculoos_executor_spawned": False,
                 "speculoos_host_session_spawned": False,
                 "speculoos_shell_command_executed": False,
@@ -1951,6 +2035,29 @@ def _manege_worker_output(args: Namespace) -> int:
     )
     emit_report(report, bool(getattr(args, "json", False)))
     return 1 if blockers else 0
+
+
+def _manege_worker_output(args: Namespace) -> int:
+    return _collect_manege_worker_output(
+        args,
+        command="manege worker-output",
+        confirm_attr="confirm_worker_output",
+        confirm_label="--confirm-worker-output",
+        write_gate_check="manege_worker_output_write_gate",
+        no_spawn_check="manege_worker_output_no_speculoos_spawn",
+    )
+
+
+def _manege_runtime_adapter(args: Namespace) -> int:
+    return _collect_manege_worker_output(
+        args,
+        command="manege runtime-adapter",
+        confirm_attr="confirm_runtime_adapter",
+        confirm_label="--confirm-runtime-adapter",
+        write_gate_check="manege_runtime_adapter_write_gate",
+        no_spawn_check="manege_runtime_adapter_no_speculoos_spawn",
+        runtime_adapter=True,
+    )
 
 
 def _manege_admit_worker(args: Namespace) -> int:
@@ -3617,6 +3724,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_launch(args)
     if getattr(args, "manege_command", None) == "worker-output":
         return _manege_worker_output(args)
+    if getattr(args, "manege_command", None) == "runtime-adapter":
+        return _manege_runtime_adapter(args)
     if getattr(args, "manege_command", None) == "admit-worker":
         return _manege_admit_worker(args)
     if getattr(args, "manege_command", None) == "gate":

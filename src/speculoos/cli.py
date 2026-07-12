@@ -1556,6 +1556,32 @@ def build_parser() -> argparse.ArgumentParser:
     manege_worker_output_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-worker-output.")
     manege_worker_output_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_runtime_adapter_parser = manege_subparsers.add_parser(
+        "runtime-adapter",
+        help="Apply an evidence-only private runtime adapter contract after launch authorization.",
+    )
+    add_common_repo_options(manege_runtime_adapter_parser)
+    manege_runtime_adapter_parser.add_argument("--task", help="Task id for this runtime adapter evidence.")
+    manege_runtime_adapter_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_runtime_adapter_parser.add_argument("--worker-id", default="lane-worker")
+    manege_runtime_adapter_parser.add_argument(
+        "--adapter",
+        "--backend",
+        dest="backend",
+        choices=MANEGE_RUNTIME_BACKENDS,
+        help="Evidence-only runtime adapter backend expected by launch evidence.",
+    )
+    manege_runtime_adapter_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")
+    manege_runtime_adapter_parser.add_argument("--output-sha256", help="Optional SHA-256 digest for private worker output.")
+    manege_runtime_adapter_parser.add_argument("--result", choices=MANEGE_WORKER_RESULTS, default="completed")
+    manege_runtime_adapter_parser.add_argument("--summary", help="Single-line sanitized runtime-adapter summary.")
+    manege_runtime_adapter_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
+    manege_runtime_adapter_parser.add_argument("--expected-current-head-sha", help="Exact current lane HEAD after the worker ran.")
+    manege_runtime_adapter_parser.add_argument("--max-changed-files", default="100")
+    manege_runtime_adapter_parser.add_argument("--confirm-runtime-adapter", action="store_true", help="Actually write sanitized worker output evidence.")
+    manege_runtime_adapter_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-runtime-adapter.")
+    manege_runtime_adapter_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_admit_worker_parser = manege_subparsers.add_parser(
         "admit-worker",
         help="Admit reviewed private-ref worker output as lane run evidence.",
