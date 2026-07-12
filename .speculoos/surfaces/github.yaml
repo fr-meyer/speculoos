@@ -17,20 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-247-manege-handoff-launch-gate
-  issue: null
-  pull_request: 247
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
-  branch: speculoos/pr-247-manege-handoff-launch-gate
-  status: in_progress
-pull_request:
-  number: 247
-  url: https://github.com/fr-meyer/speculoos/pull/247
-  base: dev
-  head: speculoos/pr-247-manege-handoff-launch-gate
-  head_sha: 6c6713330e6c3c01fa25d90dd281e7569c0b4088
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
@@ -40,7 +28,6 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

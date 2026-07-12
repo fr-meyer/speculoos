@@ -1,6 +1,6 @@
 id: pr-247-manege-handoff-launch-gate
 title: Add Manège handoff launch gate
-status: in_progress
+status: merged
 branch: speculoos/pr-247-manege-handoff-launch-gate
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
-  project_status: In Progress
-  head_sha: 6c6713330e6c3c01fa25d90dd281e7569c0b4088
+  project_status: Done
+  head_sha: ce4998bf2cd74c8d969cb136c06df5912d811917
+  merge_commit: 86aec9203cb8a2b06e412667bd92504d044eaba1
 post_merge_expected:
   pull_request: 247
   base_branch: dev
@@ -51,5 +52,8 @@ evidence:
   - 'PR #247 opened for pr-247-manege-handoff-launch-gate'
   - 'PR #247 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjYRc'
   - post_merge_expected.pull_request set to 247 after PR publication
+  - 'PR #247 merged with merge commit 86aec9203cb8a2b06e412667bd92504d044eaba1'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyjYRc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice creates a launch gate and launch-evidence contract. Runtime-specific host/session launch backends remain separate and must consume this evidence under an explicit safe runtime policy.
