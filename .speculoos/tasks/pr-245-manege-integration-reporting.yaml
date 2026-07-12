@@ -12,7 +12,13 @@ github:
   project_status: In Progress
   head_sha: 98932540138f5231b5db67d6e8a28f59c38ee90f
   merge_commit: null
-post_merge_expected: null
+post_merge_expected:
+  pull_request: 245
+  base_branch: dev
+  head_branch: speculoos/pr-245-manege-integration-reporting
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a read-only Manège integration reporting command for batches of lane run evidence
   - classify lanes as accepted, rejected, rebase-required, stale, invalidated, or integration-ready
@@ -44,5 +50,6 @@ evidence:
   - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
   - 'PR #245 opened for pr-245-manege-integration-reporting'
   - 'PR #245 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjLwg'
+  - post_merge_expected.pull_request set to 245 after PR publication
 notes:
   - This slice is reporting-only. Live Compagnon handoff execution adapters remain the next separate PR-sized slice.
