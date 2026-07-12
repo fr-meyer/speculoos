@@ -1,0 +1,55 @@
+id: pr-239-manege-integration-gate
+title: Add Manège integration gate
+status: in_progress
+branch: speculoos/pr-239-manege-integration-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: 239
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyimvc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyimvc
+  project_status: In Progress
+  head_sha: 7863803d46ad245282e6354e13c0873b468f5e3a
+  merge_commit: null
+post_merge_expected:
+  pull_request: 239
+  base_branch: dev
+  head_branch: speculoos/pr-239-manege-integration-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a no-write speculoos manege gate command for Manège lane run evidence
+  - compare changed files from lane run evidence before parallel integration
+  - block overlapping lane writes unless the operator explicitly chooses serialize
+  - report a serialized integration sequence without performing merges or remote writes
+non_goals:
+  - creating worktrees, spawning executors, or invoking tmux, OpenClaw sessions, Cursor Composer, Codex, or provider-backed agents
+  - pushing branches, opening lane PRs, merging lanes, promoting dev to main, releasing, publishing, or changing rulesets
+  - calling model providers or changing model routes/defaults
+  - replacing exact-head review, validation, and merge gates for accepted lanes
+acceptance:
+  - manege gate reads sanitized run evidence paths and validates the Manège run evidence schema
+  - manege gate passes non-overlapping lane changed-file evidence with no writes
+  - manege gate blocks overlapping changed-file evidence by default
+  - manege gate allows overlapping changed-file evidence only under explicit serialize policy and reports serialization required
+  - manege gate never creates worktrees, spawns executors, pushes, opens PRs, merges, releases, touches credentials, changes rulesets, or calls providers
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 5cc6262981706e19f8017669645c3aeb1e6702c7
+  - focused Manège/CLI unittest suite passed with 62 tests
+  - full unittest discovery passed with 401 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-239-manege-integration-gate
+  - 'PR #239 opened for pr-239-manege-integration-gate'
+  - 'PR #239 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyimvc'
+  - post_merge_expected.pull_request set to 239 after PR publication
+notes:
+  - This PR is the Manège integration-gate slice; controlled lane rebase/merge execution remains future work behind exact validation and review evidence.

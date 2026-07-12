@@ -371,6 +371,72 @@ def _lane_run_evidence_display(raw_manifest: str, run_id: str, lane_id: str) -> 
     return f"{worktree_prefix.rstrip('/')}/.speculoos/manege/{lane_id or '<lane>'}/evidence/run-{run_id}.json"
 
 
+def _lane_run_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
+    blocker_count = len(blockers)
+    _validate_relative_path(raw, "--run-evidence", blockers, allow_repo_parent=True)
+    if len(blockers) != blocker_count:
+        return None
+    path = repo_root / raw
+    parts = path.parts
+    speculoos_index = parts.index(".speculoos") if ".speculoos" in parts else -1
+    if (
+        speculoos_index < 0
+        or len(parts) <= speculoos_index + 4
+        or parts[speculoos_index + 1] != "manege"
+        or parts[speculoos_index + 3] != "evidence"
+        or path.suffix != ".json"
+        or not path.name.startswith("run-")
+    ):
+        blockers.append("--run-evidence must point to a Manège run-<id>.json file")
+        return None
+    return path
+
+
+def _changed_files_from_evidence(value: object, label: str, blockers: list[str]) -> list[str]:
+    if not isinstance(value, list):
+        blockers.append(f"{label} changed_files must be a list")
+        return []
+    files: list[str] = []
+    seen: set[str] = set()
+    for index, item in enumerate(value, start=1):
+        raw = str(item).strip()
+        blocker_count = len(blockers)
+        _validate_relative_path(raw, f"{label} changed_files[{index}]", blockers)
+        if len(blockers) == blocker_count and raw not in seen:
+            files.append(raw)
+            seen.add(raw)
+    return files
+
+
+def _lane_from_run_evidence(evidence: dict[str, Any], label: str, blockers: list[str]) -> dict[str, str]:
+    lane_value = evidence.get("lane")
+    if not isinstance(lane_value, dict):
+        blockers.append(f"{label} needs lane mapping")
+        return {"id": "unknown", "task": "", "branch": ""}
+    lane_id = _text(lane_value.get("id"))
+    task = _text(lane_value.get("task"))
+    branch = _text(lane_value.get("branch"))
+    if not _safe_id(lane_id):
+        blockers.append(f"{label} lane id must be a safe identifier")
+    if branch and not _safe_branch(branch):
+        blockers.append(f"{label} lane branch must be a safe branch-like value")
+    return {"id": lane_id or "unknown", "task": task, "branch": branch}
+
+
+def _lane_overlap_report(lanes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    owners: dict[str, list[str]] = {}
+    for lane in lanes:
+        lane_id = lane["lane"]["id"]
+        for changed_file in lane["changed_files"]:
+            owners.setdefault(changed_file, []).append(lane_id)
+    overlaps: list[dict[str, Any]] = []
+    for changed_file, lane_ids in sorted(owners.items()):
+        unique_lane_ids = sorted(dict.fromkeys(lane_ids))
+        if len(unique_lane_ids) > 1:
+            overlaps.append({"path": changed_file, "lanes": unique_lane_ids})
+    return overlaps
+
+
 def _changed_files(worktree_root: Path) -> list[str]:
     status = _git_output(worktree_root, "status", "--short")
     files: list[str] = []
@@ -687,6 +753,110 @@ def _manege_run(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _manege_gate(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege gate")
+    repo_root = Path(report["repo"])
+    raw_evidence_paths = _list(getattr(args, "run_evidence", []))
+    conflict_policy = _text(getattr(args, "conflict_policy", None)) or "stop-on-overlap"
+    if conflict_policy not in MANEGE_CONFLICT_POLICIES:
+        blockers.append("--conflict-policy must be supported")
+    if not raw_evidence_paths:
+        blockers.append("manege gate needs at least one --run-evidence")
+    _block_duplicates(raw_evidence_paths, "run evidence", blockers)
+
+    lanes: list[dict[str, Any]] = []
+    for index, raw_evidence in enumerate(raw_evidence_paths, start=1):
+        label = f"run evidence[{index}]"
+        evidence_path = _lane_run_evidence_path(repo_root, raw_evidence, blockers)
+        if evidence_path is None:
+            continue
+        evidence = _load_json_mapping(evidence_path, label, blockers)
+        if evidence is None:
+            continue
+        if evidence.get("kind") != "manege_lane_run_evidence":
+            blockers.append(f"{label} kind must be manege_lane_run_evidence")
+        status = _text(evidence.get("status"))
+        if status != "completed":
+            blockers.append(f"{label} status must be completed before integration")
+        lane = _lane_from_run_evidence(evidence, label, blockers)
+        changed_files = _changed_files_from_evidence(evidence.get("changed_files"), label, blockers)
+        lanes.append(
+            {
+                "lane": lane,
+                "run_id": _text(evidence.get("run_id")) or None,
+                "status": status or "unknown",
+                "evidence_file": raw_evidence,
+                "changed_files": changed_files,
+                "changed_file_count": len(changed_files),
+            }
+        )
+
+    _block_duplicates([lane["lane"]["id"] for lane in lanes], "lane id", blockers)
+    overlaps = _lane_overlap_report(lanes)
+    if overlaps and conflict_policy != "serialize":
+        overlap_paths = ", ".join(item["path"] for item in overlaps[:5])
+        blockers.append(f"changed-file overlap requires serialization or lane split: {overlap_paths}")
+    elif overlaps:
+        warnings.append("changed-file overlaps require serialized integration")
+
+    changed_file_count = sum(lane["changed_file_count"] for lane in lanes)
+    checks.append(_check("manege_gate_evidence_count", "passed" if lanes else "blocked", str(len(lanes))))
+    checks.append(
+        _check(
+            "manege_gate_overlap_policy",
+            "blocked" if overlaps and conflict_policy != "serialize" else "warning" if overlaps else "passed",
+            f"{len(overlaps)} overlap(s); policy={conflict_policy}",
+        )
+    )
+    checks.append(_check("manege_gate_write_boundary", "passed", "no worktree, executor, branch, PR, merge, release, provider, or ruleset writes"))
+
+    integration_sequence = [
+        {
+            "position": index,
+            "lane": lane["lane"]["id"],
+            "branch": lane["lane"]["branch"],
+            "evidence_file": lane["evidence_file"],
+            "changed_file_count": lane["changed_file_count"],
+        }
+        for index, lane in enumerate(lanes, start=1)
+    ]
+    requires_serialization = bool(overlaps and conflict_policy == "serialize")
+    status = "blocked" if blockers else "serialization_required" if requires_serialization else "ok"
+
+    facts["manege_gate_lane_count"] = str(len(lanes))
+    facts["manege_gate_changed_file_count"] = str(changed_file_count)
+    facts["manege_gate_overlap_count"] = str(len(overlaps))
+    facts["manege_conflict_policy"] = conflict_policy
+    report.update(
+        {
+            "status": status,
+            "conflict_policy": conflict_policy,
+            "run_evidence": raw_evidence_paths,
+            "lanes": lanes,
+            "overlaps": overlaps,
+            "integration_gate": {
+                "can_integrate_without_serialization": not blockers and not overlaps,
+                "requires_serialization": requires_serialization,
+                "can_integrate_with_serialization": not blockers and (not overlaps or conflict_policy == "serialize"),
+                "sequence": integration_sequence,
+                "next_gate": "fresh validation and exact-head review for each accepted lane before merge",
+            },
+            "write_boundary": {
+                "writes": False,
+                "worktrees_created": False,
+                "executor_spawned": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def enchainements_command(args: Namespace) -> int:
     if getattr(args, "enchainements_command", None) == "plan":
         return _enchainements_plan(args)
@@ -700,4 +870,6 @@ def manege_command(args: Namespace) -> int:
         return _manege_apply(args)
     if getattr(args, "manege_command", None) == "run":
         return _manege_run(args)
+    if getattr(args, "manege_command", None) == "gate":
+        return _manege_gate(args)
     return _manege_plan(args)

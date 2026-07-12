@@ -304,6 +304,40 @@ class WorkflowPlanTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         return lane_root, f"{worktree_root}/{lane_id}/.speculoos/manege/{lane_id}/evidence/lane-manifest.json"
 
+    def write_run_evidence(
+        self,
+        lane_root: Path,
+        lane_id: str,
+        *,
+        changed_files: list[str],
+        status: str = "completed",
+        run_id: str = "smoke",
+    ) -> str:
+        path = lane_root / ".speculoos" / "manege" / lane_id / "evidence" / f"run-{run_id}.json"
+        evidence = {
+            "schema_version": "0.1",
+            "kind": "manege_lane_run_evidence",
+            "run_id": run_id,
+            "lane": {
+                "id": lane_id,
+                "task": f"pr-239-{lane_id}",
+                "branch": f"speculoos/pr-239-{lane_id}",
+            },
+            "status": status,
+            "commands": [{"command": "python3 -m unittest", "status": "passed", "returncode": 0}],
+            "changed_files": changed_files,
+            "safety_boundary": {
+                "executor_spawned": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "provider_call_performed": False,
+            },
+        }
+        path.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        return f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/run-{run_id}.json"
+
     def test_manege_run_dry_run_keeps_no_execution_boundary(self) -> None:
         repo = self.make_repo()
         _lane_root, manifest = self.make_lane_manifest(repo)
@@ -389,6 +423,115 @@ class WorkflowPlanTests(unittest.TestCase):
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
         self.assertEqual(evidence["status"], "blocked")
         self.assertFalse(evidence["safety_boundary"]["provider_call_performed"])
+
+    def test_manege_gate_passes_non_overlapping_lane_evidence(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        cli_root, _cli_manifest = self.make_lane_manifest(repo, "cli")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["docs/usage.md"])
+        cli_evidence = self.write_run_evidence(cli_root, "cli", changed_files=["src/speculoos/cli.py"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="gate",
+                task="pr-239-manege-integration-gate",
+                run_evidence=[docs_evidence, cli_evidence],
+                conflict_policy="stop-on-overlap",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertFalse(report["write_boundary"]["merge_performed"])
+        self.assertEqual(report["overlaps"], [])
+        self.assertTrue(report["integration_gate"]["can_integrate_without_serialization"])
+        self.assertFalse(report["integration_gate"]["requires_serialization"])
+
+    def test_manege_gate_blocks_overlapping_lane_evidence_without_serialization(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        cli_root, _cli_manifest = self.make_lane_manifest(repo, "cli")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["README.md"])
+        cli_evidence = self.write_run_evidence(cli_root, "cli", changed_files=["README.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="gate",
+                task="pr-239-manege-integration-gate",
+                run_evidence=[docs_evidence, cli_evidence],
+                conflict_policy="stop-on-overlap",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["overlaps"], [{"path": "README.md", "lanes": ["cli", "docs"]}])
+        self.assertIn("changed-file overlap", " ".join(report["blockers"]))
+        self.assertFalse(report["integration_gate"]["can_integrate_without_serialization"])
+
+    def test_manege_gate_allows_explicit_serialization_for_overlap(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        cli_root, _cli_manifest = self.make_lane_manifest(repo, "cli")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["README.md"])
+        cli_evidence = self.write_run_evidence(cli_root, "cli", changed_files=["README.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="gate",
+                task="pr-239-manege-integration-gate",
+                run_evidence=[docs_evidence, cli_evidence],
+                conflict_policy="serialize",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "serialization_required")
+        self.assertTrue(report["integration_gate"]["requires_serialization"])
+        self.assertTrue(report["integration_gate"]["can_integrate_with_serialization"])
+        self.assertIn("serialized integration", " ".join(report["warnings"]))
+
+    def test_manege_gate_blocks_unsafe_run_evidence_path(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="gate",
+                task="pr-239-manege-integration-gate",
+                run_evidence=["../../outside/.speculoos/manege/docs/evidence/run-smoke.json"],
+                conflict_policy="stop-on-overlap",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("--run-evidence must stay relative and repo-safe", " ".join(report["blockers"]))
+
+    def test_manege_gate_blocks_incomplete_lane_evidence(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["README.md"], status="blocked")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="gate",
+                task="pr-239-manege-integration-gate",
+                run_evidence=[docs_evidence],
+                conflict_policy="stop-on-overlap",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("status must be completed", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":

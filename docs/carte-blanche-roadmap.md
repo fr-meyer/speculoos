@@ -160,10 +160,11 @@ Target progression:
    commands inside one prepared lane worktree, writes bounded run evidence, and
    reports changed files. Future Compagnon-backed worker adapters can build on
    this evidence shape.
-6. **Parallel integration gate.** Compare lane changed-file evidence before
-   integration, block overlapping writes unless an explicit conflict policy
-   allows serialization, then integrate accepted lanes one by one with fresh
-   validation and exact-head review.
+6. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
+   evidence gate that compares lane changed-file evidence before integration,
+   blocks overlapping writes unless an explicit conflict policy allows
+   serialization, and points the operator back to fresh validation plus
+   exact-head review before each accepted lane merge.
 
 The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
 Speculoos should treat those as adapters. Git worktrees, lane manifests,
@@ -709,12 +710,15 @@ Current implemented slice:
   explicit argv-only local commands inside one prepared lane worktree, writes
   `.speculoos/manege/<lane>/evidence/run-<id>.json`, captures bounded output,
   and reports changed files without remote or provider actions.
+- `speculoos manege gate` reads lane run evidence, compares changed-file sets,
+  blocks overlaps by default, allows overlap only under an explicit serialized
+  integration policy, and performs no worktree, executor, branch, PR, merge,
+  release, ruleset, credential, or provider writes.
 
 Remaining Manège work:
 
 - explicit worktree teardown/status adapters
 - Compagnon-backed per-lane executor adapters
-- cross-lane overlap detection from real changed-file evidence
 - controlled rebase/merge sequencing after per-lane review evidence
 
 ## Implementation Order
