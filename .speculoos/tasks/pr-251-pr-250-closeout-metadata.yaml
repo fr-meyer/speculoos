@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
   project_status: In Progress
   head_sha: ce17562aec01b2295fb11593c6d5e3e3688dd170
+post_merge_expected:
+  pull_request: 251
+  base_branch: dev
+  head_branch: speculoos/pr-251-pr-250-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - archive PR 250 merged and Project Done evidence
   - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
