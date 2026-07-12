@@ -20,14 +20,16 @@ project:
 current_task:
   id: pr-248-manege-runtime-worker-output
   title: Add Manège runtime worker output evidence
-  status: in_progress
+  status: In Progress
   branch: speculoos/pr-248-manege-runtime-worker-output
   base_branch: dev
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 248
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
   project_status: In Progress
-pull_request: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
+  head_sha: 1da83617b18d179e054bd377131cf8bb321b594a
+pull_request: 248
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null

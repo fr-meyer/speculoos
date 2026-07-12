@@ -5,11 +5,19 @@ branch: speculoos/pr-248-manege-runtime-worker-output
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 248
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
   project_status: In Progress
+  head_sha: 1da83617b18d179e054bd377131cf8bb321b594a
+post_merge_expected:
+  pull_request: 248
+  base_branch: dev
+  head_branch: speculoos/pr-248-manege-runtime-worker-output
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a bounded Manège command that consumes sanitized launch authorization evidence
   - validate runtime backend, task, lane, exact launch head, private output references, and changed-file scope
@@ -40,5 +48,8 @@ evidence:
   - compileall passed: .venv/bin/python -m compileall src tests
   - whitespace gate passed: git diff --check
   - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #248 opened for pr-248-manege-runtime-worker-output'
+  - 'PR #248 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjhd4'
+  - post_merge_expected.pull_request set to 248 after PR publication
 notes:
   - This slice records sanitized external worker output evidence after launch authorization. Actual host/session execution remains private operator/runtime behavior outside committed command material.
