@@ -1454,6 +1454,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     manege_gate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_status_parser = manege_subparsers.add_parser(
+        "status",
+        help="Inspect prepared Manège lane worktrees from lane manifests without writes.",
+    )
+    add_common_repo_options(manege_status_parser)
+    manege_status_parser.add_argument("--task", help="Task id for this lifecycle status report.")
+    manege_status_parser.add_argument("--lane-manifest", action="append", default=[], help="Repo-safe path to a lane-manifest.json produced by manege apply. Repeatable.")
+    manege_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_teardown_parser = manege_subparsers.add_parser(
+        "teardown",
+        help="Remove local Manège lane worktrees after an explicit teardown gate.",
+    )
+    add_common_repo_options(manege_teardown_parser)
+    manege_teardown_parser.add_argument("--task", help="Task id for this lifecycle teardown report.")
+    manege_teardown_parser.add_argument("--lane-manifest", action="append", default=[], help="Repo-safe path to a lane-manifest.json produced by manege apply. Repeatable.")
+    manege_teardown_parser.add_argument("--confirm-teardown", action="store_true", help="Actually remove local lane worktrees.")
+    manege_teardown_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-teardown.")
+    manege_teardown_parser.add_argument("--allow-dirty-worktree", action="store_true", help="Allow removing a worktree with non-evidence local changes.")
+    manege_teardown_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     publish_check_parser = subparsers.add_parser(
         "publish-check",
         help="Check PR publish wording, changed files, and safety boundary.",

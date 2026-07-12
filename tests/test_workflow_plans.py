@@ -533,6 +533,100 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertIn("status must be completed", " ".join(report["blockers"]))
 
+    def test_manege_status_reports_prepared_lane_worktree(self) -> None:
+        repo = self.make_repo()
+        _lane_root, manifest = self.make_lane_manifest(repo, "docs")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="status",
+                task="pr-240-manege-worktree-lifecycle",
+                lane_manifest=[manifest],
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertFalse(report["write_boundary"]["worktrees_removed"])
+        self.assertEqual(report["lanes"][0]["lane"]["id"], "docs")
+        self.assertEqual(report["lanes"][0]["status"], "evidence_only")
+        self.assertEqual(report["lanes"][0]["payload_changed_files"], [])
+        self.assertTrue(report["lanes"][0]["worktree_registered"])
+
+    def test_manege_teardown_dry_run_keeps_worktree(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo, "docs")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="teardown",
+                task="pr-240-manege-worktree-lifecycle",
+                lane_manifest=[manifest],
+                confirm_teardown=False,
+                dry_run=False,
+                allow_dirty_worktree=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertTrue(lane_root.exists())
+        self.assertFalse(report["write_boundary"]["worktrees_removed"])
+        self.assertEqual(report["planned_teardowns"][0]["action"], "remove_worktree")
+
+    def test_manege_teardown_removes_evidence_only_worktree(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo, "docs")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="teardown",
+                task="pr-240-manege-worktree-lifecycle",
+                lane_manifest=[manifest],
+                confirm_teardown=True,
+                dry_run=False,
+                allow_dirty_worktree=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "teardown_complete")
+        self.assertFalse(lane_root.exists())
+        self.assertTrue(report["write_boundary"]["worktrees_removed"])
+        self.assertTrue(report["removed_worktrees"][0]["removed"])
+        self.assertFalse(report["write_boundary"]["local_branch_deleted"])
+
+    def test_manege_teardown_blocks_payload_dirty_worktree(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo, "docs")
+        (lane_root / "lane.txt").write_text("payload change\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="teardown",
+                task="pr-240-manege-worktree-lifecycle",
+                lane_manifest=[manifest],
+                confirm_teardown=True,
+                dry_run=False,
+                allow_dirty_worktree=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(lane_root.exists())
+        self.assertIn("non-evidence changes", " ".join(report["blockers"]))
+        self.assertEqual(report["planned_teardowns"][0]["payload_changed_files"], ["lane.txt"])
+
 
 if __name__ == "__main__":
     unittest.main()

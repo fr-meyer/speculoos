@@ -1,0 +1,55 @@
+id: pr-240-manege-worktree-lifecycle
+title: Add Manège worktree lifecycle adapters
+status: in_progress
+branch: speculoos/pr-240-manege-worktree-lifecycle
+base_branch: dev
+github:
+  issue: null
+  pull_request: 240
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyir2g
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyir2g
+  project_status: In Progress
+  head_sha: 43f91e793b7327f7b896f635bf7300a5174d1cb0
+  merge_commit: null
+post_merge_expected:
+  pull_request: 240
+  base_branch: dev
+  head_branch: speculoos/pr-240-manege-worktree-lifecycle
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add read-only speculoos manege status for prepared lane manifests and local worktrees
+  - add dry-run-by-default speculoos manege teardown for local lane worktree removal
+  - classify lane changes as evidence-only versus non-evidence payload changes before teardown
+  - block teardown of non-evidence changes unless the operator explicitly allows dirty worktrees
+non_goals:
+  - deleting local branches, remote branches, or GitHub refs
+  - pushing branches, opening lane PRs, merging lanes, promoting dev to main, releasing, publishing, or changing rulesets
+  - spawning executors, invoking tmux/OpenClaw sessions/Cursor Composer/Codex, or calling model providers
+  - implementing controlled lane rebase/merge sequencing
+acceptance:
+  - manege status reads lane manifests and reports worktree registration, branch, head, evidence files, payload changed files, and lane status without writes
+  - manege teardown is dry-run by default and requires --confirm-teardown before removing local worktrees
+  - manege teardown removes evidence-only prepared worktrees after confirmation
+  - manege teardown blocks non-evidence changes unless --allow-dirty-worktree is supplied
+  - manege teardown never deletes local branches, pushes, opens PRs, merges, releases, touches credentials, changes rulesets, or calls providers
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at a89659fdce054bf3e8ba860179acbc4bc90a48e6
+  - focused Manège/CLI unittest suite passed with 66 tests
+  - full unittest discovery passed with 405 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-240-manege-worktree-lifecycle
+  - 'PR #240 opened for pr-240-manege-worktree-lifecycle'
+  - 'PR #240 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyir2g'
+  - post_merge_expected.pull_request set to 240 after PR publication
+notes:
+  - This PR is the Manège local lifecycle slice; controlled lane rebase/merge execution remains future work behind exact validation and review evidence.

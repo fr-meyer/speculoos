@@ -714,10 +714,16 @@ Current implemented slice:
   blocks overlaps by default, allows overlap only under an explicit serialized
   integration policy, and performs no worktree, executor, branch, PR, merge,
   release, ruleset, credential, or provider writes.
+- `speculoos manege status` inspects lane manifests, registered worktrees,
+  branches, heads, and evidence-vs-payload changed files without writes.
+- `speculoos manege teardown` is dry-run by default and, with
+  `--confirm-teardown`, removes local lane worktrees while refusing non-evidence
+  changes unless `--allow-dirty-worktree` is supplied. It does not delete local
+  branches, push, open PRs, merge, release, change rulesets, touch credentials,
+  or call providers.
 
 Remaining Manège work:
 
-- explicit worktree teardown/status adapters
 - Compagnon-backed per-lane executor adapters
 - controlled rebase/merge sequencing after per-lane review evidence
 
