@@ -1,6 +1,6 @@
 id: pr-237-manege-apply-worktrees
 title: Add Manège apply worktree preparation
-status: in_progress
+status: merged
 branch: speculoos/pr-237-manege-apply-worktrees
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
-  project_status: In Progress
-  head_sha: 3e4cf8b2dc3966075381267fbde0ecfc8554a95a
-  merge_commit: null
+  project_status: Done
+  head_sha: 308e04237829b0576271c0d582be10afd0fc7ee1
+  merge_commit: cd3f5c91719ad2d8c7d7881f061ada9b586384db
 post_merge_expected:
   pull_request: 237
   base_branch: dev
@@ -51,5 +51,8 @@ evidence:
   - 'PR #237 opened for pr-237-manege-apply-worktrees'
   - 'PR #237 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyihK8'
   - post_merge_expected.pull_request set to 237 after PR publication
+  - 'PR #237 merged with merge commit cd3f5c91719ad2d8c7d7881f061ada9b586384db'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyihK8 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR is the Manège apply slice; Manège run and the integration gate remain separate follow-up work.
