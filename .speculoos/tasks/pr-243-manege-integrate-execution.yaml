@@ -5,15 +5,15 @@ branch: speculoos/pr-243-manege-integrate-execution
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 243
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi3zM
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi3zM
   project_status: In Progress
   head_sha: null
   merge_commit: null
 post_merge_expected:
-  pull_request: null
+  pull_request: 243
   base_branch: dev
   head_branch: speculoos/pr-243-manege-integrate-execution
   head_sha: merge-plan-exact-head
@@ -47,5 +47,8 @@ evidence:
   - compileall passed: .venv/bin/python -m compileall src tests
   - whitespace gate passed: git diff --check
   - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #243 opened for pr-243-manege-integrate-execution'
+  - 'PR #243 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyi3zM'
+  - post_merge_expected.pull_request set to 243 after PR publication
 notes:
   - This PR provides the Manège orchestration gate for reviewed lane merges; live rebase remains a separate future command because rebase invalidates exact-head review evidence.
