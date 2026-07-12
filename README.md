@@ -324,3 +324,8 @@ changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn
 executors, push branches, open PRs, merge, release, touch credentials or
 rulesets, or call providers.
+`manege status` inspects prepared lane manifests and local worktree state
+without writes. `manege teardown --confirm-teardown` removes local lane
+worktrees only after an explicit gate; it refuses non-evidence worktree changes
+unless `--allow-dirty-worktree` is set, and it never deletes local branches or
+performs remote actions.

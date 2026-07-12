@@ -1261,6 +1261,38 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(manege_gate.conflict_policy, "serialize")
 
+        manege_status = parser.parse_args(
+            [
+                "manege",
+                "status",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_status.command, "manege")
+        self.assertEqual(manege_status.manege_command, "status")
+        self.assertEqual(
+            manege_status.lane_manifest,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json"],
+        )
+
+        manege_teardown = parser.parse_args(
+            [
+                "manege",
+                "teardown",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--confirm-teardown",
+                "--allow-dirty-worktree",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_teardown.command, "manege")
+        self.assertEqual(manege_teardown.manege_command, "teardown")
+        self.assertTrue(manege_teardown.confirm_teardown)
+        self.assertTrue(manege_teardown.allow_dirty_worktree)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

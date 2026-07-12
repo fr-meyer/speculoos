@@ -348,8 +348,9 @@ def _load_json_mapping(path: Path, label: str, blockers: list[str]) -> dict[str,
 
 
 def _lane_manifest_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
+    blocker_count = len(blockers)
     _validate_relative_path(raw, "--lane-manifest", blockers, allow_repo_parent=True)
-    if blockers:
+    if len(blockers) != blocker_count:
         return None
     return repo_root / raw
 
@@ -438,7 +439,7 @@ def _lane_overlap_report(lanes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _changed_files(worktree_root: Path) -> list[str]:
-    status = _git_output(worktree_root, "status", "--short")
+    status = _git_output(worktree_root, "status", "--short", "--untracked-files=all")
     files: list[str] = []
     for line in status.splitlines():
         raw = line[3:].strip() if len(line) > 3 else ""
@@ -447,6 +448,102 @@ def _changed_files(worktree_root: Path) -> list[str]:
         if raw:
             files.append(raw)
     return sorted(dict.fromkeys(files))
+
+
+def _git_worktree_paths(repo_root: Path) -> set[str]:
+    try:
+        output = _git_output(repo_root, "worktree", "list", "--porcelain")
+    except subprocess.CalledProcessError:
+        return set()
+    paths: set[str] = set()
+    for line in output.splitlines():
+        if line.startswith("worktree "):
+            paths.add(str(Path(line.split(" ", 1)[1]).resolve()))
+    return paths
+
+
+def _lane_status_from_manifest(repo_root: Path, raw_manifest: str, label: str, blockers: list[str]) -> dict[str, Any] | None:
+    manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers)
+    if manifest_path is None:
+        return None
+    manifest = _load_json_mapping(manifest_path, label, blockers)
+    if manifest is None:
+        return None
+    worktree_root = _worktree_root_from_manifest_path(manifest_path, blockers)
+    if worktree_root is None:
+        return None
+    if manifest.get("kind") != "manege_lane_manifest":
+        blockers.append(f"{label} kind must be manege_lane_manifest")
+    lane_value = manifest.get("lane")
+    if not isinstance(lane_value, dict):
+        blockers.append(f"{label} needs lane mapping")
+        lane = {"id": "unknown", "task": "", "branch": ""}
+    else:
+        lane = {
+            "id": _text(lane_value.get("id")) or "unknown",
+            "task": _text(lane_value.get("task")),
+            "branch": _text(lane_value.get("branch")),
+        }
+        if not _safe_id(lane["id"]):
+            blockers.append(f"{label} lane id must be a safe identifier")
+        if lane["branch"] and not _safe_branch(lane["branch"]):
+            blockers.append(f"{label} lane branch must be a safe branch-like value")
+    evidence_dir = _text(manifest.get("evidence_dir"))
+    if not evidence_dir:
+        blockers.append(f"{label} needs evidence_dir")
+    else:
+        _validate_relative_path(evidence_dir, f"{label} evidence_dir", blockers)
+
+    registered_paths = _git_worktree_paths(repo_root)
+    worktree_exists = worktree_root.exists()
+    is_git_worktree = False
+    current_branch = ""
+    head_sha = ""
+    changed_files: list[str] = []
+    evidence_files: list[str] = []
+    payload_changed_files: list[str] = []
+    if worktree_exists:
+        try:
+            _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
+            is_git_worktree = True
+            current_branch = _git_output(worktree_root, "branch", "--show-current")
+            head_sha = _git_output(worktree_root, "rev-parse", "HEAD")
+            changed_files = _changed_files(worktree_root)
+        except subprocess.CalledProcessError:
+            is_git_worktree = False
+    evidence_prefix = f"{evidence_dir.rstrip('/')}/" if evidence_dir else ""
+    if evidence_prefix:
+        evidence_files = [path for path in changed_files if path == evidence_dir.rstrip("/") or path.startswith(evidence_prefix)]
+        payload_changed_files = [path for path in changed_files if path not in evidence_files]
+    else:
+        payload_changed_files = changed_files
+
+    if not worktree_exists:
+        lane_status = "missing"
+    elif not is_git_worktree:
+        lane_status = "not_git_worktree"
+    elif payload_changed_files:
+        lane_status = "dirty"
+    elif evidence_files:
+        lane_status = "evidence_only"
+    else:
+        lane_status = "clean"
+
+    return {
+        "lane": lane,
+        "manifest": raw_manifest,
+        "worktree_path": str(worktree_root),
+        "worktree_registered": str(worktree_root.resolve()) in registered_paths,
+        "worktree_exists": worktree_exists,
+        "is_git_worktree": is_git_worktree,
+        "current_branch": current_branch or None,
+        "head_sha": head_sha or None,
+        "evidence_dir": evidence_dir or None,
+        "status": lane_status,
+        "changed_files": changed_files,
+        "evidence_files": evidence_files,
+        "payload_changed_files": payload_changed_files,
+    }
 
 
 def _run_lane_command(worktree_root: Path, command: str, timeout_seconds: int, max_output_bytes: int) -> dict[str, Any]:
@@ -857,6 +954,145 @@ def _manege_gate(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _manege_status(args: Namespace) -> int:
+    report, facts, _warnings, blockers, checks = _base_report(args, "manege status")
+    repo_root = Path(report["repo"])
+    raw_manifests = _list(getattr(args, "lane_manifest", []))
+    if not raw_manifests:
+        blockers.append("manege status needs at least one --lane-manifest")
+    _block_duplicates(raw_manifests, "lane manifest", blockers)
+
+    lanes: list[dict[str, Any]] = []
+    for index, raw_manifest in enumerate(raw_manifests, start=1):
+        lane_status = _lane_status_from_manifest(repo_root, raw_manifest, f"lane manifest[{index}]", blockers)
+        if lane_status is not None:
+            lanes.append(lane_status)
+
+    lane_status_counts: dict[str, int] = {}
+    for lane in lanes:
+        lane_status_counts[lane["status"]] = lane_status_counts.get(lane["status"], 0) + 1
+
+    checks.append(_check("manege_status_lane_count", "passed" if lanes else "blocked", str(len(lanes))))
+    checks.append(_check("manege_status_write_boundary", "passed", "read-only; no worktree, branch, PR, merge, release, provider, or ruleset writes"))
+    facts["manege_status_lane_count"] = str(len(lanes))
+    facts["manege_status_dirty_lane_count"] = str(lane_status_counts.get("dirty", 0))
+    report.update(
+        {
+            "status": "blocked" if blockers else "ok",
+            "lanes": lanes,
+            "lane_status_counts": lane_status_counts,
+            "write_boundary": {
+                "writes": False,
+                "worktrees_removed": False,
+                "local_branch_deleted": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
+def _manege_teardown(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege teardown")
+    repo_root = Path(report["repo"])
+    raw_manifests = _list(getattr(args, "lane_manifest", []))
+    if not raw_manifests:
+        blockers.append("manege teardown needs at least one --lane-manifest")
+    _block_duplicates(raw_manifests, "lane manifest", blockers)
+    confirm_teardown = bool(getattr(args, "confirm_teardown", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_teardown
+    allow_dirty_worktree = bool(getattr(args, "allow_dirty_worktree", False))
+    if confirm_teardown and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-teardown; no worktrees will be removed")
+
+    lanes: list[dict[str, Any]] = []
+    for index, raw_manifest in enumerate(raw_manifests, start=1):
+        lane_status = _lane_status_from_manifest(repo_root, raw_manifest, f"lane manifest[{index}]", blockers)
+        if lane_status is not None:
+            lanes.append(lane_status)
+
+    planned_teardowns: list[dict[str, Any]] = []
+    for lane in lanes:
+        if lane["status"] == "missing":
+            action = "already_absent"
+        elif lane["status"] in {"not_git_worktree"}:
+            action = "blocked"
+            blockers.append(f"lane {lane['lane']['id']} worktree is not a git worktree")
+        elif lane["payload_changed_files"] and not allow_dirty_worktree:
+            action = "blocked"
+            blockers.append(f"lane {lane['lane']['id']} has non-evidence changes")
+        else:
+            action = "remove_worktree"
+        planned_teardowns.append(
+            {
+                "lane": lane["lane"]["id"],
+                "worktree_path": lane["worktree_path"],
+                "status": lane["status"],
+                "action": action,
+                "force_required": bool(lane["changed_files"]),
+                "payload_changed_files": lane["payload_changed_files"],
+                "evidence_files": lane["evidence_files"],
+            }
+        )
+
+    checks.append(_check("manege_teardown_write_gate", "passed" if confirm_teardown else "info", "--confirm-teardown" if confirm_teardown else "dry-run by default"))
+    checks.append(_check("manege_teardown_lane_count", "passed" if lanes else "blocked", str(len(lanes))))
+
+    removed_worktrees: list[dict[str, Any]] = []
+    if not blockers and not dry_run:
+        for lane, teardown in zip(lanes, planned_teardowns, strict=True):
+            if teardown["action"] == "already_absent":
+                removed_worktrees.append({**teardown, "removed": False})
+                continue
+            force = bool(lane["changed_files"])
+            command = ["git", "-C", str(repo_root), "worktree", "remove"]
+            if force:
+                command.append("--force")
+            command.append(lane["worktree_path"])
+            completed = subprocess.run(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            if completed.returncode != 0:
+                blockers.append(f"failed to remove lane {lane['lane']['id']} worktree: {completed.stderr.strip()}")
+                removed_worktrees.append({**teardown, "removed": False, "stderr": completed.stderr.strip()})
+                break
+            removed_worktrees.append({**teardown, "removed": True})
+
+    facts["manege_teardown_lane_count"] = str(len(lanes))
+    facts["manege_teardown_dry_run"] = "true" if dry_run else "false"
+    worktrees_removed = any(item.get("removed") for item in removed_worktrees)
+    report.update(
+        {
+            "status": "blocked" if blockers else "planned" if dry_run else "teardown_complete",
+            "dry_run": dry_run,
+            "allow_dirty_worktree": allow_dirty_worktree,
+            "lanes": lanes,
+            "planned_teardowns": planned_teardowns,
+            "removed_worktrees": removed_worktrees,
+            "write_boundary": {
+                "writes": worktrees_removed,
+                "worktrees_removed": worktrees_removed,
+                "local_branch_deleted": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def enchainements_command(args: Namespace) -> int:
     if getattr(args, "enchainements_command", None) == "plan":
         return _enchainements_plan(args)
@@ -872,4 +1108,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_run(args)
     if getattr(args, "manege_command", None) == "gate":
         return _manege_gate(args)
+    if getattr(args, "manege_command", None) == "status":
+        return _manege_status(args)
+    if getattr(args, "manege_command", None) == "teardown":
+        return _manege_teardown(args)
     return _manege_plan(args)
