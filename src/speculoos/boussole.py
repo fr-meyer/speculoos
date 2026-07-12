@@ -132,7 +132,10 @@ def _strict_contract(profile_name: str, policy: dict[str, Any]) -> dict[str, Any
     }
 
 
-def _load_evidence(path: Path) -> tuple[dict[str, Any] | None, list[str], list[dict[str, str]]]:
+def _load_evidence(
+    path: Path,
+    repo: Path | None = None,
+) -> tuple[dict[str, Any] | None, list[str], list[dict[str, str]]]:
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
     try:
@@ -149,7 +152,7 @@ def _load_evidence(path: Path) -> tuple[dict[str, Any] | None, list[str], list[d
         blockers.append("Boussole evidence JSON must contain a mapping")
         checks.append(_check("boussole_evidence_mapping", "blocked", "not mapping"))
         return None, blockers, checks
-    checks.append(_check("boussole_evidence_file", "passed", str(path)))
+    checks.append(_check("boussole_evidence_file", "passed", _display_path(repo, path) if repo else str(path)))
     return payload, blockers, checks
 
 
@@ -604,7 +607,7 @@ def collect_boussole_evidence_check(args: Namespace) -> dict[str, Any]:
                         else:
                             loaded["checks"].append(_check("boussole_evidence_required", "passed", "not required"))
                     else:
-                        evidence, evidence_blockers, evidence_checks = _load_evidence(evidence_file)
+                        evidence, evidence_blockers, evidence_checks = _load_evidence(evidence_file, loaded["repo"])
                         loaded["blockers"].extend(evidence_blockers)
                         loaded["checks"].extend(evidence_checks)
                         if evidence is not None:

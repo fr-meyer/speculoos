@@ -227,6 +227,8 @@ class BoussoleCommandTests(unittest.TestCase):
         self.assertEqual(report["strict_contract"]["required_profile"], "balanced")
         self.assertEqual(report["evidence"]["profile"], "balanced")
         self.assertEqual(report["evidence"]["step"], "planning")
+        evidence_file_checks = [check for check in report["checks"] if check["name"] == "boussole_evidence_file"]
+        self.assertEqual(evidence_file_checks[-1]["detail"], ".speculoos/boussole-evidence.json")
 
     def test_evidence_check_requires_evidence_when_contract_is_strict(self) -> None:
         repo = self.make_repo()

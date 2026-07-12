@@ -1,0 +1,62 @@
+id: pr-236-runtime-gate-wiring
+title: Wire runtime gate evidence into workflow runners
+status: in_progress
+branch: speculoos/pr-236-runtime-gate-wiring
+base_branch: dev
+github:
+  issue: null
+  pull_request: 236
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyidB8
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyidB8
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+post_merge_expected:
+  pull_request: 236
+  base_branch: dev
+  head_branch: speculoos/pr-236-runtime-gate-wiring
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a reusable runtime-gate check command that combines Boussole evidence and Compagnonnage executor contracts
+  - keep runtime-gate checks no-write and no-execution except for no-execution adapter availability lookup
+  - let Moulinette artifacts opt into strict runtime gate enforcement before local validation runs
+  - validate sanitized runtime_gate artifact metadata without accepting secrets, prompts, transcripts, or host paths
+  - add tests proving matching evidence passes and missing/mismatched evidence blocks before validation
+non_goals:
+  - running Cursor Composer or any agent executor
+  - calling model providers or changing model routes/defaults
+  - wiring every Cockpit, request-review, or future executor adapter in this PR
+  - creating worktrees or parallel sessions for Manège
+  - promoting dev to main, cutting a release, or publishing a package
+acceptance:
+  - runtime-gate check accepts matching Boussole evidence and compatible Compagnon mode/profile
+  - runtime-gate check blocks mismatched Boussole evidence or incompatible Compagnon mode/profile
+  - runtime-gate check can require Cursor availability through PATH lookup without running Cursor or leaking executable paths
+  - Moulinette run enforces runtime_gate.required before running validation commands
+  - legacy Moulinette artifacts without runtime_gate keep their existing behavior
+  - focused and full test suites pass
+validation:
+  - .venv/bin/python -m unittest tests.test_runtime_gate tests.test_moulinette tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-236-runtime-gate-wiring --validation ".venv/bin/python -m unittest tests.test_runtime_gate tests.test_moulinette tests.test_cli -q" --validation ".venv/bin/python -m unittest discover tests -q" --validation ".venv/bin/python -m compileall src tests" --validation "git diff --check" --json
+evidence:
+  - branch created from dev at 6c3dc475122f6f1f31a011f91d45829aae51d1d8
+  - focused runtime-gate/moulinette/cli unittest suite passed with 58 tests
+  - Boussole evidence check sanitizes nested evidence-file check detail to repo-relative paths
+  - committed tiny sanitized runtime-gate fixture under tests/fixtures/runtime_gate/
+  - runtime-gate check passed against repo-local Boussole and Compagnonnage configs with the committed fixture
+  - focused boussole/runtime-gate/moulinette/cli unittest suite passed with 68 tests
+  - full unittest discovery passed with 389 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-236-runtime-gate-wiring
+  - 'PR #236 opened for pr-236-runtime-gate-wiring'
+  - 'PR #236 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyidB8'
+  - post_merge_expected.pull_request set to 236 after PR publication
+notes:
+  - This PR is the first gate-wiring slice; Cockpit, request-review, and broader executor adapter wiring remain follow-up work.

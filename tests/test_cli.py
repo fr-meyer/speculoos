@@ -981,6 +981,39 @@ class CliTests(unittest.TestCase):
         self.assertTrue(detected.dry_run)
         self.assertTrue(detected.json)
 
+    def test_runtime_gate_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "runtime-gate",
+                "check",
+                "--task",
+                "pr-236-runtime-gate-wiring",
+                "--step",
+                "verification",
+                "--mode",
+                "validation",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "local-command",
+                "--boussole-evidence",
+                ".speculoos/evidence/boussole/pr-236-verification.json",
+                "--require-executor-available",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "runtime-gate")
+        self.assertEqual(args.runtime_gate_command, "check")
+        self.assertEqual(args.task, "pr-236-runtime-gate-wiring")
+        self.assertEqual(args.step, "verification")
+        self.assertEqual(args.mode, "validation")
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "local-command")
+        self.assertEqual(args.boussole_evidence_file, ".speculoos/evidence/boussole/pr-236-verification.json")
+        self.assertTrue(args.require_executor_available)
+        self.assertTrue(args.json)
+
     def test_embranchements_arguments_are_registered(self) -> None:
         parser = build_parser()
         plan = parser.parse_args(
@@ -1198,6 +1231,7 @@ class CliTests(unittest.TestCase):
             "fil-ariane",
             "boussole",
             "compagnonnage",
+            "runtime-gate",
             "embranchements",
             "tourniquet",
             "le-commis",

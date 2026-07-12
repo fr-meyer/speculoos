@@ -1,0 +1,11 @@
+{
+  "capability": "verification",
+  "executor": "local-command",
+  "kind": "boussole_runtime_evidence",
+  "profile": "balanced",
+  "route_class": "current_default",
+  "schema_version": "0.1",
+  "source": "boussole-runtime-evidence.v1",
+  "step": "verification",
+  "task": "pr-236-runtime-gate-wiring"
+}

@@ -158,6 +158,23 @@ FIL_ARIANE_ENTRY_KINDS = {"artifact", "pull_request", "review", "validation", "d
 FIL_ARIANE_ENTRY_STATUSES = {"current", "superseded", "resolved", "failed", "pending"}
 MOULINETTE_SOURCE_KINDS = {"fresque", "croquis", "feuilleton", "loupe"}
 MOULINETTE_SHELL_POLICIES = {"argv_only_no_shell", "no_shell", "manual_only"}
+RUNTIME_GATE_STEPS = {
+    "orchestration",
+    "planning",
+    "critique",
+    "review",
+    "verification",
+    "summarization",
+    "implementation_handoff",
+    "fallback",
+}
+RUNTIME_GATE_MODES = {
+    "planning",
+    "implementation_handoff",
+    "validation",
+    "review_fix",
+    "fallback",
+}
 FEUILLETON_EPISODE_STATUSES = {"planned", "in_progress", "blocked", "completed", "skipped"}
 
 
@@ -927,6 +944,55 @@ def _validate_moulinette_source_artifacts(
     checks.append(_check("moulinette_source_artifacts", "passed" if value else "blocked", str(len(value))))
 
 
+def _validate_runtime_gate(
+    value: object,
+    label: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if value is None:
+        return
+    starting_blockers = len(blockers)
+    if not isinstance(value, dict):
+        blockers.append(f"{label} must be an object")
+        checks.append(_check("runtime_gate", "blocked", "not object"))
+        return
+    required = value.get("required")
+    if required is not None and not isinstance(required, bool):
+        blockers.append(f"{label}.required must be boolean when present")
+    if required is True:
+        for key in ("task", "step", "mode", "boussole_profile", "compagnon", "boussole_evidence"):
+            if not _text(value.get(key)):
+                blockers.append(f"{label}.{key} is required when {label}.required is true")
+
+    task = _text(value.get("task"))
+    if task and not ID_RE.fullmatch(task):
+        blockers.append(f"{label}.task must be a slug-safe id")
+
+    step = _text(value.get("step"))
+    if step and step not in RUNTIME_GATE_STEPS:
+        blockers.append(f"{label}.step must be one of {sorted(RUNTIME_GATE_STEPS)}")
+
+    mode = _text(value.get("mode"))
+    if mode and mode not in RUNTIME_GATE_MODES:
+        blockers.append(f"{label}.mode must be one of {sorted(RUNTIME_GATE_MODES)}")
+
+    for key in ("boussole_profile", "compagnon"):
+        alias = _text(value.get(key))
+        if alias and (not SAFE_ALIAS_RE.fullmatch(alias) or "://" in alias or "@" in alias):
+            blockers.append(f"{label}.{key} must be a safe alias")
+
+    for key in ("boussole_evidence", "boussole_file", "compagnonnage_file"):
+        if key in value and value.get(key) is not None:
+            _validate_ref_string(value.get(key), f"{label}.{key}", blockers)
+
+    if "require_executor_available" in value and not isinstance(value.get("require_executor_available"), bool):
+        blockers.append(f"{label}.require_executor_available must be boolean")
+
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("runtime_gate", status, "present"))
+
+
 def _validate_moulinette_artifact(
     data: dict[str, Any],
     blockers: list[str],
@@ -977,6 +1043,8 @@ def _validate_moulinette_artifact(
             value = _text(profiles.get(key))
             if not value or not SAFE_ALIAS_RE.fullmatch(value) or "://" in value or "@" in value:
                 blockers.append(f"moulinette.profiles.{key} must be a safe alias")
+
+    _validate_runtime_gate(data.get("runtime_gate"), "moulinette.runtime_gate", blockers, checks)
 
 
 def _validate_feuilleton_run_location(

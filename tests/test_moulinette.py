@@ -21,6 +21,17 @@ def git(repo: Path, *args: str) -> None:
 
 
 class MoulinettePlanTests(unittest.TestCase):
+    boussole_steps = (
+        "orchestration",
+        "planning",
+        "critique",
+        "review",
+        "verification",
+        "summarization",
+        "implementation_handoff",
+        "fallback",
+    )
+
     def make_repo(self) -> Path:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -97,6 +108,88 @@ class MoulinettePlanTests(unittest.TestCase):
             },
             "ready_state": {"status": "ready", "blockers": []},
         }
+
+    def write_runtime_configs(self, repo: Path) -> None:
+        boussole = {
+            "schema_version": "0.1",
+            "kind": "boussole",
+            "status": "active",
+            "default_profile": "balanced",
+            "required_steps": list(self.boussole_steps),
+            "advisory_bridge": {
+                "provider": "model-a-la-carte",
+                "mode": "no-secret-advisory",
+                "writes": False,
+                "request_fields": ["step", "task", "context", "candidate_profiles", "constraints"],
+                "response_fields": ["ranked_recommendations", "rationale", "caveats"],
+            },
+            "profiles": {
+                "balanced": {
+                    "mode": "profile",
+                    "steps": {
+                        step: {
+                            "route_policy": "current_default",
+                            "capability": step,
+                            "strict_contract": {
+                                "evidence_required": True,
+                                "required_route_class": "current_default",
+                                "allowed_evidence_sources": ["boussole-runtime-evidence.v1"],
+                            },
+                        }
+                        for step in self.boussole_steps
+                    },
+                },
+            },
+        }
+        compagnonnage = {
+            "schema_version": "0.1",
+            "kind": "compagnonnage",
+            "status": "active",
+            "default_compagnon": "local-command",
+            "required_modes": ["planning", "implementation_handoff", "validation", "review_fix", "fallback"],
+            "compagnons": {
+                "local-command": {
+                    "description": "Local validation adapter.",
+                    "modes": ["validation", "fallback"],
+                    "compatible_boussole_profiles": ["balanced"],
+                    "permission_tier": "local_command",
+                    "shell_policy": "argv_only_no_shell",
+                    "timeout_policy": "bounded_required",
+                    "evidence": {"required": True, "structured_report": "run.json"},
+                    "adapter": {"key": "local-command", "committed_command_material": False},
+                },
+            },
+            "handoff_policy": {
+                "writes": False,
+                "runs_commands": False,
+                "stores_private_commands": False,
+                "worker_output_role": "evidence",
+                "merge_authority": "none",
+                "publish_authority": "none",
+            },
+        }
+        (repo / ".speculoos/boussole.yaml").write_text(yaml.safe_dump(boussole, sort_keys=False), encoding="utf-8")
+        (repo / ".speculoos/compagnonnage.yaml").write_text(
+            yaml.safe_dump(compagnonnage, sort_keys=False),
+            encoding="utf-8",
+        )
+
+    def write_boussole_evidence(self, repo: Path, **overrides: object) -> Path:
+        payload: dict[str, Any] = {
+            "schema_version": "0.1",
+            "kind": "boussole_runtime_evidence",
+            "source": "boussole-runtime-evidence.v1",
+            "task": "pr-236-runtime-gate-wiring",
+            "step": "verification",
+            "profile": "balanced",
+            "route_class": "current_default",
+            "capability": "verification",
+            "executor": "local-command",
+        }
+        payload.update(overrides)
+        path = repo / ".speculoos/boussole-evidence.json"
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        return path
 
     def run_plan(self, repo: Path, source: Path, **overrides: Any) -> tuple[int, dict[str, Any]]:
         defaults = {
@@ -294,6 +387,82 @@ class MoulinettePlanTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(resume_report["status"], "resumed")
         self.assertFalse(resume_report["moulinette_run"]["paused"])
+
+    def test_moulinette_run_enforces_declared_runtime_gate_before_validation(self) -> None:
+        repo = self.make_repo()
+        self.write_runtime_configs(repo)
+        payload = self.moulinette_payload()
+        payload["task_id"] = "pr-236-runtime-gate-wiring"
+        payload["runtime_gate"] = {
+            "required": True,
+            "task": "pr-236-runtime-gate-wiring",
+            "step": "verification",
+            "mode": "validation",
+            "boussole_profile": "balanced",
+            "compagnon": "local-command",
+            "boussole_evidence": ".speculoos/missing-boussole-evidence.json",
+            "require_executor_available": True,
+        }
+        artifact = self.write_artifact(repo, ".speculoos/moulinettes/pr-236.yaml", payload)
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "add gated moulinette artifact")
+
+        exit_code, report = self.run_moulinette(
+            command="moulinette",
+            moulinette_command="run",
+            repo=str(repo),
+            base="dev",
+            repo_slug="fr-meyer/speculoos",
+            artifact_file=str(artifact.relative_to(repo)),
+            run_id="pr-236-runtime-gate-blocked",
+            max_validation_seconds="30",
+            allow_dirty=False,
+            json=True,
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("runtime gate blocked", " ".join(report["blockers"]))
+        self.assertEqual(report["moulinette_run"]["iterations_completed"], 0)
+        self.assertEqual(report["runtime_gate"]["status"], "blocked")
+
+    def test_moulinette_run_accepts_declared_runtime_gate_with_matching_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_runtime_configs(repo)
+        evidence = self.write_boussole_evidence(repo)
+        payload = self.moulinette_payload()
+        payload["task_id"] = "pr-236-runtime-gate-wiring"
+        payload["runtime_gate"] = {
+            "required": True,
+            "task": "pr-236-runtime-gate-wiring",
+            "step": "verification",
+            "mode": "validation",
+            "boussole_profile": "balanced",
+            "compagnon": "local-command",
+            "boussole_evidence": str(evidence.relative_to(repo)),
+            "require_executor_available": True,
+        }
+        artifact = self.write_artifact(repo, ".speculoos/moulinettes/pr-236.yaml", payload)
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "add satisfied gated moulinette artifact")
+
+        exit_code, report = self.run_moulinette(
+            command="moulinette",
+            moulinette_command="run",
+            repo=str(repo),
+            base="dev",
+            repo_slug="fr-meyer/speculoos",
+            artifact_file=str(artifact.relative_to(repo)),
+            run_id="pr-236-runtime-gate-passed",
+            max_validation_seconds="30",
+            allow_dirty=False,
+            json=True,
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["runtime_gate"]["status"], "ok")
+        self.assertEqual(report["moulinette_run"]["validations"][0]["status"], "passed")
 
     def test_moulinette_run_blocks_dirty_worktree_without_override(self) -> None:
         repo = self.make_repo()
