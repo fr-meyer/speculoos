@@ -1,6 +1,6 @@
 id: pr-240-manege-worktree-lifecycle
 title: Add Manège worktree lifecycle adapters
-status: in_progress
+status: merged
 branch: speculoos/pr-240-manege-worktree-lifecycle
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyir2g
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyir2g
-  project_status: In Progress
-  head_sha: 43f91e793b7327f7b896f635bf7300a5174d1cb0
-  merge_commit: null
+  project_status: Done
+  head_sha: ee46367cafd9eb589ffa02e846983edf2ce554f5
+  merge_commit: f332dce62a42541a1e795c3822c7324c25a86949
 post_merge_expected:
   pull_request: 240
   base_branch: dev
@@ -51,5 +51,8 @@ evidence:
   - 'PR #240 opened for pr-240-manege-worktree-lifecycle'
   - 'PR #240 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyir2g'
   - post_merge_expected.pull_request set to 240 after PR publication
+  - 'PR #240 merged with merge commit f332dce62a42541a1e795c3822c7324c25a86949'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyir2g moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR is the Manège local lifecycle slice; controlled lane rebase/merge execution remains future work behind exact validation and review evidence.
