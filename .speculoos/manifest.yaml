@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-245-manege-integration-reporting
   default_branch: main
 status:
-  phase: idle
+  phase: in_review
   pret_a_coder: idle
   blocker_summary: []
 publication_policy:
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: open
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-245-manege-integration-reporting
     default_branch: main
   vibe_kanban:
     enabled: planned

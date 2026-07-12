@@ -5,12 +5,12 @@ branch: speculoos/pr-245-manege-integration-reporting
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 245
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjLwg
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjLwg
   project_status: In Progress
-  head_sha: null
+  head_sha: 98932540138f5231b5db67d6e8a28f59c38ee90f
   merge_commit: null
 post_merge_expected: null
 scope:
@@ -42,5 +42,7 @@ evidence:
   - compileall passed: .venv/bin/python -m compileall src tests
   - whitespace gate passed: git diff --check
   - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #245 opened for pr-245-manege-integration-reporting'
+  - 'PR #245 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjLwg'
 notes:
   - This slice is reporting-only. Live Compagnon handoff execution adapters remain the next separate PR-sized slice.

@@ -17,7 +17,15 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: pr-245-manege-integration-reporting
+current_task:
+  id: pr-245-manege-integration-reporting
+  pull_request: 245
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjLwg
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjLwg
+  branch: speculoos/pr-245-manege-integration-reporting
+  status: In Progress
+  project_status: In Progress
+  head_sha: 98932540138f5231b5db67d6e8a28f59c38ee90f
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
@@ -27,7 +35,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: null
+pull_request: 245
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
