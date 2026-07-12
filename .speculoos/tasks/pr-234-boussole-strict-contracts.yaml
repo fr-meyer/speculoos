@@ -1,6 +1,6 @@
 id: pr-234-boussole-strict-contracts
 title: Add strict Boussole runtime evidence contracts
-status: implementation
+status: merged
 branch: speculoos/pr-234-boussole-strict-contracts
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiWAM
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiWAM
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: b2dd7f18a5cdd4d67c8400afc6252e680ec09950
 post_merge_expected:
   pull_request: 234
   base_branch: dev
@@ -54,5 +55,8 @@ evidence:
   - Speculoos validate passed for pr-234-boussole-strict-contracts
   - 'PR #234 opened for pr-234-boussole-strict-contracts'
   - 'PR #234 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiWAM'
+  - 'PR #234 merged with merge commit b2dd7f18a5cdd4d67c8400afc6252e680ec09950'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyiWAM moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR is the first workflow-runtime enforcement slice; later PRs should wire the evidence-check gate into Cockpit, Moulinette, review request, and executor adapters.
