@@ -112,11 +112,35 @@ runtime route file. It declares required workflow steps, named profiles such as
 speculoos boussole list --json
 speculoos boussole show --profile balanced --json
 speculoos boussole resolve --profile advisory --step review --advisory --json
+speculoos boussole evidence-check \
+  --profile balanced \
+  --step planning \
+  --task pr-234-example \
+  --evidence .speculoos/evidence/boussole/pr-234-planning.json \
+  --json
 ```
 
-The Boussole commands are read-only. They do not call models, change active
-model routes, read credentials, touch GitHub or Plancha, create worktrees, or
-run executors.
+Step policies may include a `strict_contract` block. The first supported
+runtime evidence envelope is deliberately small and sanitized:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "boussole_runtime_evidence",
+  "source": "boussole-runtime-evidence.v1",
+  "task": "pr-234-example",
+  "step": "planning",
+  "profile": "balanced",
+  "route_class": "current_default",
+  "capability": "structured_planning",
+  "executor": "codex"
+}
+```
+
+`evidence-check` validates schema, kind, source, task, step, selected profile,
+route class, and optional capability/executor requirements. The Boussole
+commands are read-only. They do not call models, change active model routes,
+read credentials, touch GitHub or Plancha, create worktrees, or run executors.
 
 ## Embranchements Planning
 

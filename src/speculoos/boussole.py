@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from argparse import Namespace
 from copy import deepcopy
 from pathlib import Path
@@ -25,6 +26,21 @@ BOUSSOLE_STEPS = (
 
 DEFAULT_BOUSSOLE_FILE = ".speculoos/boussole.yaml"
 PROFILE_MODES = {"profile", "custom-profile", "single-model", "advisory"}
+EVIDENCE_KIND = "boussole_runtime_evidence"
+EVIDENCE_SCHEMA_VERSION = "0.1"
+EVIDENCE_SOURCE_KIND = "boussole-runtime-evidence.v1"
+EVIDENCE_SUMMARY_FIELDS = (
+    "schema_version",
+    "kind",
+    "source",
+    "task",
+    "step",
+    "profile",
+    "route_class",
+    "capability",
+    "executor",
+    "model_id",
+)
 SECRETISH_KEYS = {
     "api_key",
     "apikey",
@@ -61,6 +77,14 @@ def _config_path(repo: Path, value: object) -> Path:
     return path if path.is_absolute() else repo / path
 
 
+def _evidence_path(repo: Path, value: object) -> Path | None:
+    raw = _text(value)
+    if not raw:
+        return None
+    path = Path(raw)
+    return path if path.is_absolute() else repo / path
+
+
 def _display_path(repo: Path, path: Path) -> str:
     try:
         return str(path.relative_to(repo))
@@ -82,6 +106,57 @@ def _secretish_key_findings(value: object, path: str = "boussole") -> list[str]:
         for index, item in enumerate(value):
             findings.extend(_secretish_key_findings(item, f"{path}[{index}]"))
     return findings
+
+
+def _strict_contract(profile_name: str, policy: dict[str, Any]) -> dict[str, Any]:
+    raw_contract = policy.get("strict_contract")
+    if not isinstance(raw_contract, dict):
+        raw_contract = {}
+    required_route_class = (
+        _text(raw_contract.get("required_route_class"))
+        or _text(raw_contract.get("route_class"))
+        or _text(policy.get("route_class"))
+        or _text(policy.get("route_policy"))
+    )
+    allowed_sources = _list(raw_contract.get("allowed_evidence_sources"))
+    if not allowed_sources and raw_contract:
+        allowed_sources = [EVIDENCE_SOURCE_KIND]
+    return {
+        "evidence_required": raw_contract.get("evidence_required") is True,
+        "required_profile": _text(raw_contract.get("required_profile")) or profile_name,
+        "required_route_class": required_route_class or None,
+        "required_capability": _text(raw_contract.get("required_capability")) or None,
+        "required_executor": _text(raw_contract.get("required_executor")) or None,
+        "allowed_evidence_sources": allowed_sources,
+        "source": "policy.strict_contract" if raw_contract else "default",
+    }
+
+
+def _load_evidence(path: Path) -> tuple[dict[str, Any] | None, list[str], list[dict[str, str]]]:
+    blockers: list[str] = []
+    checks: list[dict[str, str]] = []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        blockers.append(f"cannot read Boussole evidence file {path}: {exc}")
+        checks.append(_check("boussole_evidence_file", "blocked", str(exc)))
+        return None, blockers, checks
+    except json.JSONDecodeError as exc:
+        blockers.append(f"invalid Boussole evidence JSON: {exc}")
+        checks.append(_check("boussole_evidence_json", "blocked", str(exc)))
+        return None, blockers, checks
+    if not isinstance(payload, dict):
+        blockers.append("Boussole evidence JSON must contain a mapping")
+        checks.append(_check("boussole_evidence_mapping", "blocked", "not mapping"))
+        return None, blockers, checks
+    checks.append(_check("boussole_evidence_file", "passed", str(path)))
+    return payload, blockers, checks
+
+
+def _evidence_summary(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
+    if evidence is None:
+        return None
+    return {field: evidence.get(field) for field in EVIDENCE_SUMMARY_FIELDS if field in evidence}
 
 
 def _merge_step_maps(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
@@ -267,6 +342,26 @@ def _validate_config(config: object) -> tuple[dict[str, str], list[str], list[st
         for name in sorted(str(key) for key in profiles):
             profile_blockers: list[str] = []
             resolved = _resolve_profile(config, name, profile_blockers)
+            if resolved is not None:
+                for step, policy in resolved.get("steps", {}).items():
+                    if not isinstance(policy, dict):
+                        continue
+                    contract = policy.get("strict_contract")
+                    if contract is None:
+                        continue
+                    if not isinstance(contract, dict):
+                        profile_blockers.append(
+                            f"Boussole profile {name} step {step} strict_contract must be a mapping"
+                        )
+                        continue
+                    if "evidence_required" in contract and not isinstance(contract.get("evidence_required"), bool):
+                        profile_blockers.append(
+                            f"Boussole profile {name} step {step} strict_contract.evidence_required must be boolean"
+                        )
+                    if "allowed_evidence_sources" in contract and not _list(contract.get("allowed_evidence_sources")):
+                        profile_blockers.append(
+                            f"Boussole profile {name} step {step} strict_contract.allowed_evidence_sources must be a non-empty list"
+                        )
             blockers.extend(profile_blockers)
             checks.append(
                 _check(
@@ -442,6 +537,7 @@ def collect_boussole_resolve(args: Namespace) -> dict[str, Any]:
                         "mode": profile["mode"],
                         "step": step,
                         "policy": deepcopy(policy),
+                        "strict_contract": _strict_contract(name, policy),
                         "source_profiles": profile.get("source_profiles", []),
                     }
                     wants_advisory = bool(getattr(args, "advisory", False)) or bool(policy.get("advisory"))
@@ -464,6 +560,172 @@ def collect_boussole_resolve(args: Namespace) -> dict[str, Any]:
     }
 
 
+def collect_boussole_evidence_check(args: Namespace) -> dict[str, Any]:
+    loaded = _load_boussole(args)
+    config = loaded["config"]
+    contract = None
+    evidence = None
+    evidence_file = None
+    profile = None
+
+    if isinstance(config, dict):
+        name = _profile_name(args, config)
+        step = _text(getattr(args, "step", None))
+        task = _text(getattr(args, "task", None))
+        loaded["facts"]["boussole_profile"] = name
+        loaded["facts"]["boussole_step"] = step or "missing"
+        loaded["facts"]["boussole_task"] = task or "none"
+        if step not in BOUSSOLE_STEPS:
+            loaded["blockers"].append(
+                f"Boussole evidence-check needs one supported step: {', '.join(BOUSSOLE_STEPS)}"
+            )
+            loaded["checks"].append(_check("boussole_step", "blocked", step or "missing"))
+        else:
+            loaded["checks"].append(_check("boussole_step", "passed", step))
+            profile = _resolve_profile(config, name, loaded["blockers"])
+            if profile is not None:
+                policy = profile.get("steps", {}).get(step)
+                if not isinstance(policy, dict):
+                    loaded["blockers"].append(f"Boussole profile {name} has no mapping policy for step {step}")
+                    loaded["checks"].append(_check("boussole_step_policy", "blocked", step))
+                else:
+                    loaded["checks"].append(_check("boussole_step_policy", "passed", step))
+                    contract = _strict_contract(name, policy)
+                    evidence_file = _evidence_path(loaded["repo"], getattr(args, "evidence_file", None))
+                    loaded["facts"]["boussole_evidence_file"] = (
+                        _display_path(loaded["repo"], evidence_file) if evidence_file else "missing"
+                    )
+                    if evidence_file is None:
+                        if contract["evidence_required"]:
+                            loaded["blockers"].append(
+                                f"Boussole strict contract for {name}/{step} requires runtime evidence"
+                            )
+                            loaded["checks"].append(_check("boussole_evidence_required", "blocked", "missing"))
+                        else:
+                            loaded["checks"].append(_check("boussole_evidence_required", "passed", "not required"))
+                    else:
+                        evidence, evidence_blockers, evidence_checks = _load_evidence(evidence_file)
+                        loaded["blockers"].extend(evidence_blockers)
+                        loaded["checks"].extend(evidence_checks)
+                        if evidence is not None:
+                            evidence_secretish = _secretish_key_findings(evidence, "boussole_evidence")
+                            if evidence_secretish:
+                                loaded["blockers"].append(
+                                    "Boussole evidence contains secret-bearing keys: "
+                                    + ", ".join(evidence_secretish)
+                                )
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_secret_boundary", "blocked", ", ".join(evidence_secretish))
+                                )
+                            else:
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_secret_boundary", "passed", "no secret-bearing keys")
+                                )
+
+                            schema_version = _text(evidence.get("schema_version"))
+                            kind = _text(evidence.get("kind"))
+                            source = _text(evidence.get("source"))
+                            evidence_profile = _text(evidence.get("profile"))
+                            evidence_step = _text(evidence.get("step"))
+                            evidence_route = _text(evidence.get("route_class"))
+                            evidence_capability = _text(evidence.get("capability"))
+                            evidence_executor = _text(evidence.get("executor"))
+                            evidence_task = _text(evidence.get("task"))
+
+                            expected_profile = _text(contract.get("required_profile"))
+                            expected_route = _text(contract.get("required_route_class"))
+                            expected_capability = _text(contract.get("required_capability"))
+                            expected_executor = _text(contract.get("required_executor"))
+                            allowed_sources = _list(contract.get("allowed_evidence_sources"))
+
+                            if schema_version != EVIDENCE_SCHEMA_VERSION:
+                                loaded["blockers"].append(
+                                    f"Boussole evidence schema_version must be {EVIDENCE_SCHEMA_VERSION}"
+                                )
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_schema_version", "blocked", schema_version or "missing")
+                                )
+                            else:
+                                loaded["checks"].append(_check("boussole_evidence_schema_version", "passed", schema_version))
+                            if kind != EVIDENCE_KIND:
+                                loaded["blockers"].append(f"Boussole evidence kind must be {EVIDENCE_KIND}")
+                                loaded["checks"].append(_check("boussole_evidence_kind", "blocked", kind or "missing"))
+                            else:
+                                loaded["checks"].append(_check("boussole_evidence_kind", "passed", kind))
+                            if allowed_sources and source not in allowed_sources:
+                                loaded["blockers"].append(
+                                    "Boussole evidence source must be one of: " + ", ".join(allowed_sources)
+                                )
+                                loaded["checks"].append(_check("boussole_evidence_source", "blocked", source or "missing"))
+                            else:
+                                loaded["checks"].append(_check("boussole_evidence_source", "passed", source or "none"))
+                            if evidence_profile != expected_profile:
+                                loaded["blockers"].append(
+                                    f"Boussole evidence profile mismatch: expected {expected_profile}, got {evidence_profile or 'missing'}"
+                                )
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_profile", "blocked", evidence_profile or "missing")
+                                )
+                            else:
+                                loaded["checks"].append(_check("boussole_evidence_profile", "passed", evidence_profile))
+                            if evidence_step != step:
+                                loaded["blockers"].append(
+                                    f"Boussole evidence step mismatch: expected {step}, got {evidence_step or 'missing'}"
+                                )
+                                loaded["checks"].append(_check("boussole_evidence_step", "blocked", evidence_step or "missing"))
+                            else:
+                                loaded["checks"].append(_check("boussole_evidence_step", "passed", evidence_step))
+                            if task and evidence_task != task:
+                                loaded["blockers"].append(
+                                    f"Boussole evidence task mismatch: expected {task}, got {evidence_task or 'missing'}"
+                                )
+                                loaded["checks"].append(_check("boussole_evidence_task", "blocked", evidence_task or "missing"))
+                            else:
+                                loaded["checks"].append(_check("boussole_evidence_task", "passed", evidence_task or "none"))
+                            if expected_route and evidence_route != expected_route:
+                                loaded["blockers"].append(
+                                    f"Boussole evidence route_class mismatch: expected {expected_route}, got {evidence_route or 'missing'}"
+                                )
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_route_class", "blocked", evidence_route or "missing")
+                                )
+                            elif expected_route:
+                                loaded["checks"].append(_check("boussole_evidence_route_class", "passed", evidence_route))
+                            if expected_capability and evidence_capability != expected_capability:
+                                loaded["blockers"].append(
+                                    "Boussole evidence capability mismatch: "
+                                    f"expected {expected_capability}, got {evidence_capability or 'missing'}"
+                                )
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_capability", "blocked", evidence_capability or "missing")
+                                )
+                            elif expected_capability:
+                                loaded["checks"].append(_check("boussole_evidence_capability", "passed", evidence_capability))
+                            if expected_executor and evidence_executor != expected_executor:
+                                loaded["blockers"].append(
+                                    f"Boussole evidence executor mismatch: expected {expected_executor}, got {evidence_executor or 'missing'}"
+                                )
+                                loaded["checks"].append(
+                                    _check("boussole_evidence_executor", "blocked", evidence_executor or "missing")
+                                )
+                            elif expected_executor:
+                                loaded["checks"].append(_check("boussole_evidence_executor", "passed", evidence_executor))
+
+    return {
+        "command": "boussole evidence-check",
+        "repo": str(loaded["repo"]),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if loaded["blockers"] else "ok",
+        "facts": loaded["facts"],
+        "warnings": loaded["warnings"],
+        "blockers": loaded["blockers"],
+        "checks": loaded["checks"],
+        "profile": profile,
+        "strict_contract": contract,
+        "evidence": _evidence_summary(evidence),
+    }
+
+
 def boussole_command(args: Namespace) -> int:
     action = getattr(args, "boussole_command", None)
     if action == "list":
@@ -472,6 +734,8 @@ def boussole_command(args: Namespace) -> int:
         report = collect_boussole_show(args)
     elif action == "resolve":
         report = collect_boussole_resolve(args)
+    elif action == "evidence-check":
+        report = collect_boussole_evidence_check(args)
     else:
         report = {
             "command": "boussole",
@@ -480,7 +744,7 @@ def boussole_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["boussole command needs a subcommand such as list, show, or resolve"],
+            "blockers": ["boussole command needs a subcommand such as list, show, resolve, or evidence-check"],
             "checks": [_check("boussole_subcommand", "blocked", "missing")],
         }
     emit_report(report, getattr(args, "json", False))

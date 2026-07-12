@@ -901,6 +901,29 @@ class CliTests(unittest.TestCase):
         self.assertTrue(resolved.advisory)
         self.assertTrue(resolved.json)
 
+        checked = parser.parse_args(
+            [
+                "boussole",
+                "evidence-check",
+                "--profile",
+                "balanced",
+                "--step",
+                "planning",
+                "--task",
+                "pr-234-boussole-strict-contracts",
+                "--evidence",
+                ".speculoos/boussole-evidence.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(checked.command, "boussole")
+        self.assertEqual(checked.boussole_command, "evidence-check")
+        self.assertEqual(checked.profile, "balanced")
+        self.assertEqual(checked.step, "planning")
+        self.assertEqual(checked.task, "pr-234-boussole-strict-contracts")
+        self.assertEqual(checked.evidence_file, ".speculoos/boussole-evidence.json")
+        self.assertTrue(checked.json)
+
     def test_compagnonnage_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["compagnonnage", "list", "--include-modes", "--json"])

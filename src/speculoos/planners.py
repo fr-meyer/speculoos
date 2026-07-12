@@ -492,6 +492,7 @@ def _close_merged_task_surface_sync(
     if apply_changes and not blockers and task_path is not None:
         manifest_payload = _load_round_trip_mapping(manifest_path)
         _set_yaml_path(manifest_payload, ["canonical_task"], None)
+        _set_top_level_key(manifest_payload, "current_task", None, after_key="gates")
         _set_yaml_path(manifest_payload, ["repository", "working_branch"], None)
         _set_yaml_path(manifest_payload, ["status", "phase"], "idle")
         _set_yaml_path(manifest_payload, ["status", "pret_a_coder"], "idle")

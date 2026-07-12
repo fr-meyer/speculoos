@@ -1,0 +1,58 @@
+id: pr-234-boussole-strict-contracts
+title: Add strict Boussole runtime evidence contracts
+status: implementation
+branch: speculoos/pr-234-boussole-strict-contracts
+base_branch: dev
+github:
+  issue: null
+  pull_request: 234
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiWAM
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiWAM
+  project_status: In Progress
+  head_sha: null
+post_merge_expected:
+  pull_request: 234
+  base_branch: dev
+  head_branch: speculoos/pr-234-boussole-strict-contracts
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add strict per-step Boussole contract metadata for selected model profile and route class evidence
+  - add a read-only boussole evidence-check command for sanitized runtime evidence
+  - document the evidence envelope without committing private prompts, credentials, provider logs, or route writes
+  - prove strict evidence can pass, block missing evidence, and block mismatched profile, step, route, or task evidence
+  - clear legacy top-level manifest current_task during merged-task closeout
+non_goals:
+  - calling model providers or changing active runtime model defaults
+  - storing exact private provider routes, prompts, credentials, or raw executor logs in committed metadata
+  - wiring Cockpit, Moulinette, review request, or executor adapters to call the gate automatically
+  - adding Cursor Composer, Manège apply/run, or integration gate behavior in this PR
+  - promoting dev to main, cutting a release, or publishing a package
+acceptance:
+  - boussole resolve exposes the selected step strict contract
+  - boussole evidence-check accepts a small JSON evidence envelope that matches the selected profile and step contract
+  - boussole evidence-check blocks missing evidence when evidence_required is true
+  - boussole evidence-check blocks mismatched profile, step, route class, task, schema, kind, source, or secret-bearing evidence keys
+  - surface-sync closeout clears any legacy manifest current_task mapping alongside canonical active task metadata
+  - focused and full test suites pass
+validation:
+  - .venv/bin/python -m unittest tests.test_boussole tests.test_cli tests.test_planners -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-234-boussole-strict-contracts --validation ".venv/bin/python -m unittest tests.test_boussole tests.test_cli tests.test_planners -q" --validation ".venv/bin/python -m unittest discover tests -q" --validation ".venv/bin/python -m compileall src tests" --validation "git diff --check" --json
+evidence:
+  - branch created from dev at 243423a99290d00c44f307a7a53ad0f112a95b89
+  - focused boussole/cli/planners unittest suite passed with 87 tests
+  - boussole resolve exposed the balanced/planning strict contract from the committed config
+  - boussole evidence-check blocked balanced/planning without evidence as expected
+  - full unittest discovery passed with 380 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-234-boussole-strict-contracts
+  - 'PR #234 opened for pr-234-boussole-strict-contracts'
+  - 'PR #234 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiWAM'
+notes:
+  - This PR is the first workflow-runtime enforcement slice; later PRs should wire the evidence-check gate into Cockpit, Moulinette, review request, and executor adapters.
