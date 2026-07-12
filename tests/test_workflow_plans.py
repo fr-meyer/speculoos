@@ -781,6 +781,162 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertIn("--conflict-policy serialize", " ".join(report["blockers"]))
         self.assertFalse(report["write_boundary"]["merge_performed"])
 
+    def test_manege_integrate_plans_exact_head_lane_merge_without_writes(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(repo), "rev-parse", "refs/heads/speculoos/pr-238-docs"],
+            text=True,
+        ).strip()
+        merge_plan = {
+            "status": "ok",
+            "facts": {"review_evidence": "ready"},
+            "warnings": [],
+            "blockers": [],
+            "checks": [],
+            "auto_merge": {"eligible": True, "status": "eligible"},
+        }
+
+        with mock.patch("speculoos.workflow_plans.collect_merge_plan", return_value=merge_plan) as plan:
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="integrate",
+                    task="pr-243-manege-integrate-execution",
+                    run_evidence=[evidence],
+                    pr="243",
+                    expected_head_sha=head_sha,
+                    expected_base="dev",
+                    expected_head_branch=None,
+                    actor="mergeguez_dev_merge",
+                    merge_method="merge",
+                    delete_branch=True,
+                    broker_command="mergeguez",
+                    broker_repo="speculoos",
+                    broker_with_project_token=True,
+                    self_review_artifact=[],
+                    expected_actor_login=None,
+                    evidence_dir="tmp/speculoos/manege-integration",
+                    confirm_merge=False,
+                    confirm_branch_cleanup=False,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["lane"]["id"], "docs")
+        self.assertEqual(report["integration_execution"]["expected_head_branch"], "speculoos/pr-238-docs")
+        self.assertFalse(report["rebase_required"])
+        self.assertFalse(report["write_boundary"]["merge_performed"])
+        self.assertFalse(report["write_boundary"]["branch_cleanup_performed"])
+        plan.assert_called_once()
+
+    def test_manege_integrate_blocks_stale_lane_base_before_review_merge_plan(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(repo), "rev-parse", "refs/heads/speculoos/pr-238-docs"],
+            text=True,
+        ).strip()
+
+        with mock.patch("speculoos.workflow_plans.collect_merge_plan") as plan:
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="integrate",
+                    task="pr-243-manege-integrate-execution",
+                    run_evidence=[evidence],
+                    pr="243",
+                    expected_head_sha=head_sha,
+                    expected_base="dev",
+                    expected_head_branch=None,
+                    actor="mergeguez_dev_merge",
+                    merge_method="merge",
+                    delete_branch=True,
+                    broker_command="mergeguez",
+                    broker_repo="speculoos",
+                    broker_with_project_token=True,
+                    self_review_artifact=[],
+                    expected_actor_login=None,
+                    evidence_dir="tmp/speculoos/manege-integration",
+                    confirm_merge=True,
+                    confirm_branch_cleanup=True,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(report["rebase_required"])
+        self.assertIn("rebase", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["merge_performed"])
+        plan.assert_not_called()
+
+    def test_manege_integrate_confirm_delegates_merge_and_cleanup_executors(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(repo), "rev-parse", "refs/heads/speculoos/pr-238-docs"],
+            text=True,
+        ).strip()
+        merge_plan = {
+            "status": "ok",
+            "facts": {"review_evidence": "ready"},
+            "warnings": [],
+            "blockers": [],
+            "checks": [],
+            "auto_merge": {"eligible": True, "status": "eligible"},
+        }
+
+        with (
+            mock.patch("speculoos.workflow_plans.collect_merge_plan", return_value=merge_plan),
+            mock.patch("speculoos.workflow_plans.collect_auto_merge_execute", return_value={"status": "merged"}) as merge,
+            mock.patch("speculoos.workflow_plans.collect_branch_cleanup_execute", return_value={"status": "deleted"}) as cleanup,
+        ):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="integrate",
+                    task="pr-243-manege-integrate-execution",
+                    run_evidence=[evidence],
+                    pr="243",
+                    expected_head_sha=head_sha,
+                    expected_base="dev",
+                    expected_head_branch=None,
+                    actor="mergeguez_dev_merge",
+                    merge_method="merge",
+                    delete_branch=True,
+                    broker_command="mergeguez",
+                    broker_repo="speculoos",
+                    broker_with_project_token=True,
+                    self_review_artifact=[],
+                    expected_actor_login=None,
+                    evidence_dir="tmp/speculoos/manege-integration",
+                    confirm_merge=True,
+                    confirm_branch_cleanup=True,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "integrated")
+        self.assertTrue(report["write_boundary"]["merge_performed"])
+        self.assertTrue(report["write_boundary"]["branch_cleanup_performed"])
+        self.assertTrue(report["write_boundary"]["broker_write_performed"])
+        self.assertIn("branch-cleanup.json", report["integration_execution"]["branch_cleanup_evidence_file"])
+        merge.assert_called_once()
+        cleanup.assert_called_once()
+
     def test_manege_status_reports_prepared_lane_worktree(self) -> None:
         repo = self.make_repo()
         _lane_root, manifest = self.make_lane_manifest(repo, "docs")

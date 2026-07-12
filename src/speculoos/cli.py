@@ -1482,6 +1482,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     manege_sequence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_integrate_parser = manege_subparsers.add_parser(
+        "integrate",
+        help="Integrate one completed Manège lane through exact-head review and merge evidence.",
+    )
+    add_common_repo_options(manege_integrate_parser)
+    manege_integrate_parser.add_argument("--task", help="Task id for this lane integration report.")
+    manege_integrate_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to exactly one Manège run-<id>.json file.")
+    manege_integrate_parser.add_argument("--pr", help="GitHub pull request number for this lane.")
+    manege_integrate_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    manege_integrate_parser.add_argument("--expected-head-branch", help="Expected PR head branch. Defaults to the lane branch.")
+    manege_integrate_parser.add_argument("--expected-head-sha", help="Expected exact reviewed lane head SHA.")
+    manege_integrate_parser.add_argument("--actor", default="mergeguez_dev_merge", help="Merge actor profile. Defaults to mergeguez_dev_merge.")
+    manege_integrate_parser.add_argument("--merge-method", default="merge", choices=["merge"], help="GitHub merge method.")
+    manege_integrate_parser.add_argument("--delete-branch", action="store_true", help="Require branch cleanup after merge.")
+    manege_integrate_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads and writes.")
+    manege_integrate_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    manege_integrate_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its Project-enabled token profile when available.",
+    )
+    manege_integrate_parser.add_argument("--self-review-artifact", action="append", default=[], help="Optional emergency fallback self-review artifact.")
+    manege_integrate_parser.add_argument("--expected-actor-login", help="Expected GitHub login for the merge actor.")
+    manege_integrate_parser.add_argument("--evidence-dir", default="tmp/speculoos/manege-integration", help="Repo-safe directory for sanitized merge evidence.")
+    manege_integrate_parser.add_argument("--confirm-merge", action="store_true", help="Actually run brokered auto-merge execution.")
+    manege_integrate_parser.add_argument("--confirm-branch-cleanup", action="store_true", help="Actually run brokered branch cleanup after merge.")
+    manege_integrate_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-merge.")
+    manege_integrate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_status_parser = manege_subparsers.add_parser(
         "status",
         help="Inspect prepared Manège lane worktrees from lane manifests without writes.",

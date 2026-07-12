@@ -11,11 +11,15 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .auto_merge_execute import collect_auto_merge_execute
+from .branch_cleanup_execute import collect_branch_cleanup_execute
 from .compagnonnage import collect_compagnonnage_detect, collect_compagnonnage_resolve
+from .merge_plan import collect_merge_plan
 from .reporting import emit_report
 from .status import collect_status
 
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
+SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 ENCHAINEMENTS_MODES = (
     "planning",
     "review",
@@ -1282,6 +1286,255 @@ def _manege_sequence(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _lane_merge_namespace(
+    args: Namespace,
+    *,
+    pr_number: str,
+    expected_base: str,
+    expected_head_branch: str,
+    expected_head_sha: str,
+    evidence_file: str | None = None,
+) -> Namespace:
+    return Namespace(
+        repo=getattr(args, "repo", "."),
+        base=getattr(args, "base", "dev"),
+        repo_slug=getattr(args, "repo_slug", None),
+        pr=pr_number,
+        expected_base=expected_base,
+        expected_head_branch=expected_head_branch,
+        expected_head_sha=expected_head_sha,
+        actor=_text(getattr(args, "actor", None)) or "mergeguez_dev_merge",
+        merge_method=_text(getattr(args, "merge_method", None)) or "merge",
+        delete_branch=bool(getattr(args, "delete_branch", False)),
+        live_check=True,
+        broker_command=getattr(args, "broker_command", None) or "mergeguez",
+        broker_repo=getattr(args, "broker_repo", None),
+        broker_with_project_token=bool(getattr(args, "broker_with_project_token", False)),
+        self_review_artifact=getattr(args, "self_review_artifact", []),
+        expected_actor_login=getattr(args, "expected_actor_login", None),
+        confirm_auto_merge=bool(getattr(args, "confirm_merge", False)),
+        confirm_branch_cleanup=bool(getattr(args, "confirm_branch_cleanup", False)),
+        evidence_file=evidence_file,
+        json=True,
+    )
+
+
+def _manege_integrate(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege integrate")
+    repo_root = Path(report["repo"])
+    raw_evidence_paths = _list(getattr(args, "run_evidence", []))
+    if len(raw_evidence_paths) != 1:
+        blockers.append("manege integrate needs exactly one --run-evidence")
+    raw_evidence = raw_evidence_paths[0] if raw_evidence_paths else ""
+
+    pr_number = _text(getattr(args, "pr", None)).removeprefix("#")
+    if not pr_number or not pr_number.isdigit() or int(pr_number) <= 0:
+        blockers.append("manege integrate needs --pr as a positive integer")
+    expected_head_sha = _text(getattr(args, "expected_head_sha", None)).lower()
+    if not SHA_RE.fullmatch(expected_head_sha):
+        blockers.append("manege integrate needs --expected-head-sha as a 40-character SHA")
+    expected_base = _text(getattr(args, "expected_base", None)) or _text(getattr(args, "base", None)) or "dev"
+    actor = _text(getattr(args, "actor", None)) or "mergeguez_dev_merge"
+    evidence_dir = _text(getattr(args, "evidence_dir", None)) or "tmp/speculoos/manege-integration"
+    _validate_relative_path(evidence_dir, "--evidence-dir", blockers)
+    evidence_dir = evidence_dir.rstrip("/")
+    confirm_merge = bool(getattr(args, "confirm_merge", False))
+    confirm_cleanup = bool(getattr(args, "confirm_branch_cleanup", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_merge
+    if confirm_merge and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-merge; no broker merge will be performed")
+    if confirm_cleanup and not confirm_merge:
+        blockers.append("--confirm-branch-cleanup requires --confirm-merge in manege integrate")
+
+    evidence: dict[str, Any] | None = None
+    lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
+    changed_files: list[str] = []
+    raw_manifest = ""
+    manifest: dict[str, Any] | None = None
+    if raw_evidence:
+        evidence_path = _lane_run_evidence_path(repo_root, raw_evidence, blockers)
+        if evidence_path is not None:
+            evidence = _load_json_mapping(evidence_path, "run evidence", blockers)
+    if evidence is not None:
+        if evidence.get("kind") != "manege_lane_run_evidence":
+            blockers.append("run evidence kind must be manege_lane_run_evidence")
+        status = _text(evidence.get("status"))
+        if status != "completed":
+            blockers.append("run evidence status must be completed before integration")
+        lane = _lane_from_run_evidence(evidence, "run evidence", blockers)
+        changed_files = _changed_files_from_evidence(evidence.get("changed_files"), "run evidence", blockers)
+        raw_manifest, manifest = _lane_manifest_from_run_evidence(repo_root, evidence, "run evidence", blockers)
+
+    lane_base_branch = ""
+    lane_base_head = ""
+    if manifest:
+        base_value = manifest.get("base")
+        if not isinstance(base_value, dict):
+            blockers.append("lane manifest needs base mapping")
+        else:
+            lane_base_branch = _text(base_value.get("branch"))
+            lane_base_head = _text(base_value.get("head_sha"))
+            if lane_base_branch and lane_base_branch != expected_base:
+                blockers.append("lane manifest base branch must match --expected-base")
+            if lane_base_head and not SHA_RE.fullmatch(lane_base_head):
+                blockers.append("lane manifest base head must be a 40-character SHA")
+
+    current_base_head = ""
+    try:
+        current_base_head = _git_output(repo_root, "rev-parse", expected_base)
+    except subprocess.CalledProcessError:
+        blockers.append(f"base branch {expected_base!r} is not resolvable")
+
+    expected_head_branch = _text(getattr(args, "expected_head_branch", None)) or lane["branch"]
+    if not expected_head_branch:
+        blockers.append("manege integrate needs --expected-head-branch or a lane branch")
+    elif not _safe_branch(expected_head_branch):
+        blockers.append("manege integrate expected head branch must be branch-like")
+    elif lane["branch"] and expected_head_branch != lane["branch"]:
+        blockers.append("expected head branch must match the lane branch")
+
+    branch_head = ""
+    if lane["branch"]:
+        try:
+            branch_head = _git_output(repo_root, "rev-parse", f"refs/heads/{lane['branch']}")
+        except subprocess.CalledProcessError:
+            blockers.append(f"local lane branch is missing: {lane['branch']}")
+    if branch_head and expected_head_sha and branch_head.lower() != expected_head_sha:
+        blockers.append("local lane branch head does not match --expected-head-sha")
+
+    rebase_required = bool(current_base_head and lane_base_head and current_base_head != lane_base_head)
+    if rebase_required:
+        blockers.append("lane base is stale; rebase and rerun lane validation/review before merge execution")
+
+    merge_evidence_file = f"{evidence_dir}/pr-{pr_number or 'unknown'}-{lane['id']}-merge.json"
+    cleanup_evidence_file = f"{evidence_dir}/pr-{pr_number or 'unknown'}-{lane['id']}-branch-cleanup.json"
+    checks.append(_check("manege_integrate_evidence_count", "passed" if raw_evidence_paths else "blocked", str(len(raw_evidence_paths))))
+    checks.append(_check("manege_integrate_base_ref", "passed" if current_base_head else "blocked", expected_base))
+    checks.append(_check("manege_integrate_lane_branch", "passed" if branch_head else "blocked", lane["branch"] or "missing"))
+    checks.append(
+        _check(
+            "manege_integrate_exact_head",
+            "passed" if branch_head and expected_head_sha and branch_head.lower() == expected_head_sha else "blocked",
+            expected_head_sha or "missing",
+        )
+    )
+    checks.append(
+        _check(
+            "manege_integrate_rebase_gate",
+            "blocked" if rebase_required else "passed",
+            "rebase required" if rebase_required else "base fresh",
+        )
+    )
+    checks.append(_check("manege_integrate_write_gate", "passed" if confirm_merge else "info", "--confirm-merge" if confirm_merge else "dry-run by default"))
+
+    merge_plan: dict[str, Any] = {}
+    merge_report: dict[str, Any] = {}
+    cleanup_report: dict[str, Any] = {}
+    merge_args = _lane_merge_namespace(
+        args,
+        pr_number=pr_number,
+        expected_base=expected_base,
+        expected_head_branch=expected_head_branch,
+        expected_head_sha=expected_head_sha,
+    )
+    if not blockers:
+        merge_plan = collect_merge_plan(merge_args)
+        plan_blockers = list(merge_plan.get("blockers", []))
+        if plan_blockers:
+            blockers.extend(f"merge-plan: {item}" for item in plan_blockers)
+        auto_merge = merge_plan.get("auto_merge") if isinstance(merge_plan.get("auto_merge"), dict) else {}
+        if auto_merge.get("eligible") is not True:
+            blockers.append("merge-plan auto_merge is not eligible for this lane")
+        checks.append(
+            _check(
+                "manege_integrate_merge_plan",
+                "blocked" if plan_blockers or auto_merge.get("eligible") is not True else "passed",
+                _text(merge_plan.get("status")) or "unknown",
+            )
+        )
+
+    if not blockers and not dry_run:
+        merge_args = _lane_merge_namespace(
+            args,
+            pr_number=pr_number,
+            expected_base=expected_base,
+            expected_head_branch=expected_head_branch,
+            expected_head_sha=expected_head_sha,
+            evidence_file=merge_evidence_file,
+        )
+        merge_report = collect_auto_merge_execute(merge_args)
+        if merge_report.get("status") != "merged":
+            blockers.append("auto-merge execution did not report merged")
+        if confirm_cleanup and not blockers:
+            cleanup_args = _lane_merge_namespace(
+                args,
+                pr_number=pr_number,
+                expected_base=expected_base,
+                expected_head_branch=expected_head_branch,
+                expected_head_sha=expected_head_sha,
+                evidence_file=cleanup_evidence_file,
+            )
+            cleanup_report = collect_branch_cleanup_execute(cleanup_args)
+            if cleanup_report.get("status") not in {"deleted", "cleaned"}:
+                blockers.append("branch cleanup execution did not report deleted or cleaned")
+
+    facts["manege_integrate_lane"] = lane["id"]
+    facts["manege_integrate_pr"] = pr_number or "missing"
+    facts["manege_integrate_expected_base"] = expected_base
+    facts["manege_integrate_expected_head_branch"] = expected_head_branch or "missing"
+    facts["manege_integrate_expected_head_sha"] = expected_head_sha or "missing"
+    facts["manege_integrate_rebase_required"] = "true" if rebase_required else "false"
+    facts["manege_integrate_dry_run"] = "true" if dry_run else "false"
+
+    merge_performed = merge_report.get("status") == "merged"
+    cleanup_performed = cleanup_report.get("status") in {"deleted", "cleaned"}
+    status = "blocked" if blockers else "ready" if dry_run else "integrated" if cleanup_performed else "merged"
+    report.update(
+        {
+            "status": status,
+            "dry_run": dry_run,
+            "lane": lane,
+            "run_evidence": raw_evidence or None,
+            "lane_manifest": raw_manifest or None,
+            "changed_files": changed_files,
+            "changed_file_count": len(changed_files),
+            "base_branch": expected_base,
+            "lane_base_head_sha": lane_base_head or None,
+            "current_base_head_sha": current_base_head or None,
+            "branch_head_sha": branch_head or None,
+            "rebase_required": rebase_required,
+            "integration_execution": {
+                "pr": pr_number or None,
+                "expected_head_branch": expected_head_branch or None,
+                "expected_head_sha": expected_head_sha or None,
+                "actor": actor,
+                "merge_method": _text(getattr(args, "merge_method", None)) or "merge",
+                "delete_branch_after_merge": bool(getattr(args, "delete_branch", False)),
+                "merge_evidence_file": merge_evidence_file,
+                "branch_cleanup_evidence_file": cleanup_evidence_file if confirm_cleanup else None,
+                "required_actions": _lane_sequence_actions(rebase_required),
+            },
+            "merge_plan": merge_plan,
+            "merge_execution": merge_report,
+            "branch_cleanup_execution": cleanup_report,
+            "write_boundary": {
+                "writes": merge_performed or cleanup_performed,
+                "rebase_performed": False,
+                "branch_updated": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": merge_performed,
+                "branch_cleanup_performed": cleanup_performed,
+                "release_performed": False,
+                "provider_call_performed": False,
+                "broker_write_performed": merge_performed or cleanup_performed,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def _manege_status(args: Namespace) -> int:
     report, facts, _warnings, blockers, checks = _base_report(args, "manege status")
     repo_root = Path(report["repo"])
@@ -1438,6 +1691,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_gate(args)
     if getattr(args, "manege_command", None) == "sequence":
         return _manege_sequence(args)
+    if getattr(args, "manege_command", None) == "integrate":
+        return _manege_integrate(args)
     if getattr(args, "manege_command", None) == "status":
         return _manege_status(args)
     if getattr(args, "manege_command", None) == "teardown":

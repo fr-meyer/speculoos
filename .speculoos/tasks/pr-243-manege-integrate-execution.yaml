@@ -1,0 +1,51 @@
+id: pr-243-manege-integrate-execution
+title: Add Manège exact-head lane integration execution gate
+status: in_progress
+branch: speculoos/pr-243-manege-integrate-execution
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+post_merge_expected:
+  pull_request: null
+  base_branch: dev
+  head_branch: speculoos/pr-243-manege-integrate-execution
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a Manège-level lane integration command for one completed lane
+  - require exact lane PR head SHA and merge-plan review evidence before brokered merge
+  - block stale lane base SHA and require rebase plus fresh evidence before merge execution
+  - optionally orchestrate auto-merge and branch-cleanup execution behind explicit confirmation flags
+non_goals:
+  - automatic rebase, conflict resolution, lane PR creation, project item creation, release, ruleset, credential, or model route changes
+  - executing Cursor Composer, Codex/OpenClaw handoff adapters, sessions, tmux, providers, or private host commands
+  - bypassing merge-plan, Mergeguez review, auto-merge-execute, or branch-cleanup-execute
+acceptance:
+  - manege integrate accepts one lane run evidence file and verifies completed status, lane branch, base freshness, and exact head
+  - stale lane bases block merge execution and report rebase-required evidence
+  - merge-plan review evidence is required before the command reports ready
+  - explicit confirmation can call the existing auto-merge and branch-cleanup executors and report sanitized evidence paths
+  - dry-run/default mode performs no merge, cleanup, rebase, branch push, release, credential, ruleset, or provider writes
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_auto_merge_execute tests.test_branch_cleanup_execute -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 61099d494943a468ab6e2b19156d9ab41a9ef942
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_auto_merge_execute tests.test_branch_cleanup_execute -q ran 87 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 414 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+notes:
+  - This PR provides the Manège orchestration gate for reviewed lane merges; live rebase remains a separate future command because rebase invalidates exact-head review evidence.
