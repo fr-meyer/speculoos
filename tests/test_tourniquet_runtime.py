@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -179,6 +180,107 @@ class TourniquetRuntimeTests(unittest.TestCase):
             self.assertEqual(exit_code, 1)
             self.assertEqual(report["status"], "blocked")
             self.assertIn("only --mode dry-run", " ".join(report["blockers"]))
+
+    def test_receiver_respects_configured_kill_switch(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            queue_root = Path(temp) / "queue"
+            payload_path = Path(temp) / "payload.json"
+            config_path = Path(temp) / "config.yaml"
+            payload = self.payload()
+            payload_path.write_bytes(payload)
+            config_path.write_text("policy:\n  global_kill_switch: true\n", encoding="utf-8")
+            signature = compute_github_signature(payload, "test-secret")
+
+            exit_code, report = self.run_command(
+                receiver_command,
+                self.receiver_args(queue_root, payload_path, signature, config=str(config_path)),
+            )
+
+            self.assertEqual(exit_code, 1)
+            self.assertEqual(report["status"], "blocked")
+            self.assertIn("kill switch", " ".join(report["blockers"]))
+            self.assertFalse((queue_root / "queued").exists())
+
+    def test_worker_respects_configured_kill_switch(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            queue_root = Path(temp) / "queue"
+            payload_path = Path(temp) / "payload.json"
+            config_path = Path(temp) / "config.yaml"
+            payload = self.payload()
+            payload_path.write_bytes(payload)
+            signature = compute_github_signature(payload, "test-secret")
+            self.run_command(receiver_command, self.receiver_args(queue_root, payload_path, signature))
+            config_path.write_text("policy:\n  global_kill_switch: true\n", encoding="utf-8")
+
+            exit_code, report = self.run_command(
+                worker_command,
+                self.worker_args(queue_root, config=str(config_path)),
+            )
+
+            self.assertEqual(exit_code, 1)
+            self.assertEqual(report["status"], "blocked")
+            self.assertIn("kill switch", " ".join(report["blockers"]))
+            self.assertEqual(len(list((queue_root / "queued").glob("*.json"))), 1)
+
+    def test_worker_writes_dry_run_budget_ledger(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            queue_root = Path(temp) / "queue"
+            payload_path = Path(temp) / "payload.json"
+            ledger_path = Path(temp) / "ledger" / "budget.jsonl"
+            config_path = Path(temp) / "config.yaml"
+            payload = self.payload()
+            payload_path.write_bytes(payload)
+            signature = compute_github_signature(payload, "test-secret")
+            config_path.write_text(
+                f"budget:\n  ledger_path: {json.dumps(str(ledger_path))}\n",
+                encoding="utf-8",
+            )
+            self.run_command(receiver_command, self.receiver_args(queue_root, payload_path, signature))
+
+            exit_code, report = self.run_command(
+                worker_command,
+                self.worker_args(queue_root, config=str(config_path)),
+            )
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(report["status"], "completed")
+            self.assertTrue(ledger_path.is_file())
+            records = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["mode"], "dry-run")
+            self.assertEqual(records[0]["actual_cost_usd"], 0)
+            self.assertFalse(records[0]["model_calls"])
+
+    def test_worker_prunes_completed_jobs_by_retention_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            queue_root = Path(temp) / "queue"
+            completed = queue_root / "completed"
+            completed.mkdir(parents=True)
+            stale_path = completed / "stale.json"
+            stale_path.write_text(json.dumps({"job_id": "stale"}), encoding="utf-8")
+            old_time = time.time() - (3 * 86400)
+            os.utime(stale_path, (old_time, old_time))
+            claimed = queue_root / "claimed"
+            claimed.mkdir(parents=True)
+            active_path = claimed / "active.json"
+            active_path.write_text(json.dumps({"job_id": "active"}), encoding="utf-8")
+            os.utime(active_path, (old_time, old_time))
+            config_path = Path(temp) / "config.yaml"
+            config_path.write_text(
+                "retention:\n  max_age_days:\n    claimed: 1\n    completed: 1\n",
+                encoding="utf-8",
+            )
+
+            exit_code, report = self.run_command(
+                worker_command,
+                self.worker_args(queue_root, config=str(config_path)),
+            )
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(report["status"], "idle")
+            self.assertEqual(report["facts"]["retention_pruned"], 1)
+            self.assertFalse(stale_path.exists())
+            self.assertTrue(active_path.exists())
 
 
 if __name__ == "__main__":
