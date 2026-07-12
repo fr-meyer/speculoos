@@ -164,8 +164,9 @@ optional `post_merge_expected` task metadata, and optionally live PR state
 through the broker. `auth status` reports which generic actor profile and broker
 shape would be used, without inspecting private host config or credentials.
 `merge-execute` re-runs the live gates, requires exact approval text, performs
-the brokered merge, reads post-merge PR state, and can optionally create a
-strict local `.speculoos`-only metadata commit after the base branch is exactly
-at the verified merge commit. The design requirement is stable: exact
+the brokered merge, reads post-merge PR state, and defaults to creating a strict
+local `.speculoos`-only metadata commit when a task `post_merge_expected`
+contract is present and the base branch is exactly at the verified merge commit.
+Use `--no-post-merge-metadata-commit` to opt out deliberately. The design requirement is stable: exact
 PR/head-SHA checks first, explicit approval second, private host-side
 authorization third, and sanitized evidence after execution.

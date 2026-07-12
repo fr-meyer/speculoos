@@ -136,6 +136,25 @@ def _write_evidence(path_value: object, report: dict[str, Any]) -> str | None:
     return str(path)
 
 
+def _post_merge_metadata_request(args: Namespace, plan: dict[str, Any]) -> tuple[bool, str, list[dict[str, str]]]:
+    requested = getattr(args, "post_merge_metadata_commit", None)
+    contract_ready = plan.get("post_merge_contract") or {}
+    has_ready_contract = (
+        isinstance(contract_ready, dict)
+        and bool(contract_ready)
+        and plan.get("facts", {}).get("post_merge_contract") == "ready"
+    )
+    if requested is True:
+        return True, "explicit", [_check("post_merge_metadata_default", "passed", "explicitly requested")]
+    if requested is False:
+        status = "warning" if has_ready_contract else "passed"
+        detail = "explicitly disabled despite post_merge_expected" if has_ready_contract else "explicitly disabled"
+        return False, "disabled", [_check("post_merge_metadata_default", status, detail)]
+    if has_ready_contract:
+        return True, "auto-contract", [_check("post_merge_metadata_default", "passed", "auto-enabled from post_merge_expected")]
+    return False, "not-applicable", [_check("post_merge_metadata_default", "passed", "no post_merge_expected contract")]
+
+
 def collect_merge_execute(args: Namespace) -> dict[str, Any]:
     args.live_check = True
     expected_base = _safe_text(getattr(args, "expected_base", None)) or args.base
@@ -144,6 +163,7 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
 
     plan = collect_merge_plan(args)
     facts = dict(plan["facts"])
+    metadata_commit_requested, metadata_commit_mode, metadata_commit_checks = _post_merge_metadata_request(args, plan)
     facts.update(
         {
             "dry_run": "true" if getattr(args, "dry_run", False) else "false",
@@ -151,12 +171,14 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
             "release_pr": "true" if getattr(args, "release_pr", False) else "false",
             "merge_execution": "not-performed",
             "post_merge_readback": "not-performed",
-            "post_merge_metadata_commit": "not-requested",
+            "post_merge_metadata_commit": "requested" if metadata_commit_requested else "not-requested",
+            "post_merge_metadata_commit_mode": metadata_commit_mode,
         }
     )
     blockers = list(plan["blockers"])
     warnings = list(plan["warnings"])
     checks = list(plan["checks"])
+    checks.extend(metadata_commit_checks)
 
     pr_number = _safe_text(plan["facts"].get("pr_number"))
     approval_prompt = _approval_phrase(
@@ -228,7 +250,7 @@ def collect_merge_execute(args: Namespace) -> dict[str, Any]:
                 if post_merge_readback["blockers"]:
                     blockers.extend(post_merge_readback["blockers"])
                     status = "merged_unverified"
-                elif getattr(args, "post_merge_metadata_commit", False):
+                elif metadata_commit_requested:
                     post_merge_metadata_commit = apply_post_merge_metadata_commit(
                         repo=Path(plan["repo"]),
                         task=getattr(args, "task", None) or plan["facts"].get("post_merge_contract_task"),

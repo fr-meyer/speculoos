@@ -94,7 +94,7 @@ class MergeExecuteTests(unittest.TestCase):
             "broker_repo": "speculoos",
             "broker_with_project_token": True,
             "evidence_file": None,
-            "post_merge_metadata_commit": False,
+            "post_merge_metadata_commit": None,
             "post_merge_commit_message": None,
             "dry_run": False,
             "json": True,
@@ -280,6 +280,80 @@ post_merge_expected:
         task_text = (repo / f".speculoos/tasks/{task}.yaml").read_text(encoding="utf-8")
         self.assertIn("post_merge_readback:", task_text)
         self.assertIn(f"merge_commit: {merge_commit}", task_text)
+
+    def test_task_contract_defaults_to_post_merge_metadata_commit(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        merge_commit = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": merge_commit,
+            "base": "dev",
+            "head_ref": "speculoos/pr-039-user-api-live-merge-lane",
+            "head_sha": "a" * 40,
+            "token_login": "fr-meyer",
+            "expected_user_login": "fr-meyer",
+            "merged_by": {"login": "fr-meyer"},
+            "actor_verification": "passed",
+            "token_material": "not_reported",
+        }
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(merge_commit), None)],
+        ):
+            with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
+                exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "merged_metadata_recorded")
+        self.assertEqual(report["facts"]["post_merge_metadata_commit_mode"], "auto-contract")
+        self.assertEqual(report["post_merge_metadata_commit"]["status"], "committed")
+
+    def test_task_contract_post_merge_metadata_commit_can_be_disabled(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": "c" * 40,
+            "base": "dev",
+            "head_ref": "speculoos/pr-039-user-api-live-merge-lane",
+            "head_sha": "a" * 40,
+            "token_login": "fr-meyer",
+            "expected_user_login": "fr-meyer",
+            "merged_by": {"login": "fr-meyer"},
+            "actor_verification": "passed",
+            "token_material": "not_reported",
+        }
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(), None)],
+        ):
+            with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
+                exit_code, report = self.run_merge_execute(
+                    self.args(
+                        repo,
+                        task=task,
+                        approval=self.approval(),
+                        post_merge_metadata_commit=False,
+                    )
+                )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "merged")
+        self.assertEqual(report["facts"]["post_merge_metadata_commit"], "not-requested")
+        self.assertEqual(report["facts"]["post_merge_metadata_commit_mode"], "disabled")
+        self.assertEqual(report["post_merge_metadata_commit"], {})
 
     def test_sanitized_merge_result_overwrites_token_material(self) -> None:
         result = _sanitized_merge_result(

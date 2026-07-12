@@ -570,6 +570,37 @@ class ReviewEvidenceTests(unittest.TestCase):
         source = [item for item in report["sources"] if item["name"] == "mergeguez_review"][0]
         self.assertEqual(source["check_run_url"], "https://github.com/fr-meyer/speculoos/actions/runs/83")
 
+    def test_reviewer_group_accepts_mergeguez_check_run_when_broker_summary_is_missing(self) -> None:
+        repo = self.make_repo(
+            github_status="pending-live-read",
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        path = repo / ".speculoos/review-evidence.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requirements"]["optional_sources"] = ["mergeguez_review"]
+        data["requirements"]["reviewers"] = {"mergeguez_review": {"policy": "optional"}}
+        data["requirements"]["reviewer_groups"]["required_pr_review"]["any_of"] = ["mergeguez_review"]
+        data["sources"]["mergeguez_review"] = {"kind": "mergeguez_review", "status": "pending-live-read"}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        payload = self.broker_payload(include_mergeguez_check=True)
+        payload["reviewers"] = {
+            "mergeguez_review": {
+                "kind": "mergeguez_review",
+                "status": "missing",
+                "summary": "No Mergeguez review evidence found.",
+                "evidence_ref": "",
+                "updated_at": "",
+            }
+        }
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(repo, live_check=True, broker_with_project_token=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
+        source = [item for item in report["sources"] if item["name"] == "mergeguez_review"][0]
+        self.assertEqual(source["check_run_url"], "https://github.com/fr-meyer/speculoos/actions/runs/83")
+
     def test_live_mergeguez_review_blocks_when_stale(self) -> None:
         repo = self.make_repo(
             github_status="pending-live-read",

@@ -1650,13 +1650,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ask the broker to use its project-scope token for read-only checks.",
     )
     merge_execute_parser.add_argument("--evidence-file", help="Write sanitized merge evidence JSON.")
-    merge_execute_parser.add_argument(
+    post_merge_metadata_group = merge_execute_parser.add_mutually_exclusive_group()
+    post_merge_metadata_group.add_argument(
         "--post-merge-metadata-commit",
+        dest="post_merge_metadata_commit",
         action="store_true",
+        default=None,
         help=(
             "After verified post-merge readback, create a local .speculoos-only metadata commit "
             "only when the base branch is exactly at the merge commit."
         ),
+    )
+    post_merge_metadata_group.add_argument(
+        "--no-post-merge-metadata-commit",
+        dest="post_merge_metadata_commit",
+        action="store_false",
+        help="Disable the default post-merge metadata commit for tasks with post_merge_expected.",
     )
     merge_execute_parser.add_argument("--post-merge-commit-message", help="Commit message for the metadata commit.")
     merge_execute_parser.add_argument("--dry-run", action="store_true")
