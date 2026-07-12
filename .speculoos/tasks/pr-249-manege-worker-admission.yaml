@@ -1,0 +1,47 @@
+id: pr-249-manege-worker-admission
+title: Add Manège worker output admission gate
+status: in_progress
+branch: speculoos/pr-249-manege-worker-admission
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+scope:
+  - add a bounded Manège command that consumes sanitized runtime worker output evidence
+  - recheck worker output kind, result, authority, private-ref contract, lane manifest, launch evidence, exact lane head, and changed files
+  - write normal lane run evidence only behind an explicit admission confirmation flag
+  - make admitted worker output usable by the existing Manège report and integration gates without special-casing private runtime output
+  - add committed sanitized fixtures plus parser and workflow regression tests
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, host shells, providers, pushes, PRs, merges, or releases
+  - embedding prompts, transcripts, host paths, private command strings, credentials, provider payloads, model routes, or model output in committed config
+  - admitting blocked, cancelled, out-of-scope, public-ref, stale-head, or tampered worker output
+  - rebasing, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, changing rulesets, changing credentials, or changing model routes
+acceptance:
+  - manege admit-worker validates one worker output evidence artifact before writing run evidence
+  - admitted run evidence preserves only private output refs and sanitized summaries
+  - current lane HEAD and actual changed files must match worker output evidence before admission
+  - blocked or cancelled worker output does not become run evidence
+  - admitted run evidence is accepted by manege report when the lane is otherwise fresh
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 4bf6546889eec8367ca84eaee3268820b82c31f7
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli -q ran 102 tests
+  - broad focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q ran 113 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 441 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+notes:
+  - This slice admits reviewed private-ref worker output into ordinary run evidence while keeping actual runtime execution outside committed command material.

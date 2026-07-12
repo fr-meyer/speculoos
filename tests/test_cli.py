@@ -1382,6 +1382,39 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_worker_output.summary, "Worker completed and left one docs change.")
         self.assertTrue(manege_worker_output.confirm_worker_output)
 
+        manege_admit_worker = parser.parse_args(
+            [
+                "manege",
+                "admit-worker",
+                "--task",
+                "pr-249-manege-worker-admission",
+                "--worker-output-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--admission-id",
+                "cursor",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-head-sha",
+                "2222222222222222222222222222222222222222",
+                "--max-changed-files",
+                "10",
+                "--confirm-admission",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_admit_worker.command, "manege")
+        self.assertEqual(manege_admit_worker.manege_command, "admit-worker")
+        self.assertEqual(manege_admit_worker.task, "pr-249-manege-worker-admission")
+        self.assertEqual(
+            manege_admit_worker.worker_output_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+        )
+        self.assertEqual(manege_admit_worker.admission_id, "cursor")
+        self.assertEqual(manege_admit_worker.expected_launch_head_sha, "1111111111111111111111111111111111111111")
+        self.assertEqual(manege_admit_worker.expected_current_head_sha, "2222222222222222222222222222222222222222")
+        self.assertEqual(manege_admit_worker.max_changed_files, "10")
+        self.assertTrue(manege_admit_worker.confirm_admission)
+
         manege_gate = parser.parse_args(
             [
                 "manege",

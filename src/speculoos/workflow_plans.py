@@ -399,6 +399,11 @@ def _lane_worker_output_evidence_display(raw_launch: str, worker_id: str) -> str
     return str(path.with_name(f"worker-{worker_id}.json"))
 
 
+def _lane_admitted_worker_run_evidence_display(raw_worker: str, admission_id: str) -> str:
+    path = PurePosixPath(raw_worker)
+    return str(path.with_name(f"run-{admission_id}.json"))
+
+
 def _lane_run_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
     blocker_count = len(blockers)
     _validate_relative_path(raw, "--run-evidence", blockers, allow_repo_parent=True)
@@ -458,6 +463,27 @@ def _lane_launch_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -
         or not path.name.startswith("launch-")
     ):
         blockers.append("--launch-evidence must point to a Manège launch-<id>.json file")
+        return None
+    return path
+
+
+def _lane_worker_output_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
+    blocker_count = len(blockers)
+    _validate_relative_path(raw, "--worker-output-evidence", blockers, allow_repo_parent=True)
+    if len(blockers) != blocker_count:
+        return None
+    path = repo_root / raw
+    parts = path.parts
+    speculoos_index = parts.index(".speculoos") if ".speculoos" in parts else -1
+    if (
+        speculoos_index < 0
+        or len(parts) <= speculoos_index + 4
+        or parts[speculoos_index + 1] != "manege"
+        or parts[speculoos_index + 3] != "evidence"
+        or path.suffix != ".json"
+        or not path.name.startswith("worker-")
+    ):
+        blockers.append("--worker-output-evidence must point to a Manège worker-<id>.json file")
         return None
     return path
 
@@ -1927,6 +1953,385 @@ def _manege_worker_output(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _manege_admit_worker(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege admit-worker")
+    repo_root = Path(report["repo"])
+    raw_worker = _text(getattr(args, "worker_output_evidence", None))
+    if not raw_worker:
+        blockers.append("manege admit-worker needs --worker-output-evidence")
+    worker_path = _lane_worker_output_evidence_path(repo_root, raw_worker, blockers) if raw_worker else None
+    worker = _load_json_mapping(worker_path, "worker output evidence", blockers) if worker_path else None
+
+    admission_id = _text(getattr(args, "admission_id", None)) or "admitted-worker"
+    if not _safe_id(admission_id):
+        blockers.append("manege admit-worker needs safe --admission-id")
+    max_changed_files = _positive_int(getattr(args, "max_changed_files", None)) or 100
+    expected_launch_head_sha = _text(getattr(args, "expected_launch_head_sha", None))
+    if expected_launch_head_sha and not SHA_RE.fullmatch(expected_launch_head_sha):
+        blockers.append("--expected-launch-head-sha must be a 40-character SHA")
+    expected_current_head_sha = _text(getattr(args, "expected_current_head_sha", None))
+    if expected_current_head_sha and not SHA_RE.fullmatch(expected_current_head_sha):
+        blockers.append("--expected-current-head-sha must be a 40-character SHA")
+
+    confirm_admission = bool(getattr(args, "confirm_admission", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_admission
+    if confirm_admission and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-admission; no run evidence will be written")
+
+    worker_id = ""
+    worker_status = ""
+    worker_result = ""
+    lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
+    raw_manifest = ""
+    manifest: dict[str, Any] | None = None
+    worktree_root: Path | None = None
+    evidence_dir = ""
+    raw_launch = ""
+    launch: dict[str, Any] | None = None
+    launch_head_sha = ""
+    worker_current_head_sha = ""
+    current_head_sha = ""
+    backend: dict[str, Any] = {}
+    executor_profile: dict[str, Any] = {}
+    private_output: dict[str, Any] = {}
+    private_output_ref = ""
+    output_sha256 = ""
+    changed_files: list[str] = []
+    evidence_changed_files: list[str] = []
+    actual_changed_files: list[str] = []
+    actual_evidence_files: list[str] = []
+    out_of_scope_files: list[str] = []
+    allowed_paths: list[str] = []
+    rebase_evidence: dict[str, Any] | None = None
+
+    if worker:
+        if worker.get("kind") != "manege_runtime_worker_output_evidence":
+            blockers.append("worker output evidence kind must be manege_runtime_worker_output_evidence")
+        worker_status = _text(worker.get("status"))
+        if worker_status != "worker_output_ready":
+            blockers.append("worker output evidence status must be worker_output_ready before admission")
+        worker_result = _text(worker.get("result"))
+        if worker_result != "completed":
+            blockers.append("worker output evidence result must be completed before admission")
+        worker_id = _text(worker.get("worker_id"))
+        if not _safe_id(worker_id):
+            blockers.append("worker output evidence needs safe worker_id")
+
+        worker_task = _text(worker.get("task"))
+        if report["task"] and worker_task and report["task"] != worker_task:
+            blockers.append("worker output evidence task must match --task")
+        elif not report["task"] and worker_task:
+            report["task"] = worker_task
+        lane = _lane_from_run_evidence(worker, "worker output evidence", blockers)
+
+        launch_head_sha = _text(worker.get("launch_head_sha")).lower()
+        if not SHA_RE.fullmatch(launch_head_sha):
+            blockers.append("worker output evidence launch_head_sha must be a 40-character SHA")
+        if expected_launch_head_sha and launch_head_sha and expected_launch_head_sha.lower() != launch_head_sha:
+            blockers.append("worker output evidence launch_head_sha must match --expected-launch-head-sha")
+        worker_current_head_sha = _text(worker.get("current_head_sha")).lower()
+        if not SHA_RE.fullmatch(worker_current_head_sha):
+            blockers.append("worker output evidence current_head_sha must be a 40-character SHA")
+        if expected_current_head_sha and worker_current_head_sha and expected_current_head_sha.lower() != worker_current_head_sha:
+            blockers.append("worker output evidence current_head_sha must match --expected-current-head-sha")
+
+        changed_files = _changed_files_from_evidence(worker.get("changed_files"), "worker output evidence", blockers)
+        if len(changed_files) > max_changed_files:
+            blockers.append(f"worker changed files exceed --max-changed-files: {len(changed_files)}")
+        evidence_changed_files = _changed_files_from_evidence(
+            worker.get("evidence_changed_files"),
+            "worker output evidence evidence_changed_files",
+            blockers,
+        )
+        out_of_scope_files = _changed_files_from_evidence(
+            worker.get("out_of_scope_files"),
+            "worker output evidence out_of_scope_files",
+            blockers,
+        )
+        if out_of_scope_files:
+            blockers.append(f"worker output evidence already reports out-of-scope files: {', '.join(out_of_scope_files)}")
+
+        backend_value = worker.get("backend")
+        if isinstance(backend_value, dict):
+            backend = backend_value
+            backend_key = _text(backend.get("key"))
+            if backend_key not in MANEGE_RUNTIME_BACKENDS:
+                blockers.append("worker output evidence backend.key must be supported")
+            if _text(backend.get("runtime_policy")) != "external_private_runtime":
+                blockers.append("worker output evidence backend.runtime_policy must be external_private_runtime")
+        else:
+            blockers.append("worker output evidence needs backend mapping")
+
+        private_output_value = worker.get("private_output")
+        if isinstance(private_output_value, dict):
+            private_output = private_output_value
+            private_output_ref = _private_ref(private_output.get("ref"), "worker private_output.ref", blockers, required=True)
+            output_sha256 = _optional_sha256(private_output.get("sha256"), "worker private_output.sha256", blockers)
+            if _text(private_output.get("role")) != "evidence":
+                blockers.append("worker private_output.role must be evidence")
+        else:
+            blockers.append("worker output evidence needs private_output mapping")
+
+        authority = worker.get("worker_authority")
+        if not isinstance(authority, dict):
+            blockers.append("worker output evidence needs worker_authority mapping")
+        else:
+            if _text(authority.get("worker_output_role")) != "evidence":
+                blockers.append("worker authority worker_output_role must be evidence")
+            if _text(authority.get("merge_authority")) != "none":
+                blockers.append("worker authority merge_authority must be none")
+            if _text(authority.get("publish_authority")) != "none":
+                blockers.append("worker authority publish_authority must be none")
+            if authority.get("review_required_before_integration") is not True:
+                blockers.append("worker authority must require review before integration")
+
+        private_boundary = worker.get("private_boundary")
+        if not isinstance(private_boundary, dict):
+            blockers.append("worker output evidence needs private_boundary mapping")
+        else:
+            if private_boundary.get("committed_command_material") is not False:
+                blockers.append("worker private_boundary.committed_command_material must be false")
+            if _text(private_boundary.get("transcript")) != "private_ref_only":
+                blockers.append("worker private_boundary.transcript must be private_ref_only")
+            if _text(private_boundary.get("raw_worker_output")) != "not_committed":
+                blockers.append("worker private_boundary.raw_worker_output must be not_committed")
+
+        safety = worker.get("safety_boundary")
+        if not isinstance(safety, dict):
+            blockers.append("worker output evidence needs safety_boundary mapping")
+        else:
+            if safety.get("worker_output_evidence_written") is not True:
+                blockers.append("worker output evidence must have safety_boundary.worker_output_evidence_written true")
+            for key in (
+                "speculoos_executor_spawned",
+                "speculoos_host_session_spawned",
+                "speculoos_shell_command_executed",
+                "speculoos_provider_call_performed",
+                "branch_pushed",
+                "pull_request_opened",
+                "merge_performed",
+                "release_performed",
+            ):
+                if bool(safety.get(key)):
+                    blockers.append(f"worker output evidence safety_boundary.{key} must be false before admission")
+
+        executor_profile_value = worker.get("executor_profile")
+        if isinstance(executor_profile_value, dict):
+            executor_profile = executor_profile_value
+        else:
+            blockers.append("worker output evidence needs executor_profile mapping")
+
+        raw_launch = _text(worker.get("launch_evidence"))
+        if not raw_launch:
+            blockers.append("worker output evidence needs launch_evidence path")
+        else:
+            launch_path = _lane_launch_evidence_path(repo_root, raw_launch, blockers)
+            if launch_path:
+                launch = _load_json_mapping(launch_path, "launch evidence", blockers)
+        raw_manifest = _text(worker.get("manifest"))
+        if not raw_manifest:
+            blockers.append("worker output evidence needs manifest path")
+        else:
+            manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers)
+            if manifest_path:
+                manifest = _load_json_mapping(manifest_path, "lane manifest", blockers)
+                worktree_root = _worktree_root_from_manifest_path(manifest_path, blockers)
+
+    if launch:
+        if launch.get("kind") != "manege_compagnon_launch_evidence":
+            blockers.append("launch evidence kind must be manege_compagnon_launch_evidence")
+        if _text(launch.get("status")) != "launch_ready":
+            blockers.append("launch evidence status must still be launch_ready")
+        launch_task = _text(launch.get("task"))
+        if report["task"] and launch_task and report["task"] != launch_task:
+            blockers.append("launch evidence task must match admitted worker task")
+        launch_lane = _lane_from_run_evidence(launch, "launch evidence", blockers)
+        if launch_lane["id"] != lane["id"] or launch_lane["branch"] != lane["branch"]:
+            blockers.append("launch evidence lane must match worker output evidence lane")
+        launch_recorded_head = _text(launch.get("head_sha")).lower()
+        if launch_head_sha and launch_recorded_head and launch_recorded_head != launch_head_sha:
+            blockers.append("launch evidence head_sha must match worker launch_head_sha")
+        launch_policy = launch.get("launch_policy")
+        if not isinstance(launch_policy, dict):
+            blockers.append("launch evidence needs launch_policy mapping")
+        else:
+            if _text(launch_policy.get("runtime_backend")) != _text(backend.get("key")):
+                blockers.append("launch evidence runtime_backend must match worker backend")
+            if launch_policy.get("launch_authorized") is not True:
+                blockers.append("launch evidence must still be launch-authorized")
+            if _text(launch_policy.get("external_worker_output_expected")) != "private_ref_only":
+                blockers.append("launch evidence must expect private-ref worker output")
+        launch_request = launch.get("request")
+        if isinstance(launch_request, dict):
+            allowed_paths = _bounded_text_list(
+                launch_request.get("allowed_paths"),
+                "launch request allowed_paths",
+                blockers,
+                max_items=30,
+                max_length=200,
+            )
+            for path in allowed_paths:
+                _validate_relative_path(path, "launch request allowed_paths", blockers)
+        else:
+            blockers.append("launch evidence needs request mapping")
+
+    if manifest:
+        if manifest.get("kind") != "manege_lane_manifest":
+            blockers.append("lane manifest kind must be manege_lane_manifest")
+        manifest_lane = manifest.get("lane")
+        if not isinstance(manifest_lane, dict):
+            blockers.append("lane manifest needs lane mapping")
+        else:
+            manifest_lane_id = _text(manifest_lane.get("id"))
+            manifest_lane_branch = _text(manifest_lane.get("branch"))
+            if manifest_lane_id and manifest_lane_id != lane["id"]:
+                blockers.append("lane manifest id must match worker evidence lane id")
+            if manifest_lane_branch and manifest_lane_branch != lane["branch"]:
+                blockers.append("lane manifest branch must match worker evidence lane branch")
+        evidence_dir = _text(manifest.get("evidence_dir"))
+        if not evidence_dir:
+            blockers.append("lane manifest needs evidence_dir")
+        else:
+            _validate_relative_path(evidence_dir, "lane manifest evidence_dir", blockers)
+        rebase_value = manifest.get("rebase")
+        if isinstance(rebase_value, dict) and rebase_value.get("fresh_run_required") is True:
+            rebase_evidence = {
+                "evidence_file": _text(rebase_value.get("latest_evidence")) or None,
+                "old_head_sha": _text(rebase_value.get("old_head_sha")) or None,
+                "new_head_sha": _text(rebase_value.get("new_head_sha")) or None,
+                "fresh_run_required": True,
+                "fresh_exact_head_review_required": bool(rebase_value.get("fresh_exact_head_review_required")),
+            }
+
+    if worktree_root and not blockers:
+        try:
+            _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
+            current_head_sha = _git_output(worktree_root, "rev-parse", "HEAD").lower()
+            current_branch = _git_output(worktree_root, "branch", "--show-current")
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree HEAD is not resolvable for worker admission")
+            current_branch = ""
+        if current_branch and lane["branch"] and current_branch != lane["branch"]:
+            blockers.append("lane worktree branch must match worker evidence lane branch before admission")
+        if current_head_sha and worker_current_head_sha and current_head_sha != worker_current_head_sha:
+            blockers.append("lane worktree HEAD must match worker evidence current_head_sha before admission")
+        if expected_current_head_sha and current_head_sha and expected_current_head_sha.lower() != current_head_sha:
+            blockers.append("lane worktree HEAD must match --expected-current-head-sha")
+        if launch_head_sha:
+            all_actual_changed = _changed_files_since_head(worktree_root, launch_head_sha, blockers)
+            actual_evidence_files, actual_changed_files = _split_evidence_changed_files(all_actual_changed, evidence_dir)
+            if len(actual_changed_files) > max_changed_files:
+                blockers.append(f"actual worker changed files exceed --max-changed-files: {len(actual_changed_files)}")
+            if actual_changed_files != changed_files:
+                blockers.append("actual lane changed files must match worker output evidence changed_files before admission")
+            out_of_scope_actual = _out_of_scope_files(actual_changed_files, allowed_paths)
+            if out_of_scope_actual:
+                blockers.append(f"actual lane changed files outside launch allowed paths: {', '.join(out_of_scope_actual)}")
+
+    admitted_path = worker_path.with_name(f"run-{admission_id}.json") if worker_path else None
+    admitted_display = _lane_admitted_worker_run_evidence_display(raw_worker, admission_id) if raw_worker else None
+    admission_record = {
+        "schema_version": "0.1",
+        "kind": "manege_lane_run_evidence",
+        "run_id": admission_id,
+        "lane": lane,
+        "manifest": raw_manifest or None,
+        "status": "planned" if dry_run else "completed",
+        "head_sha": current_head_sha or worker_current_head_sha or None,
+        "rebase_evidence": rebase_evidence,
+        "commands": [],
+        "executor_profile": executor_profile,
+        "changed_files": actual_changed_files or changed_files,
+        "limits": {
+            "max_changed_files": max_changed_files,
+        },
+        "created_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "worker_admission": {
+            "source_worker_output_evidence": raw_worker or None,
+            "source_launch_evidence": raw_launch or None,
+            "worker_id": worker_id or None,
+            "worker_status": worker_status or None,
+            "worker_result": worker_result or None,
+            "backend": backend,
+            "private_output": {
+                "ref": private_output_ref or None,
+                "sha256": output_sha256 or None,
+                "summary": _bounded_text(private_output.get("summary"), "worker private_output.summary", blockers, max_length=240)
+                if private_output
+                else None,
+                "role": "evidence",
+            },
+            "recorded_changed_files": changed_files,
+            "actual_changed_files": actual_changed_files,
+            "recorded_evidence_changed_files": evidence_changed_files,
+            "actual_evidence_changed_files": actual_evidence_files,
+            "admission_policy": "private-ref-worker-output-reviewed-for-run-evidence",
+        },
+        "private_boundary": {
+            "committed_command_material": False,
+            "transcript": "private_ref_only",
+            "raw_worker_output": "not_committed",
+            "host_runtime_details": "operator_local_only",
+        },
+        "safety_boundary": {
+            "worker_output_admitted": False,
+            "executor_spawned": False,
+            "host_session_spawned": False,
+            "shell_command_executed": False,
+            "branch_pushed": False,
+            "pull_request_opened": False,
+            "merge_performed": False,
+            "release_performed": False,
+            "provider_call_performed": False,
+        },
+    }
+    if not blockers and not dry_run:
+        assert admitted_path is not None
+        admission_record["safety_boundary"]["worker_output_admitted"] = True
+        admitted_path.parent.mkdir(parents=True, exist_ok=True)
+        admitted_path.write_text(json.dumps(admission_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    checks.append(_check("manege_admit_worker_write_gate", "passed" if confirm_admission else "info", "--confirm-admission" if confirm_admission else "dry-run by default"))
+    checks.append(_check("manege_admit_worker_private_ref", "passed" if private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
+    checks.append(_check("manege_admit_worker_changed_files", "blocked" if actual_changed_files and actual_changed_files != changed_files else "passed", str(len(changed_files))))
+    checks.append(_check("manege_admit_worker_no_runtime_spawn", "passed", "admission writes run evidence only"))
+    facts["manege_admit_worker_dry_run"] = "true" if dry_run else "false"
+    facts["manege_admit_worker_changed_files"] = str(len(actual_changed_files or changed_files))
+    facts["manege_admit_worker_result"] = worker_result or "missing"
+    report.update(
+        {
+            "status": "blocked" if blockers else "planned" if dry_run else "admitted",
+            "dry_run": dry_run,
+            "worker_output_evidence": raw_worker or None,
+            "admission_id": admission_id,
+            "lane": lane,
+            "manifest": raw_manifest or None,
+            "worktree_path": str(worktree_root) if worktree_root else None,
+            "launch_head_sha": launch_head_sha or None,
+            "current_head_sha": current_head_sha or worker_current_head_sha or None,
+            "private_output": admission_record["worker_admission"]["private_output"],
+            "changed_files": actual_changed_files or changed_files,
+            "evidence_changed_files": actual_evidence_files or evidence_changed_files,
+            "admitted_run_evidence_file": admitted_display,
+            "worker_admission": admission_record["worker_admission"],
+            "write_boundary": {
+                "run_evidence_written": bool(not blockers and not dry_run),
+                "executor_spawned": False,
+                "host_session_spawned": False,
+                "shell_command_executed": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+                "provider_call_performed": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def _manege_gate(args: Namespace) -> int:
     report, facts, warnings, blockers, checks = _base_report(args, "manege gate")
     repo_root = Path(report["repo"])
@@ -3212,6 +3617,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_launch(args)
     if getattr(args, "manege_command", None) == "worker-output":
         return _manege_worker_output(args)
+    if getattr(args, "manege_command", None) == "admit-worker":
+        return _manege_admit_worker(args)
     if getattr(args, "manege_command", None) == "gate":
         return _manege_gate(args)
     if getattr(args, "manege_command", None) == "sequence":

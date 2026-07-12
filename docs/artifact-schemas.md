@@ -828,6 +828,58 @@ transcripts, prompts, model output, host-local paths, private command strings,
 credentials, provider payloads, and model routes must stay out of committed
 evidence.
 
+## Manège Worker Admission Evidence
+
+`manege admit-worker` consumes one `worker-<id>.json` artifact and writes a
+normal `manege_lane_run_evidence` artifact only after `--confirm-admission`.
+That admitted `run-<id>.json` is the bridge back into `manege report`,
+`manege gate`, `manege sequence`, and `manege integrate`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_lane_run_evidence",
+  "run_id": "cursor",
+  "status": "completed",
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "changed_files": ["docs/example.md"],
+  "commands": [],
+  "worker_admission": {
+    "source_worker_output_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+    "source_launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+    "worker_id": "cursor",
+    "worker_result": "completed",
+    "backend": {
+      "key": "cursor-composer",
+      "runtime_policy": "external_private_runtime"
+    },
+    "private_output": {
+      "ref": "openclaw-private://sessions/speculoos/pr-249/cursor",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "role": "evidence"
+    }
+  },
+  "safety_boundary": {
+    "worker_output_admitted": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "shell_command_executed": false,
+    "provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+Admission requires completed `worker_output_ready` evidence, private-ref output,
+evidence-only worker authority, supported backend metadata, the original launch
+artifact, the lane manifest, an exact lane `HEAD` match, and actual current
+changed files matching the worker's recorded payload files. Blocked or cancelled
+worker output stays as worker evidence and does not become run evidence.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without

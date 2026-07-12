@@ -1,0 +1,81 @@
+{
+  "changed_files": [
+    "docs/example.md"
+  ],
+  "commands": [],
+  "created_at": "2026-07-12T16:15:00+00:00",
+  "executor_profile": {
+    "adapter_key": "cursor-composer",
+    "boussole_profile": "balanced",
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "permission_tier": "agent_handoff",
+    "status": "passed"
+  },
+  "head_sha": "1111111111111111111111111111111111111111",
+  "kind": "manege_lane_run_evidence",
+  "lane": {
+    "branch": "speculoos/manege/docs",
+    "id": "docs",
+    "task": "pr-249-docs"
+  },
+  "limits": {
+    "max_changed_files": 100
+  },
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "private_boundary": {
+    "committed_command_material": false,
+    "host_runtime_details": "operator_local_only",
+    "raw_worker_output": "not_committed",
+    "transcript": "private_ref_only"
+  },
+  "rebase_evidence": null,
+  "run_id": "cursor",
+  "safety_boundary": {
+    "branch_pushed": false,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "merge_performed": false,
+    "provider_call_performed": false,
+    "pull_request_opened": false,
+    "release_performed": false,
+    "shell_command_executed": false,
+    "worker_output_admitted": true
+  },
+  "schema_version": "0.1",
+  "status": "completed",
+  "worker_admission": {
+    "actual_changed_files": [
+      "docs/example.md"
+    ],
+    "actual_evidence_changed_files": [
+      ".speculoos/manege/docs/evidence/handoff-cursor.json",
+      ".speculoos/manege/docs/evidence/launch-cursor.json",
+      ".speculoos/manege/docs/evidence/worker-cursor.json"
+    ],
+    "admission_policy": "private-ref-worker-output-reviewed-for-run-evidence",
+    "backend": {
+      "key": "cursor-composer",
+      "runtime_policy": "external_private_runtime",
+      "source": "launch_evidence"
+    },
+    "private_output": {
+      "ref": "openclaw-private://sessions/speculoos/pr-249/cursor",
+      "role": "evidence",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "summary": "Worker completed and left one docs change."
+    },
+    "recorded_changed_files": [
+      "docs/example.md"
+    ],
+    "recorded_evidence_changed_files": [
+      ".speculoos/manege/docs/evidence/handoff-cursor.json",
+      ".speculoos/manege/docs/evidence/launch-cursor.json"
+    ],
+    "source_launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+    "source_worker_output_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+    "worker_id": "cursor",
+    "worker_result": "completed",
+    "worker_status": "worker_output_ready"
+  }
+}
