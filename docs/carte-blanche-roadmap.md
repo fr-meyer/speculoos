@@ -131,13 +131,13 @@ choice auditable before a worker starts and verifiable after it finishes.
 
 Target progression:
 
-1. **Strict Boussole contracts.** Extend model profiles from advisory
-   capability/effort hints into step-specific requirements. Planning, critique,
-   review, verification, summarization, and implementation handoff should each
-   be able to require an approved model profile or an approved
-   `model-a-la-carte` recommendation bundle. Runtime evidence must report the
-   selected profile and exact model route class, then gates should block stale,
-   missing, or mismatched model evidence.
+1. **Strict Boussole contracts.** The first slice adds per-step
+   `strict_contract` metadata and `speculoos boussole evidence-check` for
+   sanitized runtime evidence. Planning, critique, review, verification,
+   summarization, and implementation handoff can now require an approved
+   Boussole profile and route class before evidence counts. Remaining work is
+   to make Cockpit, Moulinette, review request, and executor adapters call this
+   gate automatically.
 2. **Cursor Composer Compagnon.** Add a `cursor-composer` Compagnon profile for
    implementation handoff and review-fix modes. The committed profile should
    record allowed modes, compatible Boussole profiles, permission tier, timeout
@@ -408,12 +408,12 @@ Required step keys:
 
 Remaining Boussole work:
 
-- add strict step contracts that can require a model profile or accepted
-  `model-a-la-carte` advisory bundle for each workflow step
-- record runtime model evidence with the selected Boussole profile and route
-  class, without committing provider credentials or raw prompts
-- make execution and review gates reject missing, stale, or mismatched model
-  evidence before worker output can count as task evidence
+- extend strict contracts to accept approved `model-a-la-carte` advisory bundles
+  as an alternative to direct profile evidence
+- record runtime model evidence from Cockpit, Moulinette, review request, and
+  executor adapters without committing provider credentials or raw prompts
+- make those execution and review gates reject missing, stale, or mismatched
+  model evidence before worker output can count as task evidence
 
 ### Compagnonnage
 

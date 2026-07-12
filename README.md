@@ -277,11 +277,12 @@ Embranchements strategy, Boussole profile, Compagnon profile, and stop
 conditions. It does not run loops, spawn agents, apply fixes, commit, push,
 request review, merge, release, change credentials, or alter model routes.
 
-`boussole list`, `boussole show`, and `boussole resolve` inspect committed
-`.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
-profile policy for workflow steps without changing runtime routes, calling
-models, or carrying secrets. Advisory mode emits only a no-secret
-`model-a-la-carte` request shape for a later bridge.
+`boussole list`, `boussole show`, `boussole resolve`, and
+`boussole evidence-check` inspect committed `.speculoos/boussole.yaml`
+model-profile metadata. They resolve abstract profile policy for workflow steps
+and can check sanitized per-step runtime evidence against a strict contract
+without changing runtime routes, calling models, or carrying secrets. Advisory
+mode emits only a no-secret `model-a-la-carte` request shape for a later bridge.
 
 `compagnonnage list`, `compagnonnage show`, and `compagnonnage resolve` inspect
 committed `.speculoos/compagnonnage.yaml` executor-profile metadata. They report

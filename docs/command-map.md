@@ -45,6 +45,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
+| model-profile evidence gate | `speculoos boussole evidence-check` | checks sanitized per-step runtime evidence against the selected profile's strict contract without model calls or route writes |
 | executor-profile list | `speculoos compagnonnage list` | reads committed Compagnonnage profile metadata without running executors |
 | executor-profile show | `speculoos compagnonnage show` | resolves one Compagnon profile without private command material |
 | executor-profile resolve | `speculoos compagnonnage resolve` | resolves one no-execution handoff policy for a mode, task, and optional Boussole profile |

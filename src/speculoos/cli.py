@@ -1025,6 +1025,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     boussole_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    boussole_evidence_parser = boussole_subparsers.add_parser(
+        "evidence-check",
+        help="Check sanitized runtime evidence against a strict Boussole step contract.",
+    )
+    add_common_repo_options(boussole_evidence_parser)
+    boussole_evidence_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_evidence_parser.add_argument("--profile", help="Profile name. Defaults to default_profile.")
+    boussole_evidence_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
+    boussole_evidence_parser.add_argument("--task", help="Optional task id that evidence must match.")
+    boussole_evidence_parser.add_argument("--evidence", dest="evidence_file", help="Sanitized Boussole evidence JSON file.")
+    boussole_evidence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     compagnonnage_parser = subparsers.add_parser(
         "compagnonnage",
         help="Inspect no-execution Compagnonnage executor-profile metadata.",

@@ -34,34 +34,74 @@ profiles:
         route_policy: current_default
         capability: balanced
         effort: medium
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       planning:
         route_policy: current_default
         capability: structured_planning
         effort: medium
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       critique:
         route_policy: current_default
         capability: critique
         effort: medium
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       review:
         route_policy: current_default
         capability: code_review
         effort: medium
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       verification:
         route_policy: current_default
         capability: verification
         effort: low
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       summarization:
         route_policy: current_default
         capability: summarization
         effort: low
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       implementation_handoff:
         route_policy: current_default
         capability: handoff
         effort: medium
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
       fallback:
         route_policy: current_default
         capability: fallback
         effort: medium
+        strict_contract:
+          evidence_required: true
+          required_route_class: current_default
+          allowed_evidence_sources:
+            - boussole-runtime-evidence.v1
   cheap:
     mode: custom-profile
     inherits: balanced

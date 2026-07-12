@@ -326,6 +326,17 @@ github:
     def test_surface_sync_close_merged_task_applies_repo_metadata(self) -> None:
         repo = self.make_repo()
         self.write_active_task_metadata(repo)
+        manifest_path = repo / ".speculoos/manifest.yaml"
+        manifest_path.write_text(
+            manifest_path.read_text(encoding="utf-8").replace(
+                "surfaces:\n",
+                "current_task:\n"
+                "  id: pr-120-plancha-closeout-sync\n"
+                "  branch: speculoos/pr-120-plancha-closeout-sync\n"
+                "surfaces:\n",
+            ),
+            encoding="utf-8",
+        )
         args = self.base_args(
             repo,
             close_merged_task=True,
@@ -345,7 +356,9 @@ github:
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "synced")
         self.assertTrue(report["applied"])
-        self.assertIn("canonical_task: null", (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8"))
+        manifest_text = (repo / ".speculoos/manifest.yaml").read_text(encoding="utf-8")
+        self.assertIn("canonical_task: null", manifest_text)
+        self.assertIn("current_task: null", manifest_text)
         github_text = (repo / ".speculoos/surfaces/github.yaml").read_text(encoding="utf-8")
         self.assertIn("current_task: null", github_text)
         self.assertIn("id: pr-116-v0-5-9-release-closeout", github_text)
