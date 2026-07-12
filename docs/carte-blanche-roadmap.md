@@ -795,6 +795,11 @@ Current implemented slice:
   `--confirm-worker-output`. It records private-ref output and payload
   changed-file evidence while keeping actual Cursor/Codex host/session
   execution outside committed command material.
+- `speculoos manege admit-worker` consumes one reviewed private-ref worker
+  output artifact, rechecks lane `HEAD` plus actual changed files against the
+  worker evidence, and writes normal `run-<id>.json` lane evidence only after
+  `--confirm-admission`. Blocked/cancelled worker output remains worker
+  evidence and cannot enter integration gates.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
@@ -811,8 +816,6 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- review/admission gates that decide when private-ref worker-output evidence can
-  become lane run evidence for integration
 - private host/session adapters that actually invoke Cursor/Codex runtimes from
   launch authorization evidence under operator-local policy
 

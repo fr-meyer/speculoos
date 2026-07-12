@@ -1556,6 +1556,26 @@ def build_parser() -> argparse.ArgumentParser:
     manege_worker_output_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-worker-output.")
     manege_worker_output_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_admit_worker_parser = manege_subparsers.add_parser(
+        "admit-worker",
+        help="Admit reviewed private-ref worker output as lane run evidence.",
+    )
+    add_common_repo_options(manege_admit_worker_parser)
+    manege_admit_worker_parser.add_argument("--task", help="Task id for this worker admission evidence.")
+    manege_admit_worker_parser.add_argument("--worker-output-evidence", help="Repo-safe path to a Manège worker-<id>.json file.")
+    manege_admit_worker_parser.add_argument("--admission-id", default="admitted-worker")
+    manege_admit_worker_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
+    manege_admit_worker_parser.add_argument(
+        "--expected-head-sha",
+        "--expected-current-head-sha",
+        dest="expected_current_head_sha",
+        help="Exact current lane HEAD after the worker ran.",
+    )
+    manege_admit_worker_parser.add_argument("--max-changed-files", default="100")
+    manege_admit_worker_parser.add_argument("--confirm-admission", action="store_true", help="Actually write admitted run evidence.")
+    manege_admit_worker_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-admission.")
+    manege_admit_worker_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_gate_parser = manege_subparsers.add_parser(
         "gate",
         help="Compare lane run evidence and block unsafe parallel integration.",

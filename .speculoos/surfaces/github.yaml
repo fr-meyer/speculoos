@@ -17,8 +17,19 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-249-manege-worker-admission
+  title: Add Manège worker output admission gate
+  branch: speculoos/pr-249-manege-worker-admission
+  base_branch: dev
+  status: In Progress
+  issue: null
+  pull_request: 249
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
+  project_status: In Progress
+  head_sha: 9146bdea868364c6a6eeef217d976a1b92190991
+pull_request: 249
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null

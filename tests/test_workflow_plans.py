@@ -1211,6 +1211,218 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertNotIn("OPENAI_API_KEY", serialized)
         self.assertNotIn("transcript_text", serialized)
 
+    def test_manege_admit_worker_writes_run_evidence_for_report_flow(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-249-manege-worker-admission",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        docs_path = lane_root / "docs" / "usage.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Usage\n", encoding="utf-8")
+
+        worker_exit, worker_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-249-manege-worker-admission",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-249/cursor",
+                output_sha256="a" * 64,
+                result="completed",
+                summary="Worker completed and left one docs change.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(worker_exit, 0)
+        self.assertEqual(worker_report["status"], "worker_output_ready")
+
+        worker_evidence = f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/worker-cursor.json"
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="admit-worker",
+                task="pr-249-manege-worker-admission",
+                worker_output_evidence=worker_evidence,
+                admission_id="cursor",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_admission=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "admitted")
+        self.assertTrue(report["write_boundary"]["run_evidence_written"])
+        self.assertFalse(report["write_boundary"]["executor_spawned"])
+        self.assertFalse(report["write_boundary"]["provider_call_performed"])
+        self.assertEqual(report["changed_files"], ["docs/usage.md"])
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["kind"], "manege_lane_run_evidence")
+        self.assertEqual(evidence["status"], "completed")
+        self.assertEqual(evidence["run_id"], "cursor")
+        self.assertEqual(evidence["head_sha"], head_sha)
+        self.assertEqual(evidence["changed_files"], ["docs/usage.md"])
+        self.assertEqual(evidence["commands"], [])
+        self.assertEqual(evidence["worker_admission"]["source_worker_output_evidence"], worker_evidence)
+        self.assertEqual(evidence["worker_admission"]["private_output"]["ref"], "openclaw-private://sessions/speculoos/pr-249/cursor")
+        self.assertTrue(evidence["safety_boundary"]["worker_output_admitted"])
+        self.assertFalse(evidence["safety_boundary"]["merge_performed"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
+        report_exit, integration_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="report",
+                task="pr-249-manege-worker-admission",
+                run_evidence=[f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/run-cursor.json"],
+                expected_base="dev",
+                conflict_policy="serialize",
+            ),
+        )
+        self.assertEqual(report_exit, 0)
+        self.assertEqual(integration_report["status"], "ready")
+        self.assertEqual(integration_report["integration_report"]["accepted_lanes"], ["docs"])
+        self.assertEqual(integration_report["lanes"][0]["run_id"], "cursor")
+
+    def test_manege_admit_worker_blocks_changed_file_tampering(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-249-manege-worker-admission",
+        )
+        docs_path = lane_root / "docs" / "usage.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Usage\n", encoding="utf-8")
+
+        worker_exit, _worker_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-249-manege-worker-admission",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-249/cursor",
+                output_sha256="a" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(worker_exit, 0)
+        worker_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-cursor.json"
+        worker_payload = json.loads(worker_path.read_text(encoding="utf-8"))
+        worker_payload["changed_files"] = []
+        worker_path.write_text(json.dumps(worker_payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="admit-worker",
+                task="pr-249-manege-worker-admission",
+                worker_output_evidence=f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                admission_id="cursor",
+                max_changed_files="10",
+                confirm_admission=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("actual lane changed files must match", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["run_evidence_written"])
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-cursor.json").exists())
+
+    def test_manege_admit_worker_blocks_head_mismatch(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-249-manege-worker-admission",
+        )
+        docs_path = lane_root / "docs" / "usage.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Usage\n", encoding="utf-8")
+
+        worker_exit, _worker_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-249-manege-worker-admission",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-249/cursor",
+                output_sha256="a" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(worker_exit, 0)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="admit-worker",
+                task="pr-249-manege-worker-admission",
+                worker_output_evidence=f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                admission_id="cursor",
+                expected_current_head_sha="b" * 40,
+                max_changed_files="10",
+                confirm_admission=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("current_head_sha must match", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["run_evidence_written"])
+
+    def test_manege_admit_worker_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_handoff/admitted-worker-cursor.json")
+        payload = json.loads(fixture.read_text(encoding="utf-8"))
+        serialized = json.dumps(payload)
+
+        self.assertEqual(payload["kind"], "manege_lane_run_evidence")
+        self.assertEqual(payload["worker_admission"]["source_worker_output_evidence"], "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json")
+        self.assertTrue(payload["worker_admission"]["private_output"]["ref"].startswith("openclaw-private://"))
+        self.assertFalse(payload["private_boundary"]["committed_command_material"])
+        self.assertFalse(payload["safety_boundary"]["executor_spawned"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("OPENAI_API_KEY", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
     def test_manege_run_blocks_timeout_and_writes_blocked_evidence(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
