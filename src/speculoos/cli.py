@@ -1454,6 +1454,45 @@ def build_parser() -> argparse.ArgumentParser:
     manege_run_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-run.")
     manege_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_handoff_parser = manege_subparsers.add_parser(
+        "handoff",
+        help="Write sanitized non-local Compagnon handoff evidence for one prepared lane.",
+    )
+    add_common_repo_options(manege_handoff_parser)
+    manege_handoff_parser.add_argument("--task", help="Task id for this lane handoff report.")
+    manege_handoff_parser.add_argument("--lane-manifest", help="Repo-safe path to a lane-manifest.json produced by manege apply.")
+    manege_handoff_parser.add_argument("--handoff-id", default="lane-handoff")
+    manege_handoff_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Compagnon profile required for this lane handoff.")
+    manege_handoff_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="implementation_handoff",
+        help="Compagnonnage mode to require. Defaults to implementation_handoff.",
+    )
+    manege_handoff_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check for the Compagnon.")
+    manege_handoff_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_handoff_parser.add_argument("--objective", help="Single-line sanitized objective for the handoff.")
+    manege_handoff_parser.add_argument("--context-ref", action="append", default=[], help="Reference to already-available context. Repeatable.")
+    manege_handoff_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo-relative path the external worker may modify. Repeatable.",
+    )
+    manege_handoff_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    manege_handoff_parser.add_argument("--expected-output", action="append", default=[], help="Expected handoff output or evidence item. Repeatable.")
+    manege_handoff_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run the no-execution Compagnonnage availability check and block unavailable adapters.",
+    )
+    manege_handoff_parser.add_argument("--max-changed-files", default="100")
+    manege_handoff_parser.add_argument("--confirm-handoff", action="store_true", help="Actually write sanitized handoff evidence.")
+    manege_handoff_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-handoff.")
+    manege_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_gate_parser = manege_subparsers.add_parser(
         "gate",
         help="Compare lane run evidence and block unsafe parallel integration.",

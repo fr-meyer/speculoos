@@ -337,6 +337,24 @@ class WorkflowPlanTests(unittest.TestCase):
                         "committed_command_material": False,
                     },
                 },
+                "codex-handoff": {
+                    "description": "Codex/OpenClaw handoff profile.",
+                    "modes": ["planning", "implementation_handoff", "review_fix"],
+                    "compatible_boussole_profiles": ["balanced", "frontier", "advisory"],
+                    "permission_tier": "agent_handoff",
+                    "shell_policy": "no_direct_shell_from_profile",
+                    "timeout_policy": "operator_managed",
+                    "evidence": {
+                        "required": True,
+                        "default_dir": "tmp/speculoos/runs/{task}",
+                        "structured_report": "handoff.json",
+                    },
+                    "adapter": {
+                        "key": "codex-openclaw",
+                        "private_command_required": False,
+                        "committed_command_material": False,
+                    },
+                },
                 "cursor-composer": {
                     "description": "Cursor Composer CLI handoff profile.",
                     "modes": ["implementation_handoff", "review_fix"],
@@ -575,6 +593,175 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(report["executor_profile"]["adapter_key"], "cursor-composer")
         self.assertIn("local-command Compagnon adapter", " ".join(report["blockers"]))
         self.assertFalse(report["write_boundary"]["evidence_written"])
+
+    def test_manege_handoff_writes_cursor_evidence_without_executor_launch(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor"):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="handoff",
+                    task="pr-246-manege-handoff-adapters",
+                    lane_manifest=manifest,
+                    handoff_id="cursor",
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    require_compagnon_available=True,
+                    objective="Implement the docs lane",
+                    context_ref=["docs/carte-blanche-roadmap.md"],
+                    allowed_paths=["docs"],
+                    validations=["python3 -m unittest tests.test_cli -q"],
+                    expected_output=["private transcript reference"],
+                    max_changed_files="10",
+                    confirm_handoff=True,
+                    dry_run=False,
+                ),
+            )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "handoff-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "handoff_ready")
+        self.assertTrue(report["write_boundary"]["evidence_written"])
+        self.assertFalse(report["write_boundary"]["executor_spawned"])
+        self.assertFalse(report["write_boundary"]["provider_call_performed"])
+        self.assertEqual(report["executor_profile"]["adapter_key"], "cursor-composer")
+        self.assertEqual(report["executor_profile"]["availability"]["status"], "available")
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        self.assertEqual(evidence["kind"], "manege_compagnon_handoff_evidence")
+        self.assertEqual(evidence["status"], "handoff_ready")
+        self.assertEqual(evidence["request"]["objective"], "Implement the docs lane")
+        self.assertFalse(evidence["safety_boundary"]["executor_spawned"])
+        self.assertFalse(evidence["safety_boundary"]["provider_call_performed"])
+        self.assertNotIn("raw_command", json.dumps(evidence))
+        self.assertNotIn("/usr/bin/cursor", json.dumps(evidence))
+
+    def test_manege_handoff_blocks_unavailable_required_adapter(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value=None):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="handoff",
+                    task="pr-246-manege-handoff-adapters",
+                    lane_manifest=manifest,
+                    handoff_id="cursor",
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    require_compagnon_available=True,
+                    objective="Implement the docs lane",
+                    context_ref=[],
+                    allowed_paths=["docs"],
+                    validations=[],
+                    expected_output=[],
+                    max_changed_files="10",
+                    confirm_handoff=True,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("availability is unavailable", " ".join(report["blockers"]))
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "handoff-cursor.json").exists())
+        self.assertFalse(report["write_boundary"]["evidence_written"])
+
+    def test_manege_handoff_plans_codex_handoff_without_writes(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        _lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="handoff",
+                task="pr-246-manege-handoff-adapters",
+                lane_manifest=manifest,
+                handoff_id="codex",
+                compagnon="codex-handoff",
+                compagnon_mode="implementation_handoff",
+                boussole_profile="frontier",
+                config_file=None,
+                require_compagnon_available=False,
+                objective="Implement the CLI lane",
+                context_ref=[".speculoos/tasks/pr-246-manege-handoff-adapters.yaml"],
+                allowed_paths=["src/speculoos"],
+                validations=["python3 -m unittest tests.test_workflow_plans -q"],
+                expected_output=["private Codex handoff evidence"],
+                max_changed_files="10",
+                confirm_handoff=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertFalse(report["write_boundary"]["evidence_written"])
+        self.assertEqual(report["executor_profile"]["adapter_key"], "codex-openclaw")
+        self.assertEqual(report["executor_profile"]["permission_tier"], "agent_handoff")
+
+    def test_manege_handoff_rejects_local_command_adapter(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        _lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="handoff",
+                task="pr-246-manege-handoff-adapters",
+                lane_manifest=manifest,
+                handoff_id="local",
+                compagnon="local-command",
+                compagnon_mode="fallback",
+                boussole_profile="balanced",
+                config_file=None,
+                require_compagnon_available=False,
+                objective="Run a local validation",
+                context_ref=[],
+                allowed_paths=["src"],
+                validations=[],
+                expected_output=[],
+                max_changed_files="10",
+                confirm_handoff=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("use manege run for local-command", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["evidence_written"])
+
+    def test_manege_handoff_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_handoff/handoff-cursor.json")
+        payload = json.loads(fixture.read_text(encoding="utf-8"))
+        serialized = json.dumps(payload)
+
+        self.assertEqual(payload["kind"], "manege_compagnon_handoff_evidence")
+        self.assertEqual(payload["executor_profile"]["adapter_key"], "cursor-composer")
+        self.assertFalse(payload["safety_boundary"]["executor_spawned"])
+        self.assertFalse(payload["safety_boundary"]["provider_call_performed"])
+        self.assertFalse(payload["private_boundary"]["committed_command_material"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("raw_command", serialized)
+        self.assertNotIn("api_key", serialized)
+        self.assertNotIn("transcript_text", serialized)
 
     def test_manege_run_blocks_timeout_and_writes_blocked_evidence(self) -> None:
         repo = self.make_repo()

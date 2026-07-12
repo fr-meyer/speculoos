@@ -138,12 +138,11 @@ Target progression:
    Boussole profile and route class before evidence counts. Remaining work is
    to make Cockpit, Moulinette, review request, and executor adapters call this
    gate automatically.
-2. **Cursor Composer Compagnon.** Add a `cursor-composer` Compagnon profile for
-   implementation handoff and review-fix modes. The committed profile should
-   record allowed modes, compatible Boussole profiles, permission tier, timeout
-   and evidence expectations, while private host command material stays outside
-   the repo. The first slice should detect availability and emit handoff
-   evidence only; live Cursor execution should be a separate approved adapter.
+2. **Cursor Composer Compagnon.** Landed profile metadata records allowed modes,
+   compatible Boussole profiles, permission tier, timeout and evidence
+   expectations, while private host command material stays outside the repo.
+   `manege handoff` can now emit sanitized Cursor/Codex handoff evidence; live
+   Cursor/Codex host launch remains a separate approved adapter.
 3. **Execution gate wiring.** First wiring slice landed with
    `speculoos runtime-gate check`, which combines Boussole evidence-check with
    Compagnonnage profile/mode/availability checks, plus `moulinette run`
@@ -163,30 +162,38 @@ Target progression:
    optionally checks adapter availability without executing it, blocks
    mismatched mode/profile usage, and records sanitized executor-profile
    evidence. Live command execution remains limited to the `local-command`
-   adapter; Cursor/Codex handoff execution is still future work.
-6. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
+   adapter.
+6. **Manège handoff.** Landed as `speculoos manege handoff`: a
+   dry-run-by-default, `--confirm-handoff`-gated evidence writer for non-local
+   Compagnon adapters such as `codex-handoff` and `cursor-composer`. It validates
+   one prepared lane manifest, resolves a compatible Compagnon profile,
+   optionally runs no-execution availability detection, and writes sanitized
+   `handoff-<id>.json` evidence without launching Cursor, Codex/OpenClaw
+   sessions, host shells, providers, pushes, PRs, merges, releases, credentials,
+   or rulesets.
+7. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
    evidence gate that compares lane changed-file evidence before integration,
    blocks overlapping writes unless an explicit conflict policy allows
    serialization, and points the operator back to fresh validation plus
    exact-head review before each accepted lane merge.
-7. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
+8. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
    no-write rebase/merge sequencing report that reads run evidence plus lane
    manifests, detects stale lane bases, emits a serial integration order, and
    keeps actual rebase, branch update, PR, merge, release, ruleset, credential,
    and provider actions out of the sequencing report.
-8. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
+9. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
    dry-run-by-default per-lane integration gate that consumes one completed
    lane run evidence file, verifies the lane branch and base freshness, requires
    an exact PR head SHA plus live `merge-plan` review evidence, and can delegate
    to `auto-merge-execute` plus `branch-cleanup-execute` only behind explicit
    confirmation flags. It blocks stale bases instead of rebasing automatically,
    because rebase changes the exact reviewed head.
-9. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
+10. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
    dry-run-by-default, `--confirm-rebase`-gated local rebase command for one
    stale lane. It verifies the exact old lane head, refuses non-evidence dirty
    worktree changes, writes sanitized rebase evidence, and marks old run/review
    evidence invalid until a fresh post-rebase run and exact-head review exist.
-10. **Integration reporting.** Landed as `speculoos manege report`: a no-write
+11. **Integration reporting.** Landed as `speculoos manege report`: a no-write
     batch report that reads lane run evidence plus manifests, accepts fresh
     lanes, rejects stale, missing, overlapping, incomplete, or
     rebase-invalidated lanes with reasons, and points accepted lanes to
@@ -761,6 +768,13 @@ Current implemented slice:
   rebase-invalidated evidence. It performs no worktree, executor, branch, PR,
   merge, release, ruleset, credential, or provider writes; accepted lanes still
   need exact-head review and `manege integrate`.
+- `speculoos manege handoff` validates one prepared lane manifest and a
+  non-local Compagnon profile, optionally performs no-execution availability
+  detection, and writes sanitized `handoff-<id>.json` evidence only after
+  `--confirm-handoff`. It records objective, context refs, allowed paths,
+  validation commands, expected outputs, and adapter evidence without launching
+  Cursor, Codex/OpenClaw sessions, host shells, providers, pushes, PRs, merges,
+  releases, credentials, or rulesets.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
@@ -777,7 +791,8 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- live Compagnon handoff execution adapters for Cursor/Codex lanes
+- host/session launch adapters that consume `manege handoff` evidence for
+  Cursor/Codex lanes under a separate runtime-specific gate
 
 ## Implementation Order
 

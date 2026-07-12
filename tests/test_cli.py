@@ -1251,6 +1251,49 @@ class CliTests(unittest.TestCase):
         self.assertTrue(manege_run.require_compagnon_available)
         self.assertTrue(manege_run.confirm_run)
 
+        manege_handoff = parser.parse_args(
+            [
+                "manege",
+                "handoff",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--handoff-id",
+                "cursor",
+                "--compagnon",
+                "cursor-composer",
+                "--compagnon-mode",
+                "implementation_handoff",
+                "--boussole-profile",
+                "balanced",
+                "--objective",
+                "Implement the docs lane",
+                "--context-ref",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "docs",
+                "--validation",
+                "python3 -m unittest tests.test_cli -q",
+                "--expected-output",
+                "private transcript reference",
+                "--require-compagnon-available",
+                "--confirm-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_handoff.command, "manege")
+        self.assertEqual(manege_handoff.manege_command, "handoff")
+        self.assertEqual(manege_handoff.handoff_id, "cursor")
+        self.assertEqual(manege_handoff.compagnon, "cursor-composer")
+        self.assertEqual(manege_handoff.compagnon_mode, "implementation_handoff")
+        self.assertEqual(manege_handoff.boussole_profile, "balanced")
+        self.assertEqual(manege_handoff.objective, "Implement the docs lane")
+        self.assertEqual(manege_handoff.context_ref, ["docs/carte-blanche-roadmap.md"])
+        self.assertEqual(manege_handoff.allowed_paths, ["docs"])
+        self.assertEqual(manege_handoff.validations, ["python3 -m unittest tests.test_cli -q"])
+        self.assertEqual(manege_handoff.expected_output, ["private transcript reference"])
+        self.assertTrue(manege_handoff.require_compagnon_available)
+        self.assertTrue(manege_handoff.confirm_handoff)
+
         manege_gate = parser.parse_args(
             [
                 "manege",

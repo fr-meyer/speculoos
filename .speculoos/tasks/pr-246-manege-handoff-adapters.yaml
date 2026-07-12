@@ -1,0 +1,46 @@
+id: pr-246-manege-handoff-adapters
+title: Add Manège Compagnon handoff adapters
+status: in_progress
+branch: speculoos/pr-246-manege-handoff-adapters
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+  head_sha: null
+  merge_commit: null
+scope:
+  - add a bounded Manège handoff command for non-local Compagnon adapters
+  - resolve codex-handoff and cursor-composer profiles for implementation_handoff and review_fix lanes
+  - write sanitized handoff evidence under the lane evidence directory only behind an explicit confirmation flag
+  - optionally run no-execution adapter availability detection and record sanitized results
+  - keep local-command lane execution behavior unchanged
+  - add tiny committed fixtures and focused tests
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, model providers, private host commands, or shell commands from committed profile metadata
+  - embedding prompts, transcripts, host paths, private command strings, credentials, provider payloads, or model output in committed config
+  - rebasing, pushing lane branches, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, or changing model routes
+acceptance:
+  - manege handoff validates a prepared lane manifest and compatible Compagnon profile
+  - cursor-composer and codex-handoff handoffs produce sanitized request/evidence artifacts without running provider or host commands
+  - unavailable required adapters block before evidence writes
+  - local-command is rejected for handoff so deterministic command execution stays in manege run
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at aa1c4c3f97ea71b3407c41ba811ffbdd911115ac
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage -q ran 98 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 429 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+notes:
+  - This slice introduces evidence-first handoff adapters. Actual external executor/session launch remains separately gated by host/runtime capability and future adapter policy.

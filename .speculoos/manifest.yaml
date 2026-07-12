@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-246-manege-handoff-adapters
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-246-manege-handoff-adapters
   default_branch: main
 status:
-  phase: idle
+  phase: implementation
   pret_a_coder: idle
   blocker_summary: []
 publication_policy:
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: in_progress
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-246-manege-handoff-adapters
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -118,4 +118,4 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: null
+current_task: pr-246-manege-handoff-adapters
