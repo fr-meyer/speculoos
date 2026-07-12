@@ -1,6 +1,6 @@
 id: pr-229-tourniquet-policy-defaults
 title: Add Tourniquet policy defaults for dry-run services
-status: implementation
+status: merged
 branch: speculoos/pr-229-tourniquet-policy-defaults
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyhvX4
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyhvX4
-  project_status: planned
+  project_status: Done
   head_sha: merge-plan-exact-head
+  merge_commit: 0f71dc3f94c542acfb8f4768706fb0988646b480
 post_merge_expected:
   pull_request: 229
   base_branch: dev
@@ -48,3 +49,6 @@ notes:
 evidence:
   - 'PR #229 opened for pr-229-tourniquet-policy-defaults'
   - 'PR #229 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyhvX4'
+  - 'PR #229 merged with merge commit 0f71dc3f94c542acfb8f4768706fb0988646b480'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyhvX4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
