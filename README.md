@@ -340,6 +340,13 @@ and optional no-execution adapter availability before writing sanitized
 permission/evidence plumbing for a later operator or runtime adapter; it still
 does not spawn Cursor, Codex/OpenClaw sessions, tmux, host shells, provider
 calls, pushes, PRs, merges, releases, credentials, or rulesets.
+`manege runtime-adapter` consumes that launch evidence and applies a supported
+evidence-only private runtime contract such as `cursor-composer` or
+`codex-openclaw`. Behind `--confirm-runtime-adapter`, it writes the same
+sanitized `worker-<id>.json` evidence shape as `manege worker-output`, including
+a private output reference, changed-file summary, and adapter contract metadata.
+It does not invoke Cursor, Codex/OpenClaw, tmux, host shells, providers, pushes,
+PRs, merges, releases, credentials, model routes, or rulesets.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn
