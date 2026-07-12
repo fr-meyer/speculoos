@@ -5,12 +5,19 @@ branch: speculoos/pr-235-cursor-composer-compagnon
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 235
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiY0U
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiY0U
   project_status: In Progress
   head_sha: null
+post_merge_expected:
+  pull_request: 235
+  base_branch: dev
+  head_branch: speculoos/pr-235-cursor-composer-compagnon
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a committed cursor-composer Compagnon profile for implementation_handoff and review_fix modes
   - keep private Cursor CLI command material, prompts, transcripts, host paths, and runtime details out of repo metadata
@@ -44,5 +51,7 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - Speculoos validate passed for pr-235-cursor-composer-compagnon
+  - 'PR #235 opened for pr-235-cursor-composer-compagnon'
+  - 'PR #235 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiY0U'
 notes:
   - This is detect-only groundwork for a future Cursor Composer executor adapter.
