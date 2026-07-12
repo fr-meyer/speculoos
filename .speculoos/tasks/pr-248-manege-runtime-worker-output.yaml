@@ -1,6 +1,6 @@
 id: pr-248-manege-runtime-worker-output
 title: Add Manège runtime worker output evidence
-status: in_progress
+status: merged
 branch: speculoos/pr-248-manege-runtime-worker-output
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
-  project_status: In Progress
-  head_sha: 1da83617b18d179e054bd377131cf8bb321b594a
+  project_status: Done
+  head_sha: 18c7524c4d0cdf1ef4972cf55b4f5b7fc1c06c48
+  merge_commit: c29aec2dfb598db29dd76790b367ad51d6fd7634
 post_merge_expected:
   pull_request: 248
   base_branch: dev
@@ -53,5 +54,9 @@ evidence:
   - post_merge_expected.pull_request set to 248 after PR publication
   - Mergeguez exact-head review on 2dbcf93de7cd0c3dd7d5ef3d2ef7f39af85ed993 approved with 0 blockers and surfaced a non-blocking path-normalization finding
   - review finding addressed by normalizing safe relative allowed paths before worker changed-file scope checks
+  - Mergeguez exact-head review on 18c7524c4d0cdf1ef4972cf55b4f5b7fc1c06c48 approved with 0 blockers
+  - 'PR #248 merged with merge commit c29aec2dfb598db29dd76790b367ad51d6fd7634'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyjhd4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice records sanitized external worker output evidence after launch authorization. Actual host/session execution remains private operator/runtime behavior outside committed command material.
