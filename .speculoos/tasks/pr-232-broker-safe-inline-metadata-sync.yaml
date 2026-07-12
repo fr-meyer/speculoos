@@ -12,7 +12,7 @@ github:
   project_status: In Progress
   head_sha: merge-plan-exact-head
 post_merge_expected:
-  pull_request: null
+  pull_request: 232
   base_branch: dev
   head_branch: speculoos/pr-232-broker-safe-inline-metadata-sync
   head_sha: merge-plan-exact-head
