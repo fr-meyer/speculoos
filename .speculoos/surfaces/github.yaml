@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-251-pr-250-closeout-metadata
+  pull_request: 251
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
+  branch: speculoos/pr-251-pr-250-closeout-metadata
+  status: In Progress
+  project_status: In Progress
+  head_sha: ce17562aec01b2295fb11593c6d5e3e3688dd170
+pull_request: 251
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null

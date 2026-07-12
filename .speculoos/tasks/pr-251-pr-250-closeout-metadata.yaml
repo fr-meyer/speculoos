@@ -5,12 +5,12 @@ branch: speculoos/pr-251-pr-250-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 251
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
   project_status: In Progress
-  head_sha: null
+  head_sha: ce17562aec01b2295fb11593c6d5e3e3688dd170
 scope:
   - archive PR 250 merged and Project Done evidence
   - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
@@ -39,5 +39,7 @@ evidence:
   - PR 250 branch cleanup deleted speculoos/pr-250-manege-runtime-adapter-contract
   - PR 250 Project item PVTI_lAHOAZY4Cs4BbaXvzgyj6vU moved to Done
   - Plancha reports no active task and drift 0 after surface-sync
+  - 'PR #251 opened for pr-251-pr-250-closeout-metadata'
+  - 'PR #251 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgykD_w'
 notes:
   - This is a metadata-only closeout. The runtime adapter contract remains evidence-only; no private runtime execution, public exposure, credential, billing, or model-route change is part of this task.
