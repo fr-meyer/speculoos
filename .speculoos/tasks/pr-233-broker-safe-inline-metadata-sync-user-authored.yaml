@@ -1,0 +1,60 @@
+id: pr-233-broker-safe-inline-metadata-sync-user-authored
+title: Broker-safe inline metadata sync, user-authored PR
+status: implementation
+branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
+base_branch: dev
+github:
+  issue: null
+  pull_request: 233
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 233
+  base_branch: dev
+  head_branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - let merge-execute inline metadata checkout use broker sync-branch when direct git fetch cannot read private origin refs
+  - require any local fallback ref to match the verified live base SHA before merge and the verified merge commit after merge
+  - expose the live PR base SHA in broker-read facts so checkout sync can prove freshness without storing credentials
+  - keep clean worktree, switch, fast-forward-only, exact merge commit, and .speculoos-only write guardrails intact
+  - supersede bot-authored PR #232 with a user-authored PR so native Mergeguez review can run
+non_goals:
+  - adding GitHub credentials to container clones or changing private auth storage
+  - changing Mergeguez broker permissions, host command allowlists, or GitHub rulesets
+  - using reset, force checkout, stash, or dirty-worktree recovery in merge-execute
+  - opening a metadata-only closeout PR for this fix
+  - cutting a release, promoting dev to main, tagging, or publishing artifacts
+acceptance:
+  - merge-execute still prefers direct fetch when available
+  - when direct fetch fails, broker sync-branch can refresh the expected base ref before inline metadata checkout continues
+  - if direct fetch and broker sync cannot prove the verified base SHA, merge-execute blocks before calling the live merge
+  - after merge readback, inline metadata checkout can sync to the verified merge commit through broker/local verified refs
+  - stale or mismatched local refs remain blocked
+  - focused and full test suites pass
+validation:
+  - .venv/bin/python -m unittest tests.test_merge_execute -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-233-broker-safe-inline-metadata-sync-user-authored --validation ".venv/bin/python -m unittest tests.test_merge_execute -q" --validation ".venv/bin/python -m unittest discover tests -q" --validation ".venv/bin/python -m compileall src tests" --validation "git diff --check" --json
+evidence:
+  - branch created from dev at 7488695ae535915fe125d83c8751dea98e59f706
+  - focused merge-execute unittest suite passed with 11 tests
+  - full unittest discovery passed with 375 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-232-broker-safe-inline-metadata-sync before superseding PR #232
+  - 'PR #232 was opened by mergeguez[bot] and cannot receive native Mergeguez review; this branch supersedes it through the user-authored PR lane'
+  - Carte Blanche roadmap updated with strict Boussole, Cursor Composer Compagnon, Manège apply/run, and integration-gate sequence
+  - 'PR #233 opened for pr-233-broker-safe-inline-metadata-sync-user-authored'
+  - 'PR #233 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiRqM'
+notes:
+  - The motivating failure was a private GitHub origin fetch failure during inline metadata checkout; the approved host-side broker could sync the branch, but merge-execute did not try that fallback.
+  - The fallback remains fail-closed because it requires the local ref to equal a broker-verified SHA before switching or fast-forwarding.
+  - The follow-on runtime plan treats tmux, OpenClaw sessions, and host terminals as process adapters; git worktrees, lane manifests, evidence refs, and merge sequencing remain the durable Speculoos state.

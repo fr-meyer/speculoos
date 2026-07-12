@@ -117,7 +117,7 @@ class MergeExecuteTests(unittest.TestCase):
             f"head speculoos/pr-039-user-api-live-merge-lane sha {sha} as fr-meyer"
         )
 
-    def broker_payload(self, head_sha: str = "a" * 40) -> dict[str, object]:
+    def broker_payload(self, head_sha: str = "a" * 40, base_sha: str = "b" * 40) -> dict[str, object]:
         return {
             "repo": "fr-meyer/speculoos",
             "number": 39,
@@ -126,7 +126,7 @@ class MergeExecuteTests(unittest.TestCase):
             "draft": False,
             "mergeable": True,
             "mergeable_state": "clean",
-            "base": {"ref": "dev", "sha": "b" * 40, "repo": "fr-meyer/speculoos"},
+            "base": {"ref": "dev", "sha": base_sha, "repo": "fr-meyer/speculoos"},
             "head": {
                 "ref": "speculoos/pr-039-user-api-live-merge-lane",
                 "sha": head_sha,
@@ -277,7 +277,10 @@ post_merge_expected:
         }
         with patch(
             "speculoos.github_pr_state._run_broker",
-            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(merge_commit), None)],
+            side_effect=[
+                (self.broker_payload(base_sha=merge_commit), None),
+                (self.post_merge_payload(merge_commit), None),
+            ],
         ):
             with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
                 exit_code, report = self.run_merge_execute(
@@ -318,7 +321,10 @@ post_merge_expected:
         }
         with patch(
             "speculoos.github_pr_state._run_broker",
-            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(merge_commit), None)],
+            side_effect=[
+                (self.broker_payload(base_sha=merge_commit), None),
+                (self.post_merge_payload(merge_commit), None),
+            ],
         ):
             with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
                 exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
@@ -410,7 +416,10 @@ post_merge_expected:
 
         with patch(
             "speculoos.github_pr_state._run_broker",
-            side_effect=[(self.broker_payload(), None), (self.post_merge_payload(merge_commit), None)],
+            side_effect=[
+                (self.broker_payload(base_sha=merge_commit), None),
+                (self.post_merge_payload(merge_commit), None),
+            ],
         ):
             with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
                 exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
@@ -426,6 +435,153 @@ post_merge_expected:
         self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout"], "ready")
         self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout_branch_after"], "dev")
         self.assertEqual(current_branch, "dev")
+
+    def test_inline_metadata_uses_verified_local_ref_when_direct_fetch_fails(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        self.attach_origin(repo)
+        merge_commit = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        git(repo, "remote", "set-url", "origin", str(repo / "missing-origin.git"))
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": merge_commit,
+            "base": "dev",
+            "head_ref": "speculoos/pr-039-user-api-live-merge-lane",
+            "head_sha": "a" * 40,
+            "token_login": "fr-meyer",
+            "expected_user_login": "fr-meyer",
+            "merged_by": {"login": "fr-meyer"},
+            "actor_verification": "passed",
+            "token_material": "not_reported",
+        }
+
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[
+                (self.broker_payload(base_sha=merge_commit), None),
+                (self.post_merge_payload(merge_commit), None),
+            ],
+        ):
+            with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
+                with patch(
+                    "speculoos.merge_execute._run_broker_sync_branch",
+                    return_value=(None, "broker sync unavailable"),
+                ):
+                    exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "merged_metadata_recorded")
+        self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout"], "ready")
+        self.assertTrue(
+            any(
+                check["name"] == "post_merge_metadata_pre_merge_checkout_local_ref_fallback"
+                and check["status"] == "passed"
+                for check in report["checks"]
+            )
+        )
+
+    def test_inline_metadata_uses_broker_sync_when_direct_fetch_fails(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        self.attach_origin(repo)
+        base_commit = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        merge_commit = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "commit-tree",
+                "HEAD^{tree}",
+                "-p",
+                "HEAD",
+                "-m",
+                "simulated merge",
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+        git(repo, "remote", "set-url", "origin", str(repo / "missing-origin.git"))
+        sync_calls: list[str] = []
+
+        def broker_sync(**kwargs: object) -> tuple[dict[str, object], None]:
+            expected_base = str(kwargs["expected_base"])
+            sync_calls.append(expected_base)
+            local_after = base_commit
+            if len(sync_calls) == 2:
+                git(repo, "update-ref", f"refs/remotes/origin/{expected_base}", merge_commit)
+                local_after = merge_commit
+            return {"remote_sha": local_after, "local_after_sha": local_after}, None
+
+        merge_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 39,
+            "merged": True,
+            "merge_method": "merge",
+            "sha": merge_commit,
+            "base": "dev",
+            "head_ref": "speculoos/pr-039-user-api-live-merge-lane",
+            "head_sha": "a" * 40,
+            "token_login": "fr-meyer",
+            "expected_user_login": "fr-meyer",
+            "merged_by": {"login": "fr-meyer"},
+            "actor_verification": "passed",
+            "token_material": "not_reported",
+        }
+
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            side_effect=[
+                (self.broker_payload(base_sha=base_commit), None),
+                (self.post_merge_payload(merge_commit), None),
+            ],
+        ):
+            with patch("speculoos.merge_execute._run_user_merge", return_value=(merge_payload, None)):
+                with patch("speculoos.merge_execute._run_broker_sync_branch", side_effect=broker_sync):
+                    exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "merged_metadata_recorded")
+        self.assertEqual(sync_calls, ["dev", "dev"])
+        self.assertEqual(report["facts"]["post_merge_metadata_post_merge_checkout_broker_sync"], "performed")
+        task_text = (repo / f".speculoos/tasks/{task}.yaml").read_text(encoding="utf-8")
+        self.assertIn(f"merge_commit: {merge_commit}", task_text)
+
+    def test_blocks_before_merge_when_fetch_fails_and_base_ref_is_stale(self) -> None:
+        repo = self.make_repo()
+        task = self.write_task_contract(repo)
+        self.attach_origin(repo)
+        git(repo, "remote", "set-url", "origin", str(repo / "missing-origin.git"))
+
+        with patch(
+            "speculoos.github_pr_state._run_broker",
+            return_value=(self.broker_payload(base_sha="f" * 40), None),
+        ):
+            with patch("speculoos.merge_execute._run_user_merge") as merge:
+                with patch(
+                    "speculoos.merge_execute._run_broker_sync_branch",
+                    return_value=(None, "broker sync unavailable"),
+                ):
+                    exit_code, report = self.run_merge_execute(self.args(repo, task=task, approval=self.approval()))
+
+        self.assertEqual(exit_code, 1)
+        merge.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["facts"]["post_merge_metadata_pre_merge_checkout"], "blocked")
+        self.assertIn("verified base head", " ".join(report["blockers"]))
 
     def test_sanitized_merge_result_overwrites_token_material(self) -> None:
         result = _sanitized_merge_result(
