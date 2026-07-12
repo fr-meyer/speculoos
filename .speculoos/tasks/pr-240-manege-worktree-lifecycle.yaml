@@ -5,15 +5,15 @@ branch: speculoos/pr-240-manege-worktree-lifecycle
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 240
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyir2g
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyir2g
+  project_status: In Progress
+  head_sha: 43f91e793b7327f7b896f635bf7300a5174d1cb0
   merge_commit: null
 post_merge_expected:
-  pull_request: null
+  pull_request: 240
   base_branch: dev
   head_branch: speculoos/pr-240-manege-worktree-lifecycle
   head_sha: merge-plan-exact-head
@@ -48,5 +48,8 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - Speculoos validate passed for pr-240-manege-worktree-lifecycle
+  - 'PR #240 opened for pr-240-manege-worktree-lifecycle'
+  - 'PR #240 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyir2g'
+  - post_merge_expected.pull_request set to 240 after PR publication
 notes:
   - This PR is the Manège local lifecycle slice; controlled lane rebase/merge execution remains future work behind exact validation and review evidence.
