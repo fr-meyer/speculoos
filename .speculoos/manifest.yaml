@@ -124,4 +124,6 @@ current_task:
   status: in_progress
   branch: speculoos/pr-244-manege-lane-rebase-execution
   base_branch: dev
+  github_pull_request: 244
+  github_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjDN0
   file: .speculoos/tasks/pr-244-manege-lane-rebase-execution.yaml

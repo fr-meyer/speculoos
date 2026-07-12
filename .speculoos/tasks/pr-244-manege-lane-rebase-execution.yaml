@@ -5,11 +5,19 @@ branch: speculoos/pr-244-manege-lane-rebase-execution
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 244
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjDN0
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjDN0
   project_status: In Progress
+  head_sha: 43952e0a134ec032b966dc6df86c16d565ec8d11
+post_merge_expected:
+  pull_request: 244
+  base_branch: dev
+  head_branch: speculoos/pr-244-manege-lane-rebase-execution
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a dry-run-by-default Manège lane rebase command for one stale local lane
   - require exact old lane HEAD verification before rebase execution
@@ -41,5 +49,8 @@ evidence:
   - compileall passed: .venv/bin/python -m compileall src tests
   - whitespace gate passed: git diff --check
   - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #244 opened for pr-244-manege-lane-rebase-execution'
+  - 'PR #244 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjDN0'
+  - post_merge_expected.pull_request set to 244 after PR publication
 notes:
   - This PR adds local lane rebase execution only; remote branch publication and lane PR review remain separate explicit workflow steps.
