@@ -13,7 +13,7 @@ github:
   head_sha: null
   merge_commit: null
 post_merge_expected:
-  pull_request: null
+  pull_request: 236
   base_branch: dev
   head_branch: speculoos/pr-236-runtime-gate-wiring
   head_sha: merge-plan-exact-head
@@ -57,5 +57,6 @@ evidence:
   - Speculoos validate passed for pr-236-runtime-gate-wiring
   - 'PR #236 opened for pr-236-runtime-gate-wiring'
   - 'PR #236 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyidB8'
+  - post_merge_expected.pull_request set to 236 after PR publication
 notes:
   - This PR is the first gate-wiring slice; Cockpit, request-review, and broader executor adapter wiring remain follow-up work.
