@@ -315,4 +315,7 @@ Manège-isolated git worktrees as the durable boundary; tmux, OpenClaw sessions,
 or host terminals are process adapters, not the source of truth. `manege plan`
 stays no-write; `manege apply --confirm-apply` creates local lane worktrees and
 sanitized lane manifests only, with no executor spawn, branch push, PR, merge,
-release, credential, ruleset, or provider action.
+release, credential, ruleset, or provider action. `manege run --confirm-run`
+then runs explicit argv-only local commands inside one prepared lane worktree,
+writes bounded lane evidence, and reports changed files; it still does not push,
+open PRs, merge, release, touch credentials or rulesets, or call providers.

@@ -1,0 +1,54 @@
+id: pr-238-manege-run-lane-evidence
+title: Add Manège lane run evidence
+status: in_progress
+branch: speculoos/pr-238-manege-run-lane-evidence
+base_branch: dev
+github:
+  issue: null
+  pull_request: 238
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyijg0
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyijg0
+  project_status: In Progress
+  head_sha: b4dc4bbe80c269c9cc9ece0df587fe7b52749ec8
+  merge_commit: null
+post_merge_expected:
+  pull_request: 238
+  base_branch: dev
+  head_branch: speculoos/pr-238-manege-run-lane-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a bounded speculoos manege run command for existing prepared lane worktrees
+  - run explicit argv-only local commands inside one lane worktree after --confirm-run
+  - write sanitized per-run evidence under the lane evidence directory
+  - report lane changed files and block on command failure, timeout, or changed-file limits
+non_goals:
+  - spawning tmux, OpenClaw sessions, Cursor Composer, Codex, or provider-backed agents
+  - pushing branches, opening lane PRs, merging lanes, promoting dev to main, releasing, publishing, or changing rulesets
+  - calling model providers or changing model routes/defaults
+  - implementing cross-lane overlap/integration gates beyond changed-file evidence needed by a future gate
+acceptance:
+  - manege run is dry-run by default and requires --confirm-run before executing commands
+  - manege run executes explicit local argv-only commands in an existing lane worktree and writes run evidence
+  - manege run captures command status, bounded output, timeout/failure state, and changed files
+  - manege run never pushes, opens PRs, merges, releases, touches credentials, changes rulesets, or calls providers
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 0470d9a6343d867f6db0d91202e7f002431487aa
+  - focused Manège/CLI unittest suite passed with 57 tests
+  - full unittest discovery passed with 396 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-238-manege-run-lane-evidence
+  - 'PR #238 opened for pr-238-manege-run-lane-evidence'
+  - 'PR #238 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyijg0'
+  - post_merge_expected.pull_request set to 238 after PR publication
+notes:
+  - This PR is the Manège run slice; cross-lane overlap detection and integration gating remain separate follow-up work.

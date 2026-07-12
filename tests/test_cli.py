@@ -1215,6 +1215,28 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_apply.lane, ["docs:pr-237-docs:speculoos/pr-237-docs"])
         self.assertTrue(manege_apply.confirm_apply)
 
+        manege_run = parser.parse_args(
+            [
+                "manege",
+                "run",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--run-id",
+                "smoke",
+                "--command",
+                "python3 -c 'print(123)'",
+                "--timeout-seconds",
+                "30",
+                "--confirm-run",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_run.command, "manege")
+        self.assertEqual(manege_run.manege_command, "run")
+        self.assertEqual(manege_run.run_id, "smoke")
+        self.assertEqual(manege_run.run_command, ["python3 -c 'print(123)'"])
+        self.assertTrue(manege_run.confirm_run)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
