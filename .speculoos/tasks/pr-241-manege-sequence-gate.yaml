@@ -5,15 +5,15 @@ branch: speculoos/pr-241-manege-sequence-gate
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 241
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyivO4
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyivO4
   project_status: In Progress
-  head_sha: null
+  head_sha: 35394906d07e13683a5acb97cfea1074bdc74f1a
   merge_commit: null
 post_merge_expected:
-  pull_request: null
+  pull_request: 241
   base_branch: dev
   head_branch: speculoos/pr-241-manege-sequence-gate
   head_sha: merge-plan-exact-head
@@ -47,5 +47,8 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - Speculoos validate passed for pr-241-manege-sequence-gate
+  - 'PR #241 opened for pr-241-manege-sequence-gate'
+  - 'PR #241 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyivO4'
+  - post_merge_expected.pull_request set to 241 after PR publication
 notes:
   - This PR adds a sequencing report only; future live integration still needs separate exact-head review and merge evidence.
