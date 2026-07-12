@@ -17,7 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-248-manege-runtime-worker-output
+  title: Add Manège runtime worker output evidence
+  status: in_progress
+  branch: speculoos/pr-248-manege-runtime-worker-output
+  base_branch: dev
+  issue: null
+  pull_request: null
+  project_item: null
+  project_status: In Progress
 pull_request: null
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata

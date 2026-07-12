@@ -789,6 +789,12 @@ Current implemented slice:
   `--confirm-launch`. It does not launch Cursor, Codex/OpenClaw sessions, tmux,
   host shells, providers, pushes, PRs, merges, releases, credentials, or
   rulesets; runtime-specific worker output remains separate evidence.
+- `speculoos manege worker-output` consumes one sanitized launch authorization
+  artifact, verifies backend/task/lane/head/private-ref expectations, and writes
+  sanitized `worker-<id>.json` evidence only after
+  `--confirm-worker-output`. It records private-ref output and payload
+  changed-file evidence while keeping actual Cursor/Codex host/session
+  execution outside committed command material.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
@@ -805,9 +811,10 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- host/session backends that consume `manege launch` authorization evidence for
-  Cursor/Codex lanes and return private-ref worker output plus changed-file
-  evidence under a separate runtime-specific policy
+- review/admission gates that decide when private-ref worker-output evidence can
+  become lane run evidence for integration
+- private host/session adapters that actually invoke Cursor/Codex runtimes from
+  launch authorization evidence under operator-local policy
 
 ## Implementation Order
 

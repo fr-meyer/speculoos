@@ -69,6 +69,8 @@ from .validation import validate_command
 from .workflow_plans import (
     ENCHAINEMENTS_MODES,
     MANEGE_CONFLICT_POLICIES,
+    MANEGE_RUNTIME_BACKENDS,
+    MANEGE_WORKER_RESULTS,
     enchainements_command,
     manege_command,
 )
@@ -1533,6 +1535,26 @@ def build_parser() -> argparse.ArgumentParser:
     manege_launch_parser.add_argument("--confirm-launch", action="store_true", help="Actually write sanitized launch authorization evidence.")
     manege_launch_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-launch.")
     manege_launch_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_worker_output_parser = manege_subparsers.add_parser(
+        "worker-output",
+        help="Record sanitized runtime worker output evidence after launch authorization.",
+    )
+    add_common_repo_options(manege_worker_output_parser)
+    manege_worker_output_parser.add_argument("--task", help="Task id for this worker output evidence.")
+    manege_worker_output_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_worker_output_parser.add_argument("--worker-id", default="lane-worker")
+    manege_worker_output_parser.add_argument("--backend", choices=MANEGE_RUNTIME_BACKENDS, help="Runtime backend expected by launch evidence.")
+    manege_worker_output_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")
+    manege_worker_output_parser.add_argument("--output-sha256", help="Optional SHA-256 digest for private worker output.")
+    manege_worker_output_parser.add_argument("--result", choices=MANEGE_WORKER_RESULTS, default="completed")
+    manege_worker_output_parser.add_argument("--summary", help="Single-line sanitized worker-output summary.")
+    manege_worker_output_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
+    manege_worker_output_parser.add_argument("--expected-current-head-sha", help="Exact current lane HEAD after the worker ran.")
+    manege_worker_output_parser.add_argument("--max-changed-files", default="100")
+    manege_worker_output_parser.add_argument("--confirm-worker-output", action="store_true", help="Actually write sanitized worker output evidence.")
+    manege_worker_output_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-worker-output.")
+    manege_worker_output_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     manege_gate_parser = manege_subparsers.add_parser(
         "gate",

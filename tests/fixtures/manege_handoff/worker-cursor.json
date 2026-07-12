@@ -1,0 +1,88 @@
+{
+  "backend": {
+    "key": "cursor-composer",
+    "runtime_policy": "external_private_runtime",
+    "source": "launch_evidence"
+  },
+  "changed_files": [
+    "docs/example.md"
+  ],
+  "created_at": "2026-07-12T14:45:00+00:00",
+  "current_head_sha": "1111111111111111111111111111111111111111",
+  "evidence_changed_files": [
+    ".speculoos/manege/docs/evidence/handoff-cursor.json",
+    ".speculoos/manege/docs/evidence/launch-cursor.json"
+  ],
+  "executor_profile": {
+    "adapter_key": "cursor-composer",
+    "boussole_profile": "balanced",
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "permission_tier": "agent_handoff",
+    "status": "passed"
+  },
+  "handoff_id": "cursor",
+  "kind": "manege_runtime_worker_output_evidence",
+  "lane": {
+    "branch": "speculoos/manege/docs",
+    "id": "docs",
+    "task": "pr-248-docs"
+  },
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "launch_head_sha": "1111111111111111111111111111111111111111",
+  "launch_id": "cursor",
+  "limits": {
+    "max_changed_files": 100
+  },
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "out_of_scope_files": [],
+  "private_boundary": {
+    "committed_command_material": false,
+    "host_runtime_details": "operator_local_only",
+    "raw_worker_output": "not_committed",
+    "transcript": "private_ref_only"
+  },
+  "private_output": {
+    "ref": "openclaw-private://sessions/speculoos/pr-248/cursor",
+    "role": "evidence",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "summary": "Worker completed and left one docs change."
+  },
+  "request": {
+    "allowed_paths": [
+      "docs"
+    ],
+    "context_refs": [
+      "docs/carte-blanche-roadmap.md"
+    ],
+    "expected_outputs": [
+      "private transcript reference"
+    ],
+    "objective": "Implement the docs lane",
+    "validations": [
+      "python3 -m unittest tests.test_cli -q"
+    ]
+  },
+  "result": "completed",
+  "safety_boundary": {
+    "branch_pushed": false,
+    "merge_performed": false,
+    "pull_request_opened": false,
+    "release_performed": false,
+    "speculoos_executor_spawned": false,
+    "speculoos_host_session_spawned": false,
+    "speculoos_provider_call_performed": false,
+    "speculoos_shell_command_executed": false,
+    "worker_output_evidence_written": true
+  },
+  "schema_version": "0.1",
+  "status": "worker_output_ready",
+  "task": "pr-248-manege-runtime-worker-output",
+  "worker_authority": {
+    "merge_authority": "none",
+    "publish_authority": "none",
+    "review_required_before_integration": true,
+    "worker_output_role": "evidence"
+  },
+  "worker_id": "cursor"
+}

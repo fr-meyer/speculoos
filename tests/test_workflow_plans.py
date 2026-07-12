@@ -451,6 +451,90 @@ class WorkflowPlanTests(unittest.TestCase):
         path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return path
 
+    def write_launch_evidence(
+        self,
+        lane_root: Path,
+        manifest_ref: str,
+        *,
+        task: str = "pr-248-manege-runtime-worker-output",
+        launch_id: str = "cursor",
+        backend: str = "cursor-composer",
+        allowed_paths: list[str] | None = None,
+        status: str = "launch_ready",
+        launch_authorized: bool = True,
+    ) -> str:
+        lane_id = lane_root.name
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        payload = {
+            "schema_version": "0.1",
+            "kind": "manege_compagnon_launch_evidence",
+            "launch_id": launch_id,
+            "status": status,
+            "task": task,
+            "handoff_evidence": f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/handoff-{launch_id}.json",
+            "handoff_id": launch_id,
+            "lane": {
+                "id": lane_id,
+                "task": task,
+                "branch": f"speculoos/pr-238-{lane_id}",
+            },
+            "manifest": manifest_ref,
+            "head_sha": head_sha,
+            "current_head_sha": head_sha,
+            "request": {
+                "objective": "Implement the docs lane",
+                "context_refs": ["docs/carte-blanche-roadmap.md"],
+                "allowed_paths": allowed_paths if allowed_paths is not None else ["docs"],
+                "validations": ["python3 -m unittest tests.test_cli -q"],
+                "expected_outputs": ["private transcript reference"],
+            },
+            "executor_profile": {
+                "compagnon": "cursor-composer" if backend == "cursor-composer" else "codex-handoff",
+                "mode": "implementation_handoff",
+                "adapter_key": backend,
+                "boussole_profile": "balanced",
+                "permission_tier": "agent_handoff",
+                "status": "passed",
+            },
+            "handoff_executor_profile": {
+                "compagnon": "cursor-composer" if backend == "cursor-composer" else "codex-handoff",
+                "mode": "implementation_handoff",
+                "adapter_key": backend,
+                "boussole_profile": "balanced",
+                "permission_tier": "agent_handoff",
+                "status": "passed",
+            },
+            "launch_policy": {
+                "runtime_backend": backend,
+                "launch_authorized": launch_authorized,
+                "operator_action_required": True,
+                "external_worker_output_expected": "private_ref_only",
+                "next_evidence": "worker output and changed files must be reviewed separately before lane run/integration",
+            },
+            "changed_files": [],
+            "limits": {"max_changed_files": 100},
+            "private_boundary": {
+                "committed_command_material": False,
+                "transcript": "private_ref_only",
+                "host_runtime_details": "operator_local_only",
+                "worker_output_role": "evidence",
+            },
+            "safety_boundary": {
+                "launch_evidence_written": True,
+                "executor_spawned": False,
+                "host_session_spawned": False,
+                "shell_command_executed": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "provider_call_performed": False,
+            },
+        }
+        path = lane_root / ".speculoos" / "manege" / lane_id / "evidence" / f"launch-{launch_id}.json"
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/launch-{launch_id}.json"
+
     def write_run_evidence(
         self,
         lane_root: Path,
@@ -971,6 +1055,129 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertNotIn("/usr/bin/cursor", serialized)
         self.assertNotIn("raw_command", serialized)
         self.assertNotIn("api_key", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
+    def test_manege_worker_output_writes_private_ref_changed_file_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(lane_root, manifest)
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        docs_path = lane_root / "docs" / "usage.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Usage\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-248-manege-runtime-worker-output",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-248/cursor",
+                output_sha256="a" * 64,
+                result="completed",
+                summary="Worker completed and left one docs change.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "worker_output_ready")
+        self.assertTrue(report["write_boundary"]["worker_output_evidence_written"])
+        self.assertFalse(report["write_boundary"]["speculoos_executor_spawned"])
+        self.assertEqual(report["backend"]["key"], "cursor-composer")
+        self.assertEqual(report["private_output"]["ref"], "openclaw-private://sessions/speculoos/pr-248/cursor")
+        self.assertEqual(report["changed_files"], ["docs/usage.md"])
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["kind"], "manege_runtime_worker_output_evidence")
+        self.assertEqual(evidence["status"], "worker_output_ready")
+        self.assertEqual(evidence["private_output"]["sha256"], "a" * 64)
+        self.assertEqual(evidence["worker_authority"]["worker_output_role"], "evidence")
+        self.assertEqual(evidence["worker_authority"]["merge_authority"], "none")
+        self.assertEqual(evidence["changed_files"], ["docs/usage.md"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
+    def test_manege_worker_output_blocks_public_ref_and_out_of_scope_changes(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(lane_root, manifest, allowed_paths=["docs"])
+        (lane_root / "README.md").write_text("# Changed outside scope\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-248-manege-runtime-worker-output",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="https://example.com/raw-transcript",
+                output_sha256="a" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("openclaw-private://", " ".join(report["blockers"]))
+        self.assertIn("outside launch allowed paths", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["worker_output_evidence_written"])
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-cursor.json").exists())
+
+    def test_manege_worker_output_blocks_backend_mismatch(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(lane_root, manifest, backend="codex-openclaw")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-248-manege-runtime-worker-output",
+                launch_evidence=launch_evidence,
+                worker_id="codex",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-248/codex",
+                output_sha256="a" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("runtime_backend", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["worker_output_evidence_written"])
+
+    def test_manege_worker_output_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_handoff/worker-cursor.json")
+        payload = json.loads(fixture.read_text(encoding="utf-8"))
+        serialized = json.dumps(payload)
+
+        self.assertEqual(payload["kind"], "manege_runtime_worker_output_evidence")
+        self.assertEqual(payload["backend"]["key"], "cursor-composer")
+        self.assertTrue(payload["private_output"]["ref"].startswith("openclaw-private://"))
+        self.assertFalse(payload["private_boundary"]["committed_command_material"])
+        self.assertFalse(payload["safety_boundary"]["speculoos_executor_spawned"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("OPENAI_API_KEY", serialized)
         self.assertNotIn("transcript_text", serialized)
 
     def test_manege_run_blocks_timeout_and_writes_blocked_evidence(self) -> None:

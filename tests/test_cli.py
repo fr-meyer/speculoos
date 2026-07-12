@@ -1343,6 +1343,45 @@ class CliTests(unittest.TestCase):
         self.assertTrue(manege_launch.require_compagnon_available)
         self.assertTrue(manege_launch.confirm_launch)
 
+        manege_worker_output = parser.parse_args(
+            [
+                "manege",
+                "worker-output",
+                "--task",
+                "pr-248-manege-runtime-worker-output",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+                "--worker-id",
+                "cursor",
+                "--backend",
+                "cursor-composer",
+                "--private-output-ref",
+                "openclaw-private://sessions/speculoos/pr-248/cursor",
+                "--output-sha256",
+                "a" * 64,
+                "--result",
+                "completed",
+                "--summary",
+                "Worker completed and left one docs change.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-current-head-sha",
+                "2222222222222222222222222222222222222222",
+                "--confirm-worker-output",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_worker_output.command, "manege")
+        self.assertEqual(manege_worker_output.manege_command, "worker-output")
+        self.assertEqual(manege_worker_output.task, "pr-248-manege-runtime-worker-output")
+        self.assertEqual(manege_worker_output.worker_id, "cursor")
+        self.assertEqual(manege_worker_output.backend, "cursor-composer")
+        self.assertEqual(manege_worker_output.private_output_ref, "openclaw-private://sessions/speculoos/pr-248/cursor")
+        self.assertEqual(manege_worker_output.output_sha256, "a" * 64)
+        self.assertEqual(manege_worker_output.result, "completed")
+        self.assertEqual(manege_worker_output.summary, "Worker completed and left one docs change.")
+        self.assertTrue(manege_worker_output.confirm_worker_output)
+
         manege_gate = parser.parse_args(
             [
                 "manege",
