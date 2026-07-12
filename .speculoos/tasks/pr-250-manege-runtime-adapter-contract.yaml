@@ -5,11 +5,12 @@ branch: speculoos/pr-250-manege-runtime-adapter-contract
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 250
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: Todo
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
+  project_status: In Progress
+  head_sha: c7d080fa379c9fe129dcbb1d2c09ec26cdf4edd2
 post_merge_expected:
   pull_request: null
   base_branch: dev
@@ -49,5 +50,7 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - speculoos validate passed with four validation commands
+  - 'PR #250 opened for pr-250-manege-runtime-adapter-contract'
+  - 'PR #250 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyj6vU'
 notes:
   - This slice adds an evidence-only adapter contract layer. Real runtime execution remains private operator/runtime behavior outside committed command material and outside this PR.

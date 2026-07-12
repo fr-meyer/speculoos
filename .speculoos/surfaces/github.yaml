@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-250-manege-runtime-adapter-contract
+  pull_request: 250
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
+  branch: speculoos/pr-250-manege-runtime-adapter-contract
+  status: In Progress
+  project_status: In Progress
+  head_sha: c7d080fa379c9fe129dcbb1d2c09ec26cdf4edd2
+pull_request: 250
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
