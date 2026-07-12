@@ -126,4 +126,4 @@ current_task:
   base_branch: dev
   task_file: .speculoos/tasks/pr-233-broker-safe-inline-metadata-sync-user-authored.yaml
   status: implementation
-  pull_request: null
+  pull_request: 233

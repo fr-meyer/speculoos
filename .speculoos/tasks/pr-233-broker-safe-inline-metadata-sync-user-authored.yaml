@@ -5,14 +5,14 @@ branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 233
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
+  project_status: In Progress
   head_sha: merge-plan-exact-head
 post_merge_expected:
-  pull_request: null
+  pull_request: 233
   base_branch: dev
   head_branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
   head_sha: merge-plan-exact-head
@@ -52,6 +52,8 @@ evidence:
   - Speculoos validate passed for pr-232-broker-safe-inline-metadata-sync before superseding PR #232
   - 'PR #232 was opened by mergeguez[bot] and cannot receive native Mergeguez review; this branch supersedes it through the user-authored PR lane'
   - Carte Blanche roadmap updated with strict Boussole, Cursor Composer Compagnon, Manège apply/run, and integration-gate sequence
+  - 'PR #233 opened for pr-233-broker-safe-inline-metadata-sync-user-authored'
+  - 'PR #233 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiRqM'
 notes:
   - The motivating failure was a private GitHub origin fetch failure during inline metadata checkout; the approved host-side broker could sync the branch, but merge-execute did not try that fallback.
   - The fallback remains fail-closed because it requires the local ref to equal a broker-verified SHA before switching or fast-forwarding.
