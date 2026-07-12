@@ -1,6 +1,6 @@
 id: pr-243-manege-integrate-execution
 title: Add Manège exact-head lane integration execution gate
-status: in_progress
+status: merged
 branch: speculoos/pr-243-manege-integrate-execution
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi3zM
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi3zM
-  project_status: In Progress
-  head_sha: null
-  merge_commit: null
+  project_status: Done
+  head_sha: 389be2ed65d357d1833854458284ca5de78a7a5e
+  merge_commit: ee9dab3dfc03fdf01ae647246a329bd1732cce1b
 post_merge_expected:
   pull_request: 243
   base_branch: dev
@@ -50,5 +50,8 @@ evidence:
   - 'PR #243 opened for pr-243-manege-integrate-execution'
   - 'PR #243 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyi3zM'
   - post_merge_expected.pull_request set to 243 after PR publication
+  - 'PR #243 merged with merge commit ee9dab3dfc03fdf01ae647246a329bd1732cce1b'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyi3zM moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR provides the Manège orchestration gate for reviewed lane merges; live rebase remains a separate future command because rebase invalidates exact-head review evidence.

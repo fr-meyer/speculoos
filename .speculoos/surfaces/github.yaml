@@ -17,15 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-243-manege-integrate-execution
-  pull_request: 243
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi3zM
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi3zM
-  branch: speculoos/pr-243-manege-integrate-execution
-  status: In Progress
-  project_status: In Progress
-  head_sha: null
+current_task: null
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
