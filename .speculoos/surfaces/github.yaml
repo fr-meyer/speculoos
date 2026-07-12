@@ -25,7 +25,7 @@ current_task:
   branch: speculoos/pr-250-manege-runtime-adapter-contract
   status: In Progress
   project_status: In Progress
-  head_sha: c7d080fa379c9fe129dcbb1d2c09ec26cdf4edd2
+  head_sha: 8e53d1eccc0a8162dffcf591ae7d46ae3442d715
 pull_request: 250
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata

@@ -10,9 +10,9 @@ github:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
   project_status: In Progress
-  head_sha: c7d080fa379c9fe129dcbb1d2c09ec26cdf4edd2
+  head_sha: 8e53d1eccc0a8162dffcf591ae7d46ae3442d715
 post_merge_expected:
-  pull_request: null
+  pull_request: 250
   base_branch: dev
   head_branch: speculoos/pr-250-manege-runtime-adapter-contract
   head_sha: merge-plan-exact-head
@@ -50,6 +50,8 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - speculoos validate passed with four validation commands
+  - broker push updated PR #250 branch to exact reviewed metadata head 8e53d1eccc0a8162dffcf591ae7d46ae3442d715
+  - Mergeguez exact-head review on 8e53d1eccc0a8162dffcf591ae7d46ae3442d715 approved with 0 blockers and 0 findings
   - 'PR #250 opened for pr-250-manege-runtime-adapter-contract'
   - 'PR #250 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyj6vU'
 notes:
