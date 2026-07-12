@@ -5,13 +5,20 @@ branch: speculoos/pr-249-manege-worker-admission
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 249
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
   project_status: In Progress
-  head_sha: null
+  head_sha: 9146bdea868364c6a6eeef217d976a1b92190991
   merge_commit: null
+post_merge_expected:
+  pull_request: 249
+  base_branch: dev
+  head_branch: speculoos/pr-249-manege-worker-admission
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a bounded Manège command that consumes sanitized runtime worker output evidence
   - recheck worker output kind, result, authority, private-ref contract, lane manifest, launch evidence, exact lane head, and changed files
@@ -43,5 +50,7 @@ evidence:
   - full tests passed: .venv/bin/python -m unittest discover tests -q ran 441 tests
   - compileall passed: .venv/bin/python -m compileall src tests
   - whitespace gate passed: git diff --check
+  - 'PR #249 opened for pr-249-manege-worker-admission'
+  - 'PR #249 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyju2Y'
 notes:
   - This slice admits reviewed private-ref worker output into ordinary run evidence while keeping actual runtime execution outside committed command material.

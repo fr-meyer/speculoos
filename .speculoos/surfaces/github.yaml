@@ -24,9 +24,12 @@ current_task:
   base_branch: dev
   status: In Progress
   issue: null
-  pull_request: null
-  project_item: null
-pull_request: null
+  pull_request: 249
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
+  project_status: In Progress
+  head_sha: 9146bdea868364c6a6eeef217d976a1b92190991
+pull_request: 249
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
