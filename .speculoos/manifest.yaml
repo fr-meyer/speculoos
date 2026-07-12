@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-250-manege-runtime-adapter-contract
+canonical_task: pr-251-pr-250-closeout-metadata
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-250-manege-runtime-adapter-contract
+  working_branch: speculoos/pr-251-pr-250-closeout-metadata
   default_branch: main
 status:
   phase: in_review
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-250-manege-runtime-adapter-contract
+    head_branch: speculoos/pr-251-pr-250-closeout-metadata
     default_branch: main
   vibe_kanban:
     enabled: planned

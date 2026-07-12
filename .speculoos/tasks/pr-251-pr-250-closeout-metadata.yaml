@@ -1,0 +1,53 @@
+id: pr-251-pr-250-closeout-metadata
+title: Close PR 250 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-251-pr-250-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 251
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
+  project_status: In Progress
+  head_sha: ce17562aec01b2295fb11593c6d5e3e3688dd170
+post_merge_expected:
+  pull_request: 251
+  base_branch: dev
+  head_branch: speculoos/pr-251-pr-250-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+scope:
+  - archive PR 250 merged and Project Done evidence
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep this closeout task in self_finalizing_closeout state instead of ordinary implementation
+  - preserve reviewed head, review URL, check run, merge commit, branch cleanup, and Project evidence
+non_goals:
+  - changing product behavior or command implementations
+  - opening, merging, promoting, tagging, or releasing main
+  - changing GitHub rulesets, branch protection, credentials, model routes, billing, public exposure, or app permissions
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, host shells, providers, pushes, lane PRs, merges, or releases beyond this metadata PR workflow
+acceptance:
+  - PR 250 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
+  - repo-local active task surfaces are idle after the closeout change lands
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - git diff --check
+  - .venv/bin/python -m compileall src tests
+  - .venv/bin/speculoos plancha-status --json
+  - .venv/bin/speculoos validate --task pr-250-manege-runtime-adapter-contract --validation "git diff --check" --validation ".venv/bin/python -m compileall src tests" --validation ".venv/bin/speculoos plancha-status --json"
+evidence:
+  - PR 250 merged to dev with merge commit 05194b3159d70d9b9b9547b8fa358fd605f7c579
+  - PR 250 Mergeguez review approved exact head b411a2f8f55461cff88ac7006b572a8c61ca3094
+  - PR 250 review URL https://github.com/fr-meyer/speculoos/pull/250#pullrequestreview-4680499723
+  - PR 250 check run passed at https://github.com/fr-meyer/speculoos/runs/86676957846
+  - PR 250 branch cleanup deleted speculoos/pr-250-manege-runtime-adapter-contract
+  - PR 250 Project item PVTI_lAHOAZY4Cs4BbaXvzgyj6vU moved to Done
+  - Plancha reports no active task and drift 0 after surface-sync
+  - 'PR #251 opened for pr-251-pr-250-closeout-metadata'
+  - 'PR #251 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgykD_w'
+  - PR #251 uses explicit user_api merge because GitHub blocks native Mergeguez approval on bot-authored PRs
+notes:
+  - This is a metadata-only closeout. The runtime adapter contract remains evidence-only; no private runtime execution, public exposure, credential, billing, or model-route change is part of this task.
