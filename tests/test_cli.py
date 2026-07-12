@@ -1257,6 +1257,19 @@ class CliTests(unittest.TestCase):
         self.assertTrue(execute.post_merge_metadata_commit)
         self.assertEqual(execute.post_merge_commit_message, "chore: record metadata")
 
+        opt_out = parser.parse_args(
+            [
+                "merge-execute",
+                "--task",
+                "pr-222-inline-closeout-contract",
+                "--no-post-merge-metadata-commit",
+                "--json",
+            ]
+        )
+        self.assertEqual(opt_out.command, "merge-execute")
+        self.assertEqual(opt_out.task, "pr-222-inline-closeout-contract")
+        self.assertFalse(opt_out.post_merge_metadata_commit)
+
     def test_pr_sync_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

@@ -284,10 +284,12 @@ readback.
 After `merge-execute` succeeds, Speculoos performs post-merge broker readback and
 verifies the closed merged PR, merge commit, `merged_by` actor, exact head SHA,
 and branch-deletion result. This readback is authoritative command evidence and
-does not have to be committed. If repo-local readback is desired,
-`merge-execute --post-merge-metadata-commit` may create a local
-`.speculoos`-only commit, but only when the current base branch is exactly at the
-verified merge commit.
+does not have to be committed. When the task has a valid `post_merge_expected`
+contract, `merge-execute` now requests the local `.speculoos`-only metadata
+commit by default to avoid follow-up closeout PRs. `--post-merge-metadata-commit`
+can still request that behavior explicitly, and `--no-post-merge-metadata-commit`
+is the deliberate opt-out. The commit is only created when the current base
+branch is exactly at the verified merge commit.
 
 Metadata closeout PRs need a distinct self-finalizing terminal state. A
 closeout PR necessarily creates its own task file while the PR is still open;

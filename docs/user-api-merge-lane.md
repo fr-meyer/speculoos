@@ -225,10 +225,14 @@ speculoos merge-execute \
 For release promotion PRs, add `--release-pr` and use the exact release base and
 integration head, for example `--expected-base main --expected-head-branch dev`.
 
-If repo-local metadata should be updated without a follow-up closeout PR, add
-`--post-merge-metadata-commit`. That path only runs after verified post-merge
-readback, only on the expected base branch, only when local `HEAD` is exactly
-the verified merge commit, and only stages `.speculoos/` paths.
+When the task has a valid `post_merge_expected` contract, `merge-execute`
+requests the repo-local `.speculoos` metadata commit by default so operators do
+not accidentally fall back to a follow-up closeout PR. Use
+`--no-post-merge-metadata-commit` only when deliberately opting out. The metadata
+commit path still runs only after verified post-merge readback, only on the
+expected base branch, only when local `HEAD` is exactly the verified merge
+commit, and only stages `.speculoos/` paths. `--post-merge-metadata-commit`
+remains available as an explicit request when no task contract is present.
 
 ## Execution Sequence
 
@@ -243,8 +247,9 @@ the verified merge commit, and only stages `.speculoos/` paths.
 9. Re-read the PR and verify GitHub reports the expected merge commit,
    `merged_by` login, exact head SHA, and branch-deletion result.
 10. Record sanitized evidence in the command report.
-11. Optionally create a `.speculoos`-only metadata commit when the local base
-    branch is exactly at the verified merge commit.
+11. Create a `.speculoos`-only metadata commit by default when the task has a
+    `post_merge_expected` contract and the local base branch is exactly at the
+    verified merge commit.
 
 The lane must not silently fall back to a bot/app merge. `mergeguez` remains an
 explicit override only.

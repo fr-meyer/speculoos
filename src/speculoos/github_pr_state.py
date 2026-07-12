@@ -258,6 +258,14 @@ def _reviewer_summary_evidence(
         or _safe_text(selected.get("commit_id"))
         or _safe_text(selected.get("head_sha"))
     ).lower()
+    evidence_refs = (
+        _safe_text(selected.get("evidence_ref")),
+        _safe_text(selected.get("html_url")),
+        _safe_text(selected.get("review_url")),
+        _safe_text(selected.get("check_run_url")),
+    )
+    if status in {"missing", "pending", "pending-live-read"} and not reviewed_head and not any(evidence_refs):
+        return None
     current_head = _safe_text(head_sha).lower()
     summary = _safe_text(selected.get("summary")) or f"{label} evidence read through broker PR state."
     if status in {"approved", "passed", "success"} and current_head:
