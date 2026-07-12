@@ -1424,6 +1424,22 @@ def build_parser() -> argparse.ArgumentParser:
     manege_apply_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-apply.")
     manege_apply_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_run_parser = manege_subparsers.add_parser(
+        "run",
+        help="Run bounded local commands inside one prepared lane worktree and write lane evidence.",
+    )
+    add_common_repo_options(manege_run_parser)
+    manege_run_parser.add_argument("--task", help="Task id for this lane run report.")
+    manege_run_parser.add_argument("--lane-manifest", help="Repo-safe path to a lane-manifest.json produced by manege apply.")
+    manege_run_parser.add_argument("--run-id", default="lane-run")
+    manege_run_parser.add_argument("--command", dest="run_command", action="append", default=[], help="Argv-style local command. Repeatable.")
+    manege_run_parser.add_argument("--timeout-seconds", default="120")
+    manege_run_parser.add_argument("--max-output-bytes", default="12000")
+    manege_run_parser.add_argument("--max-changed-files", default="100")
+    manege_run_parser.add_argument("--confirm-run", action="store_true", help="Actually run local commands and write lane evidence.")
+    manege_run_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-run.")
+    manege_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     publish_check_parser = subparsers.add_parser(
         "publish-check",
         help="Check PR publish wording, changed files, and safety boundary.",

@@ -155,10 +155,11 @@ Target progression:
    `--confirm-apply`-gated adapter that creates isolated local worktrees and
    per-lane manifests from a safe lane plan. It avoids executor spawn, push, PR,
    merge, release, credential, ruleset, and provider writes.
-5. **Manège run.** Add bounded lane execution after worktree preparation. Each
-   lane should run under its selected Compagnon, collect private evidence,
-   report changed files, and stop on out-of-scope writes, timeouts, validation
-   failures, or budget limits.
+5. **Manège run.** Landed as `speculoos manege run`: a dry-run-by-default,
+   `--confirm-run`-gated lane runner that executes explicit argv-only local
+   commands inside one prepared lane worktree, writes bounded run evidence, and
+   reports changed files. Future Compagnon-backed worker adapters can build on
+   this evidence shape.
 6. **Parallel integration gate.** Compare lane changed-file evidence before
    integration, block overlapping writes unless an explicit conflict policy
    allows serialization, then integrate accepted lanes one by one with fresh
@@ -704,11 +705,15 @@ Current implemented slice:
   `.speculoos/manege/<lane>/evidence/lane-manifest.json` files. It does not
   spawn executors, push branches, open PRs, merge, release, change rulesets,
   touch credentials, or call providers.
+- `speculoos manege run` is dry-run by default and, with `--confirm-run`, runs
+  explicit argv-only local commands inside one prepared lane worktree, writes
+  `.speculoos/manege/<lane>/evidence/run-<id>.json`, captures bounded output,
+  and reports changed files without remote or provider actions.
 
 Remaining Manège work:
 
 - explicit worktree teardown/status adapters
-- bounded per-lane executor spawning through selected Compagnon profiles
+- Compagnon-backed per-lane executor adapters
 - cross-lane overlap detection from real changed-file evidence
 - controlled rebase/merge sequencing after per-lane review evidence
 

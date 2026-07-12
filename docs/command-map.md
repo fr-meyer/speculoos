@@ -58,6 +58,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | reusable workflow command | `speculoos enchainements plan` | emits workflow-command file layout, arguments, steps, next-step suggestions, and safety policy without writing files |
 | parallel worktree coordination | `speculoos manege plan` | emits lane, worktree, evidence, budget, conflict-policy, and merge-sequencing proposals without creating worktrees |
 | parallel worktree preparation | `speculoos manege apply` | creates local isolated lane worktrees and sanitized lane manifests only after `--confirm-apply`; no executors, pushes, PRs, merges, releases, or provider calls |
+| parallel lane run evidence | `speculoos manege run` | runs explicit argv-only local commands inside one prepared lane worktree after `--confirm-run`, writes bounded run evidence, and reports changed files without remote or provider actions |
 
 ## Dry-Run Planners
 

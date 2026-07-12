@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -275,6 +276,119 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertIn("duplicate lane branch: speculoos/pr-237-shared", " ".join(report["blockers"]))
         self.assertFalse((repo.parent / f"{repo.name}-worktrees" / "docs").exists())
         self.assertFalse(report["write_boundary"]["worktrees_created"])
+
+    def make_lane_manifest(self, repo: Path, lane_id: str = "docs") -> tuple[Path, str]:
+        worktree_root = f"../{repo.name}-run-worktrees"
+        lane_root = repo.parent / f"{repo.name}-run-worktrees" / lane_id
+        self.addCleanup(lambda: shutil.rmtree(lane_root.parent, ignore_errors=True))
+        git(repo, "worktree", "add", "-b", f"speculoos/pr-238-{lane_id}", str(lane_root), "dev")
+        manifest_path = lane_root / ".speculoos" / "manege" / lane_id / "evidence" / "lane-manifest.json"
+        manifest_path.parent.mkdir(parents=True)
+        manifest = {
+            "schema_version": "0.1",
+            "kind": "manege_lane_manifest",
+            "lane": {
+                "id": lane_id,
+                "task": f"pr-238-{lane_id}",
+                "branch": f"speculoos/pr-238-{lane_id}",
+            },
+            "base": {
+                "branch": "dev",
+                "head_sha": subprocess.check_output(["git", "-C", str(repo), "rev-parse", "dev"], text=True).strip(),
+            },
+            "worktree_path": f"{worktree_root}/{lane_id}",
+            "evidence_dir": f".speculoos/manege/{lane_id}/evidence",
+            "status": "prepared",
+            "executor_status": "not_started",
+        }
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        return lane_root, f"{worktree_root}/{lane_id}/.speculoos/manege/{lane_id}/evidence/lane-manifest.json"
+
+    def test_manege_run_dry_run_keeps_no_execution_boundary(self) -> None:
+        repo = self.make_repo()
+        _lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                lane_manifest=manifest,
+                run_id="smoke",
+                run_command=["python3 -c 'print(123)'"],
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertFalse(report["write_boundary"]["evidence_written"])
+        self.assertEqual(report["command_results"], [])
+
+    def test_manege_run_executes_command_and_writes_lane_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                lane_manifest=manifest,
+                run_id="write-file",
+                run_command=["python3 -c \"from pathlib import Path; Path('lane.txt').write_text('ok')\""],
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-write-file.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "completed")
+        self.assertTrue(report["write_boundary"]["evidence_written"])
+        self.assertFalse(report["write_boundary"]["branch_pushed"])
+        self.assertIn("lane.txt", report["changed_files"])
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        self.assertEqual(evidence["kind"], "manege_lane_run_evidence")
+        self.assertEqual(evidence["commands"][0]["status"], "passed")
+        self.assertIn("lane.txt", evidence["changed_files"])
+
+    def test_manege_run_blocks_timeout_and_writes_blocked_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                lane_manifest=manifest,
+                run_id="timeout",
+                run_command=["python3 -c 'import time; time.sleep(2)'"],
+                timeout_seconds="1",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-timeout.json"
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["command_results"][0]["status"], "timeout")
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        self.assertEqual(evidence["status"], "blocked")
+        self.assertFalse(evidence["safety_boundary"]["provider_call_performed"])
 
 
 if __name__ == "__main__":

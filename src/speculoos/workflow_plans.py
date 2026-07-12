@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import json
+import shlex
 import subprocess
 from argparse import Namespace
 from datetime import UTC, datetime
@@ -324,6 +325,114 @@ def _git_ref_exists(repo_root: Path, ref: str) -> bool:
     return result.returncode == 0
 
 
+def _truncate(value: str, max_bytes: int) -> str:
+    data = value.encode("utf-8", errors="replace")
+    if len(data) <= max_bytes:
+        return value
+    return data[:max_bytes].decode("utf-8", errors="replace") + "\n[truncated]"
+
+
+def _load_json_mapping(path: Path, label: str, blockers: list[str]) -> dict[str, Any] | None:
+    if not path.exists():
+        blockers.append(f"missing {label}")
+        return None
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        blockers.append(f"invalid {label}: {exc}")
+        return None
+    if not isinstance(loaded, dict):
+        blockers.append(f"{label} must contain a mapping")
+        return None
+    return loaded
+
+
+def _lane_manifest_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
+    _validate_relative_path(raw, "--lane-manifest", blockers, allow_repo_parent=True)
+    if blockers:
+        return None
+    return repo_root / raw
+
+
+def _worktree_root_from_manifest_path(path: Path, blockers: list[str]) -> Path | None:
+    parts = path.parts
+    if ".speculoos" not in parts:
+        blockers.append("--lane-manifest must live under a lane .speculoos directory")
+        return None
+    index = parts.index(".speculoos")
+    return Path(*parts[:index])
+
+
+def _lane_run_evidence_display(raw_manifest: str, run_id: str, lane_id: str) -> str:
+    if "/.speculoos/" in raw_manifest:
+        worktree_prefix = raw_manifest.split("/.speculoos/", 1)[0]
+    else:
+        worktree_prefix = "<lane-worktree>"
+    return f"{worktree_prefix.rstrip('/')}/.speculoos/manege/{lane_id or '<lane>'}/evidence/run-{run_id}.json"
+
+
+def _changed_files(worktree_root: Path) -> list[str]:
+    status = _git_output(worktree_root, "status", "--short")
+    files: list[str] = []
+    for line in status.splitlines():
+        raw = line[3:].strip() if len(line) > 3 else ""
+        if " -> " in raw:
+            raw = raw.split(" -> ", 1)[1].strip()
+        if raw:
+            files.append(raw)
+    return sorted(dict.fromkeys(files))
+
+
+def _run_lane_command(worktree_root: Path, command: str, timeout_seconds: int, max_output_bytes: int) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "command": command,
+        "argv": [],
+        "status": "failed",
+        "returncode": None,
+        "stdout": "",
+        "stderr": "",
+    }
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        result["stderr"] = f"invalid argv: {exc}"
+        return result
+    result["argv"] = argv
+    if not argv:
+        result["stderr"] = "empty command"
+        return result
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=worktree_root,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout_seconds,
+        )
+    except FileNotFoundError as exc:
+        result["stderr"] = str(exc)
+        return result
+    except subprocess.TimeoutExpired as exc:
+        result.update(
+            {
+                "status": "timeout",
+                "stdout": _truncate(exc.stdout or "", max_output_bytes),
+                "stderr": _truncate(exc.stderr or "", max_output_bytes),
+            }
+        )
+        return result
+    result.update(
+        {
+            "returncode": completed.returncode,
+            "stdout": _truncate(completed.stdout, max_output_bytes),
+            "stderr": _truncate(completed.stderr, max_output_bytes),
+            "status": "passed" if completed.returncode == 0 else "failed",
+        }
+    )
+    return result
+
+
 def _worktree_manifest(
     *,
     lane: dict[str, Any],
@@ -461,6 +570,123 @@ def _manege_apply(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _manege_run(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege run")
+    repo_root = Path(report["repo"])
+    raw_manifest = _text(getattr(args, "lane_manifest", None))
+    if not raw_manifest:
+        blockers.append("manege run needs --lane-manifest")
+    manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers) if raw_manifest else None
+    manifest = _load_json_mapping(manifest_path, "lane manifest", blockers) if manifest_path and not blockers else None
+    worktree_root = _worktree_root_from_manifest_path(manifest_path, blockers) if manifest_path and not blockers else None
+
+    commands = _list(getattr(args, "run_command", []))
+    if not commands:
+        blockers.append("manege run needs at least one --command")
+    run_id = _text(getattr(args, "run_id", None)) or "lane-run"
+    if not _safe_id(run_id):
+        blockers.append("manege run needs safe --run-id")
+    timeout_seconds = _positive_int(getattr(args, "timeout_seconds", None)) or 120
+    max_output_bytes = _positive_int(getattr(args, "max_output_bytes", None)) or 12000
+    max_changed_files = _positive_int(getattr(args, "max_changed_files", None)) or 100
+    confirm_run = bool(getattr(args, "confirm_run", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_run
+    if confirm_run and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-run; no commands will be executed")
+
+    lane: dict[str, Any] = {}
+    evidence_dir = ""
+    if manifest:
+        if manifest.get("kind") != "manege_lane_manifest":
+            blockers.append("lane manifest kind must be manege_lane_manifest")
+        lane_value = manifest.get("lane")
+        if not isinstance(lane_value, dict):
+            blockers.append("lane manifest needs lane mapping")
+        else:
+            lane = lane_value
+        evidence_dir = _text(manifest.get("evidence_dir"))
+        if not evidence_dir:
+            blockers.append("lane manifest needs evidence_dir")
+        else:
+            _validate_relative_path(evidence_dir, "lane manifest evidence_dir", blockers)
+    if worktree_root and not (worktree_root / ".git").exists():
+        try:
+            _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree is not a git worktree")
+
+    checks.append(_check("manege_run_write_gate", "passed" if confirm_run else "info", "--confirm-run" if confirm_run else "dry-run by default"))
+    checks.append(_check("manege_run_command_count", "passed" if commands else "blocked", str(len(commands))))
+
+    command_results: list[dict[str, Any]] = []
+    changed_files: list[str] = []
+    evidence_path = worktree_root / evidence_dir / f"run-{run_id}.json" if worktree_root and evidence_dir else None
+    evidence_display = _lane_run_evidence_display(raw_manifest, run_id, _text(lane.get("id"))) if raw_manifest else None
+    if not blockers and not dry_run and worktree_root:
+        for command in commands:
+            result = _run_lane_command(worktree_root, command, timeout_seconds, max_output_bytes)
+            command_results.append(result)
+            if result["status"] != "passed":
+                blockers.append(f"lane command {result['status']}: {command}")
+                break
+        changed_files = _changed_files(worktree_root)
+        if len(changed_files) > max_changed_files:
+            blockers.append(f"changed files exceed --max-changed-files: {len(changed_files)}")
+        evidence = {
+            "schema_version": "0.1",
+            "kind": "manege_lane_run_evidence",
+            "run_id": run_id,
+            "lane": lane,
+            "manifest": raw_manifest,
+            "status": "blocked" if blockers else "completed",
+            "commands": command_results,
+            "changed_files": changed_files,
+            "limits": {
+                "timeout_seconds": timeout_seconds,
+                "max_output_bytes": max_output_bytes,
+                "max_changed_files": max_changed_files,
+            },
+            "safety_boundary": {
+                "executor_spawned": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "provider_call_performed": False,
+            },
+        }
+        assert evidence_path is not None
+        evidence_path.parent.mkdir(parents=True, exist_ok=True)
+        evidence_path.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    facts["manege_run_dry_run"] = "true" if dry_run else "false"
+    facts["manege_run_commands"] = str(len(commands))
+    report.update(
+        {
+            "status": "blocked" if blockers else "planned" if dry_run else "completed",
+            "dry_run": dry_run,
+            "lane_manifest": raw_manifest or None,
+            "worktree_path": str(worktree_root) if worktree_root else None,
+            "run_id": run_id,
+            "commands": commands,
+            "command_results": command_results,
+            "changed_files": changed_files,
+            "evidence_file": evidence_display,
+            "write_boundary": {
+                "evidence_written": bool(command_results) and not dry_run,
+                "executor_spawned": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def enchainements_command(args: Namespace) -> int:
     if getattr(args, "enchainements_command", None) == "plan":
         return _enchainements_plan(args)
@@ -472,4 +698,6 @@ def manege_command(args: Namespace) -> int:
         return _manege_plan(args)
     if getattr(args, "manege_command", None) == "apply":
         return _manege_apply(args)
+    if getattr(args, "manege_command", None) == "run":
+        return _manege_run(args)
     return _manege_plan(args)
