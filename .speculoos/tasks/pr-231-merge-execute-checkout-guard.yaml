@@ -1,0 +1,54 @@
+id: pr-231-merge-execute-checkout-guard
+title: Guard merge-execute inline metadata checkout state
+status: implementation
+branch: speculoos/pr-231-merge-execute-checkout-guard
+base_branch: dev
+github:
+  issue: null
+  pull_request: 231
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyh9_U
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyh9_U
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 231
+  base_branch: dev
+  head_branch: speculoos/pr-231-merge-execute-checkout-guard
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - require inline post-merge metadata runs to start from a clean checkout
+  - fetch, switch to, and fast-forward the expected base branch before a live merge when inline metadata is requested
+  - block before the live merge if the base checkout cannot be prepared cleanly
+  - repeat the checkout preparation after verified post-merge readback before writing metadata
+  - keep the existing exact merge commit and .speculoos-only metadata commit guardrails
+non_goals:
+  - changing GitHub rulesets, branch protection, credentials, app permissions, or release policy
+  - changing Mergeguez broker permissions or host-side allowlists
+  - enabling unsafe reset, checkout force, stash, or dirty-worktree recovery inside merge-execute
+  - cutting a release, promoting dev to main, tagging, or publishing package artifacts
+acceptance:
+  - merge-execute blocks before _run_user_merge when inline metadata is requested and the checkout is dirty
+  - merge-execute can switch a clean non-base checkout to the expected base branch before inline metadata flow continues
+  - the post-readback metadata path fetches and fast-forwards the base checkout before applying metadata
+  - metadata commit still requires local HEAD to equal the verified merge commit
+  - focused and full test suites pass
+validation:
+  - .venv/bin/python -m unittest tests.test_merge_execute -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-231-merge-execute-checkout-guard --validation ".venv/bin/python -m unittest tests.test_merge_execute -q" --validation ".venv/bin/python -m unittest discover tests -q" --validation ".venv/bin/python -m compileall src tests" --validation "git diff --check" --json
+evidence:
+  - 'PR #231 opened for pr-231-merge-execute-checkout-guard'
+  - 'PR #231 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyh9_U with Status In Progress'
+  - focused merge-execute unittest suite passed with checkout guard regressions
+  - full unittest discovery passed with 372 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-231-merge-execute-checkout-guard
+notes:
+  - This hardens the checkout-state sharp edge left after PR #230 made inline closeout metadata the default.
+  - The sync path is intentionally ff-only and never uses reset, force checkout, or stash.
