@@ -377,6 +377,14 @@ def _lane_run_evidence_display(raw_manifest: str, run_id: str, lane_id: str) -> 
     return f"{worktree_prefix.rstrip('/')}/.speculoos/manege/{lane_id or '<lane>'}/evidence/run-{run_id}.json"
 
 
+def _lane_handoff_evidence_display(raw_manifest: str, handoff_id: str, lane_id: str) -> str:
+    if "/.speculoos/" in raw_manifest:
+        worktree_prefix = raw_manifest.split("/.speculoos/", 1)[0]
+    else:
+        worktree_prefix = "<lane-worktree>"
+    return f"{worktree_prefix.rstrip('/')}/.speculoos/manege/{lane_id or '<lane>'}/evidence/handoff-{handoff_id}.json"
+
+
 def _lane_run_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
     blocker_count = len(blockers)
     _validate_relative_path(raw, "--run-evidence", blockers, allow_repo_parent=True)
@@ -1034,6 +1042,196 @@ def _manege_run(args: Namespace) -> int:
                 "merge_performed": False,
                 "release_performed": False,
                 "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
+def _bounded_text(value: object, label: str, blockers: list[str], *, required: bool = False, max_length: int = 240) -> str:
+    text = _text(value)
+    if required and not text:
+        blockers.append(f"{label} is required")
+        return ""
+    if text and ("\n" in text or "\r" in text):
+        blockers.append(f"{label} must be a single line")
+    if len(text) > max_length:
+        blockers.append(f"{label} must be at most {max_length} characters")
+    return text
+
+
+def _bounded_text_list(values: object, label: str, blockers: list[str], *, max_items: int = 20, max_length: int = 240) -> list[str]:
+    items = _list(values)
+    if len(items) > max_items:
+        blockers.append(f"{label} may be supplied at most {max_items} times")
+    for item in items:
+        if "\n" in item or "\r" in item:
+            blockers.append(f"{label} values must be single-line")
+        if len(item) > max_length:
+            blockers.append(f"{label} values must be at most {max_length} characters")
+    return items
+
+
+def _manege_handoff(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege handoff")
+    repo_root = Path(report["repo"])
+    raw_manifest = _text(getattr(args, "lane_manifest", None))
+    if not raw_manifest:
+        blockers.append("manege handoff needs --lane-manifest")
+    manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers) if raw_manifest else None
+    manifest = _load_json_mapping(manifest_path, "lane manifest", blockers) if manifest_path and not blockers else None
+    worktree_root = _worktree_root_from_manifest_path(manifest_path, blockers) if manifest_path and not blockers else None
+
+    handoff_id = _text(getattr(args, "handoff_id", None)) or "lane-handoff"
+    if not _safe_id(handoff_id):
+        blockers.append("manege handoff needs safe --handoff-id")
+    compagnon = _text(getattr(args, "compagnon", None))
+    if not compagnon:
+        blockers.append("manege handoff needs --compagnon")
+    objective = _bounded_text(getattr(args, "objective", None), "--objective", blockers, required=True, max_length=240)
+    context_refs = _bounded_text_list(getattr(args, "context_ref", []), "--context-ref", blockers, max_items=20, max_length=240)
+    validation_commands = _bounded_text_list(getattr(args, "validations", []), "--validation", blockers, max_items=20, max_length=300)
+    expected_outputs = _bounded_text_list(getattr(args, "expected_output", []), "--expected-output", blockers, max_items=12, max_length=240)
+    allowed_paths = _bounded_text_list(getattr(args, "allowed_paths", []), "--allowed-path", blockers, max_items=30, max_length=200)
+    for path in allowed_paths:
+        _validate_relative_path(path, "--allowed-path", blockers)
+
+    max_changed_files = _positive_int(getattr(args, "max_changed_files", None)) or 100
+    confirm_handoff = bool(getattr(args, "confirm_handoff", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_handoff
+    if confirm_handoff and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-handoff; no evidence will be written")
+
+    lane: dict[str, Any] = {}
+    evidence_dir = ""
+    if manifest:
+        if manifest.get("kind") != "manege_lane_manifest":
+            blockers.append("lane manifest kind must be manege_lane_manifest")
+        lane_value = manifest.get("lane")
+        if not isinstance(lane_value, dict):
+            blockers.append("lane manifest needs lane mapping")
+        else:
+            lane = lane_value
+        evidence_dir = _text(manifest.get("evidence_dir"))
+        if not evidence_dir:
+            blockers.append("lane manifest needs evidence_dir")
+        else:
+            _validate_relative_path(evidence_dir, "lane manifest evidence_dir", blockers)
+    if worktree_root and not (worktree_root / ".git").exists():
+        try:
+            _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree is not a git worktree")
+
+    executor_profile = _manege_compagnon_gate(
+        args,
+        report["task"],
+        dry_run=dry_run,
+        command_count=0,
+        blockers=blockers,
+        warnings=warnings,
+        checks=checks,
+        facts=facts,
+    )
+    adapter_key = _text(executor_profile.get("adapter_key") if executor_profile else None)
+    permission_tier = _text(executor_profile.get("permission_tier") if executor_profile else None)
+    if adapter_key == "local-command" or permission_tier == "local_command":
+        blockers.append("manege handoff is for non-local agent_handoff Compagnon adapters; use manege run for local-command")
+        checks.append(_check("manege_handoff_adapter_kind", "blocked", adapter_key or "missing"))
+    elif adapter_key:
+        checks.append(_check("manege_handoff_adapter_kind", "passed", adapter_key))
+    if permission_tier and permission_tier != "agent_handoff":
+        blockers.append("manege handoff requires a Compagnon with permission_tier agent_handoff")
+
+    changed_files: list[str] = []
+    lane_head_sha = ""
+    if worktree_root and not blockers:
+        changed_files = _changed_files(worktree_root)
+        if len(changed_files) > max_changed_files:
+            blockers.append(f"changed files exceed --max-changed-files: {len(changed_files)}")
+        try:
+            lane_head_sha = _git_output(worktree_root, "rev-parse", "HEAD")
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree HEAD is not resolvable for handoff")
+
+    evidence_path = worktree_root / evidence_dir / f"handoff-{handoff_id}.json" if worktree_root and evidence_dir else None
+    evidence_display = _lane_handoff_evidence_display(raw_manifest, handoff_id, _text(lane.get("id"))) if raw_manifest else None
+    handoff_request = {
+        "objective": objective or None,
+        "context_refs": context_refs,
+        "allowed_paths": allowed_paths,
+        "validations": validation_commands,
+        "expected_outputs": expected_outputs,
+    }
+    handoff_record = {
+        "schema_version": "0.1",
+        "kind": "manege_compagnon_handoff_evidence",
+        "handoff_id": handoff_id,
+        "status": "planned" if dry_run else "handoff_ready",
+        "task": report["task"],
+        "lane": lane,
+        "manifest": raw_manifest or None,
+        "head_sha": lane_head_sha or None,
+        "request": handoff_request,
+        "executor_profile": executor_profile,
+        "changed_files": changed_files,
+        "limits": {
+            "max_changed_files": max_changed_files,
+        },
+        "created_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "private_boundary": {
+            "committed_command_material": False,
+            "transcript": "private_ref_only",
+            "host_runtime_details": "operator_local_only",
+            "worker_output_role": "evidence",
+        },
+        "safety_boundary": {
+            "evidence_written": False,
+            "executor_spawned": False,
+            "host_session_spawned": False,
+            "shell_command_executed": False,
+            "branch_pushed": False,
+            "pull_request_opened": False,
+            "merge_performed": False,
+            "release_performed": False,
+            "provider_call_performed": False,
+        },
+    }
+    if not blockers and not dry_run:
+        assert evidence_path is not None
+        handoff_record["safety_boundary"]["evidence_written"] = True
+        evidence_path.parent.mkdir(parents=True, exist_ok=True)
+        evidence_path.write_text(json.dumps(handoff_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    checks.append(_check("manege_handoff_write_gate", "passed" if confirm_handoff else "info", "--confirm-handoff" if confirm_handoff else "dry-run by default"))
+    checks.append(_check("manege_handoff_no_executor_launch", "passed", "handoff evidence only"))
+    facts["manege_handoff_dry_run"] = "true" if dry_run else "false"
+    facts["manege_handoff_compagnon"] = compagnon or "missing"
+    facts["manege_handoff_changed_files"] = str(len(changed_files))
+    report.update(
+        {
+            "status": "blocked" if blockers else "planned" if dry_run else "handoff_ready",
+            "dry_run": dry_run,
+            "lane_manifest": raw_manifest or None,
+            "worktree_path": str(worktree_root) if worktree_root else None,
+            "handoff_id": handoff_id,
+            "head_sha": lane_head_sha or None,
+            "handoff_request": handoff_request,
+            "executor_profile": executor_profile,
+            "changed_files": changed_files,
+            "evidence_file": evidence_display,
+            "write_boundary": {
+                "evidence_written": bool(not blockers and not dry_run),
+                "executor_spawned": False,
+                "host_session_spawned": False,
+                "shell_command_executed": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+                "provider_call_performed": False,
             },
         }
     )
@@ -2320,6 +2518,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_apply(args)
     if getattr(args, "manege_command", None) == "run":
         return _manege_run(args)
+    if getattr(args, "manege_command", None) == "handoff":
+        return _manege_handoff(args)
     if getattr(args, "manege_command", None) == "gate":
         return _manege_gate(args)
     if getattr(args, "manege_command", None) == "sequence":

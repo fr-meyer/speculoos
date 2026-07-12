@@ -324,6 +324,14 @@ Compagnonnage profile, optionally checks adapter availability without running
 the adapter, blocks mismatched mode/profile usage, and records sanitized
 executor-profile evidence. Live `--command` execution is allowed only with the
 `local-command` Compagnon adapter.
+`manege handoff` handles non-local Compagnon adapters such as `codex-handoff`
+and `cursor-composer`. It validates one prepared lane manifest and compatible
+Compagnon profile, optionally performs no-execution availability detection, and
+writes sanitized `handoff-<id>.json` evidence only after `--confirm-handoff`.
+The handoff artifact records objective, context refs, allowed paths, validation
+commands, expected outputs, and adapter evidence, but does not run Cursor,
+Codex/OpenClaw sessions, host shells, providers, pushes, PRs, merges, releases,
+credentials, or rulesets.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn

@@ -673,6 +673,54 @@ actions, and no merges. It aggregates `boussole evidence-check`,
 availability probe is a PATH lookup only and must not return host-local command
 paths.
 
+## Manège Handoff Evidence
+
+`manege handoff` writes one sanitized non-local Compagnon handoff artifact only
+after `--confirm-handoff`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_compagnon_handoff_evidence",
+  "handoff_id": "cursor",
+  "status": "handoff_ready",
+  "lane": {
+    "id": "docs",
+    "task": "pr-246-docs",
+    "branch": "speculoos/manege/docs"
+  },
+  "request": {
+    "objective": "Implement the docs lane",
+    "context_refs": ["docs/carte-blanche-roadmap.md"],
+    "allowed_paths": ["docs"],
+    "validations": ["python3 -m unittest tests.test_cli -q"],
+    "expected_outputs": ["private transcript reference"]
+  },
+  "executor_profile": {
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "adapter_key": "cursor-composer",
+    "permission_tier": "agent_handoff"
+  },
+  "safety_boundary": {
+    "evidence_written": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "shell_command_executed": false,
+    "provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The artifact is evidence for a future operator/runtime adapter, not proof that
+Cursor, Codex/OpenClaw, a host shell, or a provider ran. It must not contain
+private command strings, host-local paths, raw prompts, transcripts, credentials,
+provider payloads, or model output.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without
