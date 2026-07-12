@@ -5,13 +5,20 @@ branch: speculoos/pr-246-manege-handoff-adapters
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 246
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjSDc
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjSDc
+  project_status: In Progress
+  head_sha: f16b0f31c18d088b5ca4ae02b6200445bdfa626e
   merge_commit: null
+post_merge_expected:
+  pull_request: 246
+  base_branch: dev
+  head_branch: speculoos/pr-246-manege-handoff-adapters
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a bounded Manège handoff command for non-local Compagnon adapters
   - resolve codex-handoff and cursor-composer profiles for implementation_handoff and review_fix lanes
@@ -42,5 +49,8 @@ evidence:
   - compileall passed: .venv/bin/python -m compileall src tests
   - whitespace gate passed: git diff --check
   - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #246 opened for pr-246-manege-handoff-adapters'
+  - 'PR #246 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjSDc'
+  - post_merge_expected.pull_request set to 246 after PR publication
 notes:
   - This slice introduces evidence-first handoff adapters. Actual external executor/session launch remains separately gated by host/runtime capability and future adapter policy.
