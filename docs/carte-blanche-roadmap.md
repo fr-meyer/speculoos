@@ -181,6 +181,11 @@ Target progression:
    to `auto-merge-execute` plus `branch-cleanup-execute` only behind explicit
    confirmation flags. It blocks stale bases instead of rebasing automatically,
    because rebase changes the exact reviewed head.
+9. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
+   dry-run-by-default, `--confirm-rebase`-gated local rebase command for one
+   stale lane. It verifies the exact old lane head, refuses non-evidence dirty
+   worktree changes, writes sanitized rebase evidence, and marks old run/review
+   evidence invalid until a fresh post-rebase run and exact-head review exist.
 
 The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
 Speculoos should treat those as adapters. Git worktrees, lane manifests,
@@ -737,11 +742,20 @@ Current implemented slice:
   verifies local lane branches, detects when a lane's recorded base SHA is stale
   relative to the current base branch, and emits the required serial
   rebase/validation/review/merge actions without performing them.
+- `speculoos manege rebase` is dry-run by default and, with
+  `--confirm-rebase`, rebases one stale local lane after verifying the exact old
+  lane head and refusing dirty payload changes. It writes
+  `.speculoos/manege/<lane>/evidence/rebase-<id>.json`, updates the lane
+  manifest's base/head lineage, and marks prior run/review evidence invalid
+  until a fresh post-rebase `manege run` plus exact-head review exists. It does
+  not push, open PRs, merge, release, change rulesets, touch credentials, or
+  call providers.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
   branch-cleanup executors only with explicit confirmation flags. It never
-  performs a rebase automatically.
+  performs a rebase automatically and refuses run evidence invalidated by a
+  later lane rebase.
 - `speculoos manege status` inspects lane manifests, registered worktrees,
   branches, heads, and evidence-vs-payload changed files without writes.
 - `speculoos manege teardown` is dry-run by default and, with
@@ -753,8 +767,7 @@ Current implemented slice:
 Remaining Manège work:
 
 - live Compagnon handoff execution adapters for Cursor/Codex lanes
-- controlled rebase execution with mandatory fresh validation/review after the
-  rebased exact head changes
+- richer integration reporting across accepted/rejected rebased lanes
 
 ## Implementation Order
 

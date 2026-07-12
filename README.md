@@ -334,14 +334,21 @@ controlled serial integration order. It flags lanes whose recorded base SHA is
 behind the current base branch, lists the required rebase/validation/review
 actions, and remains no-write: it does not rebase, update branches, push, open
 PRs, merge, release, touch credentials or rulesets, or call providers.
+`manege rebase --confirm-rebase` performs that stale-lane rebase locally after
+checking the exact old lane head and refusing non-evidence dirty worktree
+changes. It writes sanitized rebase evidence and marks the lane manifest so old
+run/review evidence is invalidated until `manege run` records a fresh
+post-rebase validation run and `merge-plan` sees exact-head review evidence for
+the new head. It never pushes, opens PRs, merges, releases, changes rulesets,
+touches credentials, or calls providers.
 `manege integrate` consumes one completed lane run evidence file and checks the
 lane branch, recorded base SHA, exact expected PR head SHA, and live
 `merge-plan` review evidence before integration. By default it is no-write; with
 `--confirm-merge` it delegates to the existing policy-gated
 `auto-merge-execute` path, and with `--confirm-branch-cleanup` it delegates to
 the existing branch cleanup path. It blocks stale lane bases instead of
-rebasing automatically, because a rebase changes the exact head and requires
-fresh validation plus review.
+rebasing automatically, and it rejects run evidence invalidated by
+`manege rebase` until a fresh validation run records the latest rebase lineage.
 `manege status` inspects prepared lane manifests and local worktree state
 without writes. `manege teardown --confirm-teardown` removes local lane
 worktrees only after an explicit gate; it refuses non-evidence worktree changes
