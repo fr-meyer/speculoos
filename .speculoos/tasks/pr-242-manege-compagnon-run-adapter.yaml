@@ -1,6 +1,6 @@
 id: pr-242-manege-compagnon-run-adapter
 title: Add Manège Compagnon-backed lane run adapter gate
-status: in_progress
+status: merged
 branch: speculoos/pr-242-manege-compagnon-run-adapter
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi0II
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi0II
-  project_status: In Progress
-  head_sha: null
-  merge_commit: null
+  project_status: Done
+  head_sha: 1218b76a70562f442bdd9a8d0427a33d16377342
+  merge_commit: 8cbbf8d7cfb05684f804531553b9edd55ec541cb
 post_merge_expected:
   pull_request: 242
   base_branch: dev
@@ -50,5 +50,8 @@ evidence:
   - 'PR #242 opened for pr-242-manege-compagnon-run-adapter'
   - 'PR #242 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyi0II'
   - post_merge_expected.pull_request set to 242 after PR publication
+  - 'PR #242 merged with merge commit 8cbbf8d7cfb05684f804531553b9edd55ec541cb'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyi0II moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR adds an executor-profile gate and evidence shape only; live Cursor/Codex handoff execution remains future work.
