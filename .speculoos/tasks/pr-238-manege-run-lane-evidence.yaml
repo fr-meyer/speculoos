@@ -5,15 +5,15 @@ branch: speculoos/pr-238-manege-run-lane-evidence
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 238
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyijg0
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyijg0
   project_status: In Progress
-  head_sha: null
+  head_sha: b4dc4bbe80c269c9cc9ece0df587fe7b52749ec8
   merge_commit: null
 post_merge_expected:
-  pull_request: null
+  pull_request: 238
   base_branch: dev
   head_branch: speculoos/pr-238-manege-run-lane-evidence
   head_sha: merge-plan-exact-head
@@ -47,5 +47,8 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - Speculoos validate passed for pr-238-manege-run-lane-evidence
+  - 'PR #238 opened for pr-238-manege-run-lane-evidence'
+  - 'PR #238 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyijg0'
+  - post_merge_expected.pull_request set to 238 after PR publication
 notes:
   - This PR is the Manège run slice; cross-lane overlap detection and integration gating remain separate follow-up work.
