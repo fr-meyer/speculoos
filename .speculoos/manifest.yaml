@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-229-tourniquet-policy-defaults
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-229-tourniquet-policy-defaults
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: in_review
+  pret_a_coder: ready
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: open
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-229-tourniquet-policy-defaults
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -119,11 +119,11 @@ gates:
     - private-data-check-pass
     - review-policy-recorded
 current_task:
-  id: pr-228-tourniquet-runtime-dry-run
-  title: Add Tourniquet dry-run receiver and worker runtime
+  id: pr-229-tourniquet-policy-defaults
+  title: Add Tourniquet policy defaults for dry-run services
   type: implementation
-  branch: speculoos/pr-228-tourniquet-runtime-dry-run
+  branch: speculoos/pr-229-tourniquet-policy-defaults
   base_branch: dev
-  task_file: .speculoos/tasks/pr-228-tourniquet-runtime-dry-run.yaml
+  task_file: .speculoos/tasks/pr-229-tourniquet-policy-defaults.yaml
   status: implementation
-  pull_request: 228
+  pull_request: null

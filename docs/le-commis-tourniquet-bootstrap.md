@@ -87,6 +87,15 @@ speculoos tourniquet worker \
 The dry-run worker writes queue state only. It does not call models, publish PR
 reviews, mutate GitHub, or spend provider budget.
 
+Runtime config is loaded as YAML. JSON object syntax is accepted because it is
+valid YAML, but service files and tests use `.yaml` for clarity. The operator
+kill-switch environment variable
+`SPECULOOS_TOURNIQUET_KILL_SWITCH=true` takes precedence over config-file
+settings so ingress and worker claims can be stopped without editing the
+service config. Queue retention is intentionally limited to terminal
+`completed` and `failed` job files; `queued` and `claimed` jobs are preserved
+even when a config includes retention values for those states.
+
 ## GitHub App Manifest Draft
 
 The generated manifest uses GitHub's manifest-flow shape:

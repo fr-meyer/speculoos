@@ -12,17 +12,33 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .reporting import emit_report
 from .webhooks import GITHUB_SIGNATURE_HEADER, verify_github_signature
 
 DEFAULT_QUEUE_ROOT = "/var/lib/speculoos-tourniquet/queue"
 DEFAULT_SECRET_ENV = "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET"
 DEFAULT_SECRET_FILE_ENV = "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE"
+DEFAULT_KILL_SWITCH_ENV = "SPECULOOS_TOURNIQUET_KILL_SWITCH"
 QUEUE_STATES = ("queued", "claimed", "completed", "failed")
+RETENTION_PRUNABLE_STATES = ("completed", "failed")
+DEFAULT_RETENTION_DAYS = {
+    "queued": None,
+    "claimed": None,
+    "completed": 14,
+    "failed": 30,
+}
 
 
 def _text(value: object) -> str:
     return str(value).strip() if value is not None else ""
+
+
+def _truthy(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    return _text(value).lower() in {"1", "true", "yes", "on", "enabled"}
 
 
 def _queue_root(value: str) -> Path:
@@ -42,6 +58,125 @@ def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     tmp_path = path.with_name(f".{path.name}.tmp")
     tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     tmp_path.replace(path)
+
+
+def _append_jsonl(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    line = (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8")
+    tmp_path = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    tmp_path.write_bytes(line)
+    try:
+        fd = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
+        try:
+            pending = memoryview(tmp_path.read_bytes())
+            while pending:
+                written = os.write(fd, pending)
+                pending = pending[written:]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _load_runtime_config(config_path: str | None) -> tuple[dict[str, Any], list[str]]:
+    """Load a YAML config file; JSON object syntax is accepted as YAML."""
+
+    config_text = _text(config_path)
+    if not config_text:
+        return {}, []
+    path = Path(config_text)
+    if not path.is_file():
+        return {}, [f"config file does not exist: {config_text}"]
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        return {}, [f"config file could not be read: {exc}"]
+    if loaded is None:
+        return {}, []
+    if not isinstance(loaded, dict):
+        return {}, ["config file must contain an object"]
+    return loaded, []
+
+
+def _section(config: dict[str, Any], name: str) -> dict[str, Any]:
+    value = config.get(name)
+    return value if isinstance(value, dict) else {}
+
+
+def _kill_switch_active(config: dict[str, Any]) -> bool:
+    """Return true when the operator env override or config kill switch is set.
+
+    The environment variable is intentionally fail-closed and takes precedence
+    over config so an operator can stop queue ingress/claims without editing
+    service files.
+    """
+
+    if _truthy(os.environ.get(DEFAULT_KILL_SWITCH_ENV)):
+        return True
+    policy = _section(config, "policy")
+    tourniquet = _section(config, "tourniquet")
+    return _truthy(policy.get("global_kill_switch")) or _truthy(tourniquet.get("kill_switch"))
+
+
+def _retention_days(config: dict[str, Any]) -> dict[str, int | None]:
+    retention = _section(config, "retention")
+    values = dict(DEFAULT_RETENTION_DAYS)
+    max_age_days = retention.get("max_age_days")
+    if isinstance(max_age_days, dict):
+        for state in QUEUE_STATES:
+            if state not in max_age_days:
+                continue
+            raw_value = max_age_days[state]
+            if raw_value in (None, "", False):
+                values[state] = None
+                continue
+            try:
+                parsed = int(str(raw_value))
+            except ValueError:
+                continue
+            values[state] = parsed if parsed >= 0 else None
+    for state in QUEUE_STATES:
+        key = f"{state}_days"
+        if key not in retention:
+            continue
+        raw_value = retention[key]
+        if raw_value in (None, "", False):
+            values[state] = None
+            continue
+        try:
+            parsed = int(str(raw_value))
+        except ValueError:
+            continue
+        values[state] = parsed if parsed >= 0 else None
+    return values
+
+
+def _prune_retention(dirs: dict[str, Path], config: dict[str, Any], *, now: float | None = None) -> list[dict[str, Any]]:
+    now_value = time.time() if now is None else now
+    pruned: list[dict[str, Any]] = []
+    for state, max_days in _retention_days(config).items():
+        if state not in RETENTION_PRUNABLE_STATES or max_days is None:
+            continue
+        cutoff = now_value - (max_days * 86400)
+        for path in sorted(dirs[state].glob("*.json")):
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue
+            if stat.st_mtime > cutoff:
+                continue
+            path.unlink()
+            pruned.append({"state": state, "path": str(path), "max_age_days": max_days})
+    return pruned
+
+
+def _ledger_path(config: dict[str, Any], queue_root: str) -> Path:
+    budget = _section(config, "budget")
+    configured = _text(budget.get("ledger_path"))
+    if configured:
+        return Path(configured)
+    return _queue_root(queue_root).parent / "budget-ledger.jsonl"
 
 
 def _load_secret(secret_env: str, secret_file_env: str) -> str | None:
@@ -199,7 +334,9 @@ def enqueue_payload(
     queue_root: str,
     event: str,
     delivery: str | None,
+    runtime_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    config = runtime_config or {}
     report: dict[str, Any] = {
         "command": "tourniquet receiver",
         "status": "blocked",
@@ -221,6 +358,12 @@ def enqueue_payload(
         return report
 
     report["checks"].append({"name": "github_signature", "status": "passed", "detail": GITHUB_SIGNATURE_HEADER})
+    if _kill_switch_active(config):
+        report["checks"].append({"name": "global_kill_switch", "status": "blocked", "detail": "enabled"})
+        report["blockers"].append("Tourniquet global kill switch is enabled")
+        return report
+    report["checks"].append({"name": "global_kill_switch", "status": "passed", "detail": "disabled"})
+
     try:
         payload = json.loads(payload_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -271,6 +414,22 @@ def enqueue_payload(
 
 
 def receiver_command(args: Namespace) -> int:
+    runtime_config, config_blockers = _load_runtime_config(getattr(args, "config", None))
+    if config_blockers:
+        emit_report(
+            {
+                "command": "tourniquet receiver",
+                "status": "blocked",
+                "repo": _text(getattr(args, "repo", None)) or ".",
+                "task": _text(getattr(args, "task", None)) or None,
+                "config": _text(getattr(args, "config", None)) or None,
+                "checks": [],
+                "warnings": [],
+                "blockers": config_blockers,
+            },
+            bool(getattr(args, "json", False)),
+        )
+        return 1
     webhook_signing_secret = _load_secret(
         _text(getattr(args, "webhook_secret_env", None)) or DEFAULT_SECRET_ENV,
         _text(getattr(args, "webhook_secret_file_env", None)) or DEFAULT_SECRET_FILE_ENV,
@@ -284,6 +443,7 @@ def receiver_command(args: Namespace) -> int:
             queue_root=_text(getattr(args, "queue_root", None)) or DEFAULT_QUEUE_ROOT,
             event=_text(getattr(args, "event", None)) or "issue_comment",
             delivery=_text(getattr(args, "delivery", None)) or None,
+            runtime_config=runtime_config,
         )
         report["repo"] = _text(getattr(args, "repo", None)) or "."
         report["task"] = _text(getattr(args, "task", None)) or None
@@ -293,7 +453,7 @@ def receiver_command(args: Namespace) -> int:
         emit_report(report, bool(getattr(args, "json", False)))
         return 0 if report["status"] in {"queued", "duplicate"} else 1
 
-    return _serve_receiver(args, webhook_signing_secret)
+    return _serve_receiver(args, webhook_signing_secret, runtime_config)
 
 
 class _WebhookHandler(BaseHTTPRequestHandler):
@@ -318,6 +478,7 @@ class _WebhookHandler(BaseHTTPRequestHandler):
             queue_root=self.server.queue_root,
             event=self.headers.get("X-GitHub-Event", "unknown"),
             delivery=self.headers.get("X-GitHub-Delivery"),
+            runtime_config=self.server.runtime_config,
         )
         status = HTTPStatus.ACCEPTED if report["status"] in {"queued", "duplicate"} else HTTPStatus.UNAUTHORIZED
         body = json.dumps(report, indent=2, sort_keys=True).encode("utf-8")
@@ -337,17 +498,19 @@ class _TourniquetServer(ThreadingHTTPServer):
         queue_root: str,
         signing_key: str | None,
         webhook_path: str,
+        runtime_config: dict[str, Any],
     ) -> None:
         super().__init__(server_address, handler)
         self.queue_root = queue_root
         self.signing_key = signing_key
         self.webhook_path = webhook_path
+        self.runtime_config = runtime_config
 
 
-def _serve_receiver(args: Namespace, webhook_signing_secret: str | None) -> int:
+def _serve_receiver(args: Namespace, webhook_signing_secret: str | None, runtime_config: dict[str, Any]) -> int:
     queue_root = _text(getattr(args, "queue_root", None)) or DEFAULT_QUEUE_ROOT
     try:
-        _queue_dirs(_queue_root(queue_root))
+        dirs = _queue_dirs(_queue_root(queue_root))
     except ValueError as exc:
         emit_report(
             {
@@ -363,6 +526,7 @@ def _serve_receiver(args: Namespace, webhook_signing_secret: str | None) -> int:
         )
         return 1
 
+    pruned = _prune_retention(dirs, runtime_config)
     host = _text(getattr(args, "host", None)) or "127.0.0.1"
     port = int(getattr(args, "port", 8765))
     path = _text(getattr(args, "path", None)) or "/hooks/github"
@@ -371,7 +535,13 @@ def _serve_receiver(args: Namespace, webhook_signing_secret: str | None) -> int:
         "status": "serving",
         "repo": _text(getattr(args, "repo", None)) or ".",
         "task": _text(getattr(args, "task", None)) or None,
-        "facts": {"host": host, "port": str(port), "path": path, "queue_root": queue_root},
+        "facts": {
+            "host": host,
+            "port": str(port),
+            "path": path,
+            "queue_root": queue_root,
+            "retention_pruned": str(len(pruned)),
+        },
         "checks": [{"name": "github_signature_required", "status": "passed", "detail": GITHUB_SIGNATURE_HEADER}],
         "warnings": [],
         "blockers": [] if webhook_signing_secret else ["webhook signing material is unavailable"],
@@ -387,6 +557,7 @@ def _serve_receiver(args: Namespace, webhook_signing_secret: str | None) -> int:
         queue_root=queue_root,
         signing_key=webhook_signing_secret,
         webhook_path=path,
+        runtime_config=runtime_config,
     )
     try:
         server.serve_forever()
@@ -408,7 +579,7 @@ def _claim_job(dirs: dict[str, Path]) -> Path | None:
     return None
 
 
-def _complete_dry_run(job_path: Path, completed_dir: Path) -> dict[str, Any]:
+def _complete_dry_run(job_path: Path, completed_dir: Path, *, ledger_path: Path) -> dict[str, Any]:
     job = json.loads(job_path.read_text(encoding="utf-8"))
     result = {
         **job,
@@ -423,17 +594,36 @@ def _complete_dry_run(job_path: Path, completed_dir: Path) -> dict[str, Any]:
             "next_live_gate": "install Le Commis App, SecretRefs, and public webhook endpoint",
         },
     }
+    ledger_record = {
+        "schema_version": "0.1",
+        "kind": "tourniquet_budget_ledger",
+        "recorded_at": result["completed_at"],
+        "job_id": job.get("job_id"),
+        "installation_id": job.get("installation", {}).get("id") if isinstance(job.get("installation"), dict) else None,
+        "repository": job.get("repository", {}).get("full_name") if isinstance(job.get("repository"), dict) else None,
+        "actor": job.get("sender", {}).get("login") if isinstance(job.get("sender"), dict) else None,
+        "mode": "dry-run",
+        "estimated_cost_usd": 0,
+        "actual_cost_usd": 0,
+        "external_calls": False,
+        "model_calls": False,
+        "review_publication": False,
+    }
+    _append_jsonl(ledger_path, ledger_record)
+    result["dry_run_result"]["budget_ledger_path"] = str(ledger_path)
     completed_path = completed_dir / job_path.name
     _atomic_write_json(completed_path, result)
     job_path.unlink()
     return {
         "job_id": job.get("job_id"),
         "completed_path": str(completed_path),
+        "budget_ledger_path": str(ledger_path),
         "dry_run_result": result["dry_run_result"],
     }
 
 
 def worker_command(args: Namespace) -> int:
+    runtime_config, config_blockers = _load_runtime_config(getattr(args, "config", None))
     mode = _text(getattr(args, "mode", None)) or "dry-run"
     queue_root = _text(getattr(args, "queue_root", None)) or DEFAULT_QUEUE_ROOT
     report: dict[str, Any] = {
@@ -447,7 +637,7 @@ def worker_command(args: Namespace) -> int:
         "processed": [],
         "checks": [],
         "warnings": [],
-        "blockers": [],
+        "blockers": list(config_blockers),
         "write_boundary": {
             "queue": True,
             "external_calls": False,
@@ -455,10 +645,19 @@ def worker_command(args: Namespace) -> int:
             "review_publication": False,
         },
     }
+    if config_blockers:
+        emit_report(report, bool(getattr(args, "json", False)))
+        return 1
     if mode != "dry-run":
         report["blockers"].append("only --mode dry-run is implemented")
         emit_report(report, bool(getattr(args, "json", False)))
         return 1
+    if _kill_switch_active(runtime_config):
+        report["checks"].append({"name": "global_kill_switch", "status": "blocked", "detail": "enabled"})
+        report["blockers"].append("Tourniquet global kill switch is enabled")
+        emit_report(report, bool(getattr(args, "json", False)))
+        return 1
+    report["checks"].append({"name": "global_kill_switch", "status": "passed", "detail": "disabled"})
 
     try:
         dirs = _queue_dirs(_queue_root(queue_root))
@@ -466,6 +665,12 @@ def worker_command(args: Namespace) -> int:
         report["blockers"].append(str(exc))
         emit_report(report, bool(getattr(args, "json", False)))
         return 1
+
+    retention_pruned = _prune_retention(dirs, runtime_config)
+    ledger_path = _ledger_path(runtime_config, queue_root)
+    report["facts"]["retention_pruned"] = len(retention_pruned)
+    report["facts"]["budget_ledger_path"] = str(ledger_path)
+    report["facts"]["retention_days"] = _retention_days(runtime_config)
 
     max_jobs = int(getattr(args, "max_jobs", 1) or 1)
     poll_interval = float(getattr(args, "poll_interval_seconds", 15) or 15)
@@ -481,7 +686,7 @@ def worker_command(args: Namespace) -> int:
             time.sleep(poll_interval)
             continue
 
-        report["processed"].append(_complete_dry_run(job_path, dirs["completed"]))
+        report["processed"].append(_complete_dry_run(job_path, dirs["completed"], ledger_path=ledger_path))
         if len(report["processed"]) >= max_jobs:
             report["status"] = "completed"
             report["checks"].append(
