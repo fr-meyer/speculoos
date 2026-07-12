@@ -1299,6 +1299,50 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(manege_sequence.conflict_policy, "serialize")
 
+        manege_integrate = parser.parse_args(
+            [
+                "manege",
+                "integrate",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--pr",
+                "243",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-243-docs",
+                "--expected-head-sha",
+                "a" * 40,
+                "--actor",
+                "mergeguez_dev_merge",
+                "--merge-method",
+                "merge",
+                "--delete-branch",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--evidence-dir",
+                "tmp/speculoos/manege-integration",
+                "--confirm-merge",
+                "--confirm-branch-cleanup",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_integrate.command, "manege")
+        self.assertEqual(manege_integrate.manege_command, "integrate")
+        self.assertEqual(
+            manege_integrate.run_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json"],
+        )
+        self.assertEqual(manege_integrate.pr, "243")
+        self.assertEqual(manege_integrate.expected_head_branch, "speculoos/pr-243-docs")
+        self.assertEqual(manege_integrate.expected_head_sha, "a" * 40)
+        self.assertTrue(manege_integrate.delete_branch)
+        self.assertTrue(manege_integrate.confirm_merge)
+        self.assertTrue(manege_integrate.confirm_branch_cleanup)
+
         manege_status = parser.parse_args(
             [
                 "manege",

@@ -61,6 +61,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | parallel lane run evidence | `speculoos manege run` | runs explicit argv-only local commands inside one prepared lane worktree after `--confirm-run`, optionally gates the run with a Compagnon profile, writes bounded run evidence, and reports changed files without remote or provider actions |
 | parallel integration gate | `speculoos manege gate` | compares lane run evidence, blocks changed-file overlaps by default, and reports serialized integration requirements without writing, pushing, opening PRs, merging, or calling providers |
 | parallel integration sequence | `speculoos manege sequence` | reads lane run evidence and manifests, reports a serial lane order, flags stale lane bases that need rebase, and performs no rebase, push, PR, merge, release, or provider action |
+| parallel lane integration | `speculoos manege integrate` | verifies one completed lane against base freshness, exact PR head SHA, and merge-plan review evidence before optionally delegating to auto-merge and branch-cleanup execution with explicit confirmation |
 | parallel worktree lifecycle | `speculoos manege status` / `speculoos manege teardown` | inspects lane manifests/worktrees without writes and removes local lane worktrees only after `--confirm-teardown`, refusing non-evidence changes unless explicitly overridden |
 
 ## Dry-Run Planners

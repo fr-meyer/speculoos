@@ -173,7 +173,14 @@ Target progression:
    no-write rebase/merge sequencing report that reads run evidence plus lane
    manifests, detects stale lane bases, emits a serial integration order, and
    keeps actual rebase, branch update, PR, merge, release, ruleset, credential,
-   and provider actions outside the command.
+   and provider actions out of the sequencing report.
+8. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
+   dry-run-by-default per-lane integration gate that consumes one completed
+   lane run evidence file, verifies the lane branch and base freshness, requires
+   an exact PR head SHA plus live `merge-plan` review evidence, and can delegate
+   to `auto-merge-execute` plus `branch-cleanup-execute` only behind explicit
+   confirmation flags. It blocks stale bases instead of rebasing automatically,
+   because rebase changes the exact reviewed head.
 
 The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
 Speculoos should treat those as adapters. Git worktrees, lane manifests,
@@ -730,6 +737,11 @@ Current implemented slice:
   verifies local lane branches, detects when a lane's recorded base SHA is stale
   relative to the current base branch, and emits the required serial
   rebase/validation/review/merge actions without performing them.
+- `speculoos manege integrate` consumes one completed lane run evidence file,
+  verifies base freshness and exact lane PR head SHA, requires live merge-plan
+  review evidence, and can delegate to the existing auto-merge and
+  branch-cleanup executors only with explicit confirmation flags. It never
+  performs a rebase automatically.
 - `speculoos manege status` inspects lane manifests, registered worktrees,
   branches, heads, and evidence-vs-payload changed files without writes.
 - `speculoos manege teardown` is dry-run by default and, with
@@ -741,7 +753,8 @@ Current implemented slice:
 Remaining Manège work:
 
 - live Compagnon handoff execution adapters for Cursor/Codex lanes
-- controlled rebase/merge execution after per-lane review evidence
+- controlled rebase execution with mandatory fresh validation/review after the
+  rebased exact head changes
 
 ## Implementation Order
 
