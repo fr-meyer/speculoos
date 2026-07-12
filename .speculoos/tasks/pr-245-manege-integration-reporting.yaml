@@ -1,6 +1,6 @@
 id: pr-245-manege-integration-reporting
 title: Add Manège integration reporting for rebased lanes
-status: in_progress
+status: merged
 branch: speculoos/pr-245-manege-integration-reporting
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjLwg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjLwg
-  project_status: In Progress
+  project_status: Done
   head_sha: 98932540138f5231b5db67d6e8a28f59c38ee90f
-  merge_commit: null
+  merge_commit: fce392a657d08ca2dad0e2c75e3fa2fd0c25e160
 post_merge_expected:
   pull_request: 245
   base_branch: dev
@@ -51,5 +51,8 @@ evidence:
   - 'PR #245 opened for pr-245-manege-integration-reporting'
   - 'PR #245 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjLwg'
   - post_merge_expected.pull_request set to 245 after PR publication
+  - 'PR #245 merged with merge commit fce392a657d08ca2dad0e2c75e3fa2fd0c25e160'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyjLwg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice is reporting-only. Live Compagnon handoff execution adapters remain the next separate PR-sized slice.
