@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
-  command: null
+  status: in_progress
+  id: pr-247-manege-handoff-launch-gate
+  speculoos_task: pr-247-manege-handoff-launch-gate
+  command: speculoos manege launch
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

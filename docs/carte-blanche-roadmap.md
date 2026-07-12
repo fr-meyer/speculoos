@@ -141,8 +141,9 @@ Target progression:
 2. **Cursor Composer Compagnon.** Landed profile metadata records allowed modes,
    compatible Boussole profiles, permission tier, timeout and evidence
    expectations, while private host command material stays outside the repo.
-   `manege handoff` can now emit sanitized Cursor/Codex handoff evidence; live
-   Cursor/Codex host launch remains a separate approved adapter.
+   `manege handoff` can emit sanitized Cursor/Codex handoff evidence, and
+   `manege launch` can now gate launch authorization evidence without embedding
+   private host commands or worker output.
 3. **Execution gate wiring.** First wiring slice landed with
    `speculoos runtime-gate check`, which combines Boussole evidence-check with
    Compagnonnage profile/mode/availability checks, plus `moulinette run`
@@ -171,29 +172,36 @@ Target progression:
    `handoff-<id>.json` evidence without launching Cursor, Codex/OpenClaw
    sessions, host shells, providers, pushes, PRs, merges, releases, credentials,
    or rulesets.
-7. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
+7. **Manège launch gate.** Landed as `speculoos manege launch`: a
+   dry-run-by-default, `--confirm-launch`-gated authorization evidence writer
+   for non-local Compagnon handoffs. It consumes one `handoff-<id>.json`
+   artifact, verifies exact lane HEAD, task/lane/profile/runtime-gate
+   expectations, and writes sanitized `launch-<id>.json` evidence without
+   launching Cursor, Codex/OpenClaw sessions, tmux, host shells, providers,
+   pushes, PRs, merges, releases, credentials, or rulesets.
+8. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
    evidence gate that compares lane changed-file evidence before integration,
    blocks overlapping writes unless an explicit conflict policy allows
    serialization, and points the operator back to fresh validation plus
    exact-head review before each accepted lane merge.
-8. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
+9. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
    no-write rebase/merge sequencing report that reads run evidence plus lane
    manifests, detects stale lane bases, emits a serial integration order, and
    keeps actual rebase, branch update, PR, merge, release, ruleset, credential,
    and provider actions out of the sequencing report.
-9. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
+10. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
    dry-run-by-default per-lane integration gate that consumes one completed
    lane run evidence file, verifies the lane branch and base freshness, requires
    an exact PR head SHA plus live `merge-plan` review evidence, and can delegate
    to `auto-merge-execute` plus `branch-cleanup-execute` only behind explicit
    confirmation flags. It blocks stale bases instead of rebasing automatically,
    because rebase changes the exact reviewed head.
-10. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
+11. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
    dry-run-by-default, `--confirm-rebase`-gated local rebase command for one
    stale lane. It verifies the exact old lane head, refuses non-evidence dirty
    worktree changes, writes sanitized rebase evidence, and marks old run/review
    evidence invalid until a fresh post-rebase run and exact-head review exist.
-11. **Integration reporting.** Landed as `speculoos manege report`: a no-write
+12. **Integration reporting.** Landed as `speculoos manege report`: a no-write
     batch report that reads lane run evidence plus manifests, accepts fresh
     lanes, rejects stale, missing, overlapping, incomplete, or
     rebase-invalidated lanes with reasons, and points accepted lanes to
@@ -775,6 +783,12 @@ Current implemented slice:
   validation commands, expected outputs, and adapter evidence without launching
   Cursor, Codex/OpenClaw sessions, host shells, providers, pushes, PRs, merges,
   releases, credentials, or rulesets.
+- `speculoos manege launch` consumes one sanitized handoff artifact, verifies
+  exact lane HEAD plus Compagnon/Boussole/runtime-gate expectations, and writes
+  sanitized `launch-<id>.json` authorization evidence only after
+  `--confirm-launch`. It does not launch Cursor, Codex/OpenClaw sessions, tmux,
+  host shells, providers, pushes, PRs, merges, releases, credentials, or
+  rulesets; runtime-specific worker output remains separate evidence.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
@@ -791,8 +805,9 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- host/session launch adapters that consume `manege handoff` evidence for
-  Cursor/Codex lanes under a separate runtime-specific gate
+- host/session backends that consume `manege launch` authorization evidence for
+  Cursor/Codex lanes and return private-ref worker output plus changed-file
+  evidence under a separate runtime-specific policy
 
 ## Implementation Order
 

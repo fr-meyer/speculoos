@@ -332,6 +332,14 @@ The handoff artifact records objective, context refs, allowed paths, validation
 commands, expected outputs, and adapter evidence, but does not run Cursor,
 Codex/OpenClaw sessions, host shells, providers, pushes, PRs, merges, releases,
 credentials, or rulesets.
+`manege launch` consumes that handoff evidence and gates launch authorization
+for non-local Compagnon adapters. It verifies the handoff artifact, exact lane
+HEAD, Compagnon/Boussole profile expectations, optional runtime-gate evidence,
+and optional no-execution adapter availability before writing sanitized
+`launch-<id>.json` evidence behind `--confirm-launch`. The launch artifact is
+permission/evidence plumbing for a later operator or runtime adapter; it still
+does not spawn Cursor, Codex/OpenClaw sessions, tmux, host shells, provider
+calls, pushes, PRs, merges, releases, credentials, or rulesets.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn

@@ -1294,6 +1294,55 @@ class CliTests(unittest.TestCase):
         self.assertTrue(manege_handoff.require_compagnon_available)
         self.assertTrue(manege_handoff.confirm_handoff)
 
+        manege_launch = parser.parse_args(
+            [
+                "manege",
+                "launch",
+                "--task",
+                "pr-247-manege-handoff-launch-gate",
+                "--handoff-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/handoff-cursor.json",
+                "--launch-id",
+                "cursor",
+                "--expected-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--compagnon",
+                "cursor-composer",
+                "--compagnon-mode",
+                "implementation_handoff",
+                "--boussole-profile",
+                "balanced",
+                "--runtime-step",
+                "implementation_handoff",
+                "--boussole-evidence",
+                ".speculoos/evidence/boussole/pr-247-implementation-handoff.json",
+                "--boussole-file",
+                ".speculoos/boussole.yaml",
+                "--compagnonnage-file",
+                ".speculoos/compagnonnage.yaml",
+                "--require-runtime-gate",
+                "--require-compagnon-available",
+                "--confirm-launch",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_launch.command, "manege")
+        self.assertEqual(manege_launch.manege_command, "launch")
+        self.assertEqual(manege_launch.task, "pr-247-manege-handoff-launch-gate")
+        self.assertEqual(manege_launch.handoff_evidence, "../worktrees/docs/.speculoos/manege/docs/evidence/handoff-cursor.json")
+        self.assertEqual(manege_launch.launch_id, "cursor")
+        self.assertEqual(manege_launch.expected_head_sha, "1111111111111111111111111111111111111111")
+        self.assertEqual(manege_launch.compagnon, "cursor-composer")
+        self.assertEqual(manege_launch.compagnon_mode, "implementation_handoff")
+        self.assertEqual(manege_launch.boussole_profile, "balanced")
+        self.assertEqual(manege_launch.runtime_step, "implementation_handoff")
+        self.assertEqual(manege_launch.boussole_evidence_file, ".speculoos/evidence/boussole/pr-247-implementation-handoff.json")
+        self.assertEqual(manege_launch.boussole_config_file, ".speculoos/boussole.yaml")
+        self.assertEqual(manege_launch.config_file, ".speculoos/compagnonnage.yaml")
+        self.assertTrue(manege_launch.require_runtime_gate)
+        self.assertTrue(manege_launch.require_compagnon_available)
+        self.assertTrue(manege_launch.confirm_launch)
+
         manege_gate = parser.parse_args(
             [
                 "manege",

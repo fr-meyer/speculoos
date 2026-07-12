@@ -1493,6 +1493,47 @@ def build_parser() -> argparse.ArgumentParser:
     manege_handoff_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-handoff.")
     manege_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_launch_parser = manege_subparsers.add_parser(
+        "launch",
+        help="Gate sanitized non-local Compagnon launch evidence from a prepared handoff.",
+    )
+    add_common_repo_options(manege_launch_parser)
+    manege_launch_parser.add_argument("--task", help="Task id for this lane launch report.")
+    manege_launch_parser.add_argument("--handoff-evidence", help="Repo-safe path to a Manège handoff-<id>.json file.")
+    manege_launch_parser.add_argument("--launch-id", default="lane-launch")
+    manege_launch_parser.add_argument("--expected-head-sha", help="Exact lane HEAD expected from the handoff evidence.")
+    manege_launch_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Compagnon profile required for launch.")
+    manege_launch_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="implementation_handoff",
+        help="Compagnonnage mode to require. Defaults to implementation_handoff.",
+    )
+    manege_launch_parser.add_argument("--boussole-profile", help="Required Boussole profile for the launch gate.")
+    manege_launch_parser.add_argument(
+        "--runtime-step",
+        choices=BOUSSOLE_STEPS,
+        default="implementation_handoff",
+        help="Boussole step checked when --boussole-evidence is supplied. Defaults to implementation_handoff.",
+    )
+    manege_launch_parser.add_argument("--boussole-evidence", dest="boussole_evidence_file", help="Sanitized Boussole runtime evidence JSON.")
+    manege_launch_parser.add_argument("--boussole-file", dest="boussole_config_file", help="Boussole config file.")
+    manege_launch_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_launch_parser.add_argument(
+        "--require-runtime-gate",
+        action="store_true",
+        help="Require the combined Boussole/Compagnonnage runtime gate before launch evidence writes.",
+    )
+    manege_launch_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run no-execution Compagnonnage availability detection and block unavailable adapters.",
+    )
+    manege_launch_parser.add_argument("--max-changed-files", default="100")
+    manege_launch_parser.add_argument("--confirm-launch", action="store_true", help="Actually write sanitized launch authorization evidence.")
+    manege_launch_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-launch.")
+    manege_launch_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_gate_parser = manege_subparsers.add_parser(
         "gate",
         help="Compare lane run evidence and block unsafe parallel integration.",
