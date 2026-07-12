@@ -1,6 +1,6 @@
 id: pr-235-cursor-composer-compagnon
 title: Add Cursor Composer Compagnon profile
-status: implementation
+status: merged
 branch: speculoos/pr-235-cursor-composer-compagnon
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiY0U
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiY0U
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 7bfaa563df17f857b83d3c2665a809ab29813ae2
 post_merge_expected:
   pull_request: 235
   base_branch: dev
@@ -53,5 +54,8 @@ evidence:
   - Speculoos validate passed for pr-235-cursor-composer-compagnon
   - 'PR #235 opened for pr-235-cursor-composer-compagnon'
   - 'PR #235 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiY0U'
+  - 'PR #235 merged with merge commit 7bfaa563df17f857b83d3c2665a809ab29813ae2'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyiY0U moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This is detect-only groundwork for a future Cursor Composer executor adapter.

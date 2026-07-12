@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: inprogress
+  status: idle
   id: null
-  speculoos_task: pr-235-cursor-composer-compagnon
-  command: compagnonnage detect
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
