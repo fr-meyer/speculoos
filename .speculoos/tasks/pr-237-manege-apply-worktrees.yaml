@@ -5,15 +5,15 @@ branch: speculoos/pr-237-manege-apply-worktrees
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 237
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
   project_status: In Progress
-  head_sha: null
+  head_sha: 3e4cf8b2dc3966075381267fbde0ecfc8554a95a
   merge_commit: null
 post_merge_expected:
-  pull_request: null
+  pull_request: 237
   base_branch: dev
   head_branch: speculoos/pr-237-manege-apply-worktrees
   head_sha: merge-plan-exact-head
@@ -48,5 +48,8 @@ evidence:
   - git diff --check passed
   - Speculoos validate passed for pr-237-manege-apply-worktrees
   - manege apply dry-run smoke returned planned with no writes or worktrees created
+  - 'PR #237 opened for pr-237-manege-apply-worktrees'
+  - 'PR #237 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyihK8'
+  - post_merge_expected.pull_request set to 237 after PR publication
 notes:
   - This PR is the Manège apply slice; Manège run and the integration gate remain separate follow-up work.
