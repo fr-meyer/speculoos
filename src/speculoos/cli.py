@@ -1074,6 +1074,17 @@ def build_parser() -> argparse.ArgumentParser:
     compagnonnage_resolve_parser.add_argument("--context", action="append", default=[], help="Safe context note. Repeatable.")
     compagnonnage_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    compagnonnage_detect_parser = compagnonnage_subparsers.add_parser(
+        "detect",
+        help="Detect adapter availability without running the executor.",
+    )
+    add_common_repo_options(compagnonnage_detect_parser)
+    compagnonnage_detect_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_detect_parser.add_argument("--compagnon", help="Compagnon name. Defaults to default_compagnon.")
+    compagnonnage_detect_parser.add_argument("--mode", choices=COMPAGNONNAGE_MODES, help="Optional mode support check.")
+    compagnonnage_detect_parser.add_argument("--dry-run", action="store_true", help="Plan detection without PATH lookup.")
+    compagnonnage_detect_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     embranchements_parser = subparsers.add_parser(
         "embranchements",
         help="Plan read-only branch and worktree execution strategy.",

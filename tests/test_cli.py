@@ -962,6 +962,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(resolved.boussole_profile, "balanced")
         self.assertTrue(resolved.json)
 
+        detected = parser.parse_args(
+            [
+                "compagnonnage",
+                "detect",
+                "--compagnon",
+                "cursor-composer",
+                "--mode",
+                "review_fix",
+                "--dry-run",
+                "--json",
+            ]
+        )
+        self.assertEqual(detected.command, "compagnonnage")
+        self.assertEqual(detected.compagnonnage_command, "detect")
+        self.assertEqual(detected.compagnon, "cursor-composer")
+        self.assertEqual(detected.mode, "review_fix")
+        self.assertTrue(detected.dry_run)
+        self.assertTrue(detected.json)
+
     def test_embranchements_arguments_are_registered(self) -> None:
         parser = build_parser()
         plan = parser.parse_args(

@@ -443,13 +443,16 @@ Current implemented slice:
 - `speculoos compagnonnage list`
 - `speculoos compagnonnage show`
 - `speculoos compagnonnage resolve`
+- `cursor-composer` profile metadata for implementation handoff and review-fix
+  modes
+- `speculoos compagnonnage detect` no-execution adapter availability lookup
 - no-execution handoff policy reporting for a mode/task/profile combination
 
 Remaining Compagnonnage work:
 
 - prepare/apply guards for future executor-profile changes
-- add a `cursor-composer` profile for implementation handoff and review-fix
-  modes, with private host command material kept outside the repository
+- add a live Cursor Composer executor adapter; keep private host command
+  material outside the repository
 - integration with Reprise and Fil d'Ariane evidence trails
 - broader adapters beyond the current local-command and handoff policy shapes
 - explicit worker-run selection once profile resolution and evidence storage are stable

@@ -284,11 +284,12 @@ and can check sanitized per-step runtime evidence against a strict contract
 without changing runtime routes, calling models, or carrying secrets. Advisory
 mode emits only a no-secret `model-a-la-carte` request shape for a later bridge.
 
-`compagnonnage list`, `compagnonnage show`, and `compagnonnage resolve` inspect
-committed `.speculoos/compagnonnage.yaml` executor-profile metadata. They report
-available Compagnon profiles and resolve no-execution handoff policy for a task
-and mode without running commands, changing branches, publishing, merging, or
-emitting private adapter command material.
+`compagnonnage list`, `compagnonnage show`, `compagnonnage resolve`, and
+`compagnonnage detect` inspect committed `.speculoos/compagnonnage.yaml`
+executor-profile metadata. They report available Compagnon profiles, resolve
+no-execution handoff policy for a task and mode, and can detect adapter
+availability with PATH lookup only. They do not run executors, change branches,
+publish, merge, or emit private adapter command material.
 
 `embranchements plan` inspects git branch/worktree state and emits a no-write
 execution-location plan. It detects dirty current worktrees, existing git
