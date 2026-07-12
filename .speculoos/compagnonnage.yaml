@@ -54,6 +54,33 @@ compagnons:
       key: codex-openclaw
       private_command_required: false
       committed_command_material: false
+  cursor-composer:
+    description: Cursor Composer CLI handoff profile for implementation and review-fix work on an operator host.
+    modes:
+      - implementation_handoff
+      - review_fix
+    compatible_boussole_profiles:
+      - balanced
+      - frontier
+    permission_tier: agent_handoff
+    shell_policy: no_direct_shell_from_profile
+    timeout_policy: operator_managed
+    evidence:
+      required: true
+      default_dir: tmp/speculoos/runs/{task}
+      structured_report: cursor-composer-handoff.json
+      availability_report: cursor-composer-detect.json
+      transcript: private_ref_only
+      changed_files: reviewed_separately
+    adapter:
+      key: cursor-composer
+      private_command_required: true
+      committed_command_material: false
+      availability:
+        strategy: path_lookup
+        executable: cursor
+        live_check_runs_executor: false
+        private_runtime_details: operator_local_only
   manual:
     description: Explicit human/manual execution profile for tasks outside automation.
     modes:

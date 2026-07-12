@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import shutil
 from argparse import Namespace
 from copy import deepcopy
 from pathlib import Path
@@ -24,6 +26,7 @@ DEFAULT_COMPAGNONNAGE_FILE = ".speculoos/compagnonnage.yaml"
 PERMISSION_TIERS = {"read_only", "local_command", "agent_handoff", "manual"}
 SHELL_POLICIES = {"argv_only_no_shell", "no_direct_shell_from_profile", "not_applicable"}
 TIMEOUT_POLICIES = {"bounded_required", "operator_managed", "not_applicable"}
+AVAILABILITY_STRATEGIES = {"path_lookup", "manual", "not_applicable"}
 SECRETISH_KEYS = {
     "api_key",
     "apikey",
@@ -143,6 +146,21 @@ def _validate_profile(name: str, profile: object) -> list[str]:
             blockers.append(f"Compagnon {name} adapter needs key")
         if adapter.get("committed_command_material") is not False:
             blockers.append(f"Compagnon {name} adapter committed_command_material must be false")
+        availability = adapter.get("availability")
+        if availability is not None:
+            if not isinstance(availability, dict):
+                blockers.append(f"Compagnon {name} adapter availability must be a mapping")
+            else:
+                strategy = _text(availability.get("strategy"))
+                if strategy not in AVAILABILITY_STRATEGIES:
+                    blockers.append(f"Compagnon {name} adapter availability has unsupported strategy: {strategy or 'missing'}")
+                executable = _text(availability.get("executable"))
+                if strategy == "path_lookup" and not executable:
+                    blockers.append(f"Compagnon {name} adapter path_lookup availability needs executable")
+                if executable and not re.fullmatch(r"[A-Za-z0-9._+-]+", executable):
+                    blockers.append(f"Compagnon {name} adapter availability executable must be a safe program name")
+                if availability.get("live_check_runs_executor") is not False:
+                    blockers.append(f"Compagnon {name} adapter availability.live_check_runs_executor must be false")
 
     return blockers
 
@@ -454,6 +472,91 @@ def collect_compagnonnage_resolve(args: Namespace) -> dict[str, Any]:
     }
 
 
+def collect_compagnonnage_detect(args: Namespace) -> dict[str, Any]:
+    loaded = _load_compagnonnage(args)
+    config = loaded["config"]
+    detection = None
+
+    if isinstance(config, dict):
+        name = _compagnon_name(args, config)
+        mode = _text(getattr(args, "mode", None))
+        loaded["facts"]["compagnonnage_compagnon"] = name
+        if mode:
+            loaded["facts"]["compagnonnage_mode"] = mode
+        profile = _resolve_compagnon(config, name, loaded["blockers"])
+        if profile is not None:
+            if mode and mode not in COMPAGNONNAGE_MODES:
+                loaded["blockers"].append(
+                    f"Compagnonnage detect needs one supported mode: {', '.join(COMPAGNONNAGE_MODES)}"
+                )
+                loaded["checks"].append(_check("compagnonnage_mode", "blocked", mode))
+            elif mode and mode not in profile["modes"]:
+                loaded["blockers"].append(f"Compagnon {name} does not support mode {mode}")
+                loaded["checks"].append(_check("compagnonnage_mode_support", "blocked", mode))
+            elif mode:
+                loaded["checks"].append(_check("compagnonnage_mode_support", "passed", mode))
+
+            adapter = profile.get("adapter") if isinstance(profile.get("adapter"), dict) else {}
+            availability = adapter.get("availability") if isinstance(adapter.get("availability"), dict) else {}
+            strategy = _text(availability.get("strategy")) or "not_applicable"
+            executable = _text(availability.get("executable"))
+            dry_run = bool(getattr(args, "dry_run", False))
+            status = "planned" if dry_run else "unknown"
+            executable_found = None
+
+            if not loaded["blockers"]:
+                if strategy == "path_lookup":
+                    if not executable:
+                        loaded["blockers"].append(f"Compagnon {name} path_lookup availability needs executable")
+                        loaded["checks"].append(_check("compagnonnage_detect_executable", "blocked", "missing"))
+                    elif dry_run:
+                        loaded["checks"].append(_check("compagnonnage_detect_path_lookup", "planned", executable))
+                    else:
+                        executable_found = shutil.which(executable) is not None
+                        status = "available" if executable_found else "unavailable"
+                        loaded["checks"].append(
+                            _check("compagnonnage_detect_path_lookup", "passed", f"{executable}:{status}")
+                        )
+                elif strategy == "manual":
+                    status = "manual"
+                    loaded["checks"].append(_check("compagnonnage_detect_manual", "passed", "operator supplied"))
+                elif strategy == "not_applicable":
+                    status = "not_applicable"
+                    loaded["checks"].append(_check("compagnonnage_detect_not_applicable", "passed", name))
+                else:
+                    loaded["blockers"].append(f"Compagnon {name} has unsupported availability strategy: {strategy}")
+                    loaded["checks"].append(_check("compagnonnage_detect_strategy", "blocked", strategy or "missing"))
+
+            loaded["checks"].append(_check("compagnonnage_detect_no_execution", "passed", "PATH lookup only"))
+            detection = {
+                "compagnon": name,
+                "adapter_key": adapter.get("key"),
+                "mode": mode or None,
+                "strategy": strategy,
+                "executable": executable or None,
+                "status": status,
+                "executable_found": executable_found,
+                "dry_run": dry_run,
+                "runs_executor": False,
+                "writes": False,
+                "committed_command_material": False,
+                "private_boundary": "no command path, prompt, transcript, or host-local details emitted",
+            }
+            loaded["facts"]["compagnonnage_availability_status"] = status
+
+    return {
+        "command": "compagnonnage detect",
+        "repo": str(loaded["repo"]),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if loaded["blockers"] else "ok",
+        "facts": loaded["facts"],
+        "warnings": loaded["warnings"],
+        "blockers": loaded["blockers"],
+        "checks": loaded["checks"],
+        "detection": detection,
+    }
+
+
 def compagnonnage_command(args: Namespace) -> int:
     action = getattr(args, "compagnonnage_command", None)
     if action == "list":
@@ -462,6 +565,8 @@ def compagnonnage_command(args: Namespace) -> int:
         report = collect_compagnonnage_show(args)
     elif action == "resolve":
         report = collect_compagnonnage_resolve(args)
+    elif action == "detect":
+        report = collect_compagnonnage_detect(args)
     else:
         report = {
             "command": "compagnonnage",
@@ -470,7 +575,7 @@ def compagnonnage_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["compagnonnage command needs a subcommand such as list, show, or resolve"],
+            "blockers": ["compagnonnage command needs a subcommand such as list, show, resolve, or detect"],
             "checks": [_check("compagnonnage_subcommand", "blocked", "missing")],
         }
     emit_report(report, getattr(args, "json", False))
