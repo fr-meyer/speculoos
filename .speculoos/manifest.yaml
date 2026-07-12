@@ -118,12 +118,4 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task:
-  id: pr-233-broker-safe-inline-metadata-sync-user-authored
-  title: Broker-safe inline metadata sync, user-authored PR
-  type: implementation
-  branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
-  base_branch: dev
-  task_file: .speculoos/tasks/pr-233-broker-safe-inline-metadata-sync-user-authored.yaml
-  status: implementation
-  pull_request: 233
+current_task: null
