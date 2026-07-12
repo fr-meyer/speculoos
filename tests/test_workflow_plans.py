@@ -406,6 +406,14 @@ class WorkflowPlanTests(unittest.TestCase):
         path.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         return f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/run-{run_id}.json"
 
+    def commit_lane_payload(self, lane_root: Path, relative_path: str = "docs/usage.md") -> str:
+        target = lane_root / relative_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("lane payload\n", encoding="utf-8")
+        git(lane_root, "add", relative_path)
+        git(lane_root, "commit", "-m", "lane payload")
+        return subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
     def test_manege_run_dry_run_keeps_no_execution_boundary(self) -> None:
         repo = self.make_repo()
         _lane_root, manifest = self.make_lane_manifest(repo)
@@ -780,6 +788,273 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(report["overlaps"], [{"path": "README.md", "lanes": ["cli", "docs"]}])
         self.assertIn("--conflict-policy serialize", " ".join(report["blockers"]))
         self.assertFalse(report["write_boundary"]["merge_performed"])
+
+    def test_manege_rebase_dry_run_keeps_lane_unchanged(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-244-manege-lane-rebase-execution",
+                run_evidence=[evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertTrue(report["rebase_required"])
+        self.assertEqual(report["old_head_sha"], old_head)
+        self.assertEqual(report["new_head_sha"], old_head)
+        self.assertFalse(report["write_boundary"]["rebase_performed"])
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "rebase-docs.json").exists())
+
+    def test_manege_rebase_updates_lane_head_and_invalidates_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest_ref = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        current_base = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "dev"], text=True).strip()
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-244-manege-lane-rebase-execution",
+                run_evidence=[evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=True,
+                dry_run=False,
+            ),
+        )
+
+        rebase_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "rebase-docs.json"
+        new_head = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        manifest = json.loads((repo / manifest_ref).read_text(encoding="utf-8"))
+        rebase_evidence = json.loads(rebase_path.read_text(encoding="utf-8"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "rebased")
+        self.assertNotEqual(new_head, old_head)
+        self.assertEqual(report["new_head_sha"], new_head)
+        self.assertTrue(report["write_boundary"]["rebase_performed"])
+        self.assertTrue(report["write_boundary"]["branch_updated"])
+        self.assertFalse(report["write_boundary"]["branch_pushed"])
+        self.assertTrue(rebase_path.exists())
+        self.assertEqual(rebase_evidence["kind"], "manege_lane_rebase_evidence")
+        self.assertEqual(rebase_evidence["head"]["old_sha"], old_head)
+        self.assertEqual(rebase_evidence["head"]["new_sha"], new_head)
+        self.assertTrue(rebase_evidence["invalidated_evidence"]["fresh_run_required"])
+        self.assertEqual(manifest["base"]["head_sha"], current_base)
+        self.assertEqual(manifest["executor_status"], "invalidated_by_rebase")
+        self.assertEqual(manifest["rebase"]["source_run_evidence"], evidence)
+        self.assertTrue(manifest["rebase"]["fresh_exact_head_review_required"])
+
+    def test_manege_rebase_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_lane_rebase/rebase-evidence.json")
+        evidence = json.loads(fixture.read_text(encoding="utf-8"))
+
+        self.assertEqual(evidence["kind"], "manege_lane_rebase_evidence")
+        self.assertTrue(evidence["invalidated_evidence"]["fresh_run_required"])
+        self.assertTrue(evidence["invalidated_evidence"]["fresh_exact_head_review_required"])
+        serialized = json.dumps(evidence).lower()
+        self.assertNotIn("token", serialized)
+        self.assertNotIn("secret", serialized)
+        self.assertNotIn("provider_payload", serialized)
+
+    def test_manege_rebase_blocks_payload_dirty_worktree(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        (lane_root / "dirty.txt").write_text("uncommitted payload\n", encoding="utf-8")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-244-manege-lane-rebase-execution",
+                run_evidence=[evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("non-evidence changes", " ".join(report["blockers"]))
+        self.assertIn("dirty.txt", report["payload_changed_files"])
+        self.assertFalse(report["write_boundary"]["rebase_performed"])
+
+    def test_manege_integrate_blocks_rebase_invalidated_run_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        exit_code, rebase_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-244-manege-lane-rebase-execution",
+                run_evidence=[evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(exit_code, 0)
+
+        with mock.patch("speculoos.workflow_plans.collect_merge_plan") as plan:
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="integrate",
+                    task="pr-244-manege-lane-rebase-execution",
+                    run_evidence=[evidence],
+                    pr="244",
+                    expected_head_sha=rebase_report["new_head_sha"],
+                    expected_base="dev",
+                    expected_head_branch=None,
+                    actor="mergeguez_dev_merge",
+                    merge_method="merge",
+                    delete_branch=True,
+                    broker_command="mergeguez",
+                    broker_repo="speculoos",
+                    broker_with_project_token=True,
+                    self_review_artifact=[],
+                    expected_actor_login=None,
+                    evidence_dir="tmp/speculoos/manege-integration",
+                    confirm_merge=False,
+                    confirm_branch_cleanup=False,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("invalidated by lane rebase", " ".join(report["blockers"]))
+        self.assertFalse(report["rebase_lineage"]["satisfied"])
+        plan.assert_not_called()
+
+    def test_manege_run_after_rebase_satisfies_integration_lineage(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        exit_code, rebase_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-244-manege-lane-rebase-execution",
+                run_evidence=[evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(exit_code, 0)
+
+        exit_code, run_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                lane_manifest=manifest,
+                run_id="after-rebase",
+                run_command=["python3 -c 'print(123)'"],
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(run_report["rebase_evidence"]["evidence_file"], rebase_report["rebase_evidence_file"])
+        fresh_evidence = f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/run-after-rebase.json"
+        merge_plan = {
+            "status": "ok",
+            "facts": {"review_evidence": "ready"},
+            "warnings": [],
+            "blockers": [],
+            "checks": [],
+            "auto_merge": {"eligible": True, "status": "eligible"},
+        }
+
+        with mock.patch("speculoos.workflow_plans.collect_merge_plan", return_value=merge_plan):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="integrate",
+                    task="pr-244-manege-lane-rebase-execution",
+                    run_evidence=[fresh_evidence],
+                    pr="244",
+                    expected_head_sha=rebase_report["new_head_sha"],
+                    expected_base="dev",
+                    expected_head_branch=None,
+                    actor="mergeguez_dev_merge",
+                    merge_method="merge",
+                    delete_branch=True,
+                    broker_command="mergeguez",
+                    broker_repo="speculoos",
+                    broker_with_project_token=True,
+                    self_review_artifact=[],
+                    expected_actor_login=None,
+                    evidence_dir="tmp/speculoos/manege-integration",
+                    confirm_merge=False,
+                    confirm_branch_cleanup=False,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertTrue(report["rebase_lineage"]["satisfied"])
+        self.assertEqual(report["run_head_sha"], rebase_report["new_head_sha"])
 
     def test_manege_integrate_plans_exact_head_lane_merge_without_writes(self) -> None:
         repo = self.make_repo()

@@ -1482,6 +1482,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     manege_sequence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_rebase_parser = manege_subparsers.add_parser(
+        "rebase",
+        help="Rebase one local Manège lane after stale-base detection and invalidate old run/review evidence.",
+    )
+    add_common_repo_options(manege_rebase_parser)
+    manege_rebase_parser.add_argument("--task", help="Task id for this lane rebase report.")
+    manege_rebase_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to exactly one Manège run-<id>.json file.")
+    manege_rebase_parser.add_argument("--rebase-id", default="lane-rebase", help="Stable id for the rebase evidence file.")
+    manege_rebase_parser.add_argument("--expected-base", help="Expected base branch. Defaults to --base.")
+    manege_rebase_parser.add_argument("--expected-old-head-sha", help="Exact lane HEAD SHA before the local rebase.")
+    manege_rebase_parser.add_argument("--max-output-bytes", default="12000")
+    manege_rebase_parser.add_argument("--confirm-rebase", action="store_true", help="Actually run the local lane rebase and write rebase evidence.")
+    manege_rebase_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-rebase.")
+    manege_rebase_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_integrate_parser = manege_subparsers.add_parser(
         "integrate",
         help="Integrate one completed Manège lane through exact-head review and merge evidence.",

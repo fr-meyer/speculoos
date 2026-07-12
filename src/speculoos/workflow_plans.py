@@ -498,6 +498,15 @@ def _changed_files(worktree_root: Path) -> list[str]:
     return sorted(dict.fromkeys(files))
 
 
+def _split_evidence_changed_files(changed_files: list[str], evidence_dir: str) -> tuple[list[str], list[str]]:
+    evidence_prefix = f"{evidence_dir.rstrip('/')}/" if evidence_dir else ""
+    if not evidence_prefix:
+        return [], changed_files
+    evidence_files = [path for path in changed_files if path == evidence_dir.rstrip("/") or path.startswith(evidence_prefix)]
+    payload_files = [path for path in changed_files if path not in evidence_files]
+    return evidence_files, payload_files
+
+
 def _git_worktree_paths(repo_root: Path) -> set[str]:
     try:
         output = _git_output(repo_root, "worktree", "list", "--porcelain")
@@ -559,12 +568,7 @@ def _lane_status_from_manifest(repo_root: Path, raw_manifest: str, label: str, b
             changed_files = _changed_files(worktree_root)
         except subprocess.CalledProcessError:
             is_git_worktree = False
-    evidence_prefix = f"{evidence_dir.rstrip('/')}/" if evidence_dir else ""
-    if evidence_prefix:
-        evidence_files = [path for path in changed_files if path == evidence_dir.rstrip("/") or path.startswith(evidence_prefix)]
-        payload_changed_files = [path for path in changed_files if path not in evidence_files]
-    else:
-        payload_changed_files = changed_files
+    evidence_files, payload_changed_files = _split_evidence_changed_files(changed_files, evidence_dir)
 
     if not worktree_exists:
         lane_status = "missing"
@@ -915,6 +919,7 @@ def _manege_run(args: Namespace) -> int:
 
     lane: dict[str, Any] = {}
     evidence_dir = ""
+    rebase_evidence: dict[str, Any] | None = None
     if manifest:
         if manifest.get("kind") != "manege_lane_manifest":
             blockers.append("lane manifest kind must be manege_lane_manifest")
@@ -928,6 +933,15 @@ def _manege_run(args: Namespace) -> int:
             blockers.append("lane manifest needs evidence_dir")
         else:
             _validate_relative_path(evidence_dir, "lane manifest evidence_dir", blockers)
+        rebase_value = manifest.get("rebase")
+        if isinstance(rebase_value, dict) and rebase_value.get("fresh_run_required") is True:
+            rebase_evidence = {
+                "evidence_file": _text(rebase_value.get("latest_evidence")) or None,
+                "old_head_sha": _text(rebase_value.get("old_head_sha")) or None,
+                "new_head_sha": _text(rebase_value.get("new_head_sha")) or None,
+                "fresh_run_required": True,
+                "fresh_exact_head_review_required": bool(rebase_value.get("fresh_exact_head_review_required")),
+            }
     if worktree_root and not (worktree_root / ".git").exists():
         try:
             _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
@@ -949,6 +963,7 @@ def _manege_run(args: Namespace) -> int:
 
     command_results: list[dict[str, Any]] = []
     changed_files: list[str] = []
+    lane_head_sha = ""
     evidence_path = worktree_root / evidence_dir / f"run-{run_id}.json" if worktree_root and evidence_dir else None
     evidence_display = _lane_run_evidence_display(raw_manifest, run_id, _text(lane.get("id"))) if raw_manifest else None
     if not blockers and not dry_run and worktree_root:
@@ -959,6 +974,10 @@ def _manege_run(args: Namespace) -> int:
                 blockers.append(f"lane command {result['status']}: {command}")
                 break
         changed_files = _changed_files(worktree_root)
+        try:
+            lane_head_sha = _git_output(worktree_root, "rev-parse", "HEAD")
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree HEAD is not resolvable after run")
         if len(changed_files) > max_changed_files:
             blockers.append(f"changed files exceed --max-changed-files: {len(changed_files)}")
         evidence = {
@@ -968,6 +987,8 @@ def _manege_run(args: Namespace) -> int:
             "lane": lane,
             "manifest": raw_manifest,
             "status": "blocked" if blockers else "completed",
+            "head_sha": lane_head_sha or None,
+            "rebase_evidence": rebase_evidence,
             "commands": command_results,
             "executor_profile": executor_profile,
             "changed_files": changed_files,
@@ -998,6 +1019,8 @@ def _manege_run(args: Namespace) -> int:
             "lane_manifest": raw_manifest or None,
             "worktree_path": str(worktree_root) if worktree_root else None,
             "run_id": run_id,
+            "head_sha": lane_head_sha or None,
+            "rebase_evidence": rebase_evidence,
             "commands": commands,
             "executor_profile": executor_profile,
             "command_results": command_results,
@@ -1286,6 +1309,307 @@ def _manege_sequence(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _lane_rebase_evidence_display(raw_manifest: str, rebase_id: str, lane_id: str) -> str:
+    if "/.speculoos/" in raw_manifest:
+        worktree_prefix = raw_manifest.split("/.speculoos/", 1)[0]
+    else:
+        worktree_prefix = "<lane-worktree>"
+    return f"{worktree_prefix.rstrip('/')}/.speculoos/manege/{lane_id or '<lane>'}/evidence/rebase-{rebase_id}.json"
+
+
+def _run_lane_rebase(worktree_root: Path, base_branch: str, max_output_bytes: int) -> dict[str, Any]:
+    argv = ["git", "rebase", base_branch]
+    result: dict[str, Any] = {
+        "argv": argv,
+        "status": "failed",
+        "returncode": None,
+        "stdout": "",
+        "stderr": "",
+        "abort": None,
+    }
+    completed = subprocess.run(
+        ["git", "-C", str(worktree_root), *argv[1:]],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    result.update(
+        {
+            "returncode": completed.returncode,
+            "stdout": _truncate(completed.stdout, max_output_bytes),
+            "stderr": _truncate(completed.stderr, max_output_bytes),
+            "status": "passed" if completed.returncode == 0 else "failed",
+        }
+    )
+    if completed.returncode != 0:
+        abort = subprocess.run(
+            ["git", "-C", str(worktree_root), "rebase", "--abort"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        result["abort"] = {
+            "argv": ["git", "rebase", "--abort"],
+            "returncode": abort.returncode,
+            "stdout": _truncate(abort.stdout, max_output_bytes),
+            "stderr": _truncate(abort.stderr, max_output_bytes),
+            "status": "passed" if abort.returncode == 0 else "failed",
+        }
+    return result
+
+
+def _manege_rebase(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege rebase")
+    repo_root = Path(report["repo"])
+    raw_evidence_paths = _list(getattr(args, "run_evidence", []))
+    if len(raw_evidence_paths) != 1:
+        blockers.append("manege rebase needs exactly one --run-evidence")
+    raw_evidence = raw_evidence_paths[0] if raw_evidence_paths else ""
+
+    rebase_id = _text(getattr(args, "rebase_id", None)) or "lane-rebase"
+    if not _safe_id(rebase_id):
+        blockers.append("manege rebase needs safe --rebase-id")
+    expected_old_head_sha = _text(getattr(args, "expected_old_head_sha", None)).lower()
+    if not SHA_RE.fullmatch(expected_old_head_sha):
+        blockers.append("manege rebase needs --expected-old-head-sha as a 40-character SHA")
+    expected_base = _text(getattr(args, "expected_base", None)) or _text(getattr(args, "base", None)) or "dev"
+    max_output_bytes = _positive_int(getattr(args, "max_output_bytes", None)) or 12000
+    confirm_rebase = bool(getattr(args, "confirm_rebase", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_rebase
+    if confirm_rebase and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-rebase; no rebase will be performed")
+
+    evidence: dict[str, Any] | None = None
+    lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
+    raw_manifest = ""
+    manifest: dict[str, Any] | None = None
+    manifest_path: Path | None = None
+    worktree_root: Path | None = None
+    if raw_evidence:
+        evidence_path = _lane_run_evidence_path(repo_root, raw_evidence, blockers)
+        if evidence_path is not None:
+            evidence = _load_json_mapping(evidence_path, "run evidence", blockers)
+    if evidence is not None:
+        if evidence.get("kind") != "manege_lane_run_evidence":
+            blockers.append("run evidence kind must be manege_lane_run_evidence")
+        if _text(evidence.get("status")) != "completed":
+            blockers.append("run evidence status must be completed before rebase")
+        lane = _lane_from_run_evidence(evidence, "run evidence", blockers)
+        raw_manifest, manifest = _lane_manifest_from_run_evidence(repo_root, evidence, "run evidence", blockers)
+        if raw_manifest:
+            manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers)
+            if manifest_path is not None:
+                worktree_root = _worktree_root_from_manifest_path(manifest_path, blockers)
+
+    lane_base_branch = ""
+    lane_base_head = ""
+    evidence_dir = ""
+    if manifest:
+        base_value = manifest.get("base")
+        if not isinstance(base_value, dict):
+            blockers.append("lane manifest needs base mapping")
+        else:
+            lane_base_branch = _text(base_value.get("branch"))
+            lane_base_head = _text(base_value.get("head_sha"))
+            if lane_base_branch and lane_base_branch != expected_base:
+                blockers.append("lane manifest base branch must match --expected-base")
+            if lane_base_head and not SHA_RE.fullmatch(lane_base_head):
+                blockers.append("lane manifest base head must be a 40-character SHA")
+        evidence_dir = _text(manifest.get("evidence_dir"))
+        if not evidence_dir:
+            blockers.append("lane manifest needs evidence_dir")
+        else:
+            _validate_relative_path(evidence_dir, "lane manifest evidence_dir", blockers)
+
+    current_base_head = ""
+    try:
+        current_base_head = _git_output(repo_root, "rev-parse", expected_base)
+    except subprocess.CalledProcessError:
+        blockers.append(f"base branch {expected_base!r} is not resolvable")
+
+    current_branch = ""
+    branch_head = ""
+    changed_files_before: list[str] = []
+    evidence_changed_files: list[str] = []
+    payload_changed_files: list[str] = []
+    if worktree_root:
+        try:
+            _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
+            current_branch = _git_output(worktree_root, "branch", "--show-current")
+            branch_head = _git_output(worktree_root, "rev-parse", "HEAD")
+            changed_files_before = _changed_files(worktree_root)
+            evidence_changed_files, payload_changed_files = _split_evidence_changed_files(changed_files_before, evidence_dir)
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree is not a git worktree")
+    if lane["branch"]:
+        if current_branch and current_branch != lane["branch"]:
+            blockers.append("lane worktree current branch must match run evidence lane branch")
+    else:
+        blockers.append("run evidence lane branch is required before rebase")
+    if branch_head and expected_old_head_sha and branch_head.lower() != expected_old_head_sha:
+        blockers.append("lane worktree HEAD does not match --expected-old-head-sha")
+    if payload_changed_files:
+        blockers.append("lane worktree has non-evidence changes; commit or discard payload changes before rebase")
+
+    rebase_required = bool(current_base_head and lane_base_head and current_base_head != lane_base_head)
+    evidence_display = _lane_rebase_evidence_display(raw_manifest, rebase_id, lane["id"]) if raw_manifest else None
+    rebase_evidence_path = worktree_root / evidence_dir / f"rebase-{rebase_id}.json" if worktree_root and evidence_dir else None
+    command_result: dict[str, Any] | None = None
+    new_head_sha = branch_head
+    changed_files_after: list[str] = []
+
+    checks.append(_check("manege_rebase_evidence_count", "passed" if raw_evidence_paths else "blocked", str(len(raw_evidence_paths))))
+    checks.append(_check("manege_rebase_base_ref", "passed" if current_base_head else "blocked", expected_base))
+    checks.append(_check("manege_rebase_lane_branch", "passed" if branch_head else "blocked", lane["branch"] or "missing"))
+    checks.append(
+        _check(
+            "manege_rebase_exact_old_head",
+            "passed" if branch_head and expected_old_head_sha and branch_head.lower() == expected_old_head_sha else "blocked",
+            expected_old_head_sha or "missing",
+        )
+    )
+    checks.append(
+        _check(
+            "manege_rebase_dirty_payload_gate",
+            "blocked" if payload_changed_files else "passed",
+            str(len(payload_changed_files)),
+        )
+    )
+    checks.append(
+        _check(
+            "manege_rebase_stale_base",
+            "passed" if rebase_required else "info",
+            "rebase required" if rebase_required else "base already fresh",
+        )
+    )
+    checks.append(_check("manege_rebase_write_gate", "passed" if confirm_rebase else "info", "--confirm-rebase" if confirm_rebase else "dry-run by default"))
+
+    if not blockers and not dry_run and rebase_required and worktree_root:
+        command_result = _run_lane_rebase(worktree_root, expected_base, max_output_bytes)
+        try:
+            new_head_sha = _git_output(worktree_root, "rev-parse", "HEAD")
+            changed_files_after = _changed_files(worktree_root)
+        except subprocess.CalledProcessError:
+            blockers.append("lane worktree HEAD is not resolvable after rebase")
+        if command_result["status"] != "passed":
+            blockers.append("lane rebase command failed; conflict resolution remains manual")
+
+        branch_updated = command_result["status"] == "passed" and bool(branch_head and new_head_sha and branch_head != new_head_sha)
+        invalidated_evidence = {
+            "run_evidence": raw_evidence,
+            "review_evidence": "invalidated" if branch_updated else "unchanged",
+            "merge_plan": "invalidated" if branch_updated else "unchanged",
+            "fresh_run_required": branch_updated,
+            "fresh_exact_head_review_required": branch_updated,
+            "reason": "lane rebase changed the exact head" if branch_updated else "lane head unchanged",
+        }
+        evidence_payload = {
+            "schema_version": "0.1",
+            "kind": "manege_lane_rebase_evidence",
+            "rebase_id": rebase_id,
+            "lane": lane,
+            "manifest": raw_manifest,
+            "source_run_evidence": raw_evidence,
+            "status": "blocked" if blockers else "completed",
+            "base": {
+                "branch": expected_base,
+                "recorded_head_sha": lane_base_head or None,
+                "current_head_sha": current_base_head or None,
+            },
+            "head": {
+                "old_sha": branch_head or None,
+                "new_sha": new_head_sha or None,
+                "changed": branch_updated,
+            },
+            "command": command_result,
+            "changed_files_before": changed_files_before,
+            "changed_files_after": changed_files_after,
+            "invalidated_evidence": invalidated_evidence,
+            "safety_boundary": {
+                "rebase_performed": command_result["status"] == "passed",
+                "branch_updated": branch_updated,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "provider_call_performed": False,
+            },
+        }
+        if rebase_evidence_path is not None:
+            rebase_evidence_path.parent.mkdir(parents=True, exist_ok=True)
+            rebase_evidence_path.write_text(json.dumps(evidence_payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if not blockers and branch_updated and manifest_path is not None and manifest is not None:
+            manifest["base"] = {"branch": expected_base, "head_sha": current_base_head}
+            manifest["status"] = "rebased"
+            manifest["executor_status"] = "invalidated_by_rebase"
+            manifest["rebase"] = {
+                "latest_evidence": evidence_display,
+                "source_run_evidence": raw_evidence,
+                "old_base_head_sha": lane_base_head or None,
+                "new_base_head_sha": current_base_head or None,
+                "old_head_sha": branch_head or None,
+                "new_head_sha": new_head_sha or None,
+                "fresh_run_required": True,
+                "fresh_exact_head_review_required": True,
+                "rebased_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+            }
+            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    elif not blockers and not dry_run and not rebase_required:
+        warnings.append("lane base already matches current base; no rebase was performed")
+
+    branch_updated = bool(command_result and command_result.get("status") == "passed" and branch_head and new_head_sha and branch_head != new_head_sha)
+    rebase_performed = bool(command_result and command_result.get("status") == "passed")
+    evidence_written = bool(command_result and rebase_evidence_path is not None)
+    facts["manege_rebase_lane"] = lane["id"]
+    facts["manege_rebase_expected_base"] = expected_base
+    facts["manege_rebase_rebase_required"] = "true" if rebase_required else "false"
+    facts["manege_rebase_dry_run"] = "true" if dry_run else "false"
+    facts["manege_rebase_old_head_sha"] = branch_head or "missing"
+    facts["manege_rebase_new_head_sha"] = new_head_sha or "missing"
+    status = "blocked" if blockers else "planned" if dry_run and rebase_required else "fresh" if not rebase_required else "rebased"
+    report.update(
+        {
+            "status": status,
+            "dry_run": dry_run,
+            "lane": lane,
+            "run_evidence": raw_evidence or None,
+            "lane_manifest": raw_manifest or None,
+            "worktree_path": str(worktree_root) if worktree_root else None,
+            "base_branch": expected_base,
+            "lane_base_head_sha": lane_base_head or None,
+            "current_base_head_sha": current_base_head or None,
+            "old_head_sha": branch_head or None,
+            "new_head_sha": new_head_sha or None,
+            "rebase_required": rebase_required,
+            "rebase_evidence_file": evidence_display,
+            "command_result": command_result,
+            "changed_files_before": changed_files_before,
+            "evidence_changed_files": evidence_changed_files,
+            "payload_changed_files": payload_changed_files,
+            "changed_files_after": changed_files_after,
+            "invalidated_evidence": {
+                "run_evidence": raw_evidence or None,
+                "fresh_run_required": branch_updated,
+                "fresh_exact_head_review_required": branch_updated,
+                "reason": "lane rebase changed the exact head" if branch_updated else "no branch head change recorded",
+            },
+            "write_boundary": {
+                "writes": evidence_written or branch_updated,
+                "evidence_written": evidence_written,
+                "rebase_performed": rebase_performed,
+                "branch_updated": branch_updated,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def _lane_merge_namespace(
     args: Namespace,
     *,
@@ -1351,6 +1675,7 @@ def _manege_integrate(args: Namespace) -> int:
     changed_files: list[str] = []
     raw_manifest = ""
     manifest: dict[str, Any] | None = None
+    run_head_sha = ""
     if raw_evidence:
         evidence_path = _lane_run_evidence_path(repo_root, raw_evidence, blockers)
         if evidence_path is not None:
@@ -1363,6 +1688,9 @@ def _manege_integrate(args: Namespace) -> int:
             blockers.append("run evidence status must be completed before integration")
         lane = _lane_from_run_evidence(evidence, "run evidence", blockers)
         changed_files = _changed_files_from_evidence(evidence.get("changed_files"), "run evidence", blockers)
+        run_head_sha = _text(evidence.get("head_sha")).lower()
+        if run_head_sha and not SHA_RE.fullmatch(run_head_sha):
+            blockers.append("run evidence head_sha must be a 40-character SHA when present")
         raw_manifest, manifest = _lane_manifest_from_run_evidence(repo_root, evidence, "run evidence", blockers)
 
     lane_base_branch = ""
@@ -1401,6 +1729,26 @@ def _manege_integrate(args: Namespace) -> int:
             blockers.append(f"local lane branch is missing: {lane['branch']}")
     if branch_head and expected_head_sha and branch_head.lower() != expected_head_sha:
         blockers.append("local lane branch head does not match --expected-head-sha")
+    if run_head_sha and expected_head_sha and run_head_sha != expected_head_sha:
+        blockers.append("run evidence head_sha does not match --expected-head-sha")
+
+    rebase_lineage_ok = True
+    latest_rebase_evidence = ""
+    latest_rebase_new_head = ""
+    if manifest:
+        latest_rebase = manifest.get("rebase")
+        if isinstance(latest_rebase, dict) and latest_rebase.get("fresh_run_required") is True:
+            latest_rebase_evidence = _text(latest_rebase.get("latest_evidence"))
+            latest_rebase_new_head = _text(latest_rebase.get("new_head_sha")).lower()
+            evidence_rebase = evidence.get("rebase_evidence") if isinstance(evidence, dict) else None
+            evidence_rebase_file = _text(evidence_rebase.get("evidence_file")) if isinstance(evidence_rebase, dict) else ""
+            evidence_rebase_head = _text(evidence_rebase.get("new_head_sha")).lower() if isinstance(evidence_rebase, dict) else ""
+            if not latest_rebase_evidence or evidence_rebase_file != latest_rebase_evidence:
+                rebase_lineage_ok = False
+                blockers.append("run evidence was invalidated by lane rebase; rerun lane validation after rebase")
+            if latest_rebase_new_head and evidence_rebase_head and evidence_rebase_head != latest_rebase_new_head:
+                rebase_lineage_ok = False
+                blockers.append("run evidence rebase lineage does not match the latest lane rebase head")
 
     rebase_required = bool(current_base_head and lane_base_head and current_base_head != lane_base_head)
     if rebase_required:
@@ -1423,6 +1771,13 @@ def _manege_integrate(args: Namespace) -> int:
             "manege_integrate_rebase_gate",
             "blocked" if rebase_required else "passed",
             "rebase required" if rebase_required else "base fresh",
+        )
+    )
+    checks.append(
+        _check(
+            "manege_integrate_rebase_lineage",
+            "blocked" if not rebase_lineage_ok else "passed",
+            latest_rebase_evidence or "no rebase lineage required",
         )
     )
     checks.append(_check("manege_integrate_write_gate", "passed" if confirm_merge else "info", "--confirm-merge" if confirm_merge else "dry-run by default"))
@@ -1499,10 +1854,17 @@ def _manege_integrate(args: Namespace) -> int:
             "changed_files": changed_files,
             "changed_file_count": len(changed_files),
             "base_branch": expected_base,
+            "run_head_sha": run_head_sha or None,
             "lane_base_head_sha": lane_base_head or None,
             "current_base_head_sha": current_base_head or None,
             "branch_head_sha": branch_head or None,
             "rebase_required": rebase_required,
+            "rebase_lineage": {
+                "required": bool(latest_rebase_evidence),
+                "latest_rebase_evidence": latest_rebase_evidence or None,
+                "latest_rebase_new_head_sha": latest_rebase_new_head or None,
+                "satisfied": rebase_lineage_ok,
+            },
             "integration_execution": {
                 "pr": pr_number or None,
                 "expected_head_branch": expected_head_branch or None,
@@ -1691,6 +2053,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_gate(args)
     if getattr(args, "manege_command", None) == "sequence":
         return _manege_sequence(args)
+    if getattr(args, "manege_command", None) == "rebase":
+        return _manege_rebase(args)
     if getattr(args, "manege_command", None) == "integrate":
         return _manege_integrate(args)
     if getattr(args, "manege_command", None) == "status":

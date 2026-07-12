@@ -1,0 +1,58 @@
+{
+  "base": {
+    "branch": "dev",
+    "current_head_sha": "2222222222222222222222222222222222222222",
+    "recorded_head_sha": "1111111111111111111111111111111111111111"
+  },
+  "changed_files_after": [
+    ".speculoos/manege/docs/evidence/rebase-docs.json"
+  ],
+  "changed_files_before": [
+    ".speculoos/manege/docs/evidence/lane-manifest.json"
+  ],
+  "command": {
+    "abort": null,
+    "argv": [
+      "git",
+      "rebase",
+      "dev"
+    ],
+    "returncode": 0,
+    "status": "passed",
+    "stderr": "",
+    "stdout": ""
+  },
+  "head": {
+    "changed": true,
+    "new_sha": "4444444444444444444444444444444444444444",
+    "old_sha": "3333333333333333333333333333333333333333"
+  },
+  "invalidated_evidence": {
+    "fresh_exact_head_review_required": true,
+    "fresh_run_required": true,
+    "merge_plan": "invalidated",
+    "reason": "lane rebase changed the exact head",
+    "review_evidence": "invalidated",
+    "run_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/run-before-rebase.json"
+  },
+  "kind": "manege_lane_rebase_evidence",
+  "lane": {
+    "branch": "speculoos/pr-244-docs",
+    "id": "docs",
+    "task": "pr-244-docs"
+  },
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "rebase_id": "docs",
+  "safety_boundary": {
+    "branch_pushed": false,
+    "branch_updated": true,
+    "merge_performed": false,
+    "provider_call_performed": false,
+    "pull_request_opened": false,
+    "rebase_performed": true,
+    "release_performed": false
+  },
+  "schema_version": "0.1",
+  "source_run_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/run-before-rebase.json",
+  "status": "completed"
+}

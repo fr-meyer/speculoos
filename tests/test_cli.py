@@ -1299,6 +1299,35 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(manege_sequence.conflict_policy, "serialize")
 
+        manege_rebase = parser.parse_args(
+            [
+                "manege",
+                "rebase",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--rebase-id",
+                "docs",
+                "--expected-base",
+                "dev",
+                "--expected-old-head-sha",
+                "b" * 40,
+                "--max-output-bytes",
+                "8000",
+                "--confirm-rebase",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_rebase.command, "manege")
+        self.assertEqual(manege_rebase.manege_command, "rebase")
+        self.assertEqual(
+            manege_rebase.run_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json"],
+        )
+        self.assertEqual(manege_rebase.rebase_id, "docs")
+        self.assertEqual(manege_rebase.expected_base, "dev")
+        self.assertEqual(manege_rebase.expected_old_head_sha, "b" * 40)
+        self.assertTrue(manege_rebase.confirm_rebase)
+
         manege_integrate = parser.parse_args(
             [
                 "manege",

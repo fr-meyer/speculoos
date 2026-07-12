@@ -1,0 +1,45 @@
+id: pr-244-manege-lane-rebase-execution
+title: Add Manège controlled lane rebase execution
+status: in_progress
+branch: speculoos/pr-244-manege-lane-rebase-execution
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+scope:
+  - add a dry-run-by-default Manège lane rebase command for one stale local lane
+  - require exact old lane HEAD verification before rebase execution
+  - refuse non-evidence dirty lane worktree payload changes before rebase
+  - write sanitized rebase evidence with old base, new base, old head, new head, command result, and invalidated evidence state
+  - update lane manifests so old run/review evidence cannot satisfy integration after a rebase
+  - require fresh post-rebase lane run evidence and exact-head review before manege integrate can proceed
+non_goals:
+  - pushing lane branches, opening lane PRs, merging lanes, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, or changing model routes
+  - automatic conflict resolution, force-push, remote rebase, branch publication, PR creation, or provider calls
+  - executing Cursor Composer, Codex/OpenClaw handoff adapters, sessions, tmux, or private host commands
+acceptance:
+  - manege rebase plans without writes by default and requires --confirm-rebase before local rebase execution
+  - manege rebase checks exactly one completed run evidence file, its lane manifest, current base SHA, local lane branch, and --expected-old-head-sha
+  - manege rebase writes a tiny sanitized evidence JSON and marks run/review evidence invalidated when the branch head changes
+  - manege rebase blocks dirty payload files while allowing Manège evidence files
+  - manege integrate blocks run evidence invalidated by a later lane rebase
+  - a fresh post-rebase manege run records the rebase lineage and can satisfy manege integrate before merge-plan review checks
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_auto_merge_execute tests.test_branch_cleanup_execute -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 42ff5e3ccc8f684637837c7bddbc23ee1be5efc3
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_auto_merge_execute tests.test_branch_cleanup_execute -q ran 93 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 420 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+notes:
+  - This PR adds local lane rebase execution only; remote branch publication and lane PR review remain separate explicit workflow steps.
