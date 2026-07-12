@@ -721,6 +721,59 @@ Cursor, Codex/OpenClaw, a host shell, or a provider ran. It must not contain
 private command strings, host-local paths, raw prompts, transcripts, credentials,
 provider payloads, or model output.
 
+## Manège Launch Evidence
+
+`manege launch` consumes one `handoff-<id>.json` artifact and writes a separate
+launch authorization artifact only after `--confirm-launch`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_compagnon_launch_evidence",
+  "launch_id": "cursor",
+  "status": "launch_ready",
+  "handoff_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/handoff-cursor.json",
+  "handoff_id": "cursor",
+  "lane": {
+    "id": "docs",
+    "task": "pr-247-docs",
+    "branch": "speculoos/manege/docs"
+  },
+  "head_sha": "1111111111111111111111111111111111111111",
+  "executor_profile": {
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "adapter_key": "cursor-composer",
+    "permission_tier": "agent_handoff"
+  },
+  "launch_policy": {
+    "runtime_backend": "cursor-composer",
+    "launch_authorized": true,
+    "operator_action_required": true,
+    "external_worker_output_expected": "private_ref_only"
+  },
+  "safety_boundary": {
+    "launch_evidence_written": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "shell_command_executed": false,
+    "provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The launch gate verifies the handoff kind/status, task, lane, exact head SHA,
+Compagnon profile, Boussole profile, non-local `agent_handoff` permission tier,
+optional `runtime-gate check`, and optional no-execution adapter availability
+before writing evidence. The artifact authorizes an operator/runtime adapter to
+begin work; it is not worker output and must not include raw prompts,
+transcripts, private host paths, private command strings, credentials, provider
+payloads, or model output.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without

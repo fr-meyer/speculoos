@@ -390,6 +390,67 @@ class WorkflowPlanTests(unittest.TestCase):
         }
         (repo / ".speculoos" / "compagnonnage.yaml").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
+    def write_boussole(self, repo: Path) -> None:
+        steps = [
+            "orchestration",
+            "planning",
+            "critique",
+            "review",
+            "verification",
+            "summarization",
+            "implementation_handoff",
+            "fallback",
+        ]
+        config = {
+            "schema_version": "0.1",
+            "kind": "boussole",
+            "status": "active",
+            "default_profile": "balanced",
+            "required_steps": steps,
+            "advisory_bridge": {
+                "provider": "model-a-la-carte",
+                "mode": "no-secret-advisory",
+                "writes": False,
+                "request_fields": ["step", "task", "context", "candidate_profiles", "constraints"],
+                "response_fields": ["ranked_recommendations", "rationale", "caveats"],
+            },
+            "profiles": {
+                "balanced": {
+                    "mode": "profile",
+                    "steps": {
+                        step: {
+                            "route_policy": "current_default",
+                            "capability": "handoff" if step == "implementation_handoff" else step,
+                            "strict_contract": {
+                                "evidence_required": True,
+                                "required_route_class": "current_default",
+                                "allowed_evidence_sources": ["boussole-runtime-evidence.v1"],
+                            },
+                        }
+                        for step in steps
+                    },
+                },
+            },
+        }
+        (repo / ".speculoos" / "boussole.yaml").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+    def write_boussole_evidence(self, repo: Path, **overrides: object) -> Path:
+        payload: dict[str, Any] = {
+            "schema_version": "0.1",
+            "kind": "boussole_runtime_evidence",
+            "source": "boussole-runtime-evidence.v1",
+            "task": "pr-247-manege-handoff-launch-gate",
+            "step": "implementation_handoff",
+            "profile": "balanced",
+            "route_class": "current_default",
+            "capability": "handoff",
+            "executor": "cursor-composer",
+        }
+        payload.update(overrides)
+        path = repo / ".speculoos" / "boussole-evidence.json"
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return path
+
     def write_run_evidence(
         self,
         lane_root: Path,
@@ -758,6 +819,155 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertFalse(payload["safety_boundary"]["executor_spawned"])
         self.assertFalse(payload["safety_boundary"]["provider_call_performed"])
         self.assertFalse(payload["private_boundary"]["committed_command_material"])
+
+    def test_manege_launch_writes_cursor_launch_gate_without_executor_spawn(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        self.write_boussole(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+        boussole_evidence = self.write_boussole_evidence(repo)
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor"):
+            handoff_exit, handoff_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="handoff",
+                    task="pr-247-manege-handoff-launch-gate",
+                    lane_manifest=manifest,
+                    handoff_id="cursor",
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    require_compagnon_available=True,
+                    objective="Implement the docs lane",
+                    context_ref=["docs/carte-blanche-roadmap.md"],
+                    allowed_paths=["docs"],
+                    validations=["python3 -m unittest tests.test_cli -q"],
+                    expected_output=["private transcript reference"],
+                    max_changed_files="10",
+                    confirm_handoff=True,
+                    dry_run=False,
+                ),
+            )
+            launch_exit, launch_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="launch",
+                    task="pr-247-manege-handoff-launch-gate",
+                    handoff_evidence=handoff_report["evidence_file"],
+                    launch_id="cursor",
+                    expected_head_sha=head_sha,
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    runtime_step="implementation_handoff",
+                    boussole_evidence_file=str(boussole_evidence),
+                    boussole_config_file=None,
+                    config_file=None,
+                    require_runtime_gate=True,
+                    require_compagnon_available=True,
+                    max_changed_files="10",
+                    confirm_launch=True,
+                    dry_run=False,
+                ),
+            )
+
+        launch_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "launch-cursor.json"
+        self.assertEqual(handoff_exit, 0)
+        self.assertEqual(launch_exit, 0)
+        self.assertEqual(launch_report["status"], "launch_ready")
+        self.assertEqual(launch_report["runtime_gate"]["status"], "ok")
+        self.assertTrue(launch_report["write_boundary"]["launch_evidence_written"])
+        self.assertFalse(launch_report["write_boundary"]["executor_spawned"])
+        self.assertFalse(launch_report["write_boundary"]["provider_call_performed"])
+        self.assertEqual(launch_report["launch_policy"]["runtime_backend"], "cursor-composer")
+        self.assertTrue(launch_path.exists())
+        evidence = json.loads(launch_path.read_text(encoding="utf-8"))
+        self.assertEqual(evidence["kind"], "manege_compagnon_launch_evidence")
+        self.assertEqual(evidence["status"], "launch_ready")
+        self.assertTrue(evidence["launch_policy"]["launch_authorized"])
+        self.assertFalse(evidence["safety_boundary"]["executor_spawned"])
+        self.assertFalse(evidence["safety_boundary"]["provider_call_performed"])
+        self.assertNotIn("/usr/bin/cursor", json.dumps(evidence))
+
+    def test_manege_launch_blocks_stale_lane_head(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor"):
+            handoff_exit, handoff_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="handoff",
+                    task="pr-247-manege-handoff-launch-gate",
+                    lane_manifest=manifest,
+                    handoff_id="cursor",
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    require_compagnon_available=True,
+                    objective="Implement the docs lane",
+                    context_ref=[],
+                    allowed_paths=["docs"],
+                    validations=[],
+                    expected_output=[],
+                    max_changed_files="10",
+                    confirm_handoff=True,
+                    dry_run=False,
+                ),
+            )
+        self.commit_lane_payload(lane_root, "docs/new-page.md")
+
+        launch_exit, launch_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="launch",
+                task="pr-247-manege-handoff-launch-gate",
+                handoff_evidence=handoff_report["evidence_file"],
+                launch_id="cursor",
+                expected_head_sha=handoff_report["head_sha"],
+                compagnon="cursor-composer",
+                compagnon_mode="implementation_handoff",
+                boussole_profile="balanced",
+                runtime_step="implementation_handoff",
+                boussole_evidence_file=None,
+                boussole_config_file=None,
+                config_file=None,
+                require_runtime_gate=False,
+                require_compagnon_available=False,
+                max_changed_files="10",
+                confirm_launch=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(handoff_exit, 0)
+        self.assertEqual(launch_exit, 1)
+        self.assertEqual(launch_report["status"], "blocked")
+        self.assertIn("lane worktree HEAD must match", " ".join(launch_report["blockers"]))
+        self.assertFalse(launch_report["write_boundary"]["launch_evidence_written"])
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "launch-cursor.json").exists())
+
+    def test_manege_launch_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_handoff/launch-cursor.json")
+        payload = json.loads(fixture.read_text(encoding="utf-8"))
+        serialized = json.dumps(payload)
+
+        self.assertEqual(payload["kind"], "manege_compagnon_launch_evidence")
+        self.assertEqual(payload["executor_profile"]["adapter_key"], "cursor-composer")
+        self.assertFalse(payload["safety_boundary"]["executor_spawned"])
+        self.assertFalse(payload["safety_boundary"]["provider_call_performed"])
+        self.assertFalse(payload["private_boundary"]["committed_command_material"])
+        self.assertNotIn("/usr/bin/cursor", serialized)
+        self.assertNotIn("OPENAI_API_KEY", serialized)
         self.assertNotIn("/usr/bin/cursor", serialized)
         self.assertNotIn("raw_command", serialized)
         self.assertNotIn("api_key", serialized)
