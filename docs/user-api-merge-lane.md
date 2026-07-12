@@ -230,12 +230,16 @@ requests the repo-local `.speculoos` metadata commit by default so operators do
 not accidentally fall back to a follow-up closeout PR. Use
 `--no-post-merge-metadata-commit` only when deliberately opting out. The metadata
 commit path first requires a clean checkout that can fetch, switch to, and
-fast-forward the expected base branch; if that cannot be done cleanly,
+fast-forward the expected base branch. If direct fetch is unavailable in a
+private container clone, it tries the approved broker `sync-branch` path and
+only accepts a local ref fallback when that ref matches the broker-verified live
+base SHA. If the checkout cannot prove the verified base commit cleanly,
 `merge-execute` blocks before calling the live merge command. After verified
-post-merge readback, it fetches/switches/fast-forwards the base checkout again
-and still only writes metadata when local `HEAD` is exactly the verified merge
-commit and only stages `.speculoos/` paths. `--post-merge-metadata-commit`
-remains available as an explicit request when no task contract is present.
+post-merge readback, it repeats the same fetch/broker-sync/verified-ref checkout
+against the merge commit and still only writes metadata when local `HEAD` is
+exactly the verified merge commit and only stages `.speculoos/` paths.
+`--post-merge-metadata-commit` remains available as an explicit request when no
+task contract is present.
 
 ## Execution Sequence
 
@@ -245,17 +249,17 @@ remains available as an explicit request when no task contract is present.
 4. Verify validation/check/reviewer evidence required by the repo policy.
 5. Verify the selected actor profile supports `merge_actor`.
 6. Ask for explicit approval naming the PR number and head SHA.
-7. For inline metadata, fetch/switch/fast-forward the local checkout to the clean
-   base branch.
+7. For inline metadata, fetch or broker-sync the local checkout to the clean
+   base branch, verified against the live base SHA.
 8. Resolve the `user_api` credential through private host config only.
 9. Call the GitHub PR merge API with the expected SHA guard.
 10. Re-read the PR and verify GitHub reports the expected merge commit,
    `merged_by` login, exact head SHA, and branch-deletion result.
 11. Record sanitized evidence in the command report.
-12. Fetch/switch/fast-forward the base checkout and create a `.speculoos`-only
-    metadata commit by default when the task has a
-    `post_merge_expected` contract and the local base branch is exactly at the
-    verified merge commit.
+12. Fetch or broker-sync the base checkout to the verified merge commit and
+    create a `.speculoos`-only metadata commit by default when the task has a
+    `post_merge_expected` contract and the local base branch is exactly at that
+    commit.
 
 The lane must not silently fall back to a bot/app merge. `mergeguez` remains an
 explicit override only.

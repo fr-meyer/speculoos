@@ -154,8 +154,11 @@ Use `head_sha: merge-plan-exact-head` for committed task metadata: the exact
 against broker live PR state immediately before merge. After a real
 `merge-execute`, Speculoos re-reads broker PR state and records sanitized
 post-merge readback in the command evidence. If `--post-merge-metadata-commit`
-is passed, it may create a local commit touching only `.speculoos/`, and only
-when the local base branch is exactly at the verified merge commit.
+is passed or auto-enabled by the task contract, it may create a local commit
+touching only `.speculoos/`, and only when the local base branch is exactly at
+the verified merge commit. Private clones that cannot directly fetch `origin`
+may use the approved broker `sync-branch` fallback, but stale local refs still
+block unless they match the broker-verified base SHA or merge commit.
 
 ## Release Evidence
 

@@ -493,6 +493,7 @@ def collect_github_pr_state(
     author = _author_payload(payload)
     checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
     base_ref = _safe_text(base.get("ref"))
+    base_sha = _safe_text(base.get("sha")).lower()
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
     author_login = _safe_text(author.get("login"))
@@ -518,6 +519,7 @@ def collect_github_pr_state(
                 else ""
             ),
             "live_pr_base_branch": base_ref,
+            "live_pr_base_sha": base_sha,
             "live_pr_head_branch": head_ref,
             "live_pr_head_sha": head_sha,
             "live_pr_author_login": author_login or "unknown",

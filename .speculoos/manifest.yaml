@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-232-broker-safe-inline-metadata-sync
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-232-broker-safe-inline-metadata-sync
   default_branch: main
 status:
-  phase: idle
+  phase: implementation
   pret_a_coder: idle
   blocker_summary: []
 publication_policy:
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: planned
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-232-broker-safe-inline-metadata-sync
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -119,11 +119,11 @@ gates:
     - private-data-check-pass
     - review-policy-recorded
 current_task:
-  id: pr-231-merge-execute-checkout-guard
-  title: Guard merge-execute inline metadata checkout state
+  id: pr-232-broker-safe-inline-metadata-sync
+  title: Broker-safe inline metadata sync
   type: implementation
-  branch: speculoos/pr-231-merge-execute-checkout-guard
+  branch: speculoos/pr-232-broker-safe-inline-metadata-sync
   base_branch: dev
-  task_file: .speculoos/tasks/pr-231-merge-execute-checkout-guard.yaml
+  task_file: .speculoos/tasks/pr-232-broker-safe-inline-metadata-sync.yaml
   status: implementation
-  pull_request: 231
+  pull_request: null
