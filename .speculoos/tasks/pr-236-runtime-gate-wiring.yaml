@@ -5,11 +5,11 @@ branch: speculoos/pr-236-runtime-gate-wiring
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 236
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyidB8
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyidB8
+  project_status: In Progress
   head_sha: null
   merge_commit: null
 post_merge_expected:
@@ -55,5 +55,7 @@ evidence:
   - compileall passed for src and tests
   - git diff --check passed
   - Speculoos validate passed for pr-236-runtime-gate-wiring
+  - 'PR #236 opened for pr-236-runtime-gate-wiring'
+  - 'PR #236 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyidB8'
 notes:
   - This PR is the first gate-wiring slice; Cockpit, request-review, and broader executor adapter wiring remain follow-up work.
