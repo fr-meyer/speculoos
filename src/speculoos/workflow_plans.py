@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .compagnonnage import collect_compagnonnage_detect, collect_compagnonnage_resolve
 from .reporting import emit_report
 from .status import collect_status
 
@@ -639,6 +640,114 @@ def _run_lane_command(worktree_root: Path, command: str, timeout_seconds: int, m
     return result
 
 
+def _manege_compagnon_gate(
+    args: Namespace,
+    task: str | None,
+    *,
+    dry_run: bool,
+    command_count: int,
+    blockers: list[str],
+    warnings: list[str],
+    checks: list[dict[str, str]],
+    facts: dict[str, str],
+) -> dict[str, Any] | None:
+    compagnon = _text(getattr(args, "compagnon", None))
+    if not compagnon:
+        return None
+
+    mode = _text(getattr(args, "compagnon_mode", None)) or "validation"
+    boussole_profile = _text(getattr(args, "boussole_profile", None))
+    config_file = _text(getattr(args, "config_file", None)) or None
+    require_available = bool(getattr(args, "require_compagnon_available", False))
+
+    resolve_args = Namespace(
+        repo=getattr(args, "repo", "."),
+        base=getattr(args, "base", "dev"),
+        repo_slug=getattr(args, "repo_slug", None),
+        config_file=config_file,
+        compagnon=compagnon,
+        mode=mode,
+        task=task,
+        boussole_profile=boussole_profile or None,
+        context=["manege lane run"],
+        json=True,
+    )
+    resolution_report = collect_compagnonnage_resolve(resolve_args)
+    resolution = resolution_report.get("resolution") if isinstance(resolution_report.get("resolution"), dict) else None
+    if resolution_report.get("warnings"):
+        warnings.extend(str(item) for item in resolution_report["warnings"])
+    if resolution_report.get("blockers"):
+        blockers.extend(f"compagnon resolve: {item}" for item in resolution_report["blockers"])
+    checks.append(
+        _check(
+            "manege_compagnon_resolve",
+            "blocked" if resolution_report.get("blockers") else "passed",
+            compagnon,
+        )
+    )
+
+    detection_report: dict[str, Any] | None = None
+    detection: dict[str, Any] | None = None
+    if require_available:
+        detect_args = Namespace(
+            repo=getattr(args, "repo", "."),
+            base=getattr(args, "base", "dev"),
+            repo_slug=getattr(args, "repo_slug", None),
+            config_file=config_file,
+            compagnon=compagnon,
+            mode=mode,
+            dry_run=False,
+            json=True,
+        )
+        detection_report = collect_compagnonnage_detect(detect_args)
+        detection = detection_report.get("detection") if isinstance(detection_report.get("detection"), dict) else None
+        if detection_report.get("warnings"):
+            warnings.extend(str(item) for item in detection_report["warnings"])
+        if detection_report.get("blockers"):
+            blockers.extend(f"compagnon detect: {item}" for item in detection_report["blockers"])
+        status = _text(detection.get("status") if detection else None)
+        if status == "unavailable":
+            blockers.append(f"Compagnon {compagnon} availability is unavailable")
+        checks.append(
+            _check(
+                "manege_compagnon_availability",
+                "blocked" if detection_report.get("blockers") or status == "unavailable" else "passed",
+                status or "missing",
+            )
+        )
+
+    adapter_key = _text(resolution.get("adapter_key") if resolution else None)
+    permission_tier = _text(resolution.get("permission_tier") if resolution else None)
+    if command_count and not dry_run and adapter_key and adapter_key != "local-command":
+        blockers.append("manege run can execute --command only with the local-command Compagnon adapter")
+        checks.append(_check("manege_compagnon_live_adapter", "blocked", adapter_key))
+    elif adapter_key:
+        checks.append(_check("manege_compagnon_live_adapter", "passed", adapter_key))
+
+    facts["manege_compagnon"] = compagnon
+    facts["manege_compagnon_mode"] = mode
+    facts["manege_compagnon_adapter"] = adapter_key or "missing"
+    if boussole_profile:
+        facts["manege_compagnon_boussole_profile"] = boussole_profile
+
+    unavailable = bool(detection and _text(detection.get("status")) == "unavailable")
+    return {
+        "required": True,
+        "compagnon": compagnon,
+        "mode": mode,
+        "boussole_profile": boussole_profile or None,
+        "adapter_key": adapter_key or None,
+        "permission_tier": permission_tier or None,
+        "shell_policy": resolution.get("shell_policy") if resolution else None,
+        "timeout_policy": resolution.get("timeout_policy") if resolution else None,
+        "evidence": resolution.get("evidence") if resolution else None,
+        "availability": detection,
+        "require_available": require_available,
+        "status": "blocked" if resolution_report.get("blockers") or (detection_report and detection_report.get("blockers")) or unavailable else "passed",
+        "private_boundary": "no private command material emitted by Compagnonnage",
+    }
+
+
 def _worktree_manifest(
     *,
     lane: dict[str, Any],
@@ -821,6 +930,16 @@ def _manege_run(args: Namespace) -> int:
         except subprocess.CalledProcessError:
             blockers.append("lane worktree is not a git worktree")
 
+    executor_profile = _manege_compagnon_gate(
+        args,
+        report["task"],
+        dry_run=dry_run,
+        command_count=len(commands),
+        blockers=blockers,
+        warnings=warnings,
+        checks=checks,
+        facts=facts,
+    )
     checks.append(_check("manege_run_write_gate", "passed" if confirm_run else "info", "--confirm-run" if confirm_run else "dry-run by default"))
     checks.append(_check("manege_run_command_count", "passed" if commands else "blocked", str(len(commands))))
 
@@ -846,6 +965,7 @@ def _manege_run(args: Namespace) -> int:
             "manifest": raw_manifest,
             "status": "blocked" if blockers else "completed",
             "commands": command_results,
+            "executor_profile": executor_profile,
             "changed_files": changed_files,
             "limits": {
                 "timeout_seconds": timeout_seconds,
@@ -875,6 +995,7 @@ def _manege_run(args: Namespace) -> int:
             "worktree_path": str(worktree_root) if worktree_root else None,
             "run_id": run_id,
             "commands": commands,
+            "executor_profile": executor_profile,
             "command_results": command_results,
             "changed_files": changed_files,
             "evidence_file": evidence_display,

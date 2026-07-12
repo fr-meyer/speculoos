@@ -1433,6 +1433,20 @@ def build_parser() -> argparse.ArgumentParser:
     manege_run_parser.add_argument("--lane-manifest", help="Repo-safe path to a lane-manifest.json produced by manege apply.")
     manege_run_parser.add_argument("--run-id", default="lane-run")
     manege_run_parser.add_argument("--command", dest="run_command", action="append", default=[], help="Argv-style local command. Repeatable.")
+    manege_run_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Optional Compagnon profile required for this lane run.")
+    manege_run_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="validation",
+        help="Compagnonnage mode to require when --compagnon is supplied. Defaults to validation.",
+    )
+    manege_run_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check for the Compagnon.")
+    manege_run_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_run_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run the no-execution Compagnonnage availability check and block unavailable adapters.",
+    )
     manege_run_parser.add_argument("--timeout-seconds", default="120")
     manege_run_parser.add_argument("--max-output-bytes", default="12000")
     manege_run_parser.add_argument("--max-changed-files", default="100")
