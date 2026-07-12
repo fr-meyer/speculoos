@@ -1,6 +1,6 @@
 id: pr-236-runtime-gate-wiring
 title: Wire runtime gate evidence into workflow runners
-status: in_progress
+status: merged
 branch: speculoos/pr-236-runtime-gate-wiring
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyidB8
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyidB8
-  project_status: In Progress
+  project_status: Done
   head_sha: null
-  merge_commit: null
+  merge_commit: 4e7ef8047341910ab6aaf72028254bf6ddc6faa7
 post_merge_expected:
   pull_request: 236
   base_branch: dev
@@ -58,5 +58,8 @@ evidence:
   - 'PR #236 opened for pr-236-runtime-gate-wiring'
   - 'PR #236 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyidB8'
   - post_merge_expected.pull_request set to 236 after PR publication
+  - 'PR #236 merged with merge commit 4e7ef8047341910ab6aaf72028254bf6ddc6faa7'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyidB8 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR is the first gate-wiring slice; Cockpit, request-review, and broader executor adapter wiring remain follow-up work.
