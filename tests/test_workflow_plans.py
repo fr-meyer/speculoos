@@ -1107,6 +1107,37 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertNotIn("/usr/bin/cursor", serialized)
         self.assertNotIn("transcript_text", serialized)
 
+    def test_manege_worker_output_normalizes_allowed_paths(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(lane_root, manifest, allowed_paths=["./docs/."])
+        docs_path = lane_root / "docs" / "usage.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Usage\n", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-248-manege-runtime-worker-output",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-248/cursor",
+                output_sha256="a" * 64,
+                result="completed",
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "worker_output_ready")
+        self.assertEqual(report["changed_files"], ["docs/usage.md"])
+        self.assertNotIn("outside launch allowed paths", " ".join(report["blockers"]))
+
     def test_manege_worker_output_blocks_public_ref_and_out_of_scope_changes(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)

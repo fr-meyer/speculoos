@@ -478,9 +478,19 @@ def _optional_sha256(value: object, label: str, blockers: list[str]) -> str:
     return digest
 
 
+def _normalized_relative_path(value: str) -> str:
+    if not value:
+        return ""
+    parts = [part for part in PurePosixPath(value).parts if part and part != "."]
+    return "/".join(parts) if parts else "."
+
+
 def _path_matches_allowed(path: str, allowed_path: str) -> bool:
-    allowed = allowed_path.rstrip("/")
-    return bool(allowed) and (path == allowed or path.startswith(f"{allowed}/"))
+    allowed = _normalized_relative_path(allowed_path)
+    changed_path = _normalized_relative_path(path)
+    if allowed == ".":
+        return bool(changed_path) and changed_path != "."
+    return bool(allowed) and (changed_path == allowed or changed_path.startswith(f"{allowed}/"))
 
 
 def _out_of_scope_files(changed_files: list[str], allowed_paths: list[str]) -> list[str]:
