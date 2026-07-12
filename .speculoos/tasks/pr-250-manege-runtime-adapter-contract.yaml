@@ -1,6 +1,6 @@
 id: pr-250-manege-runtime-adapter-contract
 title: Add Manège evidence-only runtime adapter contract
-status: in_progress
+status: merged
 branch: speculoos/pr-250-manege-runtime-adapter-contract
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyj6vU
-  project_status: In Progress
+  project_status: Done
   head_sha: 8e53d1eccc0a8162dffcf591ae7d46ae3442d715
+  merge_commit: 05194b3159d70d9b9b9547b8fa358fd605f7c579
 post_merge_expected:
   pull_request: 250
   base_branch: dev
@@ -54,5 +55,8 @@ evidence:
   - Mergeguez exact-head review on 8e53d1eccc0a8162dffcf591ae7d46ae3442d715 approved with 0 blockers and 0 findings
   - 'PR #250 opened for pr-250-manege-runtime-adapter-contract'
   - 'PR #250 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyj6vU'
+  - 'PR #250 merged with merge commit 05194b3159d70d9b9b9547b8fa358fd605f7c579'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyj6vU moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice adds an evidence-only adapter contract layer. Real runtime execution remains private operator/runtime behavior outside committed command material and outside this PR.
