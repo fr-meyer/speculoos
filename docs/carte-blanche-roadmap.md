@@ -158,8 +158,12 @@ Target progression:
 5. **Manège run.** Landed as `speculoos manege run`: a dry-run-by-default,
    `--confirm-run`-gated lane runner that executes explicit argv-only local
    commands inside one prepared lane worktree, writes bounded run evidence, and
-   reports changed files. Future Compagnon-backed worker adapters can build on
-   this evidence shape.
+   reports changed files. Compagnon-backed profile gating also landed here:
+   `manege run --compagnon ...` resolves the committed Compagnonnage profile,
+   optionally checks adapter availability without executing it, blocks
+   mismatched mode/profile usage, and records sanitized executor-profile
+   evidence. Live command execution remains limited to the `local-command`
+   adapter; Cursor/Codex handoff execution is still future work.
 6. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
    evidence gate that compares lane changed-file evidence before integration,
    blocks overlapping writes unless an explicit conflict policy allows
@@ -714,7 +718,10 @@ Current implemented slice:
 - `speculoos manege run` is dry-run by default and, with `--confirm-run`, runs
   explicit argv-only local commands inside one prepared lane worktree, writes
   `.speculoos/manege/<lane>/evidence/run-<id>.json`, captures bounded output,
-  and reports changed files without remote or provider actions.
+  and reports changed files without remote or provider actions. With
+  `--compagnon`, it resolves and records sanitized Compagnonnage profile
+  evidence, can check adapter availability without executing the adapter, and
+  allows live `--command` execution only for the `local-command` adapter.
 - `speculoos manege gate` reads lane run evidence, compares changed-file sets,
   blocks overlaps by default, allows overlap only under an explicit serialized
   integration policy, and performs no worktree, executor, branch, PR, merge,
@@ -733,7 +740,7 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- Compagnon-backed per-lane executor adapters
+- live Compagnon handoff execution adapters for Cursor/Codex lanes
 - controlled rebase/merge execution after per-lane review evidence
 
 ## Implementation Order

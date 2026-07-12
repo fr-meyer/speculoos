@@ -1225,6 +1225,15 @@ class CliTests(unittest.TestCase):
                 "smoke",
                 "--command",
                 "python3 -c 'print(123)'",
+                "--compagnon",
+                "local-command",
+                "--compagnon-mode",
+                "validation",
+                "--boussole-profile",
+                "balanced",
+                "--compagnonnage-file",
+                ".speculoos/compagnonnage.yaml",
+                "--require-compagnon-available",
                 "--timeout-seconds",
                 "30",
                 "--confirm-run",
@@ -1235,6 +1244,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_run.manege_command, "run")
         self.assertEqual(manege_run.run_id, "smoke")
         self.assertEqual(manege_run.run_command, ["python3 -c 'print(123)'"])
+        self.assertEqual(manege_run.compagnon, "local-command")
+        self.assertEqual(manege_run.compagnon_mode, "validation")
+        self.assertEqual(manege_run.boussole_profile, "balanced")
+        self.assertEqual(manege_run.config_file, ".speculoos/compagnonnage.yaml")
+        self.assertTrue(manege_run.require_compagnon_available)
         self.assertTrue(manege_run.confirm_run)
 
         manege_gate = parser.parse_args(

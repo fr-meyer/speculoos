@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from speculoos.workflow_plans import enchainements_command, manege_command
 
@@ -304,6 +305,73 @@ class WorkflowPlanTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         return lane_root, f"{worktree_root}/{lane_id}/.speculoos/manege/{lane_id}/evidence/lane-manifest.json"
 
+    def write_compagnonnage(self, repo: Path) -> None:
+        config = {
+            "schema_version": "0.1",
+            "kind": "compagnonnage",
+            "status": "active",
+            "default_compagnon": "local-command",
+            "required_modes": [
+                "planning",
+                "implementation_handoff",
+                "validation",
+                "review_fix",
+                "fallback",
+            ],
+            "compagnons": {
+                "local-command": {
+                    "description": "Local validation adapter.",
+                    "modes": ["validation", "fallback"],
+                    "compatible_boussole_profiles": ["cheap", "balanced"],
+                    "permission_tier": "local_command",
+                    "shell_policy": "argv_only_no_shell",
+                    "timeout_policy": "bounded_required",
+                    "evidence": {
+                        "required": True,
+                        "default_dir": "tmp/speculoos/runs/{task}",
+                        "structured_report": "run.json",
+                    },
+                    "adapter": {
+                        "key": "local-command",
+                        "private_command_required": True,
+                        "committed_command_material": False,
+                    },
+                },
+                "cursor-composer": {
+                    "description": "Cursor Composer CLI handoff profile.",
+                    "modes": ["implementation_handoff", "review_fix"],
+                    "compatible_boussole_profiles": ["balanced", "frontier"],
+                    "permission_tier": "agent_handoff",
+                    "shell_policy": "no_direct_shell_from_profile",
+                    "timeout_policy": "operator_managed",
+                    "evidence": {
+                        "required": True,
+                        "default_dir": "tmp/speculoos/runs/{task}",
+                        "structured_report": "cursor-composer-handoff.json",
+                    },
+                    "adapter": {
+                        "key": "cursor-composer",
+                        "private_command_required": True,
+                        "committed_command_material": False,
+                        "availability": {
+                            "strategy": "path_lookup",
+                            "executable": "cursor",
+                            "live_check_runs_executor": False,
+                        },
+                    },
+                },
+            },
+            "handoff_policy": {
+                "writes": False,
+                "runs_commands": False,
+                "stores_private_commands": False,
+                "worker_output_role": "evidence",
+                "merge_authority": "none",
+                "publish_authority": "none",
+            },
+        }
+        (repo / ".speculoos" / "compagnonnage.yaml").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
     def write_run_evidence(
         self,
         lane_root: Path,
@@ -395,6 +463,110 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(evidence["kind"], "manege_lane_run_evidence")
         self.assertEqual(evidence["commands"][0]["status"], "passed")
         self.assertIn("lane.txt", evidence["changed_files"])
+
+    def test_manege_run_records_compagnon_profile_evidence(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                task="pr-242-manege-compagnon-run-adapter",
+                lane_manifest=manifest,
+                run_id="compagnon",
+                run_command=["python3 -c \"from pathlib import Path; Path('lane.txt').write_text('ok')\""],
+                compagnon="local-command",
+                compagnon_mode="validation",
+                boussole_profile="balanced",
+                config_file=None,
+                require_compagnon_available=True,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-compagnon.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "completed")
+        self.assertEqual(report["executor_profile"]["compagnon"], "local-command")
+        self.assertEqual(report["executor_profile"]["adapter_key"], "local-command")
+        self.assertEqual(report["executor_profile"]["availability"]["status"], "not_applicable")
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        self.assertEqual(evidence["executor_profile"]["compagnon"], "local-command")
+        self.assertEqual(evidence["executor_profile"]["boussole_profile"], "balanced")
+        self.assertNotIn("raw_command", json.dumps(evidence["executor_profile"]))
+
+    def test_manege_run_blocks_incompatible_compagnon_mode(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        _lane_root, manifest = self.make_lane_manifest(repo)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                task="pr-242-manege-compagnon-run-adapter",
+                lane_manifest=manifest,
+                run_id="bad-mode",
+                run_command=["python3 -c 'print(123)'"],
+                compagnon="cursor-composer",
+                compagnon_mode="validation",
+                boussole_profile="balanced",
+                config_file=None,
+                require_compagnon_available=False,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("does not support mode validation", " ".join(report["blockers"]))
+        self.assertEqual(report["command_results"], [])
+
+    def test_manege_run_blocks_non_local_compagnon_live_commands(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        _lane_root, manifest = self.make_lane_manifest(repo)
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor"):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="run",
+                    task="pr-242-manege-compagnon-run-adapter",
+                    lane_manifest=manifest,
+                    run_id="cursor",
+                    run_command=["python3 -c 'print(123)'"],
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    require_compagnon_available=True,
+                    timeout_seconds="30",
+                    max_output_bytes="12000",
+                    max_changed_files="10",
+                    confirm_run=True,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["executor_profile"]["adapter_key"], "cursor-composer")
+        self.assertIn("local-command Compagnon adapter", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["evidence_written"])
 
     def test_manege_run_blocks_timeout_and_writes_blocked_evidence(self) -> None:
         repo = self.make_repo()
