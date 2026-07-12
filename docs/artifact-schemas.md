@@ -774,6 +774,60 @@ begin work; it is not worker output and must not include raw prompts,
 transcripts, private host paths, private command strings, credentials, provider
 payloads, or model output.
 
+## Manège Worker Output Evidence
+
+`manege worker-output` consumes one `launch-<id>.json` artifact and writes a
+separate sanitized worker-output artifact only after
+`--confirm-worker-output`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_runtime_worker_output_evidence",
+  "worker_id": "cursor",
+  "status": "worker_output_ready",
+  "result": "completed",
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "launch_id": "cursor",
+  "backend": {
+    "key": "cursor-composer",
+    "runtime_policy": "external_private_runtime"
+  },
+  "private_output": {
+    "ref": "openclaw-private://sessions/speculoos/pr-248/cursor",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "role": "evidence"
+  },
+  "changed_files": ["docs/example.md"],
+  "worker_authority": {
+    "worker_output_role": "evidence",
+    "merge_authority": "none",
+    "publish_authority": "none",
+    "review_required_before_integration": true
+  },
+  "safety_boundary": {
+    "worker_output_evidence_written": true,
+    "speculoos_executor_spawned": false,
+    "speculoos_host_session_spawned": false,
+    "speculoos_shell_command_executed": false,
+    "speculoos_provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The command verifies the launch kind/status, task, lane manifest, launch head,
+authorized runtime backend, private-ref output contract, optional output digest,
+and current lane changed files. It splits Manège evidence-file changes from
+worker payload changes and enforces launch `request.allowed_paths` against the
+payload set. The private output reference must use `openclaw-private://`; raw
+transcripts, prompts, model output, host-local paths, private command strings,
+credentials, provider payloads, and model routes must stay out of committed
+evidence.
+
 ## Feuilleton
 
 `feuilleton draft` emits a proposed ordered multi-PR episode artifact without

@@ -1,0 +1,57 @@
+id: pr-248-manege-runtime-worker-output
+title: Add Manège runtime worker output evidence
+status: in_progress
+branch: speculoos/pr-248-manege-runtime-worker-output
+base_branch: dev
+github:
+  issue: null
+  pull_request: 248
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjhd4
+  project_status: In Progress
+  head_sha: 1da83617b18d179e054bd377131cf8bb321b594a
+post_merge_expected:
+  pull_request: 248
+  base_branch: dev
+  head_branch: speculoos/pr-248-manege-runtime-worker-output
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a bounded Manège command that consumes sanitized launch authorization evidence
+  - validate runtime backend, task, lane, exact launch head, private output references, and changed-file scope
+  - write sanitized worker-output evidence only behind an explicit confirmation flag
+  - support Cursor Composer and Codex/OpenClaw backend keys without embedding private host commands
+  - add tiny committed fixtures and focused tests
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, host shells, providers, pushes, PRs, merges, or releases
+  - embedding prompts, transcripts, host paths, private command strings, credentials, provider payloads, or model output in committed config
+  - converting worker-output evidence into accepted run/integration evidence without a later review gate
+  - rebasing, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, changing rulesets, changing credentials, or changing model routes
+acceptance:
+  - manege worker-output validates one launch evidence artifact before accepting backend output evidence
+  - worker output references must be private refs and optional digests must be SHA-256
+  - changed files must remain repo-relative and inside the launch request allowed paths when paths are declared
+  - evidence records worker output as evidence-only with no merge or publish authority
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 355390ce964a5cf601f68a4830ac7f2ce9ec634c
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q ran 109 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 437 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #248 opened for pr-248-manege-runtime-worker-output'
+  - 'PR #248 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjhd4'
+  - post_merge_expected.pull_request set to 248 after PR publication
+  - Mergeguez exact-head review on 2dbcf93de7cd0c3dd7d5ef3d2ef7f39af85ed993 approved with 0 blockers and surfaced a non-blocking path-normalization finding
+  - review finding addressed by normalizing safe relative allowed paths before worker changed-file scope checks
+notes:
+  - This slice records sanitized external worker output evidence after launch authorization. Actual host/session execution remains private operator/runtime behavior outside committed command material.

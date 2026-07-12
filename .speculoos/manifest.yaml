@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-248-manege-runtime-worker-output
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-248-manege-runtime-worker-output
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: in_review
+  pret_a_coder: coding
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: open
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-248-manege-runtime-worker-output
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -118,4 +118,4 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: null
+current_task: pr-248-manege-runtime-worker-output
