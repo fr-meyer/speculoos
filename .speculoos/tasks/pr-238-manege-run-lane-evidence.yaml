@@ -1,6 +1,6 @@
 id: pr-238-manege-run-lane-evidence
 title: Add Manège lane run evidence
-status: in_progress
+status: merged
 branch: speculoos/pr-238-manege-run-lane-evidence
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyijg0
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyijg0
-  project_status: In Progress
-  head_sha: b4dc4bbe80c269c9cc9ece0df587fe7b52749ec8
-  merge_commit: null
+  project_status: Done
+  head_sha: 6f39d9aad2df266c868b20f878f6093d76031518
+  merge_commit: fa4a6371eb8dec4d9d3fb28615a35d7cdf400901
 post_merge_expected:
   pull_request: 238
   base_branch: dev
@@ -50,5 +50,8 @@ evidence:
   - 'PR #238 opened for pr-238-manege-run-lane-evidence'
   - 'PR #238 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyijg0'
   - post_merge_expected.pull_request set to 238 after PR publication
+  - 'PR #238 merged with merge commit fa4a6371eb8dec4d9d3fb28615a35d7cdf400901'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyijg0 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR is the Manège run slice; cross-lane overlap detection and integration gating remain separate follow-up work.
