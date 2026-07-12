@@ -17,7 +17,17 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-237-manege-apply-worktrees
+  issue: null
+  pull_request: 237
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
+  branch: speculoos/pr-237-manege-apply-worktrees
+  status: In Progress
+  project_status: In Progress
+  head_sha: 3e4cf8b2dc3966075381267fbde0ecfc8554a95a
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
@@ -27,7 +37,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: null
+pull_request: 237
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

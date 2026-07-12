@@ -1196,6 +1196,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege.conflict_policy, "serialize")
         self.assertTrue(manege.allow_dirty_source)
 
+        manege_apply = parser.parse_args(
+            [
+                "manege",
+                "apply",
+                "--lane",
+                "docs:pr-237-docs:speculoos/pr-237-docs",
+                "--max-parallel",
+                "1",
+                "--worktree-root",
+                "../worktrees",
+                "--confirm-apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_apply.command, "manege")
+        self.assertEqual(manege_apply.manege_command, "apply")
+        self.assertEqual(manege_apply.lane, ["docs:pr-237-docs:speculoos/pr-237-docs"])
+        self.assertTrue(manege_apply.confirm_apply)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

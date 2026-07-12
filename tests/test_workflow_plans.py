@@ -149,6 +149,133 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertIn("--worktree-root must stay relative", blockers)
         self.assertIn("dirty source worktree", blockers)
 
+    def test_manege_apply_dry_run_keeps_no_write_boundary(self) -> None:
+        repo = self.make_repo()
+        worktree_root = f"../{repo.name}-worktrees"
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="apply",
+                lane=["docs:pr-237-docs"],
+                max_parallel="1",
+                branch_prefix="speculoos/pr-237",
+                conflict_policy="isolate-and-compare",
+                worktree_root=worktree_root,
+                budget_profile="balanced",
+                allow_dirty_source=False,
+                confirm_apply=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertFalse(report["write_boundary"]["worktrees_created"])
+        self.assertFalse((repo.parent / f"{repo.name}-worktrees" / "docs").exists())
+        self.assertEqual(report["proposal"]["kind"], "manege_parallel_apply")
+        self.assertIn("no executor spawn", report["proposal"]["non_goals"])
+
+    def test_manege_apply_creates_local_worktrees_and_lane_manifest(self) -> None:
+        repo = self.make_repo()
+        worktree_root = f"../{repo.name}-worktrees"
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="apply",
+                task="pr-237-manege-apply-worktrees",
+                lane=["docs:pr-237-docs:speculoos/pr-237-docs"],
+                max_parallel="1",
+                branch_prefix="speculoos/pr-237",
+                conflict_policy="serialize",
+                worktree_root=worktree_root,
+                budget_profile="balanced",
+                allow_dirty_source=False,
+                confirm_apply=True,
+                dry_run=False,
+            ),
+        )
+
+        lane_root = repo.parent / f"{repo.name}-worktrees" / "docs"
+        manifest_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "lane-manifest.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "applied")
+        self.assertTrue(report["write_boundary"]["worktrees_created"])
+        self.assertFalse(report["write_boundary"]["executor_spawned"])
+        self.assertTrue(lane_root.exists())
+        self.assertTrue(manifest_path.exists())
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["kind"], "manege_lane_manifest")
+        self.assertEqual(manifest["lane"]["branch"], "speculoos/pr-237-docs")
+        self.assertEqual(manifest["executor_status"], "not_started")
+        self.assertFalse(manifest["safety_boundary"]["branch_pushed"])
+        self.assertEqual(
+            subprocess.check_output(["git", "-C", str(lane_root), "branch", "--show-current"], text=True).strip(),
+            "speculoos/pr-237-docs",
+        )
+
+    def test_manege_apply_blocks_existing_path_and_unsafe_branch(self) -> None:
+        repo = self.make_repo()
+        worktree_root = f"../{repo.name}-worktrees"
+        existing = repo.parent / f"{repo.name}-worktrees" / "docs"
+        existing.mkdir(parents=True)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="apply",
+                lane=["docs:pr-237-docs:bad branch"],
+                max_parallel="1",
+                branch_prefix="speculoos/pr-237",
+                conflict_policy="serialize",
+                worktree_root=worktree_root,
+                budget_profile="balanced",
+                allow_dirty_source=False,
+                confirm_apply=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("branch must be a safe branch-like value", blockers)
+        self.assertIn("worktree path already exists", blockers)
+        self.assertFalse(report["write_boundary"]["worktrees_created"])
+
+    def test_manege_apply_blocks_duplicate_lane_branches_before_writes(self) -> None:
+        repo = self.make_repo()
+        worktree_root = f"../{repo.name}-worktrees"
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="apply",
+                lane=[
+                    "docs:pr-237-docs:speculoos/pr-237-shared",
+                    "cli:pr-237-cli:speculoos/pr-237-shared",
+                ],
+                max_parallel="2",
+                branch_prefix="speculoos/pr-237",
+                conflict_policy="serialize",
+                worktree_root=worktree_root,
+                budget_profile="balanced",
+                allow_dirty_source=False,
+                confirm_apply=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("duplicate lane branch: speculoos/pr-237-shared", " ".join(report["blockers"]))
+        self.assertFalse((repo.parent / f"{repo.name}-worktrees" / "docs").exists())
+        self.assertFalse(report["write_boundary"]["worktrees_created"])
+
 
 if __name__ == "__main__":
     unittest.main()

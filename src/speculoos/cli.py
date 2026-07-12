@@ -1381,7 +1381,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     manege_parser = subparsers.add_parser(
         "manege",
-        help="Plan coordinated parallel worktree execution without creating worktrees.",
+        help="Plan or prepare coordinated parallel worktree execution.",
     )
     manege_subparsers = manege_parser.add_subparsers(dest="manege_command")
     manege_plan_parser = manege_subparsers.add_parser(
@@ -1402,6 +1402,27 @@ def build_parser() -> argparse.ArgumentParser:
     manege_plan_parser.add_argument("--budget-profile", default="balanced")
     manege_plan_parser.add_argument("--allow-dirty-source", action="store_true")
     manege_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_apply_parser = manege_subparsers.add_parser(
+        "apply",
+        help="Create isolated local lane worktrees and lane manifests after an explicit write gate.",
+    )
+    add_common_repo_options(manege_apply_parser)
+    manege_apply_parser.add_argument("--task", help="Task id for this parallel apply report.")
+    manege_apply_parser.add_argument("--lane", action="append", default=[], help="Lane spec as id[:task[:branch]]. Repeatable.")
+    manege_apply_parser.add_argument("--max-parallel", default="2")
+    manege_apply_parser.add_argument("--branch-prefix", default="speculoos/manege")
+    manege_apply_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="isolate-and-compare",
+    )
+    manege_apply_parser.add_argument("--worktree-root", default="../worktrees")
+    manege_apply_parser.add_argument("--budget-profile", default="balanced")
+    manege_apply_parser.add_argument("--allow-dirty-source", action="store_true")
+    manege_apply_parser.add_argument("--confirm-apply", action="store_true", help="Actually create local worktrees and lane manifests.")
+    manege_apply_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-apply.")
+    manege_apply_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     publish_check_parser = subparsers.add_parser(
         "publish-check",
