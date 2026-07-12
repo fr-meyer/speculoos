@@ -1,6 +1,6 @@
 id: pr-239-manege-integration-gate
 title: Add Manège integration gate
-status: in_progress
+status: merged
 branch: speculoos/pr-239-manege-integration-gate
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyimvc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyimvc
-  project_status: In Progress
-  head_sha: 7863803d46ad245282e6354e13c0873b468f5e3a
-  merge_commit: null
+  project_status: Done
+  head_sha: c77e70eabf0261e5a3b008bc709d77e7b7dc3cba
+  merge_commit: 06e52da957928442d14a01afeef703706b1c5cb6
 post_merge_expected:
   pull_request: 239
   base_branch: dev
@@ -51,5 +51,8 @@ evidence:
   - 'PR #239 opened for pr-239-manege-integration-gate'
   - 'PR #239 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyimvc'
   - post_merge_expected.pull_request set to 239 after PR publication
+  - 'PR #239 merged with merge commit 06e52da957928442d14a01afeef703706b1c5cb6'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyimvc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR is the Manège integration-gate slice; controlled lane rebase/merge execution remains future work behind exact validation and review evidence.
