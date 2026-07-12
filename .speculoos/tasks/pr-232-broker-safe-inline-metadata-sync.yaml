@@ -52,6 +52,8 @@ evidence:
   - Speculoos validate passed for pr-232-broker-safe-inline-metadata-sync
   - 'PR #232 opened for pr-232-broker-safe-inline-metadata-sync'
   - 'PR #232 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiEco'
+  - Carte Blanche roadmap updated with strict Boussole, Cursor Composer Compagnon, Manège apply/run, and integration-gate sequence
 notes:
   - The motivating failure was a private GitHub origin fetch failure during inline metadata checkout; the approved host-side broker could sync the branch, but merge-execute did not try that fallback.
   - The fallback remains fail-closed because it requires the local ref to equal a broker-verified SHA before switching or fast-forwarding.
+  - The follow-on runtime plan treats tmux, OpenClaw sessions, and host terminals as process adapters; git worktrees, lane manifests, evidence refs, and merge sequencing remain the durable Speculoos state.

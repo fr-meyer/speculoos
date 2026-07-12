@@ -122,6 +122,49 @@ is richer live execution, evidence writing, and admin-gated rollout:
 9. **Private facts stay private.** Do not commit tokens, SecretRefs, host paths,
    raw prompts, raw model output, local Vibe SQLite facts, or raw executor logs.
 
+## Workflow Runtime Enforcement
+
+The current Carte Blanche surface can describe model and executor intent, but
+it does not yet enforce every runtime decision end to end. The next enforcement
+sequence should make the model, executor, run location, and parallel lane
+choice auditable before a worker starts and verifiable after it finishes.
+
+Target progression:
+
+1. **Strict Boussole contracts.** Extend model profiles from advisory
+   capability/effort hints into step-specific requirements. Planning, critique,
+   review, verification, summarization, and implementation handoff should each
+   be able to require an approved model profile or an approved
+   `model-a-la-carte` recommendation bundle. Runtime evidence must report the
+   selected profile and exact model route class, then gates should block stale,
+   missing, or mismatched model evidence.
+2. **Cursor Composer Compagnon.** Add a `cursor-composer` Compagnon profile for
+   implementation handoff and review-fix modes. The committed profile should
+   record allowed modes, compatible Boussole profiles, permission tier, timeout
+   and evidence expectations, while private host command material stays outside
+   the repo. The first slice should detect availability and emit handoff
+   evidence only; live Cursor execution should be a separate approved adapter.
+3. **Execution gate wiring.** Teach `cockpit-plan`, `cockpit-run`,
+   `moulinette run`, `request-review`, and future executor adapters to reject
+   runs whose evidence does not satisfy the task's Boussole/Compagnon contract.
+   Worker output remains evidence, not merge authority.
+4. **Manège apply.** Promote Manège from no-write coordination planning to an
+   explicit worktree-prepare adapter that creates isolated worktrees and lane
+   manifests from an approved plan. It should still avoid executor spawn, push,
+   PR, merge, release, credential, and ruleset writes.
+5. **Manège run.** Add bounded lane execution after worktree preparation. Each
+   lane should run under its selected Compagnon, collect private evidence,
+   report changed files, and stop on out-of-scope writes, timeouts, validation
+   failures, or budget limits.
+6. **Parallel integration gate.** Compare lane changed-file evidence before
+   integration, block overlapping writes unless an explicit conflict policy
+   allows serialization, then integrate accepted lanes one by one with fresh
+   validation and exact-head review.
+
+The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
+Speculoos should treat those as adapters. Git worktrees, lane manifests,
+evidence refs, and merge sequencing are the durable source of truth.
+
 ## Mode Targets
 
 ### Conversational Bridge
@@ -363,6 +406,15 @@ Required step keys:
 - `implementation_handoff`
 - `fallback`
 
+Remaining Boussole work:
+
+- add strict step contracts that can require a model profile or accepted
+  `model-a-la-carte` advisory bundle for each workflow step
+- record runtime model evidence with the selected Boussole profile and route
+  class, without committing provider credentials or raw prompts
+- make execution and review gates reject missing, stale, or mismatched model
+  evidence before worker output can count as task evidence
+
 ### Compagnonnage
 
 Goal: describe available executors without putting private command details in
@@ -396,6 +448,8 @@ Current implemented slice:
 Remaining Compagnonnage work:
 
 - prepare/apply guards for future executor-profile changes
+- add a `cursor-composer` profile for implementation handoff and review-fix
+  modes, with private host command material kept outside the repository
 - integration with Reprise and Fil d'Ariane evidence trails
 - broader adapters beyond the current local-command and handoff policy shapes
 - explicit worker-run selection once profile resolution and evidence storage are stable
@@ -643,6 +697,7 @@ Current implemented slice:
 Remaining Manège work:
 
 - explicit worktree prepare/teardown adapters
+- bounded per-lane executor spawning through selected Compagnon profiles
 - cross-lane overlap detection from real changed-file evidence
 - controlled rebase/merge sequencing after per-lane review evidence
 
