@@ -324,6 +324,11 @@ changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn
 executors, push branches, open PRs, merge, release, touch credentials or
 rulesets, or call providers.
+`manege sequence` reads the same run evidence plus lane manifests and emits a
+controlled serial integration order. It flags lanes whose recorded base SHA is
+behind the current base branch, lists the required rebase/validation/review
+actions, and remains no-write: it does not rebase, update branches, push, open
+PRs, merge, release, touch credentials or rulesets, or call providers.
 `manege status` inspects prepared lane manifests and local worktree state
 without writes. `manege teardown --confirm-teardown` removes local lane
 worktrees only after an explicit gate; it refuses non-evidence worktree changes

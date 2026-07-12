@@ -424,6 +424,27 @@ def _lane_from_run_evidence(evidence: dict[str, Any], label: str, blockers: list
     return {"id": lane_id or "unknown", "task": task, "branch": branch}
 
 
+def _lane_manifest_from_run_evidence(
+    repo_root: Path,
+    evidence: dict[str, Any],
+    label: str,
+    blockers: list[str],
+) -> tuple[str, dict[str, Any] | None]:
+    raw_manifest = _text(evidence.get("manifest"))
+    if not raw_manifest:
+        blockers.append(f"{label} needs manifest path before sequencing")
+        return "", None
+    manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers)
+    if manifest_path is None:
+        return raw_manifest, None
+    manifest = _load_json_mapping(manifest_path, f"{label} lane manifest", blockers)
+    if manifest is None:
+        return raw_manifest, None
+    if manifest.get("kind") != "manege_lane_manifest":
+        blockers.append(f"{label} lane manifest kind must be manege_lane_manifest")
+    return raw_manifest, manifest
+
+
 def _lane_overlap_report(lanes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     owners: dict[str, list[str]] = {}
     for lane in lanes:
@@ -436,6 +457,28 @@ def _lane_overlap_report(lanes: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if len(unique_lane_ids) > 1:
             overlaps.append({"path": changed_file, "lanes": unique_lane_ids})
     return overlaps
+
+
+def _lane_sequence_actions(rebase_required: bool) -> list[str]:
+    actions = []
+    if rebase_required:
+        actions.extend(
+            [
+                "sync base branch to current head",
+                "rebase lane branch onto current base in its lane worktree",
+                "rerun lane validation and refresh run evidence",
+            ]
+        )
+    else:
+        actions.append("verify lane branch still matches recorded head")
+    actions.extend(
+        [
+            "request exact-head review for the lane head",
+            "merge exactly one accepted lane through the policy-gated merge path",
+            "refresh base head before evaluating the next lane",
+        ]
+    )
+    return actions
 
 
 def _changed_files(worktree_root: Path) -> list[str]:
@@ -954,6 +997,170 @@ def _manege_gate(args: Namespace) -> int:
     return 1 if blockers else 0
 
 
+def _manege_sequence(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege sequence")
+    repo_root = Path(report["repo"])
+    raw_evidence_paths = _list(getattr(args, "run_evidence", []))
+    conflict_policy = _text(getattr(args, "conflict_policy", None)) or "serialize"
+    base_branch = _text(getattr(args, "base", None)) or "dev"
+    if conflict_policy not in MANEGE_CONFLICT_POLICIES:
+        blockers.append("--conflict-policy must be supported")
+    if not raw_evidence_paths:
+        blockers.append("manege sequence needs at least one --run-evidence")
+    _block_duplicates(raw_evidence_paths, "run evidence", blockers)
+
+    current_base_head = ""
+    try:
+        current_base_head = _git_output(repo_root, "rev-parse", base_branch)
+    except subprocess.CalledProcessError:
+        blockers.append(f"base branch {base_branch!r} is not resolvable")
+
+    lanes: list[dict[str, Any]] = []
+    missing_local_branches: list[str] = []
+    for index, raw_evidence in enumerate(raw_evidence_paths, start=1):
+        label = f"run evidence[{index}]"
+        evidence_path = _lane_run_evidence_path(repo_root, raw_evidence, blockers)
+        if evidence_path is None:
+            continue
+        evidence = _load_json_mapping(evidence_path, label, blockers)
+        if evidence is None:
+            continue
+        if evidence.get("kind") != "manege_lane_run_evidence":
+            blockers.append(f"{label} kind must be manege_lane_run_evidence")
+        status = _text(evidence.get("status"))
+        if status != "completed":
+            blockers.append(f"{label} status must be completed before sequencing")
+        lane = _lane_from_run_evidence(evidence, label, blockers)
+        changed_files = _changed_files_from_evidence(evidence.get("changed_files"), label, blockers)
+        raw_manifest, manifest = _lane_manifest_from_run_evidence(repo_root, evidence, label, blockers)
+
+        lane_base_branch = ""
+        lane_base_head = ""
+        if manifest:
+            base_value = manifest.get("base")
+            if not isinstance(base_value, dict):
+                blockers.append(f"{label} lane manifest needs base mapping")
+            else:
+                lane_base_branch = _text(base_value.get("branch"))
+                lane_base_head = _text(base_value.get("head_sha"))
+                if lane_base_branch and lane_base_branch != base_branch:
+                    blockers.append(f"{label} base branch must match --base")
+                if lane_base_head and not re.fullmatch(r"[0-9a-f]{40}", lane_base_head):
+                    blockers.append(f"{label} base head must be a 40-character SHA")
+
+        branch_head = ""
+        branch = lane["branch"]
+        if branch:
+            try:
+                branch_head = _git_output(repo_root, "rev-parse", f"refs/heads/{branch}")
+            except subprocess.CalledProcessError:
+                missing_local_branches.append(branch)
+                blockers.append(f"{label} local lane branch is missing: {branch}")
+        else:
+            blockers.append(f"{label} lane branch is required before sequencing")
+
+        rebase_required = bool(current_base_head and lane_base_head and current_base_head != lane_base_head)
+        lanes.append(
+            {
+                "lane": lane,
+                "run_id": _text(evidence.get("run_id")) or None,
+                "status": status or "unknown",
+                "evidence_file": raw_evidence,
+                "lane_manifest": raw_manifest or None,
+                "base_branch": lane_base_branch or base_branch,
+                "lane_base_head_sha": lane_base_head or None,
+                "current_base_head_sha": current_base_head or None,
+                "branch_head_sha": branch_head or None,
+                "rebase_required": rebase_required,
+                "changed_files": changed_files,
+                "changed_file_count": len(changed_files),
+            }
+        )
+
+    _block_duplicates([lane["lane"]["id"] for lane in lanes], "lane id", blockers)
+    _block_duplicates([lane["lane"]["branch"] for lane in lanes if lane["lane"]["branch"]], "lane branch", blockers)
+    overlaps = _lane_overlap_report(lanes)
+    if overlaps and conflict_policy != "serialize":
+        overlap_paths = ", ".join(item["path"] for item in overlaps[:5])
+        blockers.append(f"changed-file overlap requires --conflict-policy serialize before sequencing: {overlap_paths}")
+    elif overlaps:
+        warnings.append("changed-file overlaps will be sequenced serially")
+
+    rebase_required_count = sum(1 for lane in lanes if lane["rebase_required"])
+    checks.append(_check("manege_sequence_evidence_count", "passed" if lanes else "blocked", str(len(lanes))))
+    checks.append(_check("manege_sequence_base_ref", "passed" if current_base_head else "blocked", base_branch))
+    checks.append(
+        _check(
+            "manege_sequence_local_branches",
+            "blocked" if missing_local_branches else "passed",
+            str(len(missing_local_branches)),
+        )
+    )
+    checks.append(
+        _check(
+            "manege_sequence_overlap_policy",
+            "blocked" if overlaps and conflict_policy != "serialize" else "warning" if overlaps else "passed",
+            f"{len(overlaps)} overlap(s); policy={conflict_policy}",
+        )
+    )
+    checks.append(_check("manege_sequence_write_boundary", "passed", "no rebase, branch update, PR, merge, release, provider, or ruleset writes"))
+
+    sequence = [
+        {
+            "position": index,
+            "lane": lane["lane"]["id"],
+            "branch": lane["lane"]["branch"],
+            "branch_head_sha": lane["branch_head_sha"],
+            "base_branch": lane["base_branch"],
+            "lane_base_head_sha": lane["lane_base_head_sha"],
+            "current_base_head_sha": lane["current_base_head_sha"],
+            "rebase_required": lane["rebase_required"],
+            "run_evidence": lane["evidence_file"],
+            "lane_manifest": lane["lane_manifest"],
+            "changed_file_count": lane["changed_file_count"],
+            "required_actions": _lane_sequence_actions(lane["rebase_required"]),
+        }
+        for index, lane in enumerate(lanes, start=1)
+    ]
+    status = "blocked" if blockers else "rebase_required" if rebase_required_count else "ready"
+    facts["manege_sequence_lane_count"] = str(len(lanes))
+    facts["manege_sequence_rebase_required_count"] = str(rebase_required_count)
+    facts["manege_sequence_overlap_count"] = str(len(overlaps))
+    facts["manege_conflict_policy"] = conflict_policy
+    report.update(
+        {
+            "status": status,
+            "conflict_policy": conflict_policy,
+            "base_branch": base_branch,
+            "current_base_head_sha": current_base_head or None,
+            "run_evidence": raw_evidence_paths,
+            "lanes": lanes,
+            "overlaps": overlaps,
+            "integration_sequence": sequence,
+            "sequence_gate": {
+                "ready_for_serial_integration": not blockers and rebase_required_count == 0,
+                "rebase_required_before_integration": rebase_required_count > 0,
+                "requires_serialization": bool(overlaps),
+                "next_gate": "perform one lane at a time with fresh validation, exact-head review, and merge-plan evidence",
+            },
+            "write_boundary": {
+                "writes": False,
+                "worktrees_created": False,
+                "executor_spawned": False,
+                "rebase_performed": False,
+                "branch_updated": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def _manege_status(args: Namespace) -> int:
     report, facts, _warnings, blockers, checks = _base_report(args, "manege status")
     repo_root = Path(report["repo"])
@@ -1108,6 +1315,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_run(args)
     if getattr(args, "manege_command", None) == "gate":
         return _manege_gate(args)
+    if getattr(args, "manege_command", None) == "sequence":
+        return _manege_sequence(args)
     if getattr(args, "manege_command", None) == "status":
         return _manege_status(args)
     if getattr(args, "manege_command", None) == "teardown":
