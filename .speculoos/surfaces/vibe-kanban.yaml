@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: inprogress
+  status: idle
   id: null
-  speculoos_task: pr-244-manege-lane-rebase-execution
-  command: plancha-apply pending local mirror
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
