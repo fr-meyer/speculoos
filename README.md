@@ -312,4 +312,7 @@ executor profile, and matching evidence before its output counts. Cursor
 Composer belongs in that model as a future `cursor-composer` Compagnon, with
 private host command material outside the repository. Parallel work should use
 Manège-isolated git worktrees as the durable boundary; tmux, OpenClaw sessions,
-or host terminals are process adapters, not the source of truth.
+or host terminals are process adapters, not the source of truth. `manege plan`
+stays no-write; `manege apply --confirm-apply` creates local lane worktrees and
+sanitized lane manifests only, with no executor spawn, branch push, PR, merge,
+release, credential, ruleset, or provider action.

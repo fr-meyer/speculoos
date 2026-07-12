@@ -151,10 +151,10 @@ Target progression:
    Remaining work is to have `cockpit-plan`, `cockpit-run`, `request-review`,
    and future executor adapters call the same gate automatically. Worker output
    remains evidence, not merge authority.
-4. **Manège apply.** Promote Manège from no-write coordination planning to an
-   explicit worktree-prepare adapter that creates isolated worktrees and lane
-   manifests from an approved plan. It should still avoid executor spawn, push,
-   PR, merge, release, credential, and ruleset writes.
+4. **Manège apply.** Landed as `speculoos manege apply`: a dry-run-by-default,
+   `--confirm-apply`-gated adapter that creates isolated local worktrees and
+   per-lane manifests from a safe lane plan. It avoids executor spawn, push, PR,
+   merge, release, credential, ruleset, and provider writes.
 5. **Manège run.** Add bounded lane execution after worktree preparation. Each
    lane should run under its selected Compagnon, collect private evidence,
    report changed files, and stop on out-of-scope writes, timeouts, validation
@@ -699,10 +699,15 @@ Current implemented slice:
 - `speculoos manege plan` emits lanes, branch names, relative worktree paths,
   per-lane evidence directories, conflict policy, budget profile, and controlled
   merge sequencing without creating worktrees or running executors.
+- `speculoos manege apply` is dry-run by default and, with `--confirm-apply`,
+  creates local isolated lane worktrees plus sanitized
+  `.speculoos/manege/<lane>/evidence/lane-manifest.json` files. It does not
+  spawn executors, push branches, open PRs, merge, release, change rulesets,
+  touch credentials, or call providers.
 
 Remaining Manège work:
 
-- explicit worktree prepare/teardown adapters
+- explicit worktree teardown/status adapters
 - bounded per-lane executor spawning through selected Compagnon profiles
 - cross-lane overlap detection from real changed-file evidence
 - controlled rebase/merge sequencing after per-lane review evidence
