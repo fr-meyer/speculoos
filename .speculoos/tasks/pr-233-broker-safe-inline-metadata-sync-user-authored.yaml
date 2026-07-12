@@ -1,6 +1,6 @@
 id: pr-233-broker-safe-inline-metadata-sync-user-authored
 title: Broker-safe inline metadata sync, user-authored PR
-status: implementation
+status: merged
 branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
+  merge_commit: bb89d9b5f8c843d52a16a4290fd84cb648e30a00
 post_merge_expected:
   pull_request: 233
   base_branch: dev
@@ -54,6 +55,9 @@ evidence:
   - Carte Blanche roadmap updated with strict Boussole, Cursor Composer Compagnon, Manège apply/run, and integration-gate sequence
   - 'PR #233 opened for pr-233-broker-safe-inline-metadata-sync-user-authored'
   - 'PR #233 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiRqM'
+  - 'PR #233 merged with merge commit bb89d9b5f8c843d52a16a4290fd84cb648e30a00'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyiRqM moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - The motivating failure was a private GitHub origin fetch failure during inline metadata checkout; the approved host-side broker could sync the branch, but merge-execute did not try that fallback.
   - The fallback remains fail-closed because it requires the local ref to equal a broker-verified SHA before switching or fast-forwarding.

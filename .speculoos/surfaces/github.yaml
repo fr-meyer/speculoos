@@ -17,14 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-233-broker-safe-inline-metadata-sync-user-authored
-  pull_request: 233
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiRqM
-  branch: speculoos/pr-233-broker-safe-inline-metadata-sync-user-authored
-  status: In Progress
-  project_status: In Progress
+current_task: null
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
@@ -34,7 +27,7 @@ last_closeout_task:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
   branch: speculoos/pr-217-pr-216-closeout-metadata
   status: self_finalizing_closeout
-pull_request: 233
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
