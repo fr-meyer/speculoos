@@ -1,6 +1,6 @@
 id: pr-246-manege-handoff-adapters
 title: Add Manège Compagnon handoff adapters
-status: in_progress
+status: merged
 branch: speculoos/pr-246-manege-handoff-adapters
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjSDc
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjSDc
-  project_status: In Progress
+  project_status: Done
   head_sha: f16b0f31c18d088b5ca4ae02b6200445bdfa626e
-  merge_commit: null
+  merge_commit: 53db3f4494a5ae14f2a807566b1fe09b9ecdc28b
 post_merge_expected:
   pull_request: 246
   base_branch: dev
@@ -52,5 +52,8 @@ evidence:
   - 'PR #246 opened for pr-246-manege-handoff-adapters'
   - 'PR #246 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjSDc'
   - post_merge_expected.pull_request set to 246 after PR publication
+  - 'PR #246 merged with merge commit 53db3f4494a5ae14f2a807566b1fe09b9ecdc28b'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyjSDc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice introduces evidence-first handoff adapters. Actual external executor/session launch remains separately gated by host/runtime capability and future adapter policy.
