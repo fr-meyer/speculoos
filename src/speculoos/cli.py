@@ -1440,6 +1440,20 @@ def build_parser() -> argparse.ArgumentParser:
     manege_run_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-run.")
     manege_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_gate_parser = manege_subparsers.add_parser(
+        "gate",
+        help="Compare lane run evidence and block unsafe parallel integration.",
+    )
+    add_common_repo_options(manege_gate_parser)
+    manege_gate_parser.add_argument("--task", help="Task id for this integration-gate report.")
+    manege_gate_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_gate_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="stop-on-overlap",
+    )
+    manege_gate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     publish_check_parser = subparsers.add_parser(
         "publish-check",
         help="Check PR publish wording, changed files, and safety boundary.",

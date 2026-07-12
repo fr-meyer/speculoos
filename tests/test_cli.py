@@ -1237,6 +1237,30 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_run.run_command, ["python3 -c 'print(123)'"])
         self.assertTrue(manege_run.confirm_run)
 
+        manege_gate = parser.parse_args(
+            [
+                "manege",
+                "gate",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--run-evidence",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+                "--conflict-policy",
+                "serialize",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_gate.command, "manege")
+        self.assertEqual(manege_gate.manege_command, "gate")
+        self.assertEqual(
+            manege_gate.run_evidence,
+            [
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+            ],
+        )
+        self.assertEqual(manege_gate.conflict_policy, "serialize")
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(

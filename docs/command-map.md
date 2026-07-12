@@ -59,6 +59,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | parallel worktree coordination | `speculoos manege plan` | emits lane, worktree, evidence, budget, conflict-policy, and merge-sequencing proposals without creating worktrees |
 | parallel worktree preparation | `speculoos manege apply` | creates local isolated lane worktrees and sanitized lane manifests only after `--confirm-apply`; no executors, pushes, PRs, merges, releases, or provider calls |
 | parallel lane run evidence | `speculoos manege run` | runs explicit argv-only local commands inside one prepared lane worktree after `--confirm-run`, writes bounded run evidence, and reports changed files without remote or provider actions |
+| parallel integration gate | `speculoos manege gate` | compares lane run evidence, blocks changed-file overlaps by default, and reports serialized integration requirements without writing, pushing, opening PRs, merging, or calling providers |
 
 ## Dry-Run Planners
 

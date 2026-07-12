@@ -319,3 +319,8 @@ release, credential, ruleset, or provider action. `manege run --confirm-run`
 then runs explicit argv-only local commands inside one prepared lane worktree,
 writes bounded lane evidence, and reports changed files; it still does not push,
 open PRs, merge, release, touch credentials or rulesets, or call providers.
+`manege gate` compares local lane run evidence, blocks overlapping
+changed-file sets by default, and allows them only under an explicit serialized
+integration policy. The gate is no-write: it does not create worktrees, spawn
+executors, push branches, open PRs, merge, release, touch credentials or
+rulesets, or call providers.
