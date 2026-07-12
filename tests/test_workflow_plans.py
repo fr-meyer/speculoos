@@ -882,6 +882,155 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertNotIn("secret", serialized)
         self.assertNotIn("provider_payload", serialized)
 
+    def test_manege_report_rejects_rebase_invalidated_run_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, _manifest = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        exit_code, _rebase_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-245-manege-integration-reporting",
+                run_evidence=[evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(exit_code, 0)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="report",
+                task="pr-245-manege-integration-reporting",
+                run_evidence=[evidence],
+                expected_base="dev",
+                conflict_policy="serialize",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "attention_required")
+        self.assertEqual(report["kind"], "manege_integration_report")
+        self.assertEqual(report["integration_report"]["accepted_lane_count"], 0)
+        self.assertEqual(report["integration_report"]["classification_counts"]["invalidated"], 1)
+        self.assertEqual(report["lanes"][0]["classification"], "invalidated")
+        self.assertFalse(report["lanes"][0]["rebase_lineage"]["satisfied"])
+        self.assertIn("invalidated by lane rebase", " ".join(report["lanes"][0]["rejection_reasons"]))
+        self.assertFalse(report["write_boundary"]["merge_performed"])
+
+    def test_manege_report_accepts_fresh_run_after_rebase(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo, "docs")
+        old_head = self.commit_lane_payload(lane_root)
+        (repo / "base.txt").write_text("new base\n", encoding="utf-8")
+        git(repo, "add", "base.txt")
+        git(repo, "commit", "-m", "advance base")
+        old_evidence = self.write_run_evidence(lane_root, "docs", changed_files=["docs/usage.md"])
+        exit_code, rebase_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="rebase",
+                task="pr-245-manege-integration-reporting",
+                run_evidence=[old_evidence],
+                rebase_id="docs",
+                expected_base="dev",
+                expected_old_head_sha=old_head,
+                max_output_bytes="12000",
+                confirm_rebase=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(exit_code, 0)
+        exit_code, _run_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="run",
+                lane_manifest=manifest,
+                run_id="after-rebase",
+                run_command=["python3 -c 'print(123)'"],
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_run=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(exit_code, 0)
+        fresh_evidence = f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/run-after-rebase.json"
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="report",
+                task="pr-245-manege-integration-reporting",
+                run_evidence=[fresh_evidence],
+                expected_base="dev",
+                conflict_policy="serialize",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ready")
+        self.assertEqual(report["integration_report"]["accepted_lane_count"], 1)
+        self.assertEqual(report["integration_report"]["rejected_lane_count"], 0)
+        self.assertEqual(report["lanes"][0]["classification"], "accepted")
+        self.assertTrue(report["lanes"][0]["rebase_lineage"]["satisfied"])
+        self.assertEqual(report["lanes"][0]["run_head_sha"], rebase_report["new_head_sha"])
+        self.assertIn("exact-head review", " ".join(report["lanes"][0]["required_actions"]))
+
+    def test_manege_report_rejects_overlapping_lanes_without_serialization(self) -> None:
+        repo = self.make_repo()
+        docs_root, _docs_manifest = self.make_lane_manifest(repo, "docs")
+        cli_root, _cli_manifest = self.make_lane_manifest(repo, "cli")
+        docs_evidence = self.write_run_evidence(docs_root, "docs", changed_files=["README.md"])
+        cli_evidence = self.write_run_evidence(cli_root, "cli", changed_files=["README.md"])
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="report",
+                task="pr-245-manege-integration-reporting",
+                run_evidence=[docs_evidence, cli_evidence],
+                expected_base="dev",
+                conflict_policy="stop-on-overlap",
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "attention_required")
+        self.assertEqual(report["overlaps"], [{"path": "README.md", "lanes": ["cli", "docs"]}])
+        self.assertEqual(report["integration_report"]["accepted_lane_count"], 0)
+        self.assertEqual(report["integration_report"]["classification_counts"]["overlap_blocked"], 2)
+        self.assertEqual({lane["classification"] for lane in report["lanes"]}, {"overlap_blocked"})
+        self.assertFalse(report["write_boundary"]["branch_pushed"])
+
+    def test_manege_report_fixture_is_sanitized(self) -> None:
+        fixture = Path("tests/fixtures/manege_integration_report/report.json")
+        report = json.loads(fixture.read_text(encoding="utf-8"))
+
+        self.assertEqual(report["kind"], "manege_integration_report")
+        self.assertEqual(report["integration_report"]["classification_counts"]["invalidated"], 1)
+        self.assertEqual(report["integration_report"]["classification_counts"]["accepted"], 1)
+        serialized = json.dumps(report).lower()
+        self.assertNotIn("token", serialized)
+        self.assertNotIn("secret", serialized)
+        self.assertNotIn("provider_payload", serialized)
+
     def test_manege_rebase_blocks_payload_dirty_worktree(self) -> None:
         repo = self.make_repo()
         lane_root, _manifest = self.make_lane_manifest(repo, "docs")

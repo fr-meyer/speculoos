@@ -1,0 +1,124 @@
+{
+  "base_branch": "dev",
+  "conflict_policy": "serialize",
+  "current_base_head_sha": "1111111111111111111111111111111111111111",
+  "integration_report": {
+    "accepted_lane_count": 1,
+    "accepted_lanes": [
+      "docs"
+    ],
+    "classification_counts": {
+      "accepted": 1,
+      "invalidated": 1
+    },
+    "next_gate": "accepted lanes still need exact-head review and manege integrate before merge",
+    "rejected_lane_count": 1,
+    "rejected_lanes": [
+      {
+        "classification": "invalidated",
+        "lane": "cli",
+        "rejection_reasons": [
+          "run evidence[2] run evidence was invalidated by lane rebase"
+        ]
+      }
+    ],
+    "requires_serialization": false
+  },
+  "kind": "manege_integration_report",
+  "lanes": [
+    {
+      "accepted": true,
+      "base_branch": "dev",
+      "branch_head_sha": "2222222222222222222222222222222222222222",
+      "changed_file_count": 1,
+      "changed_files": [
+        "docs/usage.md"
+      ],
+      "classification": "accepted",
+      "current_base_head_sha": "1111111111111111111111111111111111111111",
+      "evidence_file": "../worktrees/docs/.speculoos/manege/docs/evidence/run-after-rebase.json",
+      "lane": {
+        "branch": "speculoos/pr-245-docs",
+        "id": "docs",
+        "task": "pr-245-docs"
+      },
+      "lane_base_head_sha": "1111111111111111111111111111111111111111",
+      "lane_manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+      "rebase_lineage": {
+        "latest_rebase_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/rebase-docs.json",
+        "latest_rebase_new_head_sha": "2222222222222222222222222222222222222222",
+        "required": true,
+        "run_rebase_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/rebase-docs.json",
+        "run_rebase_new_head_sha": "2222222222222222222222222222222222222222",
+        "satisfied": true
+      },
+      "rebase_required": false,
+      "rejection_reasons": [],
+      "required_actions": [
+        "request or verify exact-head review for the lane head",
+        "run manege integrate with matching --expected-head-sha",
+        "refresh base head before the next accepted lane"
+      ],
+      "run_head_sha": "2222222222222222222222222222222222222222",
+      "run_id": "after-rebase",
+      "run_status": "completed"
+    },
+    {
+      "accepted": false,
+      "base_branch": "dev",
+      "branch_head_sha": "4444444444444444444444444444444444444444",
+      "changed_file_count": 1,
+      "changed_files": [
+        "src/speculoos/cli.py"
+      ],
+      "classification": "invalidated",
+      "current_base_head_sha": "1111111111111111111111111111111111111111",
+      "evidence_file": "../worktrees/cli/.speculoos/manege/cli/evidence/run-before-rebase.json",
+      "lane": {
+        "branch": "speculoos/pr-245-cli",
+        "id": "cli",
+        "task": "pr-245-cli"
+      },
+      "lane_base_head_sha": "1111111111111111111111111111111111111111",
+      "lane_manifest": "../worktrees/cli/.speculoos/manege/cli/evidence/lane-manifest.json",
+      "rebase_lineage": {
+        "latest_rebase_evidence": "../worktrees/cli/.speculoos/manege/cli/evidence/rebase-cli.json",
+        "latest_rebase_new_head_sha": "4444444444444444444444444444444444444444",
+        "required": true,
+        "run_rebase_evidence": null,
+        "run_rebase_new_head_sha": null,
+        "satisfied": false
+      },
+      "rebase_required": false,
+      "rejection_reasons": [
+        "run evidence[2] run evidence was invalidated by lane rebase"
+      ],
+      "required_actions": [
+        "rerun lane validation after latest rebase",
+        "request fresh exact-head review for the new lane head",
+        "rerun manege report or manege integrate with the fresh run evidence"
+      ],
+      "run_head_sha": null,
+      "run_id": "before-rebase",
+      "run_status": "completed"
+    }
+  ],
+  "overlaps": [],
+  "run_evidence": [
+    "../worktrees/docs/.speculoos/manege/docs/evidence/run-after-rebase.json",
+    "../worktrees/cli/.speculoos/manege/cli/evidence/run-before-rebase.json"
+  ],
+  "status": "attention_required",
+  "write_boundary": {
+    "branch_pushed": false,
+    "branch_updated": false,
+    "executor_spawned": false,
+    "external_calls": false,
+    "merge_performed": false,
+    "pull_request_opened": false,
+    "rebase_performed": false,
+    "release_performed": false,
+    "worktrees_created": false,
+    "writes": false
+  }
+}
