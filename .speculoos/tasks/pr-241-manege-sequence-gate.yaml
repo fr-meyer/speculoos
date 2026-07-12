@@ -1,6 +1,6 @@
 id: pr-241-manege-sequence-gate
 title: Add Manège lane sequencing gate
-status: in_progress
+status: merged
 branch: speculoos/pr-241-manege-sequence-gate
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyivO4
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyivO4
-  project_status: In Progress
-  head_sha: 35394906d07e13683a5acb97cfea1074bdc74f1a
-  merge_commit: null
+  project_status: Done
+  head_sha: 3178908afae3573664839393d4f9198734af94a0
+  merge_commit: 1e0ec574299406556ad12ef054f2859c7abd312e
 post_merge_expected:
   pull_request: 241
   base_branch: dev
@@ -50,5 +50,8 @@ evidence:
   - 'PR #241 opened for pr-241-manege-sequence-gate'
   - 'PR #241 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyivO4'
   - post_merge_expected.pull_request set to 241 after PR publication
+  - 'PR #241 merged with merge commit 1e0ec574299406556ad12ef054f2859c7abd312e'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyivO4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This PR adds a sequencing report only; future live integration still needs separate exact-head review and merge evidence.
