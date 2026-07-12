@@ -1,6 +1,6 @@
 id: pr-249-manege-worker-admission
 title: Add Manège worker output admission gate
-status: in_progress
+status: merged
 branch: speculoos/pr-249-manege-worker-admission
 base_branch: dev
 github:
@@ -9,9 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyju2Y
-  project_status: In Progress
-  head_sha: 9146bdea868364c6a6eeef217d976a1b92190991
-  merge_commit: null
+  project_status: Done
+  head_sha: 4ba09a9caecb7b13fd720fb4da11a0aa03289ab1
+  merge_commit: 4f24e8484404c231978f7698ad30ec1f289844a3
 post_merge_expected:
   pull_request: 249
   base_branch: dev
@@ -52,5 +52,9 @@ evidence:
   - whitespace gate passed: git diff --check
   - 'PR #249 opened for pr-249-manege-worker-admission'
   - 'PR #249 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyju2Y'
+  - Mergeguez exact-head review on 4ba09a9caecb7b13fd720fb4da11a0aa03289ab1 approved with 0 blockers and 2 non-blocking findings
+  - 'PR #249 merged with merge commit 4f24e8484404c231978f7698ad30ec1f289844a3'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyju2Y moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice admits reviewed private-ref worker output into ordinary run evidence while keeping actual runtime execution outside committed command material.
