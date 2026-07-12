@@ -1,0 +1,46 @@
+id: pr-245-manege-integration-reporting
+title: Add Manège integration reporting for rebased lanes
+status: in_progress
+branch: speculoos/pr-245-manege-integration-reporting
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+post_merge_expected: null
+scope:
+  - add a read-only Manège integration reporting command for batches of lane run evidence
+  - classify lanes as accepted, rejected, rebase-required, stale, invalidated, or integration-ready
+  - explain which rebased lanes need fresh run/review evidence before integration
+  - include overlap and serialization summaries without performing writes
+  - add tiny committed fixtures and focused tests
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw handoff adapters, sessions, tmux, providers, or private host commands
+  - rebasing, pushing, opening PRs, merging, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, or changing model routes
+  - replacing exact-head Mergeguez review, merge-plan, auto-merge-execute, or branch-cleanup-execute
+acceptance:
+  - manege report accepts completed lane run evidence and lane manifests and emits a no-write batch summary
+  - accepted lanes include base/head/rebase-lineage and required integration actions
+  - rejected lanes explain stale base, missing branch, invalidated rebase lineage, incomplete run status, and overlap blockers
+  - rebased lanes without fresh run evidence are rejected until the evidence references the latest rebase
+  - tiny fixtures are sanitized and parser coverage includes the new command
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_auto_merge_execute tests.test_branch_cleanup_execute -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 57d2c5651c5da49de3377548d7f362e775d2c54a
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_auto_merge_execute tests.test_branch_cleanup_execute -q ran 97 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 424 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+notes:
+  - This slice is reporting-only. Live Compagnon handoff execution adapters remain the next separate PR-sized slice.

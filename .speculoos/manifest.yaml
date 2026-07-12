@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-245-manege-integration-reporting
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-245-manege-integration-reporting
   default_branch: main
 status:
   phase: idle
@@ -118,4 +118,4 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: null
+current_task: pr-245-manege-integration-reporting

@@ -17,7 +17,7 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task: pr-245-manege-integration-reporting
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null

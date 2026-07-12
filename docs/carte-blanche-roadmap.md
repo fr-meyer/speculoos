@@ -186,6 +186,11 @@ Target progression:
    stale lane. It verifies the exact old lane head, refuses non-evidence dirty
    worktree changes, writes sanitized rebase evidence, and marks old run/review
    evidence invalid until a fresh post-rebase run and exact-head review exist.
+10. **Integration reporting.** Landed as `speculoos manege report`: a no-write
+    batch report that reads lane run evidence plus manifests, accepts fresh
+    lanes, rejects stale, missing, overlapping, incomplete, or
+    rebase-invalidated lanes with reasons, and points accepted lanes to
+    exact-head review plus `manege integrate`.
 
 The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
 Speculoos should treat those as adapters. Git worktrees, lane manifests,
@@ -750,6 +755,12 @@ Current implemented slice:
   until a fresh post-rebase `manege run` plus exact-head review exists. It does
   not push, open PRs, merge, release, change rulesets, touch credentials, or
   call providers.
+- `speculoos manege report` reads batches of completed lane run evidence plus
+  manifests, classifies lanes as accepted or rejected, and explains stale bases,
+  missing lane branches, changed-file overlaps, incomplete runs, and
+  rebase-invalidated evidence. It performs no worktree, executor, branch, PR,
+  merge, release, ruleset, credential, or provider writes; accepted lanes still
+  need exact-head review and `manege integrate`.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
@@ -767,7 +778,6 @@ Current implemented slice:
 Remaining Manège work:
 
 - live Compagnon handoff execution adapters for Cursor/Codex lanes
-- richer integration reporting across accepted/rejected rebased lanes
 
 ## Implementation Order
 

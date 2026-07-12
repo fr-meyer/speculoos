@@ -1482,6 +1482,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     manege_sequence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_report_parser = manege_subparsers.add_parser(
+        "report",
+        help="Summarize accepted and rejected Manège lanes from run evidence without writes.",
+    )
+    add_common_repo_options(manege_report_parser)
+    manege_report_parser.add_argument("--task", help="Task id for this lane integration report.")
+    manege_report_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_report_parser.add_argument("--expected-base", help="Expected base branch. Defaults to --base.")
+    manege_report_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="serialize",
+    )
+    manege_report_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_rebase_parser = manege_subparsers.add_parser(
         "rebase",
         help="Rebase one local Manège lane after stale-base detection and invalidate old run/review evidence.",

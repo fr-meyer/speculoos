@@ -341,6 +341,12 @@ run/review evidence is invalidated until `manege run` records a fresh
 post-rebase validation run and `merge-plan` sees exact-head review evidence for
 the new head. It never pushes, opens PRs, merges, releases, changes rulesets,
 touches credentials, or calls providers.
+`manege report` reads batches of lane run evidence and lane manifests, then
+classifies lanes as accepted or rejected before integration. It explains stale
+bases, missing lane branches, overlap blockers, and rebase-invalidated evidence,
+while accepted lanes still require exact-head review plus `manege integrate`.
+The report is read-only: no worktree, branch, PR, merge, release, credential,
+ruleset, or provider action is performed.
 `manege integrate` consumes one completed lane run evidence file and checks the
 lane branch, recorded base SHA, exact expected PR head SHA, and live
 `merge-plan` review evidence before integration. By default it is no-write; with
