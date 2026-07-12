@@ -16,7 +16,7 @@ post_merge_expected:
   base_branch: dev
   head_branch: speculoos/pr-251-pr-250-closeout-metadata
   head_sha: merge-plan-exact-head
-  merge_actor: mergeguez_dev_merge
+  merge_actor: user_api
   delete_branch_after_merge: true
 scope:
   - archive PR 250 merged and Project Done evidence
@@ -48,5 +48,6 @@ evidence:
   - Plancha reports no active task and drift 0 after surface-sync
   - 'PR #251 opened for pr-251-pr-250-closeout-metadata'
   - 'PR #251 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgykD_w'
+  - PR #251 uses explicit user_api merge because GitHub blocks native Mergeguez approval on bot-authored PRs
 notes:
   - This is a metadata-only closeout. The runtime adapter contract remains evidence-only; no private runtime execution, public exposure, credential, billing, or model-route change is part of this task.
