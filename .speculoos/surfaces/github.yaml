@@ -20,10 +20,17 @@ project:
 current_task:
   id: pr-247-manege-handoff-launch-gate
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 247
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
   branch: speculoos/pr-247-manege-handoff-launch-gate
   status: in_progress
+pull_request:
+  number: 247
+  url: https://github.com/fr-meyer/speculoos/pull/247
+  base: dev
+  head: speculoos/pr-247-manege-handoff-launch-gate
+  head_sha: 6c6713330e6c3c01fa25d90dd281e7569c0b4088
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
 last_closeout_task:
   id: pr-217-dogfood-closeout-metadata
   issue: null
