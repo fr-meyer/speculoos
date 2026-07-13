@@ -1,0 +1,53 @@
+id: pr-266-v0-6-1-release-promotion
+title: Promote v0.6.1 to main
+status: merged
+branch: dev
+base_branch: main
+github:
+  issue: null
+  pull_request: 266
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo
+  project_status: Done
+  head_sha: 8773006a59007c263b96363b2bbd7e1442baac8a
+  merge_commit: 80090f67b973aebaf76f781cce2b919c5c2c248f
+post_merge_expected:
+  pull_request: 266
+  base_branch: main
+  head_branch: dev
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: false
+scope:
+  - promote dev to main for v0.6.1
+  - publish the stable v0.6.1 tag and GitHub Release after merge
+non_goals:
+  - package-index publication
+  - public repository switch
+  - deleting the dev branch
+  - credential, billing, provider-route, model-route, ruleset, branch-protection, or app-permission changes
+  - real Cursor/Codex/provider/host runtime execution during promotion
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw runtime output
+acceptance:
+  - PR #266 is mergeable and targets main from dev
+  - exact-head Mergeguez check-run evidence and self-managed evidence are present because native Mergeguez approval is blocked on broker-authored release PRs
+  - strict release-pr merge executes as fr-meyer
+  - Project item is Done
+  - GitHub Release v0.6.1 is published at the main merge SHA
+evidence:
+  - PR #266 opened at https://github.com/fr-meyer/speculoos/pull/266
+  - PR #266 linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo with Status In Progress
+  - promotion validation passed with speculoos 0.6.1, compileall, full tests with 453 tests, git diff --check main...dev, release-plan dry-run, Plancha readback, Speculoos validate, and wheel build
+  - promotion wheel sha256 7df179550a4f8eb3570a9a96ff0a03dcb34ebe7f189d8289a173614ef90b1824
+  - PR #266 is broker-authored by mergeguez[bot], so native Mergeguez approval is blocked by GitHub self-approval rules
+  - exact-head Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86775985502
+  - ignored local self-managed review artifact approved exact head 8773006a59007c263b96363b2bbd7e1442baac8a with 0 findings and 0 blocking findings
+  - PR #266 promoted v0.6.1 to main with merge commit 80090f67b973aebaf76f781cce2b919c5c2c248f
+  - PR #266 merged_by.login verified as fr-meyer through user_api release merge evidence
+  - PR #266 Project item PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo moved to Done
+  - GitHub Release v0.6.1 published at https://github.com/fr-meyer/speculoos/releases/tag/v0.6.1
+  - tag object ed1f5778b2785d2a76025161df01c02daee1ee1e
+  - tag target 80090f67b973aebaf76f781cce2b919c5c2c248f
+notes:
+  - The release PR was broker-authored by the release helper, so the native Mergeguez approval path was unavailable. The merge gate uses live exact-head Mergeguez check-run evidence plus ignored self-managed review evidence, then merges through explicit user_api.
