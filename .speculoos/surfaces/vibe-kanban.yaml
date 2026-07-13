@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: active
+  status: idle
   id: null
-  speculoos_task: pr-268-manege-session-lifecycle
-  command: add sanitized Manège private session lifecycle refs
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

@@ -1,6 +1,6 @@
 id: pr-268-manege-session-lifecycle
 title: Add Manège private session lifecycle refs
-status: in_progress
+status: merged
 branch: speculoos/pr-268-manege-session-lifecycle
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
-  project_status: In Progress
+  project_status: Done
   head_sha: 1d06b678d175cb09c236a25c0d63f2b568478761
+  merge_commit: 9b6453d3ad8091466d04ce2789e6cb5db7edad77
 post_merge_expected:
   pull_request: 268
   base_branch: dev
@@ -46,5 +47,8 @@ evidence:
   - session lifecycle implementation and docs are local on branch speculoos/pr-268-manege-session-lifecycle
   - 'PR #268 opened for pr-268-manege-session-lifecycle'
   - 'PR #268 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyoSIA'
+  - 'PR #268 merged with merge commit 9b6453d3ad8091466d04ce2789e6cb5db7edad77'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyoSIA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This is a public evidence contract only. Private session creation, attach, cancel, timeout, transcripts, prompts, runner paths, provider payloads, and model routes stay operator-local.
