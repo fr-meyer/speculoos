@@ -1511,6 +1511,27 @@ class CliTests(unittest.TestCase):
         )
         self.assertTrue(manege_runtime_profile.confirm_invoke)
 
+        unsupported_runtime_profile = parser.parse_args(
+            [
+                "manege",
+                "runtime-invoke",
+                "--task",
+                "pr-262-runtime-profile-json-diagnostics",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--invoke-id",
+                "codex",
+                "--backend",
+                "codex-openclaw",
+                "--command-profile",
+                "not-a-profile",
+                "--confirm-invoke",
+                "--json",
+            ]
+        )
+        self.assertEqual(unsupported_runtime_profile.command_profile, "not-a-profile")
+        self.assertTrue(unsupported_runtime_profile.json)
+
         manege_admit_worker = parser.parse_args(
             [
                 "manege",
