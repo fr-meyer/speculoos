@@ -14,6 +14,7 @@ import yaml
 
 from .artifacts import SUPPORTED_KINDS, validate_artifact
 from .reporting import emit_report
+from .runtime_gate import collect_runtime_gate_check
 from .status import collect_status
 
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -395,6 +396,64 @@ def _validation_result(repo: Path, command: str, timeout_seconds: int) -> dict[s
     return result
 
 
+def _runtime_gate_args(
+    args: Namespace,
+    artifact: dict[str, Any],
+    gate: dict[str, Any],
+) -> Namespace:
+    profiles = artifact.get("profiles") if isinstance(artifact.get("profiles"), dict) else {}
+    task = _text(gate.get("task")) or _text(artifact.get("task_id")) or _text(getattr(args, "task", None))
+    boussole_profile = _text(gate.get("boussole_profile")) or _text(profiles.get("boussole_profile"))
+    compagnon = _text(gate.get("compagnon")) or _text(profiles.get("compagnon"))
+    return Namespace(
+        repo=getattr(args, "repo", "."),
+        base=getattr(args, "base", "dev"),
+        repo_slug=getattr(args, "repo_slug", None),
+        task=task or None,
+        step=_text(gate.get("step")) or None,
+        mode=_text(gate.get("mode")) or None,
+        boussole_profile=boussole_profile or None,
+        compagnon=compagnon or None,
+        boussole_evidence_file=_text(gate.get("boussole_evidence")) or None,
+        boussole_config_file=_text(gate.get("boussole_file")) or None,
+        compagnonnage_config_file=_text(gate.get("compagnonnage_file")) or None,
+        require_executor_available=bool(gate.get("require_executor_available")),
+        json=True,
+    )
+
+
+def _collect_declared_runtime_gate(
+    args: Namespace,
+    artifact: dict[str, Any] | None,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> dict[str, Any] | None:
+    if not isinstance(artifact, dict):
+        return None
+    gate = artifact.get("runtime_gate")
+    if gate is None:
+        checks.append(_check("moulinette_runtime_gate", "passed", "not declared"))
+        return None
+    if not isinstance(gate, dict):
+        blockers.append("moulinette runtime_gate must be an object")
+        checks.append(_check("moulinette_runtime_gate", "blocked", "not object"))
+        return None
+    if gate.get("required") is not True:
+        checks.append(_check("moulinette_runtime_gate", "passed", "declared but not required"))
+        return None
+    report = collect_runtime_gate_check(_runtime_gate_args(args, artifact, gate))
+    gate_blockers = list(report.get("blockers", []))
+    blockers.extend(f"runtime gate blocked: {blocker}" for blocker in gate_blockers)
+    checks.append(
+        _check(
+            "moulinette_runtime_gate",
+            "blocked" if gate_blockers else "passed",
+            report.get("status", "unknown"),
+        )
+    )
+    return report
+
+
 def _collect_moulinette_run(args: Namespace) -> dict[str, Any]:
     status = collect_status(args.repo, args.base, args.repo_slug)
     repo = Path(status["repo"])
@@ -417,6 +476,8 @@ def _collect_moulinette_run(args: Namespace) -> dict[str, Any]:
         existing = _load_yaml_mapping(state_path, "moulinette run state", blockers) or {}
         if existing.get("paused"):
             blockers.append(f"moulinette run {run_id} is paused; resume it before running")
+
+    runtime_gate_report = _collect_declared_runtime_gate(args, artifact, blockers, checks)
 
     allow_dirty = bool(getattr(args, "allow_dirty", False))
     if facts.get("worktree") == "dirty" and not allow_dirty:
@@ -466,6 +527,8 @@ def _collect_moulinette_run(args: Namespace) -> dict[str, Any]:
         "warnings": warnings,
         "blockers": blockers,
     }
+    if runtime_gate_report is not None:
+        state["runtime_gate"] = runtime_gate_report
     if state_path:
         _write_state(state_path, state)
         facts["moulinette_state_path"] = _display_path(repo, state_path)
@@ -482,6 +545,7 @@ def _collect_moulinette_run(args: Namespace) -> dict[str, Any]:
         "blockers": blockers,
         "checks": checks,
         "moulinette_run": state,
+        "runtime_gate": runtime_gate_report,
     }
 
 

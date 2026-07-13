@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from speculoos.platform_plans import le_commis_command, ruleset_command, tourniquet_command
+from speculoos.webhooks import compute_github_signature, verify_github_signature
 
 
 def git(repo: Path, *args: str) -> None:
@@ -127,6 +128,129 @@ class PlatformPlanTests(unittest.TestCase):
         self.assertIn("le-commis pr-create", report["proposal"]["forced_bridge_commands"])
         self.assertIn("Mergeguez native review", " ".join(report["proposal"]["dogfood"]["required_evidence"]))
 
+    def test_le_commis_bootstrap_emits_manifest_schema_secretrefs_and_templates(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_command(
+            le_commis_command,
+            self.args(
+                repo,
+                le_commis_command="bootstrap",
+                app_name="Le Commis",
+                owner="fr-meyer",
+                github_repo="fr-meyer/speculoos",
+                dogfood_repo="fr-meyer/speculoos",
+                install_scope="selected-repos",
+                permission=[],
+                event=[],
+                webhook_url="https://le-commis.example.com/hooks/github",
+                callback_url="https://le-commis.example.com/github-app/callback",
+                homepage_url="https://github.com/fr-meyer/speculoos",
+                webhook_active=False,
+                queue_root="state:speculoos-tourniquet/queue",
+                budget_profile="private-low",
+                service_user="openclaw",
+                config_path="/etc/speculoos/le-commis-tourniquet.yaml",
+                app_id_secret_ref="secretref:openclaw/speculoos/le-commis/app-id",
+                installation_id_secret_ref="secretref:openclaw/speculoos/le-commis/installation-id",
+                private_key_secret_ref="secretref:openclaw/speculoos/le-commis/private-key-pem",
+                webhook_secret_ref="secretref:openclaw/speculoos/le-commis/webhook-secret",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertFalse(report["write_boundary"]["live_service"])
+        self.assertIn("github_app", report["config_schema"]["required"])
+        self.assertEqual(report["github_app_manifest"]["default_permissions"]["contents"], "write")
+        self.assertIn("issue_comment", report["github_app_manifest"]["default_events"])
+        self.assertEqual(
+            report["config_template"]["secret_refs"]["private_key_pem"],
+            "secretref:openclaw/speculoos/le-commis/private-key-pem",
+        )
+        self.assertIn("tourniquet enqueue-review", report["forced_bridge_contracts"])
+        self.assertIn("le-commis-tourniquet-worker.service", report["systemd_templates"])
+        self.assertIn(
+            "speculoos tourniquet receiver",
+            report["systemd_templates"]["le-commis-tourniquet-webhook.service"],
+        )
+        self.assertIn(
+            "speculoos tourniquet worker",
+            report["systemd_templates"]["le-commis-tourniquet-worker.service"],
+        )
+        self.assertNotIn("{speculoos_tourniquet", "\n".join(report["systemd_templates"].values()))
+        self.assertIn(
+            "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE",
+            report["systemd_templates"]["le-commis-tourniquet.env.example"],
+        )
+        self.assertEqual(report["dry_run_worker_plan"]["mode"], "dry-run")
+        self.assertIn("register or create the Le Commis GitHub App", " ".join(report["manual_actions_required"]))
+
+    def test_le_commis_bootstrap_rejects_plain_secret_ref_values(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_command(
+            le_commis_command,
+            self.args(
+                repo,
+                le_commis_command="bootstrap",
+                app_name="Le Commis",
+                owner="fr-meyer",
+                github_repo="fr-meyer/speculoos",
+                dogfood_repo="fr-meyer/speculoos",
+                install_scope="selected-repos",
+                permission=[],
+                event=[],
+                webhook_url="https://le-commis.example.com/hooks/github",
+                callback_url="https://le-commis.example.com/github-app/callback",
+                homepage_url="https://github.com/fr-meyer/speculoos",
+                webhook_active=False,
+                queue_root="state:speculoos-tourniquet/queue",
+                budget_profile="private-low",
+                service_user="openclaw",
+                config_path="/etc/speculoos/le-commis-tourniquet.yaml",
+                app_id_secret_ref="secretref:openclaw/speculoos/le-commis/app-id",
+                installation_id_secret_ref="secretref:openclaw/speculoos/le-commis/installation-id",
+                private_key_secret_ref="not-a-secret-ref",
+                webhook_secret_ref="secretref:openclaw/speculoos/le-commis/webhook-secret",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("private-key-secret-ref must be a safe secretref", " ".join(report["blockers"]))
+
+    def test_tourniquet_bootstrap_emits_webhook_verification_and_dry_run_worker_plan(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_command(
+            tourniquet_command,
+            self.tourniquet_args(
+                repo,
+                tourniquet_command="bootstrap",
+                webhook_url="https://le-commis.example.com/hooks/github",
+                queue_root="state:speculoos-tourniquet/queue",
+                budget_profile="private-low",
+                service_user="openclaw",
+                config_path="/etc/speculoos/le-commis-tourniquet.yaml",
+                webhook_secret_ref="secretref:openclaw/speculoos/le-commis/webhook-secret",
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["webhook_verification"]["header"], "X-Hub-Signature-256")
+        self.assertTrue(report["webhook_verification"]["verify_before_enqueue"])
+        self.assertEqual(report["dry_run_worker_plan"]["budget"]["dry_run_spend"], 0)
+        self.assertIn("le-commis-tourniquet-webhook.service", report["systemd_templates"])
+        self.assertIn(
+            "speculoos tourniquet receiver",
+            report["systemd_templates"]["le-commis-tourniquet-webhook.service"],
+        )
+        self.assertIn(
+            "speculoos tourniquet worker",
+            report["systemd_templates"]["le-commis-tourniquet-worker.service"],
+        )
+
     def test_ruleset_plan_is_dry_run_proposal_only(self) -> None:
         repo = self.make_repo()
 
@@ -149,6 +273,14 @@ class PlatformPlanTests(unittest.TestCase):
         self.assertTrue(report["proposal"]["approval_required_before_apply"])
         self.assertEqual(report["proposal"]["required_status_checks"], ["Mergeguez review"])
         self.assertIn("proposal only", " ".join(report["warnings"]))
+
+    def test_github_webhook_signature_verification_uses_sha256_header(self) -> None:
+        payload = b'{"action":"created"}'
+        signature = compute_github_signature(payload, "test-secret")
+
+        self.assertTrue(verify_github_signature(payload, signature, "test-secret"))
+        self.assertFalse(verify_github_signature(payload, signature, "wrong-secret"))
+        self.assertFalse(verify_github_signature(payload, "sha1=abc", "test-secret"))
 
 
 if __name__ == "__main__":

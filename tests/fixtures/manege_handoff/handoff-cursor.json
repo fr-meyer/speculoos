@@ -1,0 +1,73 @@
+{
+  "changed_files": [
+    "docs/example.md"
+  ],
+  "created_at": "2026-07-12T13:55:00+00:00",
+  "executor_profile": {
+    "adapter_key": "cursor-composer",
+    "availability": {
+      "committed_command_material": false,
+      "dry_run": false,
+      "executable": "cursor",
+      "executable_found": true,
+      "runs_executor": false,
+      "status": "available",
+      "strategy": "path_lookup",
+      "writes": false
+    },
+    "boussole_profile": "balanced",
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "permission_tier": "agent_handoff",
+    "private_boundary": "no private command material emitted by Compagnonnage",
+    "require_available": true,
+    "status": "passed"
+  },
+  "handoff_id": "cursor",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "kind": "manege_compagnon_handoff_evidence",
+  "lane": {
+    "branch": "speculoos/manege/docs",
+    "id": "docs",
+    "task": "pr-246-docs"
+  },
+  "limits": {
+    "max_changed_files": 100
+  },
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "private_boundary": {
+    "committed_command_material": false,
+    "host_runtime_details": "operator_local_only",
+    "transcript": "private_ref_only",
+    "worker_output_role": "evidence"
+  },
+  "request": {
+    "allowed_paths": [
+      "docs"
+    ],
+    "context_refs": [
+      "docs/carte-blanche-roadmap.md"
+    ],
+    "expected_outputs": [
+      "private transcript reference"
+    ],
+    "objective": "Implement the docs lane",
+    "validations": [
+      "python3 -m unittest tests.test_cli -q"
+    ]
+  },
+  "safety_boundary": {
+    "branch_pushed": false,
+    "evidence_written": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "merge_performed": false,
+    "provider_call_performed": false,
+    "pull_request_opened": false,
+    "release_performed": false,
+    "shell_command_executed": false
+  },
+  "schema_version": "0.1",
+  "status": "handoff_ready",
+  "task": "pr-246-manege-handoff-adapters"
+}

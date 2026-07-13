@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.5.14")
+        self.assertEqual(__version__, "0.6.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -901,6 +901,29 @@ class CliTests(unittest.TestCase):
         self.assertTrue(resolved.advisory)
         self.assertTrue(resolved.json)
 
+        checked = parser.parse_args(
+            [
+                "boussole",
+                "evidence-check",
+                "--profile",
+                "balanced",
+                "--step",
+                "planning",
+                "--task",
+                "pr-234-boussole-strict-contracts",
+                "--evidence",
+                ".speculoos/boussole-evidence.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(checked.command, "boussole")
+        self.assertEqual(checked.boussole_command, "evidence-check")
+        self.assertEqual(checked.profile, "balanced")
+        self.assertEqual(checked.step, "planning")
+        self.assertEqual(checked.task, "pr-234-boussole-strict-contracts")
+        self.assertEqual(checked.evidence_file, ".speculoos/boussole-evidence.json")
+        self.assertTrue(checked.json)
+
     def test_compagnonnage_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["compagnonnage", "list", "--include-modes", "--json"])
@@ -938,6 +961,58 @@ class CliTests(unittest.TestCase):
         self.assertEqual(resolved.mode, "implementation_handoff")
         self.assertEqual(resolved.boussole_profile, "balanced")
         self.assertTrue(resolved.json)
+
+        detected = parser.parse_args(
+            [
+                "compagnonnage",
+                "detect",
+                "--compagnon",
+                "cursor-composer",
+                "--mode",
+                "review_fix",
+                "--dry-run",
+                "--json",
+            ]
+        )
+        self.assertEqual(detected.command, "compagnonnage")
+        self.assertEqual(detected.compagnonnage_command, "detect")
+        self.assertEqual(detected.compagnon, "cursor-composer")
+        self.assertEqual(detected.mode, "review_fix")
+        self.assertTrue(detected.dry_run)
+        self.assertTrue(detected.json)
+
+    def test_runtime_gate_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "runtime-gate",
+                "check",
+                "--task",
+                "pr-236-runtime-gate-wiring",
+                "--step",
+                "verification",
+                "--mode",
+                "validation",
+                "--boussole-profile",
+                "balanced",
+                "--compagnon",
+                "local-command",
+                "--boussole-evidence",
+                ".speculoos/evidence/boussole/pr-236-verification.json",
+                "--require-executor-available",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "runtime-gate")
+        self.assertEqual(args.runtime_gate_command, "check")
+        self.assertEqual(args.task, "pr-236-runtime-gate-wiring")
+        self.assertEqual(args.step, "verification")
+        self.assertEqual(args.mode, "validation")
+        self.assertEqual(args.boussole_profile, "balanced")
+        self.assertEqual(args.compagnon, "local-command")
+        self.assertEqual(args.boussole_evidence_file, ".speculoos/evidence/boussole/pr-236-verification.json")
+        self.assertTrue(args.require_executor_available)
+        self.assertTrue(args.json)
 
     def test_embranchements_arguments_are_registered(self) -> None:
         parser = build_parser()
@@ -1001,6 +1076,35 @@ class CliTests(unittest.TestCase):
         self.assertTrue(tourniquet.public_repo)
         self.assertTrue(tourniquet.maintainer_opt_in)
         self.assertTrue(tourniquet.json)
+
+        receiver = parser.parse_args(
+            [
+                "tourniquet",
+                "receiver",
+                "--payload-file",
+                "payload.json",
+                "--signature",
+                "sha256=abc",
+                "--delivery",
+                "delivery-1",
+                "--event",
+                "issue_comment",
+                "--json",
+            ]
+        )
+        self.assertEqual(receiver.command, "tourniquet")
+        self.assertEqual(receiver.tourniquet_command, "receiver")
+        self.assertEqual(receiver.payload_file, "payload.json")
+        self.assertEqual(receiver.signature, "sha256=abc")
+        self.assertEqual(receiver.delivery, "delivery-1")
+        self.assertTrue(receiver.json)
+
+        worker = parser.parse_args(["tourniquet", "worker", "--once", "--json"])
+        self.assertEqual(worker.command, "tourniquet")
+        self.assertEqual(worker.tourniquet_command, "worker")
+        self.assertEqual(worker.mode, "dry-run")
+        self.assertTrue(worker.once)
+        self.assertTrue(worker.json)
 
         le_commis = parser.parse_args(
             [
@@ -1092,6 +1196,534 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege.conflict_policy, "serialize")
         self.assertTrue(manege.allow_dirty_source)
 
+        manege_apply = parser.parse_args(
+            [
+                "manege",
+                "apply",
+                "--lane",
+                "docs:pr-237-docs:speculoos/pr-237-docs",
+                "--max-parallel",
+                "1",
+                "--worktree-root",
+                "../worktrees",
+                "--confirm-apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_apply.command, "manege")
+        self.assertEqual(manege_apply.manege_command, "apply")
+        self.assertEqual(manege_apply.lane, ["docs:pr-237-docs:speculoos/pr-237-docs"])
+        self.assertTrue(manege_apply.confirm_apply)
+
+        manege_run = parser.parse_args(
+            [
+                "manege",
+                "run",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--run-id",
+                "smoke",
+                "--command",
+                "python3 -c 'print(123)'",
+                "--compagnon",
+                "local-command",
+                "--compagnon-mode",
+                "validation",
+                "--boussole-profile",
+                "balanced",
+                "--compagnonnage-file",
+                ".speculoos/compagnonnage.yaml",
+                "--require-compagnon-available",
+                "--timeout-seconds",
+                "30",
+                "--confirm-run",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_run.command, "manege")
+        self.assertEqual(manege_run.manege_command, "run")
+        self.assertEqual(manege_run.run_id, "smoke")
+        self.assertEqual(manege_run.run_command, ["python3 -c 'print(123)'"])
+        self.assertEqual(manege_run.compagnon, "local-command")
+        self.assertEqual(manege_run.compagnon_mode, "validation")
+        self.assertEqual(manege_run.boussole_profile, "balanced")
+        self.assertEqual(manege_run.config_file, ".speculoos/compagnonnage.yaml")
+        self.assertTrue(manege_run.require_compagnon_available)
+        self.assertTrue(manege_run.confirm_run)
+
+        manege_handoff = parser.parse_args(
+            [
+                "manege",
+                "handoff",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--handoff-id",
+                "cursor",
+                "--compagnon",
+                "cursor-composer",
+                "--compagnon-mode",
+                "implementation_handoff",
+                "--boussole-profile",
+                "balanced",
+                "--objective",
+                "Implement the docs lane",
+                "--context-ref",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "docs",
+                "--validation",
+                "python3 -m unittest tests.test_cli -q",
+                "--expected-output",
+                "private transcript reference",
+                "--require-compagnon-available",
+                "--confirm-handoff",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_handoff.command, "manege")
+        self.assertEqual(manege_handoff.manege_command, "handoff")
+        self.assertEqual(manege_handoff.handoff_id, "cursor")
+        self.assertEqual(manege_handoff.compagnon, "cursor-composer")
+        self.assertEqual(manege_handoff.compagnon_mode, "implementation_handoff")
+        self.assertEqual(manege_handoff.boussole_profile, "balanced")
+        self.assertEqual(manege_handoff.objective, "Implement the docs lane")
+        self.assertEqual(manege_handoff.context_ref, ["docs/carte-blanche-roadmap.md"])
+        self.assertEqual(manege_handoff.allowed_paths, ["docs"])
+        self.assertEqual(manege_handoff.validations, ["python3 -m unittest tests.test_cli -q"])
+        self.assertEqual(manege_handoff.expected_output, ["private transcript reference"])
+        self.assertTrue(manege_handoff.require_compagnon_available)
+        self.assertTrue(manege_handoff.confirm_handoff)
+
+        manege_launch = parser.parse_args(
+            [
+                "manege",
+                "launch",
+                "--task",
+                "pr-247-manege-handoff-launch-gate",
+                "--handoff-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/handoff-cursor.json",
+                "--launch-id",
+                "cursor",
+                "--expected-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--compagnon",
+                "cursor-composer",
+                "--compagnon-mode",
+                "implementation_handoff",
+                "--boussole-profile",
+                "balanced",
+                "--runtime-step",
+                "implementation_handoff",
+                "--boussole-evidence",
+                ".speculoos/evidence/boussole/pr-247-implementation-handoff.json",
+                "--boussole-file",
+                ".speculoos/boussole.yaml",
+                "--compagnonnage-file",
+                ".speculoos/compagnonnage.yaml",
+                "--require-runtime-gate",
+                "--require-compagnon-available",
+                "--confirm-launch",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_launch.command, "manege")
+        self.assertEqual(manege_launch.manege_command, "launch")
+        self.assertEqual(manege_launch.task, "pr-247-manege-handoff-launch-gate")
+        self.assertEqual(manege_launch.handoff_evidence, "../worktrees/docs/.speculoos/manege/docs/evidence/handoff-cursor.json")
+        self.assertEqual(manege_launch.launch_id, "cursor")
+        self.assertEqual(manege_launch.expected_head_sha, "1111111111111111111111111111111111111111")
+        self.assertEqual(manege_launch.compagnon, "cursor-composer")
+        self.assertEqual(manege_launch.compagnon_mode, "implementation_handoff")
+        self.assertEqual(manege_launch.boussole_profile, "balanced")
+        self.assertEqual(manege_launch.runtime_step, "implementation_handoff")
+        self.assertEqual(manege_launch.boussole_evidence_file, ".speculoos/evidence/boussole/pr-247-implementation-handoff.json")
+        self.assertEqual(manege_launch.boussole_config_file, ".speculoos/boussole.yaml")
+        self.assertEqual(manege_launch.config_file, ".speculoos/compagnonnage.yaml")
+        self.assertTrue(manege_launch.require_runtime_gate)
+        self.assertTrue(manege_launch.require_compagnon_available)
+        self.assertTrue(manege_launch.confirm_launch)
+
+        manege_worker_output = parser.parse_args(
+            [
+                "manege",
+                "worker-output",
+                "--task",
+                "pr-248-manege-runtime-worker-output",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+                "--worker-id",
+                "cursor",
+                "--backend",
+                "cursor-composer",
+                "--private-output-ref",
+                "openclaw-private://sessions/speculoos/pr-248/cursor",
+                "--output-sha256",
+                "a" * 64,
+                "--result",
+                "completed",
+                "--summary",
+                "Worker completed and left one docs change.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-current-head-sha",
+                "2222222222222222222222222222222222222222",
+                "--confirm-worker-output",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_worker_output.command, "manege")
+        self.assertEqual(manege_worker_output.manege_command, "worker-output")
+        self.assertEqual(manege_worker_output.task, "pr-248-manege-runtime-worker-output")
+        self.assertEqual(manege_worker_output.worker_id, "cursor")
+        self.assertEqual(manege_worker_output.backend, "cursor-composer")
+        self.assertEqual(manege_worker_output.private_output_ref, "openclaw-private://sessions/speculoos/pr-248/cursor")
+        self.assertEqual(manege_worker_output.output_sha256, "a" * 64)
+        self.assertEqual(manege_worker_output.result, "completed")
+        self.assertEqual(manege_worker_output.summary, "Worker completed and left one docs change.")
+        self.assertTrue(manege_worker_output.confirm_worker_output)
+
+        manege_runtime_adapter = parser.parse_args(
+            [
+                "manege",
+                "runtime-adapter",
+                "--task",
+                "pr-250-manege-runtime-adapter-contract",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--worker-id",
+                "codex",
+                "--adapter",
+                "codex-openclaw",
+                "--private-output-ref",
+                "openclaw-private://sessions/speculoos/pr-250/codex",
+                "--output-sha256",
+                "b" * 64,
+                "--result",
+                "completed",
+                "--summary",
+                "Adapter recorded private Codex worker evidence.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-current-head-sha",
+                "2222222222222222222222222222222222222222",
+                "--confirm-runtime-adapter",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_runtime_adapter.command, "manege")
+        self.assertEqual(manege_runtime_adapter.manege_command, "runtime-adapter")
+        self.assertEqual(manege_runtime_adapter.task, "pr-250-manege-runtime-adapter-contract")
+        self.assertEqual(manege_runtime_adapter.worker_id, "codex")
+        self.assertEqual(manege_runtime_adapter.backend, "codex-openclaw")
+        self.assertEqual(manege_runtime_adapter.private_output_ref, "openclaw-private://sessions/speculoos/pr-250/codex")
+        self.assertEqual(manege_runtime_adapter.output_sha256, "b" * 64)
+        self.assertEqual(manege_runtime_adapter.result, "completed")
+        self.assertEqual(manege_runtime_adapter.summary, "Adapter recorded private Codex worker evidence.")
+        self.assertTrue(manege_runtime_adapter.confirm_runtime_adapter)
+
+        manege_runtime_invoke = parser.parse_args(
+            [
+                "manege",
+                "runtime-invoke",
+                "--task",
+                "pr-252-manege-runtime-invoke-gate",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+                "--invoke-id",
+                "cursor",
+                "--backend",
+                "cursor-composer",
+                "--operator-command",
+                "cursor --resume private-session",
+                "--operator-command-ref",
+                "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+                "--private-output-ref",
+                "openclaw-private://sessions/speculoos/pr-252/cursor",
+                "--summary",
+                "Invoked private runtime adapter.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-current-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--timeout-seconds",
+                "30",
+                "--max-output-bytes",
+                "12000",
+                "--max-changed-files",
+                "10",
+                "--confirm-invoke",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_runtime_invoke.command, "manege")
+        self.assertEqual(manege_runtime_invoke.manege_command, "runtime-invoke")
+        self.assertEqual(manege_runtime_invoke.task, "pr-252-manege-runtime-invoke-gate")
+        self.assertEqual(manege_runtime_invoke.invoke_id, "cursor")
+        self.assertEqual(manege_runtime_invoke.backend, "cursor-composer")
+        self.assertEqual(manege_runtime_invoke.operator_command, "cursor --resume private-session")
+        self.assertEqual(
+            manege_runtime_invoke.operator_command_ref,
+            "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+        )
+        self.assertEqual(manege_runtime_invoke.private_output_ref, "openclaw-private://sessions/speculoos/pr-252/cursor")
+        self.assertEqual(manege_runtime_invoke.summary, "Invoked private runtime adapter.")
+        self.assertEqual(manege_runtime_invoke.timeout_seconds, "30")
+        self.assertEqual(manege_runtime_invoke.max_output_bytes, "12000")
+        self.assertEqual(manege_runtime_invoke.max_changed_files, "10")
+        self.assertTrue(manege_runtime_invoke.confirm_invoke)
+
+        manege_runtime_profile = parser.parse_args(
+            [
+                "manege",
+                "runtime-invoke",
+                "--task",
+                "pr-254-manege-runtime-command-profiles",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--invoke-id",
+                "codex",
+                "--backend",
+                "codex-openclaw",
+                "--command-profile",
+                "codex-openclaw",
+                "--profile-runner",
+                "speculoos-runtime-profile",
+                "--check-profile-runner",
+                "--profile-session-ref",
+                "openclaw-private://sessions/speculoos/pr-254/codex",
+                "--summary",
+                "Invoked private Codex runtime profile.",
+                "--confirm-invoke",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_runtime_profile.command, "manege")
+        self.assertEqual(manege_runtime_profile.manege_command, "runtime-invoke")
+        self.assertEqual(manege_runtime_profile.task, "pr-254-manege-runtime-command-profiles")
+        self.assertEqual(manege_runtime_profile.invoke_id, "codex")
+        self.assertEqual(manege_runtime_profile.backend, "codex-openclaw")
+        self.assertEqual(manege_runtime_profile.command_profile, "codex-openclaw")
+        self.assertEqual(manege_runtime_profile.profile_runner, "speculoos-runtime-profile")
+        self.assertTrue(manege_runtime_profile.check_profile_runner)
+        self.assertEqual(
+            manege_runtime_profile.profile_session_ref,
+            "openclaw-private://sessions/speculoos/pr-254/codex",
+        )
+        self.assertTrue(manege_runtime_profile.confirm_invoke)
+
+        manege_admit_worker = parser.parse_args(
+            [
+                "manege",
+                "admit-worker",
+                "--task",
+                "pr-249-manege-worker-admission",
+                "--worker-output-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--admission-id",
+                "cursor",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-head-sha",
+                "2222222222222222222222222222222222222222",
+                "--max-changed-files",
+                "10",
+                "--confirm-admission",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_admit_worker.command, "manege")
+        self.assertEqual(manege_admit_worker.manege_command, "admit-worker")
+        self.assertEqual(manege_admit_worker.task, "pr-249-manege-worker-admission")
+        self.assertEqual(
+            manege_admit_worker.worker_output_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+        )
+        self.assertEqual(manege_admit_worker.admission_id, "cursor")
+        self.assertEqual(manege_admit_worker.expected_launch_head_sha, "1111111111111111111111111111111111111111")
+        self.assertEqual(manege_admit_worker.expected_current_head_sha, "2222222222222222222222222222222222222222")
+        self.assertEqual(manege_admit_worker.max_changed_files, "10")
+        self.assertTrue(manege_admit_worker.confirm_admission)
+
+        manege_gate = parser.parse_args(
+            [
+                "manege",
+                "gate",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--run-evidence",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+                "--conflict-policy",
+                "serialize",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_gate.command, "manege")
+        self.assertEqual(manege_gate.manege_command, "gate")
+        self.assertEqual(
+            manege_gate.run_evidence,
+            [
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+            ],
+        )
+        self.assertEqual(manege_gate.conflict_policy, "serialize")
+
+        manege_sequence = parser.parse_args(
+            [
+                "manege",
+                "sequence",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--run-evidence",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+                "--conflict-policy",
+                "serialize",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_sequence.command, "manege")
+        self.assertEqual(manege_sequence.manege_command, "sequence")
+        self.assertEqual(
+            manege_sequence.run_evidence,
+            [
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+            ],
+        )
+        self.assertEqual(manege_sequence.conflict_policy, "serialize")
+
+        manege_report = parser.parse_args(
+            [
+                "manege",
+                "report",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--run-evidence",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+                "--expected-base",
+                "dev",
+                "--conflict-policy",
+                "stop-on-overlap",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_report.command, "manege")
+        self.assertEqual(manege_report.manege_command, "report")
+        self.assertEqual(
+            manege_report.run_evidence,
+            [
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "../worktrees/cli/.speculoos/manege/cli/evidence/run-smoke.json",
+            ],
+        )
+        self.assertEqual(manege_report.expected_base, "dev")
+        self.assertEqual(manege_report.conflict_policy, "stop-on-overlap")
+
+        manege_rebase = parser.parse_args(
+            [
+                "manege",
+                "rebase",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--rebase-id",
+                "docs",
+                "--expected-base",
+                "dev",
+                "--expected-old-head-sha",
+                "b" * 40,
+                "--max-output-bytes",
+                "8000",
+                "--confirm-rebase",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_rebase.command, "manege")
+        self.assertEqual(manege_rebase.manege_command, "rebase")
+        self.assertEqual(
+            manege_rebase.run_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json"],
+        )
+        self.assertEqual(manege_rebase.rebase_id, "docs")
+        self.assertEqual(manege_rebase.expected_base, "dev")
+        self.assertEqual(manege_rebase.expected_old_head_sha, "b" * 40)
+        self.assertTrue(manege_rebase.confirm_rebase)
+
+        manege_integrate = parser.parse_args(
+            [
+                "manege",
+                "integrate",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json",
+                "--pr",
+                "243",
+                "--expected-base",
+                "dev",
+                "--expected-head-branch",
+                "speculoos/pr-243-docs",
+                "--expected-head-sha",
+                "a" * 40,
+                "--actor",
+                "mergeguez_dev_merge",
+                "--merge-method",
+                "merge",
+                "--delete-branch",
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--broker-with-project-token",
+                "--evidence-dir",
+                "tmp/speculoos/manege-integration",
+                "--confirm-merge",
+                "--confirm-branch-cleanup",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_integrate.command, "manege")
+        self.assertEqual(manege_integrate.manege_command, "integrate")
+        self.assertEqual(
+            manege_integrate.run_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/run-smoke.json"],
+        )
+        self.assertEqual(manege_integrate.pr, "243")
+        self.assertEqual(manege_integrate.expected_head_branch, "speculoos/pr-243-docs")
+        self.assertEqual(manege_integrate.expected_head_sha, "a" * 40)
+        self.assertTrue(manege_integrate.delete_branch)
+        self.assertTrue(manege_integrate.confirm_merge)
+        self.assertTrue(manege_integrate.confirm_branch_cleanup)
+
+        manege_status = parser.parse_args(
+            [
+                "manege",
+                "status",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_status.command, "manege")
+        self.assertEqual(manege_status.manege_command, "status")
+        self.assertEqual(
+            manege_status.lane_manifest,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json"],
+        )
+
+        manege_teardown = parser.parse_args(
+            [
+                "manege",
+                "teardown",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--confirm-teardown",
+                "--allow-dirty-worktree",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_teardown.command, "manege")
+        self.assertEqual(manege_teardown.manege_command, "teardown")
+        self.assertTrue(manege_teardown.confirm_teardown)
+        self.assertTrue(manege_teardown.allow_dirty_worktree)
+
     def test_publish_check_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
@@ -1127,6 +1759,7 @@ class CliTests(unittest.TestCase):
             "fil-ariane",
             "boussole",
             "compagnonnage",
+            "runtime-gate",
             "embranchements",
             "tourniquet",
             "le-commis",
@@ -1227,6 +1860,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual(execute.task, "pr-222-inline-closeout-contract")
         self.assertTrue(execute.post_merge_metadata_commit)
         self.assertEqual(execute.post_merge_commit_message, "chore: record metadata")
+
+        opt_out = parser.parse_args(
+            [
+                "merge-execute",
+                "--task",
+                "pr-222-inline-closeout-contract",
+                "--no-post-merge-metadata-commit",
+                "--json",
+            ]
+        )
+        self.assertEqual(opt_out.command, "merge-execute")
+        self.assertEqual(opt_out.task, "pr-222-inline-closeout-contract")
+        self.assertFalse(opt_out.post_merge_metadata_commit)
 
     def test_pr_sync_arguments_are_registered(self) -> None:
         parser = build_parser()

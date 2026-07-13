@@ -59,14 +59,19 @@ from .request_review import request_review_command
 from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
+from .runtime_gate import runtime_gate_command
 from .self_review import self_review_evidence_command
 from .simplicity import simplicity_check_command
 from .status import status_command
 from .surfaces import default_broker_command
+from .tourniquet_runtime import DEFAULT_QUEUE_ROOT, DEFAULT_SECRET_ENV, DEFAULT_SECRET_FILE_ENV
 from .validation import validate_command
 from .workflow_plans import (
     ENCHAINEMENTS_MODES,
     MANEGE_CONFLICT_POLICIES,
+    MANEGE_RUNTIME_COMMAND_PROFILES,
+    MANEGE_RUNTIME_BACKENDS,
+    MANEGE_WORKER_RESULTS,
     enchainements_command,
     manege_command,
 )
@@ -1024,6 +1029,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     boussole_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    boussole_evidence_parser = boussole_subparsers.add_parser(
+        "evidence-check",
+        help="Check sanitized runtime evidence against a strict Boussole step contract.",
+    )
+    add_common_repo_options(boussole_evidence_parser)
+    boussole_evidence_parser.add_argument("--file", dest="config_file", help="Boussole config file.")
+    boussole_evidence_parser.add_argument("--profile", help="Profile name. Defaults to default_profile.")
+    boussole_evidence_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
+    boussole_evidence_parser.add_argument("--task", help="Optional task id that evidence must match.")
+    boussole_evidence_parser.add_argument("--evidence", dest="evidence_file", help="Sanitized Boussole evidence JSON file.")
+    boussole_evidence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     compagnonnage_parser = subparsers.add_parser(
         "compagnonnage",
         help="Inspect no-execution Compagnonnage executor-profile metadata.",
@@ -1060,6 +1077,42 @@ def build_parser() -> argparse.ArgumentParser:
     compagnonnage_resolve_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check.")
     compagnonnage_resolve_parser.add_argument("--context", action="append", default=[], help="Safe context note. Repeatable.")
     compagnonnage_resolve_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    compagnonnage_detect_parser = compagnonnage_subparsers.add_parser(
+        "detect",
+        help="Detect adapter availability without running the executor.",
+    )
+    add_common_repo_options(compagnonnage_detect_parser)
+    compagnonnage_detect_parser.add_argument("--file", dest="config_file", help="Compagnonnage config file.")
+    compagnonnage_detect_parser.add_argument("--compagnon", help="Compagnon name. Defaults to default_compagnon.")
+    compagnonnage_detect_parser.add_argument("--mode", choices=COMPAGNONNAGE_MODES, help="Optional mode support check.")
+    compagnonnage_detect_parser.add_argument("--dry-run", action="store_true", help="Plan detection without PATH lookup.")
+    compagnonnage_detect_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    runtime_gate_parser = subparsers.add_parser(
+        "runtime-gate",
+        help="Check Boussole and Compagnonnage runtime evidence before a step counts.",
+    )
+    runtime_gate_subparsers = runtime_gate_parser.add_subparsers(dest="runtime_gate_command")
+    runtime_gate_check_parser = runtime_gate_subparsers.add_parser(
+        "check",
+        help="Gate one workflow step on model evidence and executor profile compatibility.",
+    )
+    add_common_repo_options(runtime_gate_check_parser)
+    runtime_gate_check_parser.add_argument("--task", required=True, help="Speculoos task id the evidence must match.")
+    runtime_gate_check_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
+    runtime_gate_check_parser.add_argument("--mode", choices=COMPAGNONNAGE_MODES, required=True)
+    runtime_gate_check_parser.add_argument("--boussole-profile", required=True, help="Required Boussole profile.")
+    runtime_gate_check_parser.add_argument("--compagnon", required=True, help="Required Compagnon profile.")
+    runtime_gate_check_parser.add_argument("--boussole-evidence", dest="boussole_evidence_file", required=True)
+    runtime_gate_check_parser.add_argument("--boussole-file", dest="boussole_config_file", help="Boussole config file.")
+    runtime_gate_check_parser.add_argument("--compagnonnage-file", dest="compagnonnage_config_file", help="Compagnonnage config file.")
+    runtime_gate_check_parser.add_argument(
+        "--require-executor-available",
+        action="store_true",
+        help="Require adapter availability to be currently available when checked without running it.",
+    )
+    runtime_gate_check_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     embranchements_parser = subparsers.add_parser(
         "embranchements",
@@ -1143,6 +1196,62 @@ def build_parser() -> argparse.ArgumentParser:
     tourniquet_plan_parser.add_argument("--maintainer-opt-in", action="store_true")
     tourniquet_plan_parser.add_argument("--global-kill-switch", action="store_true")
     tourniquet_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    tourniquet_bootstrap_parser = tourniquet_subparsers.add_parser(
+        "bootstrap",
+        help="Emit webhook verification, dry-run queue/worker, and service-template bootstrap artifacts without deploying them.",
+    )
+    add_common_repo_options(tourniquet_bootstrap_parser)
+    tourniquet_bootstrap_parser.add_argument("--task", help="Task id for this bootstrap report.")
+    tourniquet_bootstrap_parser.add_argument("--webhook-url", help="Final HTTPS webhook URL; defaults to a blocked placeholder.")
+    tourniquet_bootstrap_parser.add_argument("--queue-root", default="state:speculoos-tourniquet/queue")
+    tourniquet_bootstrap_parser.add_argument("--budget-profile", default="private-low")
+    tourniquet_bootstrap_parser.add_argument("--service-user", default="openclaw")
+    tourniquet_bootstrap_parser.add_argument("--config-path", default="/etc/speculoos/le-commis-tourniquet.yaml")
+    tourniquet_bootstrap_parser.add_argument(
+        "--webhook-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/webhook-secret",
+        help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
+    )
+    tourniquet_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    tourniquet_receiver_parser = tourniquet_subparsers.add_parser(
+        "receiver",
+        help="Receive signed GitHub webhook events and enqueue sanitized dry-run jobs.",
+    )
+    add_common_repo_options(tourniquet_receiver_parser)
+    tourniquet_receiver_parser.add_argument("--task", help="Task id for this receiver run.")
+    tourniquet_receiver_parser.add_argument("--config", help="Le Commis/Tourniquet config path.")
+    tourniquet_receiver_parser.add_argument("--queue-root", default=DEFAULT_QUEUE_ROOT)
+    tourniquet_receiver_parser.add_argument("--webhook-secret-env", default=DEFAULT_SECRET_ENV)
+    tourniquet_receiver_parser.add_argument("--webhook-secret-file-env", default=DEFAULT_SECRET_FILE_ENV)
+    tourniquet_receiver_parser.add_argument(
+        "--payload-file",
+        help="Read one payload file for a bounded dry run; use - for stdin.",
+    )
+    tourniquet_receiver_parser.add_argument(
+        "--signature",
+        help="Signature for --payload-file mode, such as sha256=<hex>.",
+    )
+    tourniquet_receiver_parser.add_argument("--event", default="issue_comment")
+    tourniquet_receiver_parser.add_argument("--delivery")
+    tourniquet_receiver_parser.add_argument("--host", default="127.0.0.1")
+    tourniquet_receiver_parser.add_argument("--port", type=int, default=8765)
+    tourniquet_receiver_parser.add_argument("--path", default="/hooks/github")
+    tourniquet_receiver_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    tourniquet_worker_parser = tourniquet_subparsers.add_parser(
+        "worker",
+        help="Process queued Tourniquet jobs in dry-run mode without model calls or PR review publication.",
+    )
+    add_common_repo_options(tourniquet_worker_parser)
+    tourniquet_worker_parser.add_argument("--task", help="Task id for this worker run.")
+    tourniquet_worker_parser.add_argument("--config", help="Le Commis/Tourniquet config path.")
+    tourniquet_worker_parser.add_argument("--queue-root", default=DEFAULT_QUEUE_ROOT)
+    tourniquet_worker_parser.add_argument("--mode", choices=("dry-run", "live"), default="dry-run")
+    tourniquet_worker_parser.add_argument("--once", action="store_true")
+    tourniquet_worker_parser.add_argument("--max-jobs", type=int, default=1)
+    tourniquet_worker_parser.add_argument("--poll-interval-seconds", type=float, default=15)
+    tourniquet_worker_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     le_commis_parser = subparsers.add_parser(
         "le-commis",
@@ -1171,6 +1280,62 @@ def build_parser() -> argparse.ArgumentParser:
         help="GitHub App permission such as contents:write. Repeatable.",
     )
     le_commis_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    le_commis_bootstrap_parser = le_commis_subparsers.add_parser(
+        "bootstrap",
+        help="Emit App manifest, config schema, SecretRefs, bridge contracts, and dry-run service plan without creating the App.",
+    )
+    add_common_repo_options(le_commis_bootstrap_parser)
+    le_commis_bootstrap_parser.add_argument("--task", help="Task id for this bootstrap report.")
+    le_commis_bootstrap_parser.add_argument("--app-name", default="Le Commis")
+    le_commis_bootstrap_parser.add_argument("--owner", default="fr-meyer")
+    le_commis_bootstrap_parser.add_argument("--github-repo", help="Repository scope for the selected-repos install proposal.")
+    le_commis_bootstrap_parser.add_argument("--dogfood-repo", help="Repository to use for the first Le Commis-authored PR proof.")
+    le_commis_bootstrap_parser.add_argument(
+        "--install-scope",
+        choices=("selected-repos", "all-repos"),
+        default="selected-repos",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--permission",
+        action="append",
+        default=[],
+        help="GitHub App permission such as contents:write. Repeatable.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--event",
+        action="append",
+        default=[],
+        help="GitHub App webhook event such as issue_comment. Repeatable.",
+    )
+    le_commis_bootstrap_parser.add_argument("--webhook-url", help="Final HTTPS webhook URL; defaults to a blocked placeholder.")
+    le_commis_bootstrap_parser.add_argument("--callback-url", help="Manifest callback URL; defaults to a blocked placeholder.")
+    le_commis_bootstrap_parser.add_argument("--homepage-url", default="https://github.com/fr-meyer/speculoos")
+    le_commis_bootstrap_parser.add_argument("--webhook-active", action="store_true")
+    le_commis_bootstrap_parser.add_argument("--queue-root", default="state:speculoos-tourniquet/queue")
+    le_commis_bootstrap_parser.add_argument("--budget-profile", default="private-low")
+    le_commis_bootstrap_parser.add_argument("--service-user", default="openclaw")
+    le_commis_bootstrap_parser.add_argument("--config-path", default="/etc/speculoos/le-commis-tourniquet.yaml")
+    le_commis_bootstrap_parser.add_argument(
+        "--app-id-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/app-id",
+        help="SecretRef name for the GitHub App ID; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--installation-id-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/installation-id",
+        help="SecretRef name for the installation ID; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--private-key-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/private-key-pem",
+        help="SecretRef name for the private key PEM; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument(
+        "--webhook-secret-ref",
+        default="secretref:openclaw/speculoos/le-commis/webhook-secret",
+        help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
+    )
+    le_commis_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     ruleset_parser = subparsers.add_parser(
         "ruleset",
@@ -1219,7 +1384,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     manege_parser = subparsers.add_parser(
         "manege",
-        help="Plan coordinated parallel worktree execution without creating worktrees.",
+        help="Plan or prepare coordinated parallel worktree execution.",
     )
     manege_subparsers = manege_parser.add_subparsers(dest="manege_command")
     manege_plan_parser = manege_subparsers.add_parser(
@@ -1240,6 +1405,360 @@ def build_parser() -> argparse.ArgumentParser:
     manege_plan_parser.add_argument("--budget-profile", default="balanced")
     manege_plan_parser.add_argument("--allow-dirty-source", action="store_true")
     manege_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_apply_parser = manege_subparsers.add_parser(
+        "apply",
+        help="Create isolated local lane worktrees and lane manifests after an explicit write gate.",
+    )
+    add_common_repo_options(manege_apply_parser)
+    manege_apply_parser.add_argument("--task", help="Task id for this parallel apply report.")
+    manege_apply_parser.add_argument("--lane", action="append", default=[], help="Lane spec as id[:task[:branch]]. Repeatable.")
+    manege_apply_parser.add_argument("--max-parallel", default="2")
+    manege_apply_parser.add_argument("--branch-prefix", default="speculoos/manege")
+    manege_apply_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="isolate-and-compare",
+    )
+    manege_apply_parser.add_argument("--worktree-root", default="../worktrees")
+    manege_apply_parser.add_argument("--budget-profile", default="balanced")
+    manege_apply_parser.add_argument("--allow-dirty-source", action="store_true")
+    manege_apply_parser.add_argument("--confirm-apply", action="store_true", help="Actually create local worktrees and lane manifests.")
+    manege_apply_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-apply.")
+    manege_apply_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_run_parser = manege_subparsers.add_parser(
+        "run",
+        help="Run bounded local commands inside one prepared lane worktree and write lane evidence.",
+    )
+    add_common_repo_options(manege_run_parser)
+    manege_run_parser.add_argument("--task", help="Task id for this lane run report.")
+    manege_run_parser.add_argument("--lane-manifest", help="Repo-safe path to a lane-manifest.json produced by manege apply.")
+    manege_run_parser.add_argument("--run-id", default="lane-run")
+    manege_run_parser.add_argument("--command", dest="run_command", action="append", default=[], help="Argv-style local command. Repeatable.")
+    manege_run_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Optional Compagnon profile required for this lane run.")
+    manege_run_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="validation",
+        help="Compagnonnage mode to require when --compagnon is supplied. Defaults to validation.",
+    )
+    manege_run_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check for the Compagnon.")
+    manege_run_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_run_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run the no-execution Compagnonnage availability check and block unavailable adapters.",
+    )
+    manege_run_parser.add_argument("--timeout-seconds", default="120")
+    manege_run_parser.add_argument("--max-output-bytes", default="12000")
+    manege_run_parser.add_argument("--max-changed-files", default="100")
+    manege_run_parser.add_argument("--confirm-run", action="store_true", help="Actually run local commands and write lane evidence.")
+    manege_run_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-run.")
+    manege_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_handoff_parser = manege_subparsers.add_parser(
+        "handoff",
+        help="Write sanitized non-local Compagnon handoff evidence for one prepared lane.",
+    )
+    add_common_repo_options(manege_handoff_parser)
+    manege_handoff_parser.add_argument("--task", help="Task id for this lane handoff report.")
+    manege_handoff_parser.add_argument("--lane-manifest", help="Repo-safe path to a lane-manifest.json produced by manege apply.")
+    manege_handoff_parser.add_argument("--handoff-id", default="lane-handoff")
+    manege_handoff_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Compagnon profile required for this lane handoff.")
+    manege_handoff_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="implementation_handoff",
+        help="Compagnonnage mode to require. Defaults to implementation_handoff.",
+    )
+    manege_handoff_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check for the Compagnon.")
+    manege_handoff_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_handoff_parser.add_argument("--objective", help="Single-line sanitized objective for the handoff.")
+    manege_handoff_parser.add_argument("--context-ref", action="append", default=[], help="Reference to already-available context. Repeatable.")
+    manege_handoff_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo-relative path the external worker may modify. Repeatable.",
+    )
+    manege_handoff_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    manege_handoff_parser.add_argument("--expected-output", action="append", default=[], help="Expected handoff output or evidence item. Repeatable.")
+    manege_handoff_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run the no-execution Compagnonnage availability check and block unavailable adapters.",
+    )
+    manege_handoff_parser.add_argument("--max-changed-files", default="100")
+    manege_handoff_parser.add_argument("--confirm-handoff", action="store_true", help="Actually write sanitized handoff evidence.")
+    manege_handoff_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-handoff.")
+    manege_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_launch_parser = manege_subparsers.add_parser(
+        "launch",
+        help="Gate sanitized non-local Compagnon launch evidence from a prepared handoff.",
+    )
+    add_common_repo_options(manege_launch_parser)
+    manege_launch_parser.add_argument("--task", help="Task id for this lane launch report.")
+    manege_launch_parser.add_argument("--handoff-evidence", help="Repo-safe path to a Manège handoff-<id>.json file.")
+    manege_launch_parser.add_argument("--launch-id", default="lane-launch")
+    manege_launch_parser.add_argument("--expected-head-sha", help="Exact lane HEAD expected from the handoff evidence.")
+    manege_launch_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Compagnon profile required for launch.")
+    manege_launch_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="implementation_handoff",
+        help="Compagnonnage mode to require. Defaults to implementation_handoff.",
+    )
+    manege_launch_parser.add_argument("--boussole-profile", help="Required Boussole profile for the launch gate.")
+    manege_launch_parser.add_argument(
+        "--runtime-step",
+        choices=BOUSSOLE_STEPS,
+        default="implementation_handoff",
+        help="Boussole step checked when --boussole-evidence is supplied. Defaults to implementation_handoff.",
+    )
+    manege_launch_parser.add_argument("--boussole-evidence", dest="boussole_evidence_file", help="Sanitized Boussole runtime evidence JSON.")
+    manege_launch_parser.add_argument("--boussole-file", dest="boussole_config_file", help="Boussole config file.")
+    manege_launch_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_launch_parser.add_argument(
+        "--require-runtime-gate",
+        action="store_true",
+        help="Require the combined Boussole/Compagnonnage runtime gate before launch evidence writes.",
+    )
+    manege_launch_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run no-execution Compagnonnage availability detection and block unavailable adapters.",
+    )
+    manege_launch_parser.add_argument("--max-changed-files", default="100")
+    manege_launch_parser.add_argument("--confirm-launch", action="store_true", help="Actually write sanitized launch authorization evidence.")
+    manege_launch_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-launch.")
+    manege_launch_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_worker_output_parser = manege_subparsers.add_parser(
+        "worker-output",
+        help="Record sanitized runtime worker output evidence after launch authorization.",
+    )
+    add_common_repo_options(manege_worker_output_parser)
+    manege_worker_output_parser.add_argument("--task", help="Task id for this worker output evidence.")
+    manege_worker_output_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_worker_output_parser.add_argument("--worker-id", default="lane-worker")
+    manege_worker_output_parser.add_argument("--backend", choices=MANEGE_RUNTIME_BACKENDS, help="Runtime backend expected by launch evidence.")
+    manege_worker_output_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")
+    manege_worker_output_parser.add_argument("--output-sha256", help="Optional SHA-256 digest for private worker output.")
+    manege_worker_output_parser.add_argument("--result", choices=MANEGE_WORKER_RESULTS, default="completed")
+    manege_worker_output_parser.add_argument("--summary", help="Single-line sanitized worker-output summary.")
+    manege_worker_output_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
+    manege_worker_output_parser.add_argument("--expected-current-head-sha", help="Exact current lane HEAD after the worker ran.")
+    manege_worker_output_parser.add_argument("--max-changed-files", default="100")
+    manege_worker_output_parser.add_argument("--confirm-worker-output", action="store_true", help="Actually write sanitized worker output evidence.")
+    manege_worker_output_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-worker-output.")
+    manege_worker_output_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_runtime_adapter_parser = manege_subparsers.add_parser(
+        "runtime-adapter",
+        help="Apply an evidence-only private runtime adapter contract after launch authorization.",
+    )
+    add_common_repo_options(manege_runtime_adapter_parser)
+    manege_runtime_adapter_parser.add_argument("--task", help="Task id for this runtime adapter evidence.")
+    manege_runtime_adapter_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_runtime_adapter_parser.add_argument("--worker-id", default="lane-worker")
+    manege_runtime_adapter_parser.add_argument(
+        "--adapter",
+        "--backend",
+        dest="backend",
+        choices=MANEGE_RUNTIME_BACKENDS,
+        help="Evidence-only runtime adapter backend expected by launch evidence.",
+    )
+    manege_runtime_adapter_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")
+    manege_runtime_adapter_parser.add_argument("--output-sha256", help="Optional SHA-256 digest for private worker output.")
+    manege_runtime_adapter_parser.add_argument("--result", choices=MANEGE_WORKER_RESULTS, default="completed")
+    manege_runtime_adapter_parser.add_argument("--summary", help="Single-line sanitized runtime-adapter summary.")
+    manege_runtime_adapter_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
+    manege_runtime_adapter_parser.add_argument("--expected-current-head-sha", help="Exact current lane HEAD after the worker ran.")
+    manege_runtime_adapter_parser.add_argument("--max-changed-files", default="100")
+    manege_runtime_adapter_parser.add_argument("--confirm-runtime-adapter", action="store_true", help="Actually write sanitized worker output evidence.")
+    manege_runtime_adapter_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-runtime-adapter.")
+    manege_runtime_adapter_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_runtime_invoke_parser = manege_subparsers.add_parser(
+        "runtime-invoke",
+        help="Invoke an operator-local private runtime command from launch authorization evidence.",
+    )
+    add_common_repo_options(manege_runtime_invoke_parser)
+    manege_runtime_invoke_parser.add_argument("--task", help="Task id for this runtime invocation evidence.")
+    manege_runtime_invoke_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_runtime_invoke_parser.add_argument("--invoke-id", default="lane-invoke")
+    manege_runtime_invoke_parser.add_argument(
+        "--adapter",
+        "--backend",
+        dest="backend",
+        choices=MANEGE_RUNTIME_BACKENDS,
+        help="Private runtime adapter backend expected by launch evidence.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--operator-command",
+        help="Explicit argv-style local operator command. Parsed with shlex; shell expansion is not used.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--command-profile",
+        choices=MANEGE_RUNTIME_COMMAND_PROFILES,
+        help="Backend-scoped private runtime command profile that generates a local launcher argv.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--profile-runner",
+        help="Optional local private profile runner command prefix. Defaults to speculoos-runtime-profile.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--check-profile-runner",
+        action="store_true",
+        help="Check local profile runner availability without executing it; raw runner paths are not reported.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--profile-session-ref",
+        help="Optional private session reference passed to the profile launcher. Must use openclaw-private://.",
+    )
+    manege_runtime_invoke_parser.add_argument("--operator-command-ref", help="Private reference for the operator command/runbook. Must use openclaw-private://.")
+    manege_runtime_invoke_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")
+    manege_runtime_invoke_parser.add_argument("--summary", help="Single-line sanitized runtime invocation summary.")
+    manege_runtime_invoke_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD before invocation.")
+    manege_runtime_invoke_parser.add_argument("--expected-current-head-sha", help="Exact lane HEAD before invocation.")
+    manege_runtime_invoke_parser.add_argument("--timeout-seconds", default="120")
+    manege_runtime_invoke_parser.add_argument("--max-output-bytes", default="12000")
+    manege_runtime_invoke_parser.add_argument("--max-changed-files", default="100")
+    manege_runtime_invoke_parser.add_argument("--confirm-invoke", action="store_true", help="Actually run the operator command and write sanitized invocation evidence.")
+    manege_runtime_invoke_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-invoke.")
+    manege_runtime_invoke_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_admit_worker_parser = manege_subparsers.add_parser(
+        "admit-worker",
+        help="Admit reviewed private-ref worker output as lane run evidence.",
+    )
+    add_common_repo_options(manege_admit_worker_parser)
+    manege_admit_worker_parser.add_argument("--task", help="Task id for this worker admission evidence.")
+    manege_admit_worker_parser.add_argument("--worker-output-evidence", help="Repo-safe path to a Manège worker-<id>.json file.")
+    manege_admit_worker_parser.add_argument("--admission-id", default="admitted-worker")
+    manege_admit_worker_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
+    manege_admit_worker_parser.add_argument(
+        "--expected-head-sha",
+        "--expected-current-head-sha",
+        dest="expected_current_head_sha",
+        help="Exact current lane HEAD after the worker ran.",
+    )
+    manege_admit_worker_parser.add_argument("--max-changed-files", default="100")
+    manege_admit_worker_parser.add_argument("--confirm-admission", action="store_true", help="Actually write admitted run evidence.")
+    manege_admit_worker_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-admission.")
+    manege_admit_worker_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_gate_parser = manege_subparsers.add_parser(
+        "gate",
+        help="Compare lane run evidence and block unsafe parallel integration.",
+    )
+    add_common_repo_options(manege_gate_parser)
+    manege_gate_parser.add_argument("--task", help="Task id for this integration-gate report.")
+    manege_gate_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_gate_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="stop-on-overlap",
+    )
+    manege_gate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_sequence_parser = manege_subparsers.add_parser(
+        "sequence",
+        help="Plan controlled lane rebase and merge sequencing from lane run evidence without writes.",
+    )
+    add_common_repo_options(manege_sequence_parser)
+    manege_sequence_parser.add_argument("--task", help="Task id for this lane sequencing report.")
+    manege_sequence_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_sequence_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="serialize",
+    )
+    manege_sequence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_report_parser = manege_subparsers.add_parser(
+        "report",
+        help="Summarize accepted and rejected Manège lanes from run evidence without writes.",
+    )
+    add_common_repo_options(manege_report_parser)
+    manege_report_parser.add_argument("--task", help="Task id for this lane integration report.")
+    manege_report_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_report_parser.add_argument("--expected-base", help="Expected base branch. Defaults to --base.")
+    manege_report_parser.add_argument(
+        "--conflict-policy",
+        choices=MANEGE_CONFLICT_POLICIES,
+        default="serialize",
+    )
+    manege_report_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_rebase_parser = manege_subparsers.add_parser(
+        "rebase",
+        help="Rebase one local Manège lane after stale-base detection and invalidate old run/review evidence.",
+    )
+    add_common_repo_options(manege_rebase_parser)
+    manege_rebase_parser.add_argument("--task", help="Task id for this lane rebase report.")
+    manege_rebase_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to exactly one Manège run-<id>.json file.")
+    manege_rebase_parser.add_argument("--rebase-id", default="lane-rebase", help="Stable id for the rebase evidence file.")
+    manege_rebase_parser.add_argument("--expected-base", help="Expected base branch. Defaults to --base.")
+    manege_rebase_parser.add_argument("--expected-old-head-sha", help="Exact lane HEAD SHA before the local rebase.")
+    manege_rebase_parser.add_argument("--max-output-bytes", default="12000")
+    manege_rebase_parser.add_argument("--confirm-rebase", action="store_true", help="Actually run the local lane rebase and write rebase evidence.")
+    manege_rebase_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-rebase.")
+    manege_rebase_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_integrate_parser = manege_subparsers.add_parser(
+        "integrate",
+        help="Integrate one completed Manège lane through exact-head review and merge evidence.",
+    )
+    add_common_repo_options(manege_integrate_parser)
+    manege_integrate_parser.add_argument("--task", help="Task id for this lane integration report.")
+    manege_integrate_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to exactly one Manège run-<id>.json file.")
+    manege_integrate_parser.add_argument("--pr", help="GitHub pull request number for this lane.")
+    manege_integrate_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")
+    manege_integrate_parser.add_argument("--expected-head-branch", help="Expected PR head branch. Defaults to the lane branch.")
+    manege_integrate_parser.add_argument("--expected-head-sha", help="Expected exact reviewed lane head SHA.")
+    manege_integrate_parser.add_argument("--actor", default="mergeguez_dev_merge", help="Merge actor profile. Defaults to mergeguez_dev_merge.")
+    manege_integrate_parser.add_argument("--merge-method", default="merge", choices=["merge"], help="GitHub merge method.")
+    manege_integrate_parser.add_argument("--delete-branch", action="store_true", help="Require branch cleanup after merge.")
+    manege_integrate_parser.add_argument("--broker-command", default="mergeguez", help="Broker command for live PR reads and writes.")
+    manege_integrate_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
+    manege_integrate_parser.add_argument(
+        "--broker-with-project-token",
+        action="store_true",
+        help="Ask the broker to use its Project-enabled token profile when available.",
+    )
+    manege_integrate_parser.add_argument("--self-review-artifact", action="append", default=[], help="Optional emergency fallback self-review artifact.")
+    manege_integrate_parser.add_argument("--expected-actor-login", help="Expected GitHub login for the merge actor.")
+    manege_integrate_parser.add_argument("--evidence-dir", default="tmp/speculoos/manege-integration", help="Repo-safe directory for sanitized merge evidence.")
+    manege_integrate_parser.add_argument("--confirm-merge", action="store_true", help="Actually run brokered auto-merge execution.")
+    manege_integrate_parser.add_argument("--confirm-branch-cleanup", action="store_true", help="Actually run brokered branch cleanup after merge.")
+    manege_integrate_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-merge.")
+    manege_integrate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_status_parser = manege_subparsers.add_parser(
+        "status",
+        help="Inspect prepared Manège lane worktrees from lane manifests without writes.",
+    )
+    add_common_repo_options(manege_status_parser)
+    manege_status_parser.add_argument("--task", help="Task id for this lifecycle status report.")
+    manege_status_parser.add_argument("--lane-manifest", action="append", default=[], help="Repo-safe path to a lane-manifest.json produced by manege apply. Repeatable.")
+    manege_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_teardown_parser = manege_subparsers.add_parser(
+        "teardown",
+        help="Remove local Manège lane worktrees after an explicit teardown gate.",
+    )
+    add_common_repo_options(manege_teardown_parser)
+    manege_teardown_parser.add_argument("--task", help="Task id for this lifecycle teardown report.")
+    manege_teardown_parser.add_argument("--lane-manifest", action="append", default=[], help="Repo-safe path to a lane-manifest.json produced by manege apply. Repeatable.")
+    manege_teardown_parser.add_argument("--confirm-teardown", action="store_true", help="Actually remove local lane worktrees.")
+    manege_teardown_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-teardown.")
+    manege_teardown_parser.add_argument("--allow-dirty-worktree", action="store_true", help="Allow removing a worktree with non-evidence local changes.")
+    manege_teardown_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     publish_check_parser = subparsers.add_parser(
         "publish-check",
@@ -1537,13 +2056,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ask the broker to use its project-scope token for read-only checks.",
     )
     merge_execute_parser.add_argument("--evidence-file", help="Write sanitized merge evidence JSON.")
-    merge_execute_parser.add_argument(
+    post_merge_metadata_group = merge_execute_parser.add_mutually_exclusive_group()
+    post_merge_metadata_group.add_argument(
         "--post-merge-metadata-commit",
+        dest="post_merge_metadata_commit",
         action="store_true",
+        default=None,
         help=(
             "After verified post-merge readback, create a local .speculoos-only metadata commit "
             "only when the base branch is exactly at the merge commit."
         ),
+    )
+    post_merge_metadata_group.add_argument(
+        "--no-post-merge-metadata-commit",
+        dest="post_merge_metadata_commit",
+        action="store_false",
+        help="Disable the default post-merge metadata commit for tasks with post_merge_expected.",
     )
     merge_execute_parser.add_argument("--post-merge-commit-message", help="Commit message for the metadata commit.")
     merge_execute_parser.add_argument("--dry-run", action="store_true")
@@ -1941,6 +2469,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return boussole_command(args)
     if args.command == "compagnonnage":
         return compagnonnage_command(args)
+    if args.command == "runtime-gate":
+        return runtime_gate_command(args)
     if args.command == "embranchements":
         return embranchements_command(args)
     if args.command == "tourniquet":

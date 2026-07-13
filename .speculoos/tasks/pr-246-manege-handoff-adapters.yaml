@@ -1,0 +1,59 @@
+id: pr-246-manege-handoff-adapters
+title: Add Manège Compagnon handoff adapters
+status: merged
+branch: speculoos/pr-246-manege-handoff-adapters
+base_branch: dev
+github:
+  issue: null
+  pull_request: 246
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjSDc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjSDc
+  project_status: Done
+  head_sha: f16b0f31c18d088b5ca4ae02b6200445bdfa626e
+  merge_commit: 53db3f4494a5ae14f2a807566b1fe09b9ecdc28b
+post_merge_expected:
+  pull_request: 246
+  base_branch: dev
+  head_branch: speculoos/pr-246-manege-handoff-adapters
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a bounded Manège handoff command for non-local Compagnon adapters
+  - resolve codex-handoff and cursor-composer profiles for implementation_handoff and review_fix lanes
+  - write sanitized handoff evidence under the lane evidence directory only behind an explicit confirmation flag
+  - optionally run no-execution adapter availability detection and record sanitized results
+  - keep local-command lane execution behavior unchanged
+  - add tiny committed fixtures and focused tests
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, model providers, private host commands, or shell commands from committed profile metadata
+  - embedding prompts, transcripts, host paths, private command strings, credentials, provider payloads, or model output in committed config
+  - rebasing, pushing lane branches, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, or changing model routes
+acceptance:
+  - manege handoff validates a prepared lane manifest and compatible Compagnon profile
+  - cursor-composer and codex-handoff handoffs produce sanitized request/evidence artifacts without running provider or host commands
+  - unavailable required adapters block before evidence writes
+  - local-command is rejected for handoff so deterministic command execution stays in manege run
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at aa1c4c3f97ea71b3407c41ba811ffbdd911115ac
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage -q ran 98 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 429 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #246 opened for pr-246-manege-handoff-adapters'
+  - 'PR #246 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjSDc'
+  - post_merge_expected.pull_request set to 246 after PR publication
+  - 'PR #246 merged with merge commit 53db3f4494a5ae14f2a807566b1fe09b9ecdc28b'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyjSDc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This slice introduces evidence-first handoff adapters. Actual external executor/session launch remains separately gated by host/runtime capability and future adapter policy.

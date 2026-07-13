@@ -1,5 +1,42 @@
 ## Unreleased
 
+## v0.6.0
+
+## Added
+
+- Added code-only Le Commis/Tourniquet bootstrap commands for config schema,
+  GitHub App manifest draft, SecretRef validation, forced-bridge command
+  contracts, systemd templates, webhook verification, dry-run worker planning,
+  tests, and docs. This still does not create a GitHub App, install secrets, or
+  deploy a live webhook service.
+- Added the bounded Tourniquet dry-run runtime: signed payload-file receiver,
+  sanitized filesystem queue envelopes, duplicate-run idempotency, dry-run-only
+  worker claims, real systemd command templates, tests, and docs. Live endpoint,
+  SecretRefs, model calls, and PR review publication remain separately gated.
+- Added the Manège `runtime-invoke` boundary for private Cursor/Codex-style
+  runtime adapters: it consumes launch authorization evidence, verifies the
+  adapter contract and exact lane head, and can run one explicit operator-local
+  command behind `--confirm-invoke` while committing only private refs, byte
+  counts, digests, changed files, and follow-up evidence requirements.
+- Added `runtime-invoke --command-profile` helpers for `cursor-composer` and
+  `codex-openclaw`, deriving safe private refs and a generic local launcher argv
+  without committing generated commands, runner paths, host/session details, raw
+  output, credentials, provider payloads, or model routes.
+- Added a no-execution `runtime-invoke --check-profile-runner` diagnostic for
+  command profiles. It reports sanitized runner availability while keeping raw
+  runner commands and resolved host paths out of committed evidence.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch or public runtime exposure.
+- No credential, billing, provider-route, or model-route changes.
+- No real Cursor Composer, Codex/OpenClaw, provider, or host runtime execution
+  is included in the packaged tests or release publication.
+- Private profile runner shims, raw argv, prompts, transcripts, host paths,
+  provider payloads, model routes, and raw runtime output remain outside
+  committed Speculoos metadata.
+
 ## v0.5.14
 
 ## Added

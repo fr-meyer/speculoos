@@ -1,15 +1,15 @@
 tag: v0.5.14
-status: planned
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
-prep_pr: null
-promotion_pr: null
+prep_pr: 225
+promotion_pr: 226
 release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.5.14
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: 54adc492718a76ddd2cdf7fd8418b96010a7b906
+tag_object_sha: ee3f0013ebb39ad8809fb028f9301cca47968a02
+tag_target_sha: fa2f55f8c307794e5ed1972abf89fa7f63cebe82
+main_merge_sha: fa2f55f8c307794e5ed1972abf89fa7f63cebe82
+dev_sha: 7e5d6ab526a5846e3c6d83c42a6746771e0ba838
 scope:
   - PR #222 inline closeout contract and post-merge readback support
   - PR #223 conservative Moulinette local runner MVP and tracking hygiene
@@ -42,6 +42,11 @@ evidence:
   - full venv unittest discovery passed with 355 tests
   - git diff --check passed
   - release-plan dry-run for v0.5.14 passed on the release-prep branch
+  - PR #225 prepared v0.5.14 and merged to dev at 32bf6a9d2a7547f4b87c3e14269adfae19b82bf1
+  - PR #225 post-merge metadata closeout was pushed directly to dev at 7e5d6ab526a5846e3c6d83c42a6746771e0ba838
+  - PR #226 promoted v0.5.14 to main at fa2f55f8c307794e5ed1972abf89fa7f63cebe82
+  - v0.5.14 GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.14
+  - v0.5.14 annotated tag object ee3f0013ebb39ad8809fb028f9301cca47968a02 targets fa2f55f8c307794e5ed1972abf89fa7f63cebe82
   - Plancha readback passed with active release-prep task and drift 0
   - primary wheel built at /tmp/speculoos-wheelhouse-v0514-pr225/speculoos-0.5.14-py3-none-any.whl
   - primary wheel sha256 eab53f76fa93346a5f7b986f45a78673ba65c108fb522664268183e402c01bad

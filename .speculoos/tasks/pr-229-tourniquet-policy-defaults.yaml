@@ -1,0 +1,54 @@
+id: pr-229-tourniquet-policy-defaults
+title: Add Tourniquet policy defaults for dry-run services
+status: merged
+branch: speculoos/pr-229-tourniquet-policy-defaults
+base_branch: dev
+github:
+  issue: null
+  pull_request: 229
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyhvX4
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyhvX4
+  project_status: Done
+  head_sha: merge-plan-exact-head
+  merge_commit: 0f71dc3f94c542acfb8f4768706fb0988646b480
+post_merge_expected:
+  pull_request: 229
+  base_branch: dev
+  head_branch: speculoos/pr-229-tourniquet-policy-defaults
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - load the Tourniquet runtime config file passed through --config
+  - enforce a global kill switch before enqueue and before worker claims
+  - prune old queue-state files according to retention defaults and config
+  - write dry-run budget ledger records with zero-cost evidence
+  - add focused tests for kill switch, retention, and budget ledger behavior
+non_goals:
+  - enabling live model calls
+  - publishing PR reviews from Tourniquet workers
+  - creating or installing the Le Commis GitHub App
+  - storing private keys, webhook secret values, or installation tokens
+  - exposing a public webhook endpoint
+  - changing GitHub rulesets, branch protection, main, tags, or releases
+acceptance:
+  - receiver rejects valid signed payloads when the configured kill switch is enabled
+  - worker rejects queued jobs when the configured kill switch is enabled
+  - worker prunes stale completed queue files using configured retention limits
+  - worker appends a dry-run budget ledger record for completed jobs
+  - focused and full unittest suites pass
+validation:
+  - .venv/bin/python -m unittest tests.test_tourniquet_runtime tests.test_platform_plans -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m unittest discover tests -q
+notes:
+  - This is a dry-run hardening slice needed before installing the local Tourniquet service.
+  - The runtime remains unable to run --mode live and still performs no external calls.
+evidence:
+  - 'PR #229 opened for pr-229-tourniquet-policy-defaults'
+  - 'PR #229 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyhvX4'
+  - 'PR #229 merged with merge commit 0f71dc3f94c542acfb8f4768706fb0988646b480'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyhvX4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

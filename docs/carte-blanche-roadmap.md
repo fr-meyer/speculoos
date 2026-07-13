@@ -122,6 +122,113 @@ is richer live execution, evidence writing, and admin-gated rollout:
 9. **Private facts stay private.** Do not commit tokens, SecretRefs, host paths,
    raw prompts, raw model output, local Vibe SQLite facts, or raw executor logs.
 
+## Workflow Runtime Enforcement
+
+The current Carte Blanche surface can describe model and executor intent, but
+it does not yet enforce every runtime decision end to end. The next enforcement
+sequence should make the model, executor, run location, and parallel lane
+choice auditable before a worker starts and verifiable after it finishes.
+
+Target progression:
+
+1. **Strict Boussole contracts.** The first slice adds per-step
+   `strict_contract` metadata and `speculoos boussole evidence-check` for
+   sanitized runtime evidence. Planning, critique, review, verification,
+   summarization, and implementation handoff can now require an approved
+   Boussole profile and route class before evidence counts. Remaining work is
+   to make Cockpit, Moulinette, review request, and executor adapters call this
+   gate automatically.
+2. **Cursor Composer Compagnon.** Landed profile metadata records allowed modes,
+   compatible Boussole profiles, permission tier, timeout and evidence
+   expectations, while private host command material stays outside the repo.
+   `manege handoff` can emit sanitized Cursor/Codex handoff evidence, and
+   `manege launch` can now gate launch authorization evidence without embedding
+   private host commands or worker output.
+3. **Execution gate wiring.** First wiring slice landed with
+   `speculoos runtime-gate check`, which combines Boussole evidence-check with
+   Compagnonnage profile/mode/availability checks, plus `moulinette run`
+   enforcement when a committed artifact declares `runtime_gate.required: true`.
+   Remaining work is to have `cockpit-plan`, `cockpit-run`, `request-review`,
+   and future executor adapters call the same gate automatically. Worker output
+   remains evidence, not merge authority.
+4. **Manège apply.** Landed as `speculoos manege apply`: a dry-run-by-default,
+   `--confirm-apply`-gated adapter that creates isolated local worktrees and
+   per-lane manifests from a safe lane plan. It avoids executor spawn, push, PR,
+   merge, release, credential, ruleset, and provider writes.
+5. **Manège run.** Landed as `speculoos manege run`: a dry-run-by-default,
+   `--confirm-run`-gated lane runner that executes explicit argv-only local
+   commands inside one prepared lane worktree, writes bounded run evidence, and
+   reports changed files. Compagnon-backed profile gating also landed here:
+   `manege run --compagnon ...` resolves the committed Compagnonnage profile,
+   optionally checks adapter availability without executing it, blocks
+   mismatched mode/profile usage, and records sanitized executor-profile
+   evidence. Live command execution remains limited to the `local-command`
+   adapter.
+6. **Manège handoff.** Landed as `speculoos manege handoff`: a
+   dry-run-by-default, `--confirm-handoff`-gated evidence writer for non-local
+   Compagnon adapters such as `codex-handoff` and `cursor-composer`. It validates
+   one prepared lane manifest, resolves a compatible Compagnon profile,
+   optionally runs no-execution availability detection, and writes sanitized
+   `handoff-<id>.json` evidence without launching Cursor, Codex/OpenClaw
+   sessions, host shells, providers, pushes, PRs, merges, releases, credentials,
+   or rulesets.
+7. **Manège launch gate.** Landed as `speculoos manege launch`: a
+   dry-run-by-default, `--confirm-launch`-gated authorization evidence writer
+   for non-local Compagnon handoffs. It consumes one `handoff-<id>.json`
+   artifact, verifies exact lane HEAD, task/lane/profile/runtime-gate
+   expectations, and writes sanitized `launch-<id>.json` evidence without
+   launching Cursor, Codex/OpenClaw sessions, tmux, host shells, providers,
+   pushes, PRs, merges, releases, credentials, or rulesets.
+8. **Manège runtime adapter.** Landed as `speculoos manege runtime-adapter`: a
+   dry-run-by-default, `--confirm-runtime-adapter`-gated evidence writer for
+   supported private runtime backend contracts. It consumes one
+   `launch-<id>.json`, verifies the adapter contract and lane state, and writes
+   sanitized `worker-<id>.json` evidence with private output refs and changed
+   files without launching Cursor, Codex/OpenClaw sessions, tmux, host shells,
+   providers, pushes, PRs, merges, releases, credentials, model routes, or
+   rulesets.
+9. **Manège runtime invocation.** Landed as
+   `speculoos manege runtime-invoke`: a dry-run-by-default,
+   `--confirm-invoke`-gated private adapter boundary that consumes launch
+   evidence, verifies the backend contract and exact lane head, and invokes one
+   explicit argv-style operator-local command or a backend-scoped command
+   profile. Committed evidence records only private refs, profile metadata, byte
+   counts, SHA-256 digests, changed files, and follow-up evidence requirements;
+   generated argv, raw command material, raw output, prompts, transcripts, host
+   paths, credentials, provider payloads, model routes, pushes, PRs, merges,
+   releases, and worker admission remain outside this gate.
+10. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
+   evidence gate that compares lane changed-file evidence before integration,
+   blocks overlapping writes unless an explicit conflict policy allows
+   serialization, and points the operator back to fresh validation plus
+   exact-head review before each accepted lane merge.
+11. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
+   no-write rebase/merge sequencing report that reads run evidence plus lane
+   manifests, detects stale lane bases, emits a serial integration order, and
+   keeps actual rebase, branch update, PR, merge, release, ruleset, credential,
+   and provider actions out of the sequencing report.
+12. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
+   dry-run-by-default per-lane integration gate that consumes one completed
+   lane run evidence file, verifies the lane branch and base freshness, requires
+   an exact PR head SHA plus live `merge-plan` review evidence, and can delegate
+   to `auto-merge-execute` plus `branch-cleanup-execute` only behind explicit
+   confirmation flags. It blocks stale bases instead of rebasing automatically,
+   because rebase changes the exact reviewed head.
+13. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
+   dry-run-by-default, `--confirm-rebase`-gated local rebase command for one
+   stale lane. It verifies the exact old lane head, refuses non-evidence dirty
+   worktree changes, writes sanitized rebase evidence, and marks old run/review
+   evidence invalid until a fresh post-rebase run and exact-head review exist.
+14. **Integration reporting.** Landed as `speculoos manege report`: a no-write
+    batch report that reads lane run evidence plus manifests, accepts fresh
+    lanes, rejects stale, missing, overlapping, incomplete, or
+    rebase-invalidated lanes with reasons, and points accepted lanes to
+    exact-head review plus `manege integrate`.
+
+The process UI can use tmux, OpenClaw sessions, or host-native terminals, but
+Speculoos should treat those as adapters. Git worktrees, lane manifests,
+evidence refs, and merge sequencing are the durable source of truth.
+
 ## Mode Targets
 
 ### Conversational Bridge
@@ -363,6 +470,15 @@ Required step keys:
 - `implementation_handoff`
 - `fallback`
 
+Remaining Boussole work:
+
+- extend strict contracts to accept approved `model-a-la-carte` advisory bundles
+  as an alternative to direct profile evidence
+- record runtime model evidence from Cockpit, Moulinette, review request, and
+  executor adapters without committing provider credentials or raw prompts
+- make those execution and review gates reject missing, stale, or mismatched
+  model evidence before worker output can count as task evidence
+
 ### Compagnonnage
 
 Goal: describe available executors without putting private command details in
@@ -391,11 +507,16 @@ Current implemented slice:
 - `speculoos compagnonnage list`
 - `speculoos compagnonnage show`
 - `speculoos compagnonnage resolve`
+- `cursor-composer` profile metadata for implementation handoff and review-fix
+  modes
+- `speculoos compagnonnage detect` no-execution adapter availability lookup
 - no-execution handoff policy reporting for a mode/task/profile combination
 
 Remaining Compagnonnage work:
 
 - prepare/apply guards for future executor-profile changes
+- add a live Cursor Composer executor adapter; keep private host command
+  material outside the repository
 - integration with Reprise and Fil d'Ariane evidence trails
 - broader adapters beyond the current local-command and handoff policy shapes
 - explicit worker-run selection once profile resolution and evidence storage are stable
@@ -561,7 +682,7 @@ Related future patterns:
 - `manege`: parallel worktree pattern, currently available as no-write
   `speculoos manege plan`
 - `tourniquet`: queue or admission gate variant, currently available as
-  no-write `speculoos tourniquet plan`
+  no-write `speculoos tourniquet plan` plus dry-run receiver/worker commands
 - `ritournelle`: recurring scheduled loop
 
 ### Tourniquet
@@ -575,11 +696,19 @@ Current implemented slice:
   duplicate-run policy, public-repo maintainer opt-in policy, fork policy,
   budget counters, and review-job state model without deploying a webhook,
   writing a queue, calling a model, publishing a review, or mutating GitHub.
+- `speculoos tourniquet bootstrap` emits the webhook signature contract,
+  dry-run queue/worker plan, service templates, and manual actions without
+  installing a receiver or worker.
+- `speculoos tourniquet receiver` verifies signed GitHub webhook payloads and
+  writes sanitized queue envelopes for dry-run jobs.
+- `speculoos tourniquet worker --mode dry-run` claims queued jobs and records
+  dry-run completion without model calls, PR review publication, or GitHub
+  mutation.
 
 Remaining Tourniquet work:
 
-- durable queue storage and worker claim implementation
-- webhook signature verification and sanitized envelope persistence
+- live public endpoint deployment and systemd start
+- SecretRef-backed webhook secret materialization on the chosen host
 - live budget ledger and kill-switch integration
 - public-sandbox dogfood before any broad public-repo rollout
 
@@ -593,6 +722,9 @@ Current implemented slice:
 - `speculoos le-commis plan` emits approval-gated app identity, installation
   scope, permissions, host SecretRef requirements, forced-bridge commands, and
   dogfood evidence without creating or installing the app.
+- `speculoos le-commis bootstrap` emits the config schema, GitHub App manifest
+  draft, required events/permissions, SecretRef name validation, forced-bridge
+  command contracts, systemd templates, and Tourniquet dry-run worker plan.
 
 Remaining Le Commis work:
 
@@ -628,12 +760,94 @@ Current implemented slice:
 - `speculoos manege plan` emits lanes, branch names, relative worktree paths,
   per-lane evidence directories, conflict policy, budget profile, and controlled
   merge sequencing without creating worktrees or running executors.
+- `speculoos manege apply` is dry-run by default and, with `--confirm-apply`,
+  creates local isolated lane worktrees plus sanitized
+  `.speculoos/manege/<lane>/evidence/lane-manifest.json` files. It does not
+  spawn executors, push branches, open PRs, merge, release, change rulesets,
+  touch credentials, or call providers.
+- `speculoos manege run` is dry-run by default and, with `--confirm-run`, runs
+  explicit argv-only local commands inside one prepared lane worktree, writes
+  `.speculoos/manege/<lane>/evidence/run-<id>.json`, captures bounded output,
+  and reports changed files without remote or provider actions. With
+  `--compagnon`, it resolves and records sanitized Compagnonnage profile
+  evidence, can check adapter availability without executing the adapter, and
+  allows live `--command` execution only for the `local-command` adapter.
+- `speculoos manege gate` reads lane run evidence, compares changed-file sets,
+  blocks overlaps by default, allows overlap only under an explicit serialized
+  integration policy, and performs no worktree, executor, branch, PR, merge,
+  release, ruleset, credential, or provider writes.
+- `speculoos manege sequence` reads lane run evidence plus lane manifests,
+  verifies local lane branches, detects when a lane's recorded base SHA is stale
+  relative to the current base branch, and emits the required serial
+  rebase/validation/review/merge actions without performing them.
+- `speculoos manege rebase` is dry-run by default and, with
+  `--confirm-rebase`, rebases one stale local lane after verifying the exact old
+  lane head and refusing dirty payload changes. It writes
+  `.speculoos/manege/<lane>/evidence/rebase-<id>.json`, updates the lane
+  manifest's base/head lineage, and marks prior run/review evidence invalid
+  until a fresh post-rebase `manege run` plus exact-head review exists. It does
+  not push, open PRs, merge, release, change rulesets, touch credentials, or
+  call providers.
+- `speculoos manege report` reads batches of completed lane run evidence plus
+  manifests, classifies lanes as accepted or rejected, and explains stale bases,
+  missing lane branches, changed-file overlaps, incomplete runs, and
+  rebase-invalidated evidence. It performs no worktree, executor, branch, PR,
+  merge, release, ruleset, credential, or provider writes; accepted lanes still
+  need exact-head review and `manege integrate`.
+- `speculoos manege handoff` validates one prepared lane manifest and a
+  non-local Compagnon profile, optionally performs no-execution availability
+  detection, and writes sanitized `handoff-<id>.json` evidence only after
+  `--confirm-handoff`. It records objective, context refs, allowed paths,
+  validation commands, expected outputs, and adapter evidence without launching
+  Cursor, Codex/OpenClaw sessions, host shells, providers, pushes, PRs, merges,
+  releases, credentials, or rulesets.
+- `speculoos manege launch` consumes one sanitized handoff artifact, verifies
+  exact lane HEAD plus Compagnon/Boussole/runtime-gate expectations, and writes
+  sanitized `launch-<id>.json` authorization evidence only after
+  `--confirm-launch`. It does not launch Cursor, Codex/OpenClaw sessions, tmux,
+  host shells, providers, pushes, PRs, merges, releases, credentials, or
+  rulesets; runtime-specific worker output remains separate evidence.
+- `speculoos manege worker-output` consumes one sanitized launch authorization
+  artifact, verifies backend/task/lane/head/private-ref expectations, and writes
+  sanitized `worker-<id>.json` evidence only after
+  `--confirm-worker-output`. It records private-ref output and payload
+  changed-file evidence while keeping actual Cursor/Codex host/session
+  execution outside committed command material.
+- `speculoos manege runtime-invoke` consumes one sanitized launch authorization
+  artifact, verifies the private runtime backend contract and exact lane head,
+  and can run one explicit argv-style operator-local command or backend-scoped
+  command profile only after `--confirm-invoke`. It writes sanitized
+  `invoke-<id>.json` evidence with private refs, profile metadata, output byte
+  counts and digests, changed files, and follow-up worker-output requirements.
+  It does not commit generated argv, raw command/output, prompts, transcripts,
+  host paths, credentials, provider payloads, model routes, pushes, PRs, merges,
+  releases, or worker admission.
+- `speculoos manege admit-worker` consumes one reviewed private-ref worker
+  output artifact, rechecks lane `HEAD` plus actual changed files against the
+  worker evidence, and writes normal `run-<id>.json` lane evidence only after
+  `--confirm-admission`. Blocked/cancelled worker output remains worker
+  evidence and cannot enter integration gates.
+- `speculoos manege integrate` consumes one completed lane run evidence file,
+  verifies base freshness and exact lane PR head SHA, requires live merge-plan
+  review evidence, and can delegate to the existing auto-merge and
+  branch-cleanup executors only with explicit confirmation flags. It never
+  performs a rebase automatically and refuses run evidence invalidated by a
+  later lane rebase.
+- `speculoos manege status` inspects lane manifests, registered worktrees,
+  branches, heads, and evidence-vs-payload changed files without writes.
+- `speculoos manege teardown` is dry-run by default and, with
+  `--confirm-teardown`, removes local lane worktrees while refusing non-evidence
+  changes unless `--allow-dirty-worktree` is supplied. It does not delete local
+  branches, push, open PRs, merge, release, change rulesets, touch credentials,
+  or call providers.
 
 Remaining Manège work:
 
-- explicit worktree prepare/teardown adapters
-- cross-lane overlap detection from real changed-file evidence
-- controlled rebase/merge sequencing after per-lane review evidence
+- private host runner shims and dogfood for `cursor-composer` and
+  `codex-openclaw` profiles. Public Speculoos should keep only sanitized
+  runner availability diagnostics, private refs, and evidence gates; raw runner
+  paths, argv, prompts, transcripts, provider payloads, model routes,
+  credentials, and host/session details stay operator-local.
 
 ## Implementation Order
 

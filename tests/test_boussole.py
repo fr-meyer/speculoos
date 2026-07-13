@@ -63,7 +63,16 @@ class BoussoleCommandTests(unittest.TestCase):
                     "mode": "profile",
                     "description": "Balanced test profile.",
                     "steps": {
-                        step: {"route_policy": "current_default", "capability": step, "effort": "medium"}
+                        step: {
+                            "route_policy": "current_default",
+                            "capability": step,
+                            "effort": "medium",
+                            "strict_contract": {
+                                "evidence_required": True,
+                                "required_route_class": "current_default",
+                                "allowed_evidence_sources": ["boussole-runtime-evidence.v1"],
+                            },
+                        }
                         for step in steps
                     },
                 },
@@ -88,6 +97,23 @@ class BoussoleCommandTests(unittest.TestCase):
         path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
         return path
 
+    def write_evidence(self, repo: Path, **overrides: object) -> Path:
+        payload: dict[str, Any] = {
+            "schema_version": "0.1",
+            "kind": "boussole_runtime_evidence",
+            "source": "boussole-runtime-evidence.v1",
+            "task": "pr-234-boussole-strict-contracts",
+            "step": "planning",
+            "profile": "balanced",
+            "route_class": "current_default",
+            "capability": "planning",
+            "executor": "codex",
+        }
+        payload.update(overrides)
+        path = repo / ".speculoos/boussole-evidence.json"
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        return path
+
     def args(self, repo: Path, command: str, **overrides: object) -> argparse.Namespace:
         values: dict[str, Any] = {
             "boussole_command": command,
@@ -100,6 +126,7 @@ class BoussoleCommandTests(unittest.TestCase):
             "task": None,
             "context": [],
             "advisory": False,
+            "evidence_file": None,
             "include_steps": False,
             "json": True,
         }
@@ -176,6 +203,97 @@ class BoussoleCommandTests(unittest.TestCase):
         )
 
         exit_code, report = self.run_boussole(self.args(repo, "list"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("secret-bearing keys", " ".join(report["blockers"]))
+
+    def test_evidence_check_accepts_matching_strict_contract(self) -> None:
+        repo = self.make_repo()
+        evidence = self.write_evidence(repo)
+
+        exit_code, report = self.run_boussole(
+            self.args(
+                repo,
+                "evidence-check",
+                profile="balanced",
+                step="planning",
+                task="pr-234-boussole-strict-contracts",
+                evidence_file=str(evidence),
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "boussole evidence-check")
+        self.assertEqual(report["strict_contract"]["required_profile"], "balanced")
+        self.assertEqual(report["evidence"]["profile"], "balanced")
+        self.assertEqual(report["evidence"]["step"], "planning")
+        evidence_file_checks = [check for check in report["checks"] if check["name"] == "boussole_evidence_file"]
+        self.assertEqual(evidence_file_checks[-1]["detail"], ".speculoos/boussole-evidence.json")
+
+    def test_evidence_check_requires_evidence_when_contract_is_strict(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_boussole(
+            self.args(repo, "evidence-check", profile="balanced", step="planning")
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("requires runtime evidence", " ".join(report["blockers"]))
+        self.assertEqual(report["strict_contract"]["evidence_required"], True)
+
+    def test_evidence_check_blocks_profile_step_route_and_task_mismatch(self) -> None:
+        repo = self.make_repo()
+        evidence = self.write_evidence(
+            repo,
+            task="pr-999-wrong-task",
+            step="review",
+            profile="cheap",
+            route_class="frontier",
+        )
+
+        exit_code, report = self.run_boussole(
+            self.args(
+                repo,
+                "evidence-check",
+                profile="balanced",
+                step="planning",
+                task="pr-234-boussole-strict-contracts",
+                evidence_file=str(evidence),
+            )
+        )
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("profile mismatch", blockers)
+        self.assertIn("step mismatch", blockers)
+        self.assertIn("route_class mismatch", blockers)
+        self.assertIn("task mismatch", blockers)
+
+    def test_evidence_check_defaults_required_profile_to_selected_profile_after_inheritance(self) -> None:
+        repo = self.make_repo()
+        evidence = self.write_evidence(repo, profile="cheap", capability="concise_planning")
+
+        exit_code, report = self.run_boussole(
+            self.args(
+                repo,
+                "evidence-check",
+                profile="cheap",
+                step="planning",
+                task="pr-234-boussole-strict-contracts",
+                evidence_file=str(evidence),
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["strict_contract"]["required_profile"], "cheap")
+
+    def test_evidence_check_blocks_secret_bearing_evidence_keys(self) -> None:
+        repo = self.make_repo()
+        evidence = self.write_evidence(repo, access_token="not-allowed")
+
+        exit_code, report = self.run_boussole(
+            self.args(repo, "evidence-check", profile="balanced", step="planning", evidence_file=str(evidence))
+        )
 
         self.assertEqual(exit_code, 1)
         self.assertIn("secret-bearing keys", " ".join(report["blockers"]))

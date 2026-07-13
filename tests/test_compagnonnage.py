@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import yaml
 
@@ -86,6 +87,30 @@ class CompagnonnageCommandTests(unittest.TestCase):
                         "committed_command_material": False,
                     },
                 },
+                "cursor-composer": {
+                    "description": "Cursor Composer CLI handoff profile.",
+                    "modes": ["implementation_handoff", "review_fix"],
+                    "compatible_boussole_profiles": ["balanced", "frontier"],
+                    "permission_tier": "agent_handoff",
+                    "shell_policy": "no_direct_shell_from_profile",
+                    "timeout_policy": "operator_managed",
+                    "evidence": {
+                        "required": True,
+                        "default_dir": "tmp/speculoos/runs/{task}",
+                        "structured_report": "cursor-composer-handoff.json",
+                        "availability_report": "cursor-composer-detect.json",
+                    },
+                    "adapter": {
+                        "key": "cursor-composer",
+                        "private_command_required": True,
+                        "committed_command_material": False,
+                        "availability": {
+                            "strategy": "path_lookup",
+                            "executable": "cursor",
+                            "live_check_runs_executor": False,
+                        },
+                    },
+                },
             },
             "handoff_policy": {
                 "writes": False,
@@ -114,6 +139,7 @@ class CompagnonnageCommandTests(unittest.TestCase):
             "boussole_profile": None,
             "context": [],
             "include_modes": False,
+            "dry_run": False,
             "json": True,
         }
         values.update(overrides)
@@ -133,7 +159,10 @@ class CompagnonnageCommandTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["command"], "compagnonnage list")
         self.assertEqual(report["facts"]["compagnonnage_default"], "local-command")
-        self.assertEqual({profile["name"] for profile in report["profiles"]}, {"local-command", "codex-handoff"})
+        self.assertEqual(
+            {profile["name"] for profile in report["profiles"]},
+            {"local-command", "codex-handoff", "cursor-composer"},
+        )
         self.assertEqual(report["required_modes"], ["planning", "implementation_handoff", "validation", "review_fix", "fallback"])
 
     def test_show_reports_profile_without_private_command_material(self) -> None:
@@ -171,6 +200,57 @@ class CompagnonnageCommandTests(unittest.TestCase):
         self.assertFalse(report["resolution"]["handoff_policy"]["writes"])
         self.assertFalse(report["resolution"]["handoff_policy"]["runs_commands"])
         self.assertFalse(report["resolution"]["execution"]["stores_private_commands"])
+
+    def test_resolve_cursor_composer_profile_without_private_command_material(self) -> None:
+        repo = self.make_repo()
+
+        exit_code, report = self.run_compagnonnage(
+            self.args(
+                repo,
+                "resolve",
+                compagnon="cursor-composer",
+                mode="implementation_handoff",
+                task="pr-235-cursor-composer-compagnon",
+                boussole_profile="frontier",
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["resolution"]["compagnon"], "cursor-composer")
+        self.assertEqual(report["resolution"]["adapter_key"], "cursor-composer")
+        self.assertFalse(report["resolution"]["execution"]["runs_commands"])
+        self.assertNotIn("raw_command", json.dumps(report["resolution"]))
+        self.assertNotIn("/usr/bin/cursor", json.dumps(report["resolution"]))
+
+    def test_detect_cursor_composer_uses_path_lookup_without_running_executor(self) -> None:
+        repo = self.make_repo()
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor") as which:
+            exit_code, report = self.run_compagnonnage(
+                self.args(repo, "detect", compagnon="cursor-composer", mode="review_fix")
+            )
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn(mock.call("cursor"), which.call_args_list)
+        self.assertEqual(report["command"], "compagnonnage detect")
+        self.assertEqual(report["detection"]["status"], "available")
+        self.assertEqual(report["detection"]["executable"], "cursor")
+        self.assertTrue(report["detection"]["executable_found"])
+        self.assertFalse(report["detection"]["runs_executor"])
+        self.assertFalse(report["detection"]["writes"])
+        self.assertNotIn("/usr/bin/cursor", json.dumps(report))
+
+    def test_detect_cursor_composer_can_plan_without_path_lookup(self) -> None:
+        repo = self.make_repo()
+
+        with mock.patch("speculoos.compagnonnage.shutil.which") as which:
+            exit_code, report = self.run_compagnonnage(
+                self.args(repo, "detect", compagnon="cursor-composer", mode="implementation_handoff", dry_run=True)
+            )
+
+        self.assertEqual(exit_code, 0)
+        self.assertNotIn(mock.call("cursor"), which.call_args_list)
+        self.assertEqual(report["detection"]["status"], "planned")
 
     def test_resolve_blocks_unsupported_mode_or_profile(self) -> None:
         repo = self.make_repo()

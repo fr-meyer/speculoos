@@ -1,0 +1,57 @@
+id: pr-241-manege-sequence-gate
+title: Add Manège lane sequencing gate
+status: merged
+branch: speculoos/pr-241-manege-sequence-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: 241
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyivO4
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyivO4
+  project_status: Done
+  head_sha: 3178908afae3573664839393d4f9198734af94a0
+  merge_commit: 1e0ec574299406556ad12ef054f2859c7abd312e
+post_merge_expected:
+  pull_request: 241
+  base_branch: dev
+  head_branch: speculoos/pr-241-manege-sequence-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add no-write speculoos manege sequence for controlled lane rebase and merge sequencing
+  - consume Manège lane run evidence and lane manifests to build a serial integration order
+  - detect lane base SHA drift against the current base branch and flag rebase-required lanes
+  - keep lane branch, validation, exact-head review, and merge requirements explicit in the report
+non_goals:
+  - performing rebase, merge, branch update, branch deletion, push, PR publication, release, ruleset, credential, executor, session, or provider actions
+  - replacing merge-plan, merge-execute, review-request, or GitHub Project closeout gates
+  - implementing Compagnon-backed per-lane executors or live lane integration
+acceptance:
+  - manege sequence reads completed lane run evidence and manifests and emits a serial integration order without writes
+  - manege sequence verifies local lane branches and includes branch/base/head facts in each sequence step
+  - manege sequence reports rebase_required when a lane manifest recorded an older base SHA than the current base branch
+  - manege sequence blocks overlapping changed files unless --conflict-policy serialize is explicit
+  - manege sequence reports no rebase, branch update, push, PR, merge, release, ruleset, credential, executor, session, or provider writes
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 84bf1e3f5f76af4578cd94424e6b8e02bfc93696
+  - focused Manège/CLI unittest suite passed with 69 tests
+  - full unittest discovery passed with 408 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-241-manege-sequence-gate
+  - 'PR #241 opened for pr-241-manege-sequence-gate'
+  - 'PR #241 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyivO4'
+  - post_merge_expected.pull_request set to 241 after PR publication
+  - 'PR #241 merged with merge commit 1e0ec574299406556ad12ef054f2859c7abd312e'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyivO4 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This PR adds a sequencing report only; future live integration still needs separate exact-head review and merge evidence.

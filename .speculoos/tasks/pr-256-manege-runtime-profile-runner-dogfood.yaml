@@ -1,0 +1,71 @@
+id: pr-256-manege-runtime-profile-runner-dogfood
+title: Dogfood Manege runtime profile runner diagnostics
+status: merged
+branch: speculoos/pr-256-manege-runtime-profile-runner-dogfood
+base_branch: dev
+github:
+  issue: null
+  pull_request: 256
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
+  project_status: Done
+  head_sha: merge-plan-exact-head
+  merge_commit: 5fe911e57bf7bdecc77885e8bdfc575eb6d425dd
+post_merge_expected:
+  pull_request: 256
+  base_branch: dev
+  head_branch: speculoos/pr-256-manege-runtime-profile-runner-dogfood
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - clarify that remaining Manege runtime profile work is private host runner shims plus dogfood, not more committed private argv material
+  - add a no-execution runtime-invoke --check-profile-runner diagnostic for command profiles
+  - record only sanitized runner availability in invocation reports and evidence
+  - fail closed before profile execution when an explicitly requested runner availability check fails
+  - dogfood a private local runner shim against a harmless allowed-file lane, with normal invoke, worker-output, admit-worker, and report evidence
+non_goals:
+  - committing the private runner shim or ignored dogfood artifacts
+  - committing raw profile runner commands, resolved host paths, argv, stdout, stderr, prompts, transcripts, provider payloads, credentials, SecretRefs, model output, or model routes
+  - executing real Cursor Composer or Codex/OpenClaw provider behavior in tests or publication
+  - admitting runtime output without worker-output and admit-worker evidence
+  - public exposure, credential changes, billing changes, provider-route or model-route changes, ruleset changes, dev-to-main promotion, tag creation, or release publication
+acceptance:
+  - runtime-invoke accepts --check-profile-runner for command-profile invocations
+  - checked runners are reported with sanitized status, argv count, runner name, resolution, and not_committed raw/path fields
+  - missing checked runners block before operator command execution
+  - command-profile dry-run and parser tests cover sanitized runner diagnostics
+  - roadmap/docs describe private runner shims as the remaining operator-local work after PR 254
+  - private dogfood completes invoke, worker-output, admit-worker, and Manege report acceptance without committed private details
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/speculoos plancha-status --json
+  - .venv/bin/speculoos validate --task pr-256-manege-runtime-profile-runner-dogfood --validation "git diff --check" --validation ".venv/bin/python -m compileall src tests" --validation ".venv/bin/python -m unittest discover tests -q"
+evidence:
+  - private local speculoos-runtime-profile shim was created under ignored tmp/ for dogfood only and is not committed
+  - private dogfood lane used cursor-composer profile and launch authorization evidence from the prepared lane worktree
+  - runtime-invoke command-profile path wrote one harmless allowed docs marker in the lane payload
+  - invoke-profile-dogfood evidence recorded private refs and digests without raw runner path, raw argv, host path, prompt, transcript, provider payload, model route, or raw output
+  - worker-output evidence recorded the private output ref and changed file summary
+  - admit-worker evidence admitted the reviewed worker output into normal lane run evidence
+  - manege report accepted the lane with one accepted lane and zero rejected lanes
+  - focused workflow tests passed with 67 tests
+  - CLI parser tests passed with 46 tests
+  - broad focused tests passed with 124 tests
+  - full unittest discovery passed with 452 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status passed with active task pr-256-manege-runtime-profile-runner-dogfood and drift 0
+  - speculoos validate passed with diff-check, compileall, and full unittest validations
+  - PR 256 opened from speculoos/pr-256-manege-runtime-profile-runner-dogfood to dev
+  - PR 256 Project item PVTI_lAHOAZY4Cs4BbaXvzgymDsE linked and set to In Progress
+  - 'PR #256 merged with merge commit 5fe911e57bf7bdecc77885e8bdfc575eb6d425dd'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgymDsE moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - The private runner shim contract understands cursor-composer, codex-openclaw, launch evidence, private command/output refs, and optional session refs, but that behavior remains operator-local.
+  - Public Speculoos only gains an availability/status diagnostic and clearer docs for this boundary.

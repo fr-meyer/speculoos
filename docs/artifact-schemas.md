@@ -112,11 +112,35 @@ runtime route file. It declares required workflow steps, named profiles such as
 speculoos boussole list --json
 speculoos boussole show --profile balanced --json
 speculoos boussole resolve --profile advisory --step review --advisory --json
+speculoos boussole evidence-check \
+  --profile balanced \
+  --step planning \
+  --task pr-234-example \
+  --evidence .speculoos/evidence/boussole/pr-234-planning.json \
+  --json
 ```
 
-The Boussole commands are read-only. They do not call models, change active
-model routes, read credentials, touch GitHub or Plancha, create worktrees, or
-run executors.
+Step policies may include a `strict_contract` block. The first supported
+runtime evidence envelope is deliberately small and sanitized:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "boussole_runtime_evidence",
+  "source": "boussole-runtime-evidence.v1",
+  "task": "pr-234-example",
+  "step": "planning",
+  "profile": "balanced",
+  "route_class": "current_default",
+  "capability": "structured_planning",
+  "executor": "codex"
+}
+```
+
+`evidence-check` validates schema, kind, source, task, step, selected profile,
+route class, and optional capability/executor requirements. The Boussole
+commands are read-only. They do not call models, change active model routes,
+read credentials, touch GitHub or Plancha, create worktrees, or run executors.
 
 ## Embranchements Planning
 
@@ -588,6 +612,27 @@ It does not apply fixes, spawn agents, create commits, push, request review,
 merge, release, access credentials, change model routes, or update external
 surfaces.
 
+A Moulinette artifact may opt into runtime enforcement with a sanitized
+`runtime_gate` object:
+
+```yaml
+runtime_gate:
+  required: true
+  task: pr-236-runtime-gate-wiring
+  step: verification
+  mode: validation
+  boussole_profile: balanced
+  compagnon: local-command
+  boussole_evidence: .speculoos/evidence/boussole/pr-236-verification.json
+  require_executor_available: true
+```
+
+When `required` is true, `moulinette run` calls `speculoos runtime-gate check`
+before running validations. The gate requires matching Boussole runtime evidence
+and a compatible Compagnon profile/mode; it can also require a no-execution
+availability check. Missing or mismatched evidence blocks the run before
+validation commands execute.
+
 ```bash
 speculoos moulinette run \
   --file .speculoos/moulinettes/pr-223.yaml \
@@ -604,6 +649,366 @@ speculoos moulinette status --run-id pr-223-run --json
 speculoos moulinette pause --run-id pr-223-run --reason "operator review" --json
 speculoos moulinette resume --run-id pr-223-run --json
 ```
+
+## Runtime Gate
+
+`runtime-gate check` is the reusable enforcement surface for Boussole and
+Compagnonnage runtime contracts:
+
+```bash
+speculoos runtime-gate check \
+  --task pr-236-runtime-gate-wiring \
+  --step verification \
+  --mode validation \
+  --boussole-profile balanced \
+  --compagnon local-command \
+  --boussole-evidence .speculoos/evidence/boussole/pr-236-verification.json \
+  --require-executor-available \
+  --json
+```
+
+The command performs no model calls, no executor runs, no route writes, no PR
+actions, and no merges. It aggregates `boussole evidence-check`,
+`compagnonnage resolve`, and `compagnonnage detect`; for path-based adapters the
+availability probe is a PATH lookup only and must not return host-local command
+paths.
+
+## Manège Handoff Evidence
+
+`manege handoff` writes one sanitized non-local Compagnon handoff artifact only
+after `--confirm-handoff`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_compagnon_handoff_evidence",
+  "handoff_id": "cursor",
+  "status": "handoff_ready",
+  "lane": {
+    "id": "docs",
+    "task": "pr-246-docs",
+    "branch": "speculoos/manege/docs"
+  },
+  "request": {
+    "objective": "Implement the docs lane",
+    "context_refs": ["docs/carte-blanche-roadmap.md"],
+    "allowed_paths": ["docs"],
+    "validations": ["python3 -m unittest tests.test_cli -q"],
+    "expected_outputs": ["private transcript reference"]
+  },
+  "executor_profile": {
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "adapter_key": "cursor-composer",
+    "permission_tier": "agent_handoff"
+  },
+  "safety_boundary": {
+    "evidence_written": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "shell_command_executed": false,
+    "provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The artifact is evidence for a future operator/runtime adapter, not proof that
+Cursor, Codex/OpenClaw, a host shell, or a provider ran. It must not contain
+private command strings, host-local paths, raw prompts, transcripts, credentials,
+provider payloads, or model output.
+
+## Manège Launch Evidence
+
+`manege launch` consumes one `handoff-<id>.json` artifact and writes a separate
+launch authorization artifact only after `--confirm-launch`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_compagnon_launch_evidence",
+  "launch_id": "cursor",
+  "status": "launch_ready",
+  "handoff_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/handoff-cursor.json",
+  "handoff_id": "cursor",
+  "lane": {
+    "id": "docs",
+    "task": "pr-247-docs",
+    "branch": "speculoos/manege/docs"
+  },
+  "head_sha": "1111111111111111111111111111111111111111",
+  "executor_profile": {
+    "compagnon": "cursor-composer",
+    "mode": "implementation_handoff",
+    "adapter_key": "cursor-composer",
+    "permission_tier": "agent_handoff"
+  },
+  "launch_policy": {
+    "runtime_backend": "cursor-composer",
+    "launch_authorized": true,
+    "operator_action_required": true,
+    "external_worker_output_expected": "private_ref_only"
+  },
+  "safety_boundary": {
+    "launch_evidence_written": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "shell_command_executed": false,
+    "provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The launch gate verifies the handoff kind/status, task, lane, exact head SHA,
+Compagnon profile, Boussole profile, non-local `agent_handoff` permission tier,
+optional `runtime-gate check`, and optional no-execution adapter availability
+before writing evidence. The artifact authorizes an operator/runtime adapter to
+begin work; it is not worker output and must not include raw prompts,
+transcripts, private host paths, private command strings, credentials, provider
+payloads, or model output.
+
+## Manège Runtime Invocation Evidence
+
+`manege runtime-invoke` consumes one `launch-<id>.json` artifact and can invoke
+one operator-local private runtime only after `--confirm-invoke`. The command
+can be supplied explicitly with `--operator-command` or generated from a
+backend-scoped `--command-profile` such as `cursor-composer` or
+`codex-openclaw`. The committed `invoke-<id>.json` artifact records the
+invocation boundary, not the generated argv, private command, runner path, or
+transcript:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_runtime_invocation_evidence",
+  "invoke_id": "cursor",
+  "status": "runtime_invoked",
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "backend": {
+    "key": "cursor-composer",
+    "source": "runtime_invocation_contract",
+    "runtime_policy": "operator_local_private_runtime"
+  },
+  "command_profile": {
+    "key": "cursor-composer",
+    "backend": "cursor-composer",
+    "launcher_contract": "speculoos-runtime-profile-v1",
+    "operator_command_source": "command_profile",
+    "generated_argv": "not_committed",
+    "runner_path": "not_committed"
+  },
+  "profile_runner_check": {
+    "checked": true,
+    "available": true,
+    "argv_count": 1,
+    "runner_name": "speculoos-runtime-profile",
+    "resolution": "path_lookup_found",
+    "runner_path": "not_committed",
+    "raw_runner": "not_committed"
+  },
+  "operator_command": {
+    "ref": "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+    "source": "command_profile",
+    "profile": "cursor-composer",
+    "argv_count": 4,
+    "status": "passed",
+    "returncode": 0,
+    "stdout_bytes": 128,
+    "stderr_bytes": 0,
+    "stdout_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stderr_sha256": null,
+    "stdout_truncated": false,
+    "stderr_truncated": false
+  },
+  "private_output": {
+    "ref": "openclaw-private://sessions/speculoos/pr-252/cursor",
+    "role": "worker_transcript_private_ref"
+  },
+  "changed_files": ["docs/example.md"],
+  "private_boundary": {
+    "committed_command_material": false,
+    "generated_operator_command": "not_committed",
+    "profile_runner_path": "not_committed",
+    "raw_operator_command": "not_committed",
+    "raw_stdout": "not_committed",
+    "raw_stderr": "not_committed",
+    "transcript": "private_ref_only",
+    "host_runtime_details": "operator_local_only"
+  },
+  "next_evidence": {
+    "worker_output_required": true,
+    "accepted_by_integration": false
+  },
+  "safety_boundary": {
+    "runtime_invocation_evidence_written": true,
+    "speculoos_operator_command_executed": true,
+    "speculoos_provider_call_performed": false,
+    "operator_runtime_may_call_provider": true,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+`profile_runner_check` appears when operators pass `--check-profile-runner`
+with a command profile. It is a no-execution availability diagnostic only. It
+may say whether the runner was found through PATH lookup or an explicit
+executable path, but it must not record the raw runner command, resolved host
+path, private session details, prompts, transcripts, provider payloads, or model
+routes.
+
+The command verifies launch kind/status, task, lane manifest, launch head,
+supported runtime backend, adapter contract, private refs, and current lane
+cleanliness before invocation. After invocation, it records payload changed
+files and enforces launch `request.allowed_paths`. Raw command material, stdout,
+stderr, prompts, transcripts, host-local paths, credentials, provider payloads,
+model routes, and model output must stay out of committed evidence. Invocation
+evidence is still not worker output admission; the lane needs later
+`worker-output`/`runtime-adapter` evidence and `admit-worker` before integration.
+
+## Manège Worker Output Evidence
+
+`manege worker-output` consumes one `launch-<id>.json` artifact and writes a
+separate sanitized worker-output artifact only after
+`--confirm-worker-output`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_runtime_worker_output_evidence",
+  "worker_id": "cursor",
+  "status": "worker_output_ready",
+  "result": "completed",
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "launch_id": "cursor",
+  "backend": {
+    "key": "cursor-composer",
+    "runtime_policy": "external_private_runtime"
+  },
+  "private_output": {
+    "ref": "openclaw-private://sessions/speculoos/pr-248/cursor",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "role": "evidence"
+  },
+  "changed_files": ["docs/example.md"],
+  "worker_authority": {
+    "worker_output_role": "evidence",
+    "merge_authority": "none",
+    "publish_authority": "none",
+    "review_required_before_integration": true
+  },
+  "safety_boundary": {
+    "worker_output_evidence_written": true,
+    "speculoos_executor_spawned": false,
+    "speculoos_host_session_spawned": false,
+    "speculoos_shell_command_executed": false,
+    "speculoos_provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The command verifies the launch kind/status, task, lane manifest, launch head,
+authorized runtime backend, private-ref output contract, optional output digest,
+and current lane changed files. It splits Manège evidence-file changes from
+worker payload changes and enforces launch `request.allowed_paths` against the
+payload set.
+
+`manege runtime-adapter` uses the same worker-output evidence shape but records
+an explicit evidence-only private runtime contract before writing:
+
+```json
+{
+  "kind": "manege_runtime_worker_output_evidence",
+  "worker_id": "codex",
+  "backend": {
+    "key": "codex-openclaw",
+    "source": "runtime_adapter_contract",
+    "runtime_policy": "external_private_runtime"
+  },
+  "runtime_adapter": {
+    "key": "codex-openclaw",
+    "mode": "evidence_only_private_runtime",
+    "input_kind": "manege_compagnon_launch_evidence",
+    "output_kind": "manege_runtime_worker_output_evidence",
+    "supported_compagnons": ["codex-handoff"],
+    "requires_private_output_ref": true,
+    "committed_command_material": false,
+    "speculoos_executes_backend": false,
+    "operator_runtime_required": true
+  }
+}
+```
+
+The private output reference must use `openclaw-private://`; raw transcripts,
+prompts, model output, host-local paths, private command strings, credentials,
+provider payloads, and model routes must stay out of committed evidence. Neither
+`worker-output` nor `runtime-adapter` admits the worker output into run evidence;
+that still requires the later `manege admit-worker` gate.
+
+## Manège Worker Admission Evidence
+
+`manege admit-worker` consumes one `worker-<id>.json` artifact and writes a
+normal `manege_lane_run_evidence` artifact only after `--confirm-admission`.
+That admitted `run-<id>.json` is the bridge back into `manege report`,
+`manege gate`, `manege sequence`, and `manege integrate`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_lane_run_evidence",
+  "run_id": "cursor",
+  "status": "completed",
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "changed_files": ["docs/example.md"],
+  "commands": [],
+  "worker_admission": {
+    "source_worker_output_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+    "source_launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+    "worker_id": "cursor",
+    "worker_result": "completed",
+    "backend": {
+      "key": "cursor-composer",
+      "runtime_policy": "external_private_runtime"
+    },
+    "private_output": {
+      "ref": "openclaw-private://sessions/speculoos/pr-249/cursor",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "role": "evidence"
+    }
+  },
+  "safety_boundary": {
+    "worker_output_admitted": true,
+    "executor_spawned": false,
+    "host_session_spawned": false,
+    "shell_command_executed": false,
+    "provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+Admission requires completed `worker_output_ready` evidence, private-ref output,
+evidence-only worker authority, supported backend metadata, the original launch
+artifact, the lane manifest, an exact lane `HEAD` match, and actual current
+changed files matching the worker's recorded payload files. Blocked or cancelled
+worker output stays as worker evidence and does not become run evidence.
 
 ## Feuilleton
 

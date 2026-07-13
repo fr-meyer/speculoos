@@ -1,0 +1,58 @@
+id: pr-237-manege-apply-worktrees
+title: Add Manège apply worktree preparation
+status: merged
+branch: speculoos/pr-237-manege-apply-worktrees
+base_branch: dev
+github:
+  issue: null
+  pull_request: 237
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyihK8
+  project_status: Done
+  head_sha: 308e04237829b0576271c0d582be10afd0fc7ee1
+  merge_commit: cd3f5c91719ad2d8c7d7881f061ada9b586384db
+post_merge_expected:
+  pull_request: 237
+  base_branch: dev
+  head_branch: speculoos/pr-237-manege-apply-worktrees
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a bounded speculoos manege apply command for local isolated worktree preparation
+  - create one local git worktree per safe lane without running executors or pushing branches
+  - write sanitized per-lane manifests under each lane evidence directory
+  - preserve no-write dry-run behavior and dirty-source safety checks
+non_goals:
+  - spawning tmux, OpenClaw, Cursor Composer, Codex, or any other executor session
+  - pushing branches, opening lane PRs, merging lanes, promoting dev to main, releasing, publishing, or changing rulesets
+  - running model/provider calls or changing model routes/defaults
+  - implementing cross-lane overlap/integration gates beyond the metadata needed by a future gate
+acceptance:
+  - manege apply creates one local git worktree per lane at a safe repo-relative or repo-parent-relative path
+  - manege apply writes a sanitized per-lane manifest under each lane evidence directory
+  - manege apply supports dry-run/no-write reporting and blocks dirty source worktrees unless explicitly allowed
+  - manege apply refuses unsafe branch, lane, and worktree path inputs and never pushes, opens PRs, merges, releases, or runs executors
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 89511853bdca35fd5b1b9514528f276884288ed1
+  - focused Manège/CLI unittest suite passed with 54 tests
+  - full unittest discovery passed with 393 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-237-manege-apply-worktrees
+  - manege apply dry-run smoke returned planned with no writes or worktrees created
+  - 'PR #237 opened for pr-237-manege-apply-worktrees'
+  - 'PR #237 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyihK8'
+  - post_merge_expected.pull_request set to 237 after PR publication
+  - 'PR #237 merged with merge commit cd3f5c91719ad2d8c7d7881f061ada9b586384db'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyihK8 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This PR is the Manège apply slice; Manège run and the integration gate remain separate follow-up work.

@@ -1,0 +1,59 @@
+id: pr-247-manege-handoff-launch-gate
+title: Add Manège handoff launch gate
+status: merged
+branch: speculoos/pr-247-manege-handoff-launch-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: 247
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyjYRc
+  project_status: Done
+  head_sha: ce4998bf2cd74c8d969cb136c06df5912d811917
+  merge_commit: 86aec9203cb8a2b06e412667bd92504d044eaba1
+post_merge_expected:
+  pull_request: 247
+  base_branch: dev
+  head_branch: speculoos/pr-247-manege-handoff-launch-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a bounded Manège command that consumes sanitized handoff evidence before any non-local executor launch
+  - verify handoff kind, status, task, lane, head SHA, Compagnon profile, Boussole profile, and allowed adapter kind
+  - optionally run no-execution Compagnonnage availability detection and Boussole runtime-gate evidence checks
+  - write sanitized launch evidence only behind an explicit confirmation flag
+  - keep Cursor/Codex provider/session execution outside committed command material
+  - add tiny committed fixtures and focused tests
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw sessions, tmux, provider/model calls, private host commands, or shell commands from committed profile metadata
+  - embedding prompts, transcripts, host paths, private command strings, credentials, provider payloads, or model output in committed config
+  - rebasing, pushing lane branches, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, or changing model routes
+acceptance:
+  - manege launch validates one handoff evidence artifact and refuses malformed or unsafe artifacts
+  - cursor-composer and codex-handoff launch plans produce sanitized launch evidence without running providers or host sessions
+  - optional runtime-gate and availability checks can block launch evidence before writes
+  - local-command remains rejected for non-local launch
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_runtime_gate tests.test_compagnonnage -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 0bc2a95935d57a1cefaec760d9230b37a6289561
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_runtime_gate tests.test_compagnonnage -q ran 104 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 432 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #247 opened for pr-247-manege-handoff-launch-gate'
+  - 'PR #247 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyjYRc'
+  - post_merge_expected.pull_request set to 247 after PR publication
+  - 'PR #247 merged with merge commit 86aec9203cb8a2b06e412667bd92504d044eaba1'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyjYRc moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This slice creates a launch gate and launch-evidence contract. Runtime-specific host/session launch backends remain separate and must consume this evidence under an explicit safe runtime policy.

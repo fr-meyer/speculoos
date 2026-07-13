@@ -30,7 +30,7 @@ The current release is distributed as a GitHub Release and can be installed from
 the repository tag with `pipx`:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.5.14"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.6.0"
 speculoos --version
 ```
 
@@ -70,7 +70,7 @@ PYTHONPATH=src ./.venv/bin/python -m speculoos simplicity-check --repo . --base 
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo . --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.5.14 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.5.14.json --json
+PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.6.0 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.6.0.json --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
 PYTHONPATH=src ./.venv/bin/python -m speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
@@ -154,8 +154,11 @@ Use `head_sha: merge-plan-exact-head` for committed task metadata: the exact
 against broker live PR state immediately before merge. After a real
 `merge-execute`, Speculoos re-reads broker PR state and records sanitized
 post-merge readback in the command evidence. If `--post-merge-metadata-commit`
-is passed, it may create a local commit touching only `.speculoos/`, and only
-when the local base branch is exactly at the verified merge commit.
+is passed or auto-enabled by the task contract, it may create a local commit
+touching only `.speculoos/`, and only when the local base branch is exactly at
+the verified merge commit. Private clones that cannot directly fetch `origin`
+may use the approved broker `sync-branch` fallback, but stale local refs still
+block unless they match the broker-verified base SHA or merge commit.
 
 ## Release Evidence
 
@@ -274,20 +277,123 @@ Embranchements strategy, Boussole profile, Compagnon profile, and stop
 conditions. It does not run loops, spawn agents, apply fixes, commit, push,
 request review, merge, release, change credentials, or alter model routes.
 
-`boussole list`, `boussole show`, and `boussole resolve` inspect committed
-`.speculoos/boussole.yaml` model-profile metadata. They resolve abstract
-profile policy for workflow steps without changing runtime routes, calling
-models, or carrying secrets. Advisory mode emits only a no-secret
-`model-a-la-carte` request shape for a later bridge.
+`boussole list`, `boussole show`, `boussole resolve`, and
+`boussole evidence-check` inspect committed `.speculoos/boussole.yaml`
+model-profile metadata. They resolve abstract profile policy for workflow steps
+and can check sanitized per-step runtime evidence against a strict contract
+without changing runtime routes, calling models, or carrying secrets. Advisory
+mode emits only a no-secret `model-a-la-carte` request shape for a later bridge.
 
-`compagnonnage list`, `compagnonnage show`, and `compagnonnage resolve` inspect
-committed `.speculoos/compagnonnage.yaml` executor-profile metadata. They report
-available Compagnon profiles and resolve no-execution handoff policy for a task
-and mode without running commands, changing branches, publishing, merging, or
-emitting private adapter command material.
+`compagnonnage list`, `compagnonnage show`, `compagnonnage resolve`, and
+`compagnonnage detect` inspect committed `.speculoos/compagnonnage.yaml`
+executor-profile metadata. They report available Compagnon profiles, resolve
+no-execution handoff policy for a task and mode, and can detect adapter
+availability with PATH lookup only. They do not run executors, change branches,
+publish, merge, or emit private adapter command material.
+
+`runtime-gate check` combines those two contracts for one workflow step. It
+requires sanitized Boussole runtime evidence, checks the selected Compagnon mode
+and Boussole-profile compatibility, and can optionally require no-execution
+adapter availability. It does not call models, run executors, change model
+routes, push, request review, publish, or merge. `moulinette run` enforces the
+same gate automatically when a committed Moulinette artifact declares
+`runtime_gate.required: true`; legacy artifacts without that gate keep their
+current behavior.
 
 `embranchements plan` inspects git branch/worktree state and emits a no-write
 execution-location plan. It detects dirty current worktrees, existing git
 worktrees, branch checkouts elsewhere, supported branch/worktree strategies,
 and the default release-flow rule: feature PRs target `dev`, while release and
 promotion PRs target `main`.
+
+The runtime roadmap is to turn Boussole and Compagnonnage from advisory metadata
+into enforceable contracts: each workflow step can require a model profile, an
+executor profile, and matching evidence before its output counts. Cursor
+Composer belongs in that model as a future `cursor-composer` Compagnon, with
+private host command material outside the repository. Parallel work should use
+Manège-isolated git worktrees as the durable boundary; tmux, OpenClaw sessions,
+or host terminals are process adapters, not the source of truth. `manege plan`
+stays no-write; `manege apply --confirm-apply` creates local lane worktrees and
+sanitized lane manifests only, with no executor spawn, branch push, PR, merge,
+release, credential, ruleset, or provider action. `manege run --confirm-run`
+then runs explicit argv-only local commands inside one prepared lane worktree,
+writes bounded lane evidence, and reports changed files; it still does not push,
+open PRs, merge, release, touch credentials or rulesets, or call providers.
+When `--compagnon` is supplied, `manege run` resolves the committed
+Compagnonnage profile, optionally checks adapter availability without running
+the adapter, blocks mismatched mode/profile usage, and records sanitized
+executor-profile evidence. Live `--command` execution is allowed only with the
+`local-command` Compagnon adapter.
+`manege handoff` handles non-local Compagnon adapters such as `codex-handoff`
+and `cursor-composer`. It validates one prepared lane manifest and compatible
+Compagnon profile, optionally performs no-execution availability detection, and
+writes sanitized `handoff-<id>.json` evidence only after `--confirm-handoff`.
+The handoff artifact records objective, context refs, allowed paths, validation
+commands, expected outputs, and adapter evidence, but does not run Cursor,
+Codex/OpenClaw sessions, host shells, providers, pushes, PRs, merges, releases,
+credentials, or rulesets.
+`manege launch` consumes that handoff evidence and gates launch authorization
+for non-local Compagnon adapters. It verifies the handoff artifact, exact lane
+HEAD, Compagnon/Boussole profile expectations, optional runtime-gate evidence,
+and optional no-execution adapter availability before writing sanitized
+`launch-<id>.json` evidence behind `--confirm-launch`. The launch artifact is
+permission/evidence plumbing for a later operator or runtime adapter; it still
+does not spawn Cursor, Codex/OpenClaw sessions, tmux, host shells, provider
+calls, pushes, PRs, merges, releases, credentials, or rulesets.
+`manege runtime-adapter` consumes that launch evidence and applies a supported
+evidence-only private runtime contract such as `cursor-composer` or
+`codex-openclaw`. Behind `--confirm-runtime-adapter`, it writes the same
+sanitized `worker-<id>.json` evidence shape as `manege worker-output`, including
+a private output reference, changed-file summary, and adapter contract metadata.
+It does not invoke Cursor, Codex/OpenClaw, tmux, host shells, providers, pushes,
+PRs, merges, releases, credentials, model routes, or rulesets.
+`manege runtime-invoke` is the next private boundary. It consumes the same
+launch evidence, verifies the runtime adapter contract and exact lane HEAD, then
+can run one explicit argv-style operator-local command only with
+`--confirm-invoke`. Operators can either pass that command explicitly or select
+a backend-scoped `--command-profile` such as `cursor-composer` or
+`codex-openclaw`, which builds a generic local launcher argv from launch
+evidence and private refs. `--check-profile-runner` can preflight the local
+runner without executing it; the report records only sanitized availability
+status and keeps the runner path as `not_committed`. The committed
+`invoke-<id>.json` evidence stores private refs, profile metadata, optional
+runner-check status, byte counts, SHA-256 digests, changed files, and follow-up
+evidence requirements; it does not store the generated argv, raw command,
+stdout, stderr, prompts, transcripts, host paths, credentials, provider
+payloads, model routes, pushes, PRs, merges, releases, or worker admission.
+`manege gate` compares local lane run evidence, blocks overlapping
+changed-file sets by default, and allows them only under an explicit serialized
+integration policy. The gate is no-write: it does not create worktrees, spawn
+executors, push branches, open PRs, merge, release, touch credentials or
+rulesets, or call providers.
+`manege sequence` reads the same run evidence plus lane manifests and emits a
+controlled serial integration order. It flags lanes whose recorded base SHA is
+behind the current base branch, lists the required rebase/validation/review
+actions, and remains no-write: it does not rebase, update branches, push, open
+PRs, merge, release, touch credentials or rulesets, or call providers.
+`manege rebase --confirm-rebase` performs that stale-lane rebase locally after
+checking the exact old lane head and refusing non-evidence dirty worktree
+changes. It writes sanitized rebase evidence and marks the lane manifest so old
+run/review evidence is invalidated until `manege run` records a fresh
+post-rebase validation run and `merge-plan` sees exact-head review evidence for
+the new head. It never pushes, opens PRs, merges, releases, changes rulesets,
+touches credentials, or calls providers.
+`manege report` reads batches of lane run evidence and lane manifests, then
+classifies lanes as accepted or rejected before integration. It explains stale
+bases, missing lane branches, overlap blockers, and rebase-invalidated evidence,
+while accepted lanes still require exact-head review plus `manege integrate`.
+The report is read-only: no worktree, branch, PR, merge, release, credential,
+ruleset, or provider action is performed.
+`manege integrate` consumes one completed lane run evidence file and checks the
+lane branch, recorded base SHA, exact expected PR head SHA, and live
+`merge-plan` review evidence before integration. By default it is no-write; with
+`--confirm-merge` it delegates to the existing policy-gated
+`auto-merge-execute` path, and with `--confirm-branch-cleanup` it delegates to
+the existing branch cleanup path. It blocks stale lane bases instead of
+rebasing automatically, and it rejects run evidence invalidated by
+`manege rebase` until a fresh validation run records the latest rebase lineage.
+`manege status` inspects prepared lane manifests and local worktree state
+without writes. `manege teardown --confirm-teardown` removes local lane
+worktrees only after an explicit gate; it refuses non-evidence worktree changes
+unless `--allow-dirty-worktree` is set, and it never deletes local branches or
+performs remote actions.

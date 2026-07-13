@@ -258,6 +258,14 @@ def _reviewer_summary_evidence(
         or _safe_text(selected.get("commit_id"))
         or _safe_text(selected.get("head_sha"))
     ).lower()
+    evidence_refs = (
+        _safe_text(selected.get("evidence_ref")),
+        _safe_text(selected.get("html_url")),
+        _safe_text(selected.get("review_url")),
+        _safe_text(selected.get("check_run_url")),
+    )
+    if status in {"missing", "pending", "pending-live-read"} and not reviewed_head and not any(evidence_refs):
+        return None
     current_head = _safe_text(head_sha).lower()
     summary = _safe_text(selected.get("summary")) or f"{label} evidence read through broker PR state."
     if status in {"approved", "passed", "success"} and current_head:
@@ -485,6 +493,7 @@ def collect_github_pr_state(
     author = _author_payload(payload)
     checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
     base_ref = _safe_text(base.get("ref"))
+    base_sha = _safe_text(base.get("sha")).lower()
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
     author_login = _safe_text(author.get("login"))
@@ -510,6 +519,7 @@ def collect_github_pr_state(
                 else ""
             ),
             "live_pr_base_branch": base_ref,
+            "live_pr_base_sha": base_sha,
             "live_pr_head_branch": head_ref,
             "live_pr_head_sha": head_sha,
             "live_pr_author_login": author_login or "unknown",

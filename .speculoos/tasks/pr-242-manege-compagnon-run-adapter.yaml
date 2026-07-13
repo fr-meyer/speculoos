@@ -1,0 +1,57 @@
+id: pr-242-manege-compagnon-run-adapter
+title: Add Manège Compagnon-backed lane run adapter gate
+status: merged
+branch: speculoos/pr-242-manege-compagnon-run-adapter
+base_branch: dev
+github:
+  issue: null
+  pull_request: 242
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi0II
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyi0II
+  project_status: Done
+  head_sha: 1218b76a70562f442bdd9a8d0427a33d16377342
+  merge_commit: 8cbbf8d7cfb05684f804531553b9edd55ec541cb
+post_merge_expected:
+  pull_request: 242
+  base_branch: dev
+  head_branch: speculoos/pr-242-manege-compagnon-run-adapter
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add optional Compagnon profile enforcement to speculoos manege run
+  - resolve committed Compagnonnage profile metadata for a lane run
+  - optionally check adapter availability without executing the adapter
+  - write sanitized executor-profile evidence into Manège lane run evidence
+non_goals:
+  - executing Cursor Composer, Codex/OpenClaw handoff adapters, sessions, tmux, model providers, or private host commands
+  - embedding private command material, host paths, prompts, transcripts, credentials, or model output in committed metadata
+  - pushing branches, opening lane PRs, rebasing, merging, releasing, changing rulesets, or changing model routes
+acceptance:
+  - manege run accepts --compagnon and validates mode/profile compatibility through Compagnonnage
+  - manege run can require no-execution adapter availability checks and block unavailable adapters
+  - successful local-command lane runs record sanitized executor-profile evidence in the run JSON
+  - live --command execution is blocked for non-local-command Compagnon adapters
+  - legacy manege run behavior without --compagnon remains compatible
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at a5ef37fb8fcbd21d1dcaa5e73e89a27e83fddc9b
+  - focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage -q ran 80 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 411 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - Speculoos validate passed with expected dirty worktree/current-branch-upstream warnings before first push
+  - 'PR #242 opened for pr-242-manege-compagnon-run-adapter'
+  - 'PR #242 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyi0II'
+  - post_merge_expected.pull_request set to 242 after PR publication
+  - 'PR #242 merged with merge commit 8cbbf8d7cfb05684f804531553b9edd55ec541cb'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyi0II moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This PR adds an executor-profile gate and evidence shape only; live Cursor/Codex handoff execution remains future work.

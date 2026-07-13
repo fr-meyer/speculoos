@@ -1,0 +1,65 @@
+id: pr-254-manege-runtime-command-profiles
+title: Add Manege runtime command profiles
+status: merged
+branch: speculoos/pr-254-manege-runtime-command-profiles
+base_branch: dev
+github:
+  issue: null
+  pull_request: 254
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
+  project_status: Done
+  head_sha: 9bb3fc1edf37f9ac3e606ba4c793d50ba5a21ff1
+  merge_commit: d9477640a4fb0b7ea94c99367b3e37e0edafc5be
+post_merge_expected:
+  pull_request: 254
+  base_branch: dev
+  head_branch: speculoos/pr-254-manege-runtime-command-profiles
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add command-profile helpers on top of manege runtime-invoke for cursor-composer and codex-openclaw
+  - let profiles derive private command/output refs and a bounded generic local launcher argv from launch evidence
+  - keep explicit --operator-command as an override path while preventing ambiguous command/profile combinations
+  - record sanitized command-profile metadata in invocation evidence without raw argv, host paths, prompts, transcripts, output, credentials, provider payloads, or model routes
+  - add parser, workflow, documentation, and metadata coverage
+non_goals:
+  - committing raw operator command strings, launcher paths, stdout, stderr, prompts, transcripts, provider payloads, credentials, SecretRefs, model output, host paths, or model routes
+  - guaranteeing any particular private host runner exists
+  - executing Cursor/Codex provider behavior during tests or publication
+  - admitting runtime output into lane run evidence without the later worker-output/runtime-adapter plus admit-worker gates
+  - pushing lane branches, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, changing billing, or changing public exposure
+acceptance:
+  - runtime-invoke supports --command-profile cursor-composer and codex-openclaw with backend/profile compatibility checks
+  - confirmed invocation can use a profile-generated local launcher command without requiring --operator-command
+  - profile defaults fill safe openclaw-private command/output refs when omitted
+  - committed evidence records profile metadata and sanitized command stats only, never raw generated argv or raw output
+  - explicit operator-command behavior remains backward compatible
+  - parser coverage includes the new profile options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 6ca4cdb786da5f3b2630c4d47a98e153f2b4c04e
+  - focused workflow tests passed: .venv/bin/python -m unittest tests.test_workflow_plans -q ran 66 tests
+  - CLI parser tests passed: .venv/bin/python -m unittest tests.test_cli -q ran 46 tests
+  - broad focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q ran 123 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 451 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - plancha-status passed with active task pr-254-manege-runtime-command-profiles, drift 0, stale surface false
+  - Speculoos validate passed with focused tests, full tests, compileall, and diff-check validation commands
+  - broker push updated PR #254 branch to exact reviewed metadata head 9bb3fc1edf37f9ac3e606ba4c793d50ba5a21ff1
+  - Mergeguez exact-head review on 9bb3fc1edf37f9ac3e606ba4c793d50ba5a21ff1 approved with 0 blockers and 2 non-blocking findings
+  - 'PR #254 opened for pr-254-manege-runtime-command-profiles'
+  - 'PR #254 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgylxnA with Status In Progress'
+  - 'PR #254 merged with merge commit d9477640a4fb0b7ea94c99367b3e37e0edafc5be'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgylxnA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This slice adds a safer command-construction layer; it does not make committed Speculoos metadata a source of private host runtime details.

@@ -23,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.13
+  latest_release_tag: v0.5.14
 review_policy:
   self_managed:
     policy: optional
@@ -118,12 +118,4 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task:
-  id: pr-225-v0-5-14-release-prep
-  title: Prepare v0.5.14 release
-  type: release-prep
-  branch: speculoos/pr-225-v0-5-14-release-prep
-  base_branch: dev
-  task_file: .speculoos/tasks/pr-225-v0-5-14-release-prep.yaml
-  status: implementation
-  pull_request: 225
+current_task: null

@@ -9,10 +9,20 @@ from typing import Any
 
 from .reporting import emit_report
 from .status import collect_status
+from .tourniquet_runtime import (
+    DEFAULT_QUEUE_ROOT,
+    DEFAULT_SECRET_ENV,
+    DEFAULT_SECRET_FILE_ENV,
+    receiver_command,
+    worker_command,
+)
+from .webhooks import GITHUB_SIGNATURE_HEADER, GITHUB_SIGNATURE_PREFIX
 
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,120}$")
 SAFE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+SECRET_REF_RE = re.compile(r"^secretref:[A-Za-z0-9][A-Za-z0-9._:/-]{1,180}$")
+HTTPS_URL_RE = re.compile(r"^https://[A-Za-z0-9][A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]{3,300}$")
 
 TOURNIQUET_EVENTS = (
     "issue_comment",
@@ -31,6 +41,76 @@ DEFAULT_LE_COMMIS_PERMISSIONS = (
     "issues:write",
     "checks:read",
 )
+DEFAULT_LE_COMMIS_EVENTS = (
+    "issue_comment",
+    "pull_request",
+    "pull_request_review_comment",
+    "check_suite",
+)
+DEFAULT_LE_COMMIS_SECRET_REFS = {
+    "app_id": "secretref:openclaw/speculoos/le-commis/app-id",
+    "installation_id": "secretref:openclaw/speculoos/le-commis/installation-id",
+    "private_key_pem": "secretref:openclaw/speculoos/le-commis/private-key-pem",
+    "webhook_secret": "secretref:openclaw/speculoos/le-commis/webhook-secret",
+}
+PLACEHOLDER_WEBHOOK_URL = "https://example.invalid/speculoos/tourniquet/github/webhook"
+PLACEHOLDER_CALLBACK_URL = "https://example.invalid/speculoos/le-commis/manifest/callback"
+
+LE_COMMIS_TOURNIQUET_CONFIG_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Speculoos Le Commis + Tourniquet bootstrap config",
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["github_app", "tourniquet", "secret_refs", "policy"],
+    "properties": {
+        "github_app": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["name", "owner", "installation_scope", "permissions", "events"],
+            "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "owner": {"type": "string", "minLength": 1},
+                "installation_scope": {"enum": ["selected-repos", "all-repos"]},
+                "repositories": {"type": "array", "items": {"type": "string", "pattern": "^[^/]+/[^/]+$"}},
+                "permissions": {"type": "array", "items": {"type": "string", "pattern": "^[a-z_]+:(read|write)$"}},
+                "events": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+        "tourniquet": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["webhook_url", "queue_root", "worker_mode"],
+            "properties": {
+                "webhook_url": {"type": "string", "pattern": "^https://"},
+                "queue_root": {"type": "string", "minLength": 1},
+                "worker_mode": {"enum": ["dry-run", "disabled", "live"]},
+                "signature_header": {"const": GITHUB_SIGNATURE_HEADER},
+            },
+        },
+        "secret_refs": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["app_id", "installation_id", "private_key_pem", "webhook_secret"],
+            "properties": {
+                "app_id": {"type": "string", "pattern": "^secretref:"},
+                "installation_id": {"type": "string", "pattern": "^secretref:"},
+                "private_key_pem": {"type": "string", "pattern": "^secretref:"},
+                "webhook_secret": {"type": "string", "pattern": "^secretref:"},
+            },
+        },
+        "policy": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["allowed_repositories", "allowed_base_branches", "default_worker_mode"],
+            "properties": {
+                "allowed_repositories": {"type": "array", "items": {"type": "string", "pattern": "^[^/]+/[^/]+$"}},
+                "allowed_base_branches": {"type": "array", "items": {"type": "string"}},
+                "default_worker_mode": {"enum": ["dry-run", "disabled", "live"]},
+                "global_kill_switch": {"type": "boolean"},
+            },
+        },
+    },
+}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -86,6 +166,349 @@ def _validate_relative_path(value: str, label: str, blockers: list[str]) -> None
         or re.match(r"^[A-Za-z]:", value)
     ):
         blockers.append(f"{label} must stay relative and repo-safe")
+
+
+def _validate_secret_ref(value: str, label: str, blockers: list[str]) -> None:
+    if not value:
+        blockers.append(f"{label} SecretRef is required")
+        return
+    if not SECRET_REF_RE.fullmatch(value) or ".." in value or value.endswith("/"):
+        blockers.append(f"{label} must be a safe secretref:... name, not a secret value")
+
+
+def _validate_https_url(value: str, label: str, blockers: list[str], *, allow_placeholder: bool = False) -> None:
+    if not value:
+        blockers.append(f"{label} is required")
+        return
+    if not HTTPS_URL_RE.fullmatch(value):
+        blockers.append(f"{label} must be an https URL")
+        return
+    if "example.invalid" in value and not allow_placeholder:
+        blockers.append(f"{label} still points at example.invalid and must be replaced before live setup")
+
+
+def _manifest_permissions(permission_specs: list[str]) -> dict[str, str]:
+    permissions: dict[str, str] = {}
+    for spec in permission_specs:
+        if ":" not in spec:
+            continue
+        name, level = spec.split(":", 1)
+        permissions[name] = level
+    return permissions
+
+
+def _github_app_manifest(
+    *,
+    app_name: str,
+    homepage_url: str,
+    callback_url: str,
+    webhook_url: str,
+    permissions: list[str],
+    events: list[str],
+    webhook_active: bool,
+) -> dict[str, Any]:
+    return {
+        "name": app_name,
+        "url": homepage_url,
+        "redirect_url": callback_url,
+        "hook_attributes": {"url": webhook_url, "active": webhook_active},
+        "public": False,
+        "default_permissions": _manifest_permissions(permissions),
+        "default_events": events,
+    }
+
+
+def _service_templates(*, service_user: str, config_path: str) -> dict[str, str]:
+    receiver_exec = (
+        "ExecStart=/usr/bin/env speculoos tourniquet receiver "
+        f"--config {config_path} "
+        f"--queue-root {DEFAULT_QUEUE_ROOT} "
+        f"--webhook-secret-env {DEFAULT_SECRET_ENV} "
+        f"--webhook-secret-file-env {DEFAULT_SECRET_FILE_ENV} "
+        "--host 127.0.0.1 --port 8765 --path /hooks/github"
+    )
+    worker_exec = (
+        "ExecStart=/usr/bin/env speculoos tourniquet worker "
+        f"--config {config_path} "
+        f"--queue-root {DEFAULT_QUEUE_ROOT} "
+        "--mode dry-run --poll-interval-seconds 15"
+    )
+    webhook_service = f"""[Unit]
+Description=Speculoos Tourniquet GitHub webhook receiver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={service_user}
+EnvironmentFile=-/etc/speculoos/le-commis-tourniquet.env
+{receiver_exec}
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/speculoos-tourniquet
+
+[Install]
+WantedBy=multi-user.target
+"""
+    worker_service = f"""[Unit]
+Description=Speculoos Tourniquet dry-run worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={service_user}
+EnvironmentFile=-/etc/speculoos/le-commis-tourniquet.env
+{worker_exec}
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/speculoos-tourniquet
+
+[Install]
+WantedBy=multi-user.target
+"""
+    env_template = """# Speculoos Le Commis + Tourniquet environment template.
+# Store secret VALUES in the approved host secret store only.
+SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF=secretref:openclaw/speculoos/le-commis/app-id
+SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF=secretref:openclaw/speculoos/le-commis/installation-id
+SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF=secretref:openclaw/speculoos/le-commis/private-key-pem
+SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF=secretref:openclaw/speculoos/le-commis/webhook-secret
+# Runtime secret injection. Prefer file-backed SecretRef material over env
+# values; do not commit the target file or secret value.
+SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE=/run/secrets/speculoos-tourniquet-webhook-secret
+"""
+    return {
+        "le-commis-tourniquet-webhook.service": webhook_service,
+        "le-commis-tourniquet-worker.service": worker_service,
+        "le-commis-tourniquet.env.example": env_template,
+    }
+
+
+def _dry_run_worker_plan(*, queue_root: str, budget_profile: str) -> dict[str, Any]:
+    return {
+        "mode": "dry-run",
+        "queue_root": queue_root,
+        "claim_strategy": {
+            "job_lock": "one-worker-per-job-id",
+            "pr_head_lock": "one-active-job-per-installation-repo-pr-head",
+            "recheck_before_publish": True,
+        },
+        "states": ["queued", "claimed", "policy_checked", "dry_run_completed", "blocked", "failed"],
+        "policy_checks": [
+            "verify GitHub webhook signature before enqueue",
+            "dedupe idempotency key before enqueue",
+            "reject stale PR heads before any model call",
+            "require maintainer opt-in for public outside-contributor events",
+            "enforce global kill switch before queue claim",
+        ],
+        "budget": {
+            "profile": budget_profile,
+            "counters": ["installation", "repository", "actor", "job"],
+            "dry_run_spend": 0,
+            "live_spend_requires_explicit_enable": True,
+        },
+        "outputs": ["sanitized event envelope", "policy decision", "budget decision", "manual actions still required"],
+    }
+
+
+def _le_commis_bootstrap(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "le-commis bootstrap")
+
+    app_name = _text(getattr(args, "app_name", None)) or "Le Commis"
+    owner = _text(getattr(args, "owner", None)) or "fr-meyer"
+    github_repo = _text(getattr(args, "github_repo", None)) or (_text(getattr(args, "repo_slug", None)) or "")
+    dogfood_repo = _text(getattr(args, "dogfood_repo", None)) or github_repo
+    install_scope = _text(getattr(args, "install_scope", None)) or "selected-repos"
+    permissions = _list(getattr(args, "permission", [])) or list(DEFAULT_LE_COMMIS_PERMISSIONS)
+    events = _list(getattr(args, "event", [])) or list(DEFAULT_LE_COMMIS_EVENTS)
+    webhook_url = _text(getattr(args, "webhook_url", None)) or PLACEHOLDER_WEBHOOK_URL
+    callback_url = _text(getattr(args, "callback_url", None)) or PLACEHOLDER_CALLBACK_URL
+    homepage_url = _text(getattr(args, "homepage_url", None)) or "https://github.com/fr-meyer/speculoos"
+    service_user = _text(getattr(args, "service_user", None)) or "openclaw"
+    config_path = _text(getattr(args, "config_path", None)) or "/etc/speculoos/le-commis-tourniquet.yaml"
+    queue_root = _text(getattr(args, "queue_root", None)) or "state:speculoos-tourniquet/queue"
+    budget_profile = _text(getattr(args, "budget_profile", None)) or "private-low"
+    secret_refs = {
+        "app_id": _text(getattr(args, "app_id_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["app_id"],
+        "installation_id": _text(getattr(args, "installation_id_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["installation_id"],
+        "private_key_pem": _text(getattr(args, "private_key_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["private_key_pem"],
+        "webhook_secret": _text(getattr(args, "webhook_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["webhook_secret"],
+    }
+
+    if github_repo:
+        _validate_repo_slug(github_repo, "--github-repo", blockers)
+    if dogfood_repo:
+        _validate_repo_slug(dogfood_repo, "--dogfood-repo", blockers)
+    _validate_safe_id(app_name.replace(" ", "-"), "--app-name", blockers)
+    _validate_safe_id(owner, "--owner", blockers)
+    _validate_safe_id(service_user, "--service-user", blockers)
+    _validate_safe_id(budget_profile, "--budget-profile", blockers)
+    _validate_https_url(homepage_url, "--homepage-url", blockers)
+    _validate_https_url(webhook_url, "--webhook-url", blockers)
+    _validate_https_url(callback_url, "--callback-url", blockers)
+    secret_ref_labels = {
+        "app_id": "--app-id-secret-ref",
+        "installation_id": "--installation-id-secret-ref",
+        "private_key_pem": "--private-key-secret-ref",
+        "webhook_secret": "--webhook-secret-ref",
+    }
+    for label, secret_ref in secret_refs.items():
+        _validate_secret_ref(secret_ref, secret_ref_labels[label], blockers)
+    for permission in permissions:
+        _validate_safe_id(permission, "--permission", blockers)
+    for event in events:
+        _validate_safe_id(event, "--event", blockers)
+
+    manual_actions = [
+        "choose the final public webhook URL and manifest callback URL",
+        "register or create the Le Commis GitHub App from the manifest draft or GitHub UI",
+        "install the App on the selected repository scope",
+        "store App ID, installation ID, private key PEM, and webhook secret in approved SecretRef-backed storage",
+        "deploy the systemd units only after the receiver host and SecretRefs exist",
+        "dogfood a Le Commis-authored PR and verify native Mergeguez review accepts the distinct author/reviewer split",
+    ]
+    blockers.extend([f"manual action required: {action}" for action in manual_actions])
+
+    manifest = _github_app_manifest(
+        app_name=app_name,
+        homepage_url=homepage_url,
+        callback_url=callback_url,
+        webhook_url=webhook_url,
+        permissions=permissions,
+        events=events,
+        webhook_active=bool(getattr(args, "webhook_active", False)),
+    )
+    config_template = {
+        "github_app": {
+            "name": app_name,
+            "owner": owner,
+            "installation_scope": install_scope,
+            "repositories": [github_repo] if github_repo else [],
+            "permissions": permissions,
+            "events": events,
+        },
+        "tourniquet": {
+            "webhook_url": webhook_url,
+            "queue_root": queue_root,
+            "worker_mode": "dry-run",
+            "signature_header": GITHUB_SIGNATURE_HEADER,
+        },
+        "secret_refs": secret_refs,
+        "policy": {
+            "allowed_repositories": [github_repo] if github_repo else [],
+            "allowed_base_branches": ["dev"],
+            "default_worker_mode": "dry-run",
+            "global_kill_switch": True,
+        },
+    }
+    forced_bridge_contracts = {
+        "le-commis pr-create": {
+            "purpose": "create a user-requested Le Commis-authored PR from an already-pushed branch",
+            "requires": ["allowed repo", "allowed base branch", "exact head SHA", "distinct Mergeguez reviewer"],
+            "forbidden": ["merge", "tag", "ruleset", "secret readback"],
+        },
+        "le-commis pr-update": {
+            "purpose": "update Le Commis-authored PR title/body/metadata without changing branch contents",
+            "requires": ["existing PR", "allowed repo", "no secret material in body"],
+            "forbidden": ["force-push", "merge", "ruleset"],
+        },
+        "tourniquet enqueue-review": {
+            "purpose": "enqueue a dry-run review job after signature, idempotency, policy, and budget checks",
+            "requires": ["verified webhook signature", "idempotency key", "policy pass", "budget pass"],
+            "forbidden": ["model call in dry-run mode", "review publication before exact-head recheck"],
+        },
+    }
+
+    checks.extend(
+        [
+            _check("le_commis_manifest_draft", "passed", "manifest emitted; no registration performed"),
+            _check("le_commis_secret_ref_names", "blocked" if any("secret-ref" in blocker for blocker in blockers) else "passed", "SecretRef names only"),
+            _check("tourniquet_webhook_signature_contract", "passed", f"{GITHUB_SIGNATURE_HEADER}/{GITHUB_SIGNATURE_PREFIX}"),
+            _check("tourniquet_worker_mode", "passed", "dry-run"),
+            _check("systemd_templates", "passed", "templates emitted; not installed"),
+        ]
+    )
+
+    facts["le_commis_app_name"] = app_name
+    facts["le_commis_install_scope"] = install_scope
+    facts["tourniquet_worker_mode"] = "dry-run"
+    report.update(
+        {
+            "status": "blocked",
+            "write_boundary": {"writes": False, "external_calls": False, "secrets": False, "live_service": False},
+            "manual_actions_required": manual_actions,
+            "config_schema": LE_COMMIS_TOURNIQUET_CONFIG_SCHEMA,
+            "config_template": config_template,
+            "github_app_manifest": manifest,
+            "forced_bridge_contracts": forced_bridge_contracts,
+            "systemd_templates": _service_templates(service_user=service_user, config_path=config_path),
+            "dry_run_worker_plan": _dry_run_worker_plan(queue_root=queue_root, budget_profile=budget_profile),
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1
+
+
+def _tourniquet_bootstrap(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "tourniquet bootstrap")
+
+    webhook_url = _text(getattr(args, "webhook_url", None)) or PLACEHOLDER_WEBHOOK_URL
+    queue_root = _text(getattr(args, "queue_root", None)) or "state:speculoos-tourniquet/queue"
+    budget_profile = _text(getattr(args, "budget_profile", None)) or "private-low"
+    service_user = _text(getattr(args, "service_user", None)) or "openclaw"
+    config_path = _text(getattr(args, "config_path", None)) or "/etc/speculoos/le-commis-tourniquet.yaml"
+    webhook_secret_ref = _text(getattr(args, "webhook_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["webhook_secret"]
+
+    _validate_https_url(webhook_url, "--webhook-url", blockers)
+    _validate_safe_id(budget_profile, "--budget-profile", blockers)
+    _validate_safe_id(service_user, "--service-user", blockers)
+    _validate_secret_ref(webhook_secret_ref, "--webhook-secret-ref", blockers)
+    if not queue_root or ".." in queue_root or queue_root.startswith("/"):
+        blockers.append("--queue-root must be a non-absolute logical/state path")
+
+    manual_actions = [
+        "choose and expose the final webhook endpoint",
+        "store the webhook secret in approved SecretRef-backed storage",
+        "install systemd units only after the endpoint and SecretRefs exist",
+        "run the worker in dry-run mode before enabling model calls or PR review publication",
+    ]
+    blockers.extend([f"manual action required: {action}" for action in manual_actions])
+    checks.extend(
+        [
+            _check("tourniquet_signature_algorithm", "passed", f"{GITHUB_SIGNATURE_HEADER} with HMAC-SHA256"),
+            _check("tourniquet_queue_plan", "passed", queue_root),
+            _check("tourniquet_worker_mode", "passed", "dry-run"),
+            _check("systemd_templates", "passed", "templates emitted; not installed"),
+        ]
+    )
+    facts["tourniquet_webhook_url"] = webhook_url
+    facts["tourniquet_worker_mode"] = "dry-run"
+
+    report.update(
+        {
+            "status": "blocked",
+            "write_boundary": {"writes": False, "external_calls": False, "secrets": False, "live_service": False},
+            "manual_actions_required": manual_actions,
+            "webhook_verification": {
+                "header": GITHUB_SIGNATURE_HEADER,
+                "algorithm": "HMAC-SHA256",
+                "signature_prefix": GITHUB_SIGNATURE_PREFIX,
+                "verify_before_enqueue": True,
+            },
+            "dry_run_worker_plan": _dry_run_worker_plan(queue_root=queue_root, budget_profile=budget_profile),
+            "systemd_templates": _service_templates(service_user=service_user, config_path=config_path),
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1
 
 
 def _base_report(args: Namespace, command: str) -> tuple[dict[str, Any], dict[str, str], list[str], list[str], list[dict[str, str]]]:
@@ -410,12 +833,20 @@ def _ruleset_plan(args: Namespace) -> int:
 
 
 def tourniquet_command(args: Namespace) -> int:
+    if getattr(args, "tourniquet_command", None) == "receiver":
+        return receiver_command(args)
+    if getattr(args, "tourniquet_command", None) == "worker":
+        return worker_command(args)
+    if getattr(args, "tourniquet_command", None) == "bootstrap":
+        return _tourniquet_bootstrap(args)
     if getattr(args, "tourniquet_command", None) == "plan":
         return _tourniquet_plan(args)
     return _tourniquet_plan(args)
 
 
 def le_commis_command(args: Namespace) -> int:
+    if getattr(args, "le_commis_command", None) == "bootstrap":
+        return _le_commis_bootstrap(args)
     if getattr(args, "le_commis_command", None) == "plan":
         return _le_commis_plan(args)
     return _le_commis_plan(args)

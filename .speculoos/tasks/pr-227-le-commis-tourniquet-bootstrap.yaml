@@ -1,0 +1,69 @@
+id: pr-227-le-commis-tourniquet-bootstrap
+title: Bootstrap Le Commis App and Tourniquet live-service prerequisites
+status: merged
+branch: speculoos/pr-227-le-commis-tourniquet-bootstrap
+base_branch: dev
+github:
+  issue: null
+  pull_request: 227
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: Done
+  head_sha: merge-plan-exact-head
+  merge_commit: bb8b59bd5e392b2eba2ba41fb0483eb95424df85
+post_merge_expected:
+  pull_request: 227
+  base_branch: dev
+  head_branch: speculoos/pr-227-le-commis-tourniquet-bootstrap
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add code-only Le Commis bootstrap output with config schema and GitHub App manifest draft
+  - add required permission and webhook event lists for the Le Commis App
+  - add SecretRef name validation without storing secret values
+  - add forced-bridge command contracts for Le Commis authorship and Tourniquet enqueue
+  - add Tourniquet webhook verification contract and dry-run queue/worker plan
+  - add systemd/service templates as generated bootstrap artifacts
+  - add tests and docs for preflight/bootstrap behavior
+non_goals:
+  - creating or installing a GitHub App
+  - generating, downloading, printing, or storing private keys or webhook secrets
+  - creating SecretRefs or writing host secret files
+  - exposing a public webhook endpoint
+  - installing or starting a systemd service
+  - calling a model, publishing a PR review, or enqueueing live jobs
+  - changing credentials, model routes, GitHub rulesets, branch protection, main, tags, or releases
+acceptance:
+  - le-commis bootstrap emits a config schema, GitHub App manifest draft, required permissions/events, SecretRef names, bridge contracts, systemd templates, dry-run worker plan, and manual actions
+  - tourniquet bootstrap emits webhook verification, dry-run queue/worker, systemd template, and manual-action artifacts
+  - SecretRef validators reject plain secret-looking values and unsafe names
+  - webhook verification uses GitHub X-Hub-Signature-256 HMAC-SHA256 over raw payload bytes
+  - docs state the manual App, endpoint, SecretRef, and dogfood gates clearly
+validation:
+  - .venv/bin/python -m unittest tests.test_platform_plans -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - >-
+    .venv/bin/python -c "import subprocess, sys; cmd=[sys.executable, '-m', 'speculoos', 'le-commis', 'bootstrap', '--repo', '.', '--repo-slug', 'fr-meyer/speculoos', '--github-repo', 'fr-meyer/speculoos', '--dogfood-repo', 'fr-meyer/speculoos', '--webhook-url', 'https://le-commis.example.com/hooks/github', '--callback-url', 'https://le-commis.example.com/github-app/callback', '--json']; sys.exit(0 if subprocess.run(cmd, stdout=subprocess.DEVNULL).returncode == 1 else 1)"
+  - >-
+    .venv/bin/python -c "import subprocess, sys; cmd=[sys.executable, '-m', 'speculoos', 'tourniquet', 'bootstrap', '--repo', '.', '--repo-slug', 'fr-meyer/speculoos', '--webhook-url', 'https://le-commis.example.com/hooks/github', '--json']; sys.exit(0 if subprocess.run(cmd, stdout=subprocess.DEVNULL).returncode == 1 else 1)"
+  - >-
+    .venv/bin/python -m speculoos validate --validation ".venv/bin/python -m unittest tests.test_platform_plans -q" --validation ".venv/bin/python -m compileall src tests" --validation "git diff --check" --validation ".venv/bin/python -c \"import subprocess, sys; cmd=[sys.executable, '-m', 'speculoos', 'le-commis', 'bootstrap', '--repo', '.', '--repo-slug', 'fr-meyer/speculoos', '--github-repo', 'fr-meyer/speculoos', '--dogfood-repo', 'fr-meyer/speculoos', '--webhook-url', 'https://le-commis.example.com/hooks/github', '--callback-url', 'https://le-commis.example.com/github-app/callback', '--json']; sys.exit(0 if subprocess.run(cmd, stdout=subprocess.DEVNULL).returncode == 1 else 1)\"" --validation ".venv/bin/python -c \"import subprocess, sys; cmd=[sys.executable, '-m', 'speculoos', 'tourniquet', 'bootstrap', '--repo', '.', '--repo-slug', 'fr-meyer/speculoos', '--webhook-url', 'https://le-commis.example.com/hooks/github', '--json']; sys.exit(0 if subprocess.run(cmd, stdout=subprocess.DEVNULL).returncode == 1 else 1)\"" --json
+evidence:
+  - metadata YAML parse passed for .speculoos task and surface files
+  - focused platform tests passed with 8 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - le-commis bootstrap expected-blocked preflight passed and wrote /tmp/speculoos-pr227-le-commis-bootstrap.json
+  - tourniquet bootstrap expected-blocked preflight passed and wrote /tmp/speculoos-pr227-tourniquet-bootstrap.json
+  - speculoos validate passed with focused tests, compileall, diff check, expected-blocked bootstrap checks, private-data scan, and metadata closeout residue gate
+  - full unittest discovery passed with 359 tests
+  - plancha-status passed with drift 0 and active task pr-227-le-commis-tourniquet-bootstrap
+  - PR #227 opened at https://github.com/fr-meyer/speculoos/pull/227
+  - 'PR #227 merged with merge commit bb8b59bd5e392b2eba2ba41fb0483eb95424df85'
+  - Project item unavailable; closeout recorded without ProjectV2 mutation
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This task prepares the manual Le Commis App and Tourniquet live-service step. It intentionally stops before any GitHub App creation, secret storage, or live host deployment.

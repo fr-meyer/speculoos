@@ -45,15 +45,32 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
 | model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
+| model-profile evidence gate | `speculoos boussole evidence-check` | checks sanitized per-step runtime evidence against the selected profile's strict contract without model calls or route writes |
 | executor-profile list | `speculoos compagnonnage list` | reads committed Compagnonnage profile metadata without running executors |
 | executor-profile show | `speculoos compagnonnage show` | resolves one Compagnon profile without private command material |
 | executor-profile resolve | `speculoos compagnonnage resolve` | resolves one no-execution handoff policy for a mode, task, and optional Boussole profile |
+| executor availability detect | `speculoos compagnonnage detect` | checks adapter availability through no-execution PATH lookup and emits no private command material |
+| runtime contract gate | `speculoos runtime-gate check` | combines Boussole evidence-check and Compagnonnage resolve/detect for one workflow step without model calls, executor runs, route writes, PRs, or merges |
 | branch/worktree strategy | `speculoos embranchements plan` | inspects git branch/worktree state and emits a no-write execution-location plan |
 | review queue admission | `speculoos tourniquet plan` | emits no-write webhook/event, idempotency, duplicate-run, policy, and budget-counter schemas |
 | PR-author app setup | `speculoos le-commis plan` | emits approval-gated GitHub App identity, permission, SecretRef, forced-bridge, and dogfood requirements without creating the app |
 | GitHub ruleset proposal | `speculoos ruleset plan` | emits dry-run branch/ruleset requirements for Mergeguez review and conversation gates without applying GitHub admin settings |
 | reusable workflow command | `speculoos enchainements plan` | emits workflow-command file layout, arguments, steps, next-step suggestions, and safety policy without writing files |
 | parallel worktree coordination | `speculoos manege plan` | emits lane, worktree, evidence, budget, conflict-policy, and merge-sequencing proposals without creating worktrees |
+| parallel worktree preparation | `speculoos manege apply` | creates local isolated lane worktrees and sanitized lane manifests only after `--confirm-apply`; no executors, pushes, PRs, merges, releases, or provider calls |
+| parallel lane run evidence | `speculoos manege run` | runs explicit argv-only local commands inside one prepared lane worktree after `--confirm-run`, optionally gates the run with a Compagnon profile, writes bounded run evidence, and reports changed files without remote or provider actions |
+| parallel lane handoff evidence | `speculoos manege handoff` | writes sanitized non-local Compagnon handoff evidence for Cursor/Codex-style lanes only after `--confirm-handoff`; no executor launch, host shell, provider call, push, PR, merge, or release |
+| parallel lane launch gate | `speculoos manege launch` | consumes sanitized handoff evidence, verifies exact head/profile/runtime-gate expectations, and writes launch authorization evidence only after `--confirm-launch`; no Cursor/Codex session, host shell, provider call, push, PR, merge, or release |
+| parallel runtime adapter contract | `speculoos manege runtime-adapter` | consumes sanitized launch authorization evidence, applies a supported evidence-only private runtime backend contract, and writes worker output evidence only after `--confirm-runtime-adapter`; no Cursor/Codex session spawn by Speculoos, host shell, provider call, push, PR, merge, or release |
+| parallel private runtime invocation | `speculoos manege runtime-invoke` | consumes sanitized launch authorization evidence, verifies the private runtime backend contract and exact lane head, then invokes either one explicit argv-style operator-local command or a backend-scoped command profile only after `--confirm-invoke`; optional `--check-profile-runner` reports sanitized local runner availability before execution; committed evidence stores private refs, profile metadata, optional runner-check status, counts, digests, and changed files, not generated argv, runner paths, raw command/output, pushes, PRs, merges, or releases |
+| parallel runtime worker output | `speculoos manege worker-output` | consumes sanitized launch authorization evidence and writes private-ref worker output plus changed-file evidence only after `--confirm-worker-output`; no Cursor/Codex session spawn by Speculoos, host shell, provider call, push, PR, merge, or release |
+| parallel worker admission | `speculoos manege admit-worker` | consumes reviewed private-ref worker output evidence, rechecks exact lane head and changed files, and writes normal run evidence only after `--confirm-admission`; no Cursor/Codex session spawn, host shell, provider call, push, PR, merge, or release |
+| parallel integration gate | `speculoos manege gate` | compares lane run evidence, blocks changed-file overlaps by default, and reports serialized integration requirements without writing, pushing, opening PRs, merging, or calling providers |
+| parallel integration sequence | `speculoos manege sequence` | reads lane run evidence and manifests, reports a serial lane order, flags stale lane bases that need rebase, and performs no rebase, push, PR, merge, release, or provider action |
+| parallel lane rebase | `speculoos manege rebase` | rebases one stale local lane only after `--confirm-rebase`, exact old-head verification, and dirty-payload checks; writes sanitized rebase evidence and invalidates old run/review evidence until a fresh lane run and exact-head review exist |
+| parallel integration reporting | `speculoos manege report` | summarizes batches of lane run evidence, accepts fresh lanes, rejects stale/rebase-invalidated/overlapping lanes with reasons, and performs no rebase, push, PR, merge, release, or provider action |
+| parallel lane integration | `speculoos manege integrate` | verifies one completed lane against base freshness, exact PR head SHA, and merge-plan review evidence before optionally delegating to auto-merge and branch-cleanup execution with explicit confirmation |
+| parallel worktree lifecycle | `speculoos manege status` / `speculoos manege teardown` | inspects lane manifests/worktrees without writes and removes local lane worktrees only after `--confirm-teardown`, refusing non-evidence changes unless explicitly overridden |
 
 ## Dry-Run Planners
 
@@ -164,8 +181,9 @@ optional `post_merge_expected` task metadata, and optionally live PR state
 through the broker. `auth status` reports which generic actor profile and broker
 shape would be used, without inspecting private host config or credentials.
 `merge-execute` re-runs the live gates, requires exact approval text, performs
-the brokered merge, reads post-merge PR state, and can optionally create a
-strict local `.speculoos`-only metadata commit after the base branch is exactly
-at the verified merge commit. The design requirement is stable: exact
+the brokered merge, reads post-merge PR state, and defaults to creating a strict
+local `.speculoos`-only metadata commit when a task `post_merge_expected`
+contract is present and the base branch is exactly at the verified merge commit.
+Use `--no-post-merge-metadata-commit` to opt out deliberately. The design requirement is stable: exact
 PR/head-SHA checks first, explicit approval second, private host-side
 authorization third, and sanitized evidence after execution.

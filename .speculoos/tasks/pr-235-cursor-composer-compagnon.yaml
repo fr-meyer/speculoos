@@ -1,0 +1,61 @@
+id: pr-235-cursor-composer-compagnon
+title: Add Cursor Composer Compagnon profile
+status: merged
+branch: speculoos/pr-235-cursor-composer-compagnon
+base_branch: dev
+github:
+  issue: null
+  pull_request: 235
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiY0U
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyiY0U
+  project_status: Done
+  head_sha: null
+  merge_commit: 7bfaa563df17f857b83d3c2665a809ab29813ae2
+post_merge_expected:
+  pull_request: 235
+  base_branch: dev
+  head_branch: speculoos/pr-235-cursor-composer-compagnon
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a committed cursor-composer Compagnon profile for implementation_handoff and review_fix modes
+  - keep private Cursor CLI command material, prompts, transcripts, host paths, and runtime details out of repo metadata
+  - add no-execution compagnonnage detect support for adapter availability checks
+  - expose only sanitized PATH lookup status without returning executable paths
+  - add tests and docs for profile resolution and detect behavior
+non_goals:
+  - running Cursor Composer or invoking the Cursor CLI
+  - storing host-specific Cursor command lines, config, prompts, transcripts, or paths
+  - wiring Cockpit, Moulinette, review request, Manège, or integration gates to use the profile automatically
+  - changing Boussole model-route behavior or live runtime defaults
+  - promoting dev to main, cutting a release, or publishing a package
+acceptance:
+  - .speculoos/compagnonnage.yaml declares cursor-composer with safe adapter metadata only
+  - compagnonnage resolve supports cursor-composer for implementation_handoff and review_fix with compatible Boussole profiles
+  - compagnonnage detect reports PATH lookup availability without running the executor or leaking the found path
+  - unsupported modes or incompatible Boussole profiles remain blocked
+  - focused and full test suites pass
+validation:
+  - .venv/bin/python -m unittest tests.test_compagnonnage tests.test_cli -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/python -m speculoos validate --task pr-235-cursor-composer-compagnon --validation ".venv/bin/python -m unittest tests.test_compagnonnage tests.test_cli -q" --validation ".venv/bin/python -m unittest discover tests -q" --validation ".venv/bin/python -m compileall src tests" --validation "git diff --check" --json
+evidence:
+  - branch created from dev at d3fe013d7b9161518c2138e56fca40e1e90da623
+  - focused compagnonnage/cli unittest suite passed with 53 tests
+  - compagnonnage resolve accepted cursor-composer for implementation_handoff with Boussole frontier
+  - compagnonnage detect reported cursor unavailable in this container without running the executor
+  - full unittest discovery passed with 383 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - Speculoos validate passed for pr-235-cursor-composer-compagnon
+  - 'PR #235 opened for pr-235-cursor-composer-compagnon'
+  - 'PR #235 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyiY0U'
+  - 'PR #235 merged with merge commit 7bfaa563df17f857b83d3c2665a809ab29813ae2'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyiY0U moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - This is detect-only groundwork for a future Cursor Composer executor adapter.

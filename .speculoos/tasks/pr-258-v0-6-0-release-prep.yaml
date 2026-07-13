@@ -1,0 +1,77 @@
+id: pr-258-v0-6-0-release-prep
+title: Prepare v0.6.0 release
+status: merged
+branch: speculoos/pr-258-v0-6-0-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: 258
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgym2PQ
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgym2PQ
+  project_status: Done
+  head_sha: merge-plan-exact-head
+  merge_commit: 9aea49e444a47a2b5a0305858c2dc3f47376d62a
+post_merge_expected:
+  pull_request: 258
+  base_branch: dev
+  head_branch: speculoos/pr-258-v0-6-0-release-prep
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - update package version to 0.6.0
+  - update README and install docs to point at v0.6.0
+  - move the current Unreleased runtime notes under v0.6.0
+  - add v0.6.0 release metadata
+  - record cursor-composer and codex-openclaw private command-profile dogfood boundaries
+  - validate package and release artifacts locally
+non_goals:
+  - embedding private runner behavior, private argv, host paths, prompts, transcripts, provider payloads, model routes, or raw runtime output in the public package
+  - executing real Cursor Composer, Codex/OpenClaw, provider, host-shell, or model runtime behavior
+  - package-index publication
+  - public repository switch or public runtime exposure
+  - Vibe cloud or org API migration
+  - new GitHub, Vibe, provider, billing, credential, or model-route changes
+  - ruleset, branch-protection, GitHub App permission, or SecretRef changes
+acceptance:
+  - speculoos --version reports 0.6.0
+  - README and install docs reference v0.6.0
+  - release notes describe Le Commis/Tourniquet bootstrap, Tourniquet dry-run runtime, and Manege runtime-invoke/profile-runner scope
+  - release notes explicitly keep private runner shims, raw runtime material, credentials, provider routes, model routes, and real provider execution out of scope
+  - release metadata records the post-v0.5.14 runtime train and validation plan
+  - release-plan dry-run for v0.6.0 passes
+  - Plancha readback shows the active release-prep task without stale closeout blockers
+  - full tests, compileall, diff check, private-data scan, and wheel build pass
+  - release publication remains gated behind the approved dev-to-main promotion and release command
+validation:
+  - .venv/bin/python -m speculoos --version
+  - .venv/bin/python -m compileall src tests
+  - .venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - .venv/bin/python -m speculoos release-plan --release-tag v0.6.0 --previous-tag v0.5.14 --release-source-branch dev --release-target-branch main --dry-run --json
+  - .venv/bin/python -m speculoos plancha-status --repo . --json
+  - .venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v060-pr258
+evidence:
+  - branch created from dev at b3e04cac905e6337555ad38d7c66a5ea07c31898
+  - private runner shim moved from throwaway tmp into operator-local private storage outside committed Speculoos metadata
+  - codex-openclaw command-profile dogfood completed through invoke, worker-output, admit-worker, and Manege report acceptance evidence
+  - no public diagnostics PR was warranted by codex-openclaw dogfood; existing profile-runner checks were sufficient
+  - speculoos --version reports 0.6.0
+  - python compileall passed for src and tests
+  - full unittest discovery passed with 452 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.6.0 passed
+  - Plancha readback passed with active task pr-258-v0-6-0-release-prep and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v060-pr258/speculoos-0.6.0-py3-none-any.whl
+  - primary wheel sha256 de9b1077585639abae629904672d34b0aa5bf88dddbcac5459e74ad17d2ebbc6
+  - validation wheel built at /tmp/speculoos-wheelhouse-v060-pr258-validate/speculoos-0.6.0-py3-none-any.whl
+  - validation wheel sha256 244a7be88849ac99bbf9e00ea82210a436d206b9b3f597009b8bcc213765464a
+  - speculoos validate passed with version, diff-check, compileall, full unittest, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity checks
+  - PR #258 opened from speculoos/pr-258-v0-6-0-release-prep to dev at head 93123ba88dc48777c4ba339235c81a657e87007a
+  - PR #258 Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ linked and set to In Progress
+  - 'PR #258 merged with merge commit 9aea49e444a47a2b5a0305858c2dc3f47376d62a'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - Franck asked on 2026-07-13 to dogfood codex-openclaw parity, stabilize the private runner shim outside Speculoos, skip public PRs unless friction appeared, then prepare the release train so the Manege runtime slices after v0.5.14 become installable from a stable tag.
