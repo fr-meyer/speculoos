@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
   project_status: In Progress
   head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 256
+  base_branch: dev
+  head_branch: speculoos/pr-256-manege-runtime-profile-runner-dogfood
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - clarify that remaining Manege runtime profile work is private host runner shims plus dogfood, not more committed private argv material
   - add a no-execution runtime-invoke --check-profile-runner diagnostic for command profiles
