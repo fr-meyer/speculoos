@@ -1,5 +1,9 @@
 ## Unreleased
 
+## v0.6.0
+
+## Added
+
 - Added code-only Le Commis/Tourniquet bootstrap commands for config schema,
   GitHub App manifest draft, SecretRef validation, forced-bridge command
   contracts, systemd templates, webhook verification, dry-run worker planning,
@@ -21,6 +25,17 @@
 - Added a no-execution `runtime-invoke --check-profile-runner` diagnostic for
   command profiles. It reports sanitized runner availability while keeping raw
   runner commands and resolved host paths out of committed evidence.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch or public runtime exposure.
+- No credential, billing, provider-route, or model-route changes.
+- No real Cursor Composer, Codex/OpenClaw, provider, or host runtime execution
+  is included in the packaged tests or release publication.
+- Private profile runner shims, raw argv, prompts, transcripts, host paths,
+  provider payloads, model routes, and raw runtime output remain outside
+  committed Speculoos metadata.
 
 ## v0.5.14
 
