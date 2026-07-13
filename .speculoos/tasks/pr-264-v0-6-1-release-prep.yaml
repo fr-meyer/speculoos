@@ -1,0 +1,73 @@
+id: pr-264-v0-6-1-release-prep
+title: Prepare v0.6.1 release
+status: in_progress
+branch: speculoos/pr-264-v0-6-1-release-prep
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 264
+  base_branch: dev
+  head_branch: speculoos/pr-264-v0-6-1-release-prep
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - update package version to 0.6.1
+  - update README and install docs to point at v0.6.1
+  - move the current Unreleased diagnostic notes under v0.6.1
+  - add v0.6.1 release metadata
+  - package the PR 262 runtime-profile JSON diagnostic fix after private operator dogfood
+  - validate package and release artifacts locally
+non_goals:
+  - publishing the v0.6.1 tag or GitHub Release from this prep PR
+  - package-index publication
+  - public repository switch or public runtime exposure
+  - embedding private runner behavior, private argv, host paths, prompts, transcripts, provider payloads, model routes, or raw runtime output in the public package
+  - executing real Cursor Composer, Codex/OpenClaw, provider, host-shell, or model runtime behavior
+  - Vibe cloud or org API migration
+  - new GitHub, Vibe, provider, billing, credential, or model-route changes
+  - ruleset, branch-protection, GitHub App permission, or SecretRef changes
+acceptance:
+  - speculoos --version reports 0.6.1
+  - README and install docs reference v0.6.1
+  - release notes describe the runtime-profile JSON diagnostic fix and private dogfood evidence
+  - release notes explicitly keep private runner shims, raw runtime material, credentials, provider routes, model routes, and real provider execution out of scope
+  - release metadata records the v0.6.1 patch scope and validation plan
+  - release-plan dry-run for v0.6.1 passes
+  - Plancha readback shows the active release-prep task without stale closeout blockers
+  - full tests, compileall, diff check, private-data scan, and wheel build pass
+  - release publication remains gated behind the approved dev-to-main promotion and release command
+validation:
+  - .venv/bin/python -m speculoos --version
+  - .venv/bin/python -m compileall src tests
+  - .venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - .venv/bin/python -m speculoos release-plan --release-tag v0.6.1 --previous-tag v0.6.0 --release-source-branch dev --release-target-branch main --dry-run --json
+  - .venv/bin/python -m speculoos plancha-status --repo . --json
+  - .venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v061-pr264
+evidence:
+  - branch created from dev at ca46a2790a306df043ee2e8663003ac3308fc279
+  - v0.6.0 installability smoke passed from the annotated tag in a fresh private venv
+  - private cursor-composer and codex-openclaw operator dogfood round two completed through the stabilized private shim
+  - PR 262 fixed unsupported command-profile diagnostics so --json returns a structured blocker instead of argparse usage output
+  - PR 263 closed PR 262 metadata and returned Plancha readback to drift 0
+  - speculoos --version reports 0.6.1
+  - python compileall passed for src and tests
+  - full unittest discovery passed with 453 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.6.1 passed
+  - Plancha readback passed with active task pr-264-v0-6-1-release-prep and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v061-pr264/speculoos-0.6.1-py3-none-any.whl
+  - primary wheel sha256 1b76b5c214c4bf84c9eb2d9d9440d567026be1bd6c01340c0eb25b92bee28be1
+  - validation wheel built at /tmp/speculoos-wheelhouse-v061-pr264-validate/speculoos-0.6.1-py3-none-any.whl
+  - validation wheel sha256 0235ddf9e0aed2338af4dbcc03dc9395f9e37ea4b75cc40fb1d6e672bf36817a
+  - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity preflight
+notes:
+  - v0.6.1 is intentionally a patch release. The next real Manège capability boundary remains private session lifecycle refs, not broader runtime execution.
