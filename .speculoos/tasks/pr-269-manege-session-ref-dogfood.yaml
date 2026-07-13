@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
   project_status: In Progress
   head_sha: 40f8501cad714948c26b0d1dd8af53d0eff3e07a
+post_merge_expected:
+  pull_request: 269
+  base_branch: dev
+  head_branch: speculoos/pr-269-manege-session-ref-dogfood
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - dogfood session-ref lifecycle diagnostics across cursor-composer and codex-openclaw evidence paths
   - require previous session evidence to match the current launch/head/backend/profile before state transitions
