@@ -5,14 +5,14 @@ branch: speculoos/pr-255-pr-254-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 255
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyl0ww
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyl0ww
+  project_status: Done
+  head_sha: bc56b4712c0b4ac69489b754d9efb8cdec84e145
 post_merge_expected:
-  pull_request: null
+  pull_request: 255
   base_branch: dev
   head_branch: speculoos/pr-255-pr-254-closeout-metadata
   head_sha: merge-plan-exact-head
@@ -46,5 +46,7 @@ evidence:
   - PR 254 branch cleanup deleted speculoos/pr-254-manege-runtime-command-profiles
   - PR 254 Project item PVTI_lAHOAZY4Cs4BbaXvzgylxnA moved to Done
   - surface-sync --close-merged-task cleared repo-local active task metadata
+  - PR 255 opened from speculoos/pr-255-pr-254-closeout-metadata to dev at head bc56b4712c0b4ac69489b754d9efb8cdec84e145
+  - PR 255 Project item PVTI_lAHOAZY4Cs4BbaXvzgyl0ww linked and set to Done before merge because this is a self-finalizing closeout
 notes:
   - This is a metadata-only closeout. The runtime command-profile helpers remain private-boundary plumbing; no public exposure, credential, billing, model-route, provider-route, or runtime execution change is part of this task.
