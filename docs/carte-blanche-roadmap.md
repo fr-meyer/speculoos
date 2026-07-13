@@ -841,17 +841,25 @@ Current implemented slice:
   branches, push, open PRs, merge, release, change rulesets, touch credentials,
   or call providers.
 
+Completed Manège runtime boundaries:
+
+- `speculoos manege session-ref` adds the public sanitized lifecycle boundary
+  for profile-backed private session refs. It records create, attach, running,
+  complete, fail, cancel, and timeout states, lists existing session evidence,
+  validates previous-state transitions, and lets `admit-worker` carry completed
+  session evidence into run evidence while blocking failed, cancelled, or
+  timeout states from admission.
+
 Remaining Manège work:
 
-- private session lifecycle refs on top of the now-dogfooded
-  `cursor-composer` and `codex-openclaw` profile runner contract: create, list,
-  and attach private session refs; record sanitized session state; handle
-  timeout and cancel semantics; and carry completed, failed, or cancelled
-  session evidence through report/admit gates.
-- Public Speculoos should keep only sanitized profile/session diagnostics,
-  private refs, and evidence gates; raw runner paths, argv, prompts,
-  transcripts, provider payloads, model routes, credentials, host paths, and
-  concrete session details stay operator-local.
+- private operator dogfood for the session lifecycle flow across both
+  `cursor-composer` and `codex-openclaw`, including stale ref, bad previous
+  state, unavailable private runner, and timeout/cancel operator feel.
+- public diagnostics only for friction observed during dogfood, such as clearer
+  status wording or session-ref evidence hints. Public Speculoos should keep
+  only sanitized profile/session diagnostics, private refs, and evidence gates;
+  raw runner paths, argv, prompts, transcripts, provider payloads, model routes,
+  credentials, host paths, and concrete session details stay operator-local.
 
 ## Implementation Order
 

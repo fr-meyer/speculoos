@@ -1511,6 +1511,64 @@ class CliTests(unittest.TestCase):
         )
         self.assertTrue(manege_runtime_profile.confirm_invoke)
 
+        manege_session_ref = parser.parse_args(
+            [
+                "manege",
+                "session-ref",
+                "--task",
+                "pr-268-manege-session-lifecycle",
+                "--session-action",
+                "complete",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--session-id",
+                "codex",
+                "--session-ref",
+                "openclaw-private://sessions/speculoos/pr-268/codex",
+                "--backend",
+                "codex-openclaw",
+                "--command-profile",
+                "codex-openclaw",
+                "--reason-code",
+                "completed",
+                "--summary",
+                "Codex private session completed.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--timeout-seconds",
+                "30",
+                "--confirm-session-ref",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_session_ref.command, "manege")
+        self.assertEqual(manege_session_ref.manege_command, "session-ref")
+        self.assertEqual(manege_session_ref.task, "pr-268-manege-session-lifecycle")
+        self.assertEqual(manege_session_ref.session_action, "complete")
+        self.assertEqual(manege_session_ref.session_id, "codex")
+        self.assertEqual(manege_session_ref.session_ref, "openclaw-private://sessions/speculoos/pr-268/codex")
+        self.assertEqual(manege_session_ref.backend, "codex-openclaw")
+        self.assertEqual(manege_session_ref.command_profile, "codex-openclaw")
+        self.assertTrue(manege_session_ref.confirm_session_ref)
+
+        manege_session_ref_list = parser.parse_args(
+            [
+                "manege",
+                "session-ref",
+                "--session-action",
+                "list",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-codex.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_session_ref_list.manege_command, "session-ref")
+        self.assertEqual(manege_session_ref_list.session_action, "list")
+        self.assertEqual(
+            manege_session_ref_list.session_ref_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/session-codex.json"],
+        )
+
         unsupported_runtime_profile = parser.parse_args(
             [
                 "manege",
@@ -1540,6 +1598,8 @@ class CliTests(unittest.TestCase):
                 "pr-249-manege-worker-admission",
                 "--worker-output-evidence",
                 "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
                 "--admission-id",
                 "cursor",
                 "--expected-launch-head-sha",
@@ -1558,6 +1618,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(
             manege_admit_worker.worker_output_evidence,
             "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+        )
+        self.assertEqual(
+            manege_admit_worker.session_ref_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
         )
         self.assertEqual(manege_admit_worker.admission_id, "cursor")
         self.assertEqual(manege_admit_worker.expected_launch_head_sha, "1111111111111111111111111111111111111111")

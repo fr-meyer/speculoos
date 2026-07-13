@@ -1666,6 +1666,260 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
         self.assertFalse((lane_root / "docs" / "invoked.md").exists())
 
+    def test_manege_session_ref_writes_sanitized_completed_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-268-manege-session-lifecycle",
+            launch_id="codex",
+            backend="codex-openclaw",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-268-manege-session-lifecycle",
+                session_action="complete",
+                launch_evidence=launch_evidence,
+                session_id="codex",
+                session_ref="openclaw-private://sessions/speculoos/pr-268/codex",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="codex-openclaw",
+                command_profile="codex-openclaw",
+                reason_code="completed",
+                summary="Codex private session completed.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "session-codex.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "session_ref_recorded")
+        self.assertEqual(report["state"], "completed")
+        self.assertTrue(report["write_boundary"]["session_ref_evidence_written"])
+        self.assertFalse(report["write_boundary"]["host_session_spawned"])
+        self.assertEqual(report["session"]["ref"], "openclaw-private://sessions/speculoos/pr-268/codex")
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["kind"], "manege_private_session_ref_evidence")
+        self.assertEqual(evidence["state"], "completed")
+        self.assertTrue(evidence["session"]["terminal"])
+        self.assertEqual(evidence["backend"]["runtime_policy"], "operator_local_private_session")
+        self.assertFalse(evidence["command_profile"]["generated_argv_committed"])
+        self.assertEqual(evidence["private_boundary"]["raw_transcripts"], "not_committed")
+        self.assertNotIn("/usr/bin/codex", serialized)
+        self.assertNotIn("OPENAI_API_KEY", serialized)
+        self.assertNotIn("transcript_text", serialized)
+
+        list_exit, list_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-268-manege-session-lifecycle",
+                session_action="list",
+                session_ref_evidence=[f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/session-codex.json"],
+            ),
+        )
+        self.assertEqual(list_exit, 0)
+        self.assertEqual(list_report["status"], "ok")
+        self.assertEqual(list_report["sessions"][0]["state"], "completed")
+
+    def test_manege_admit_worker_carries_completed_session_lifecycle_to_report(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-268-manege-session-lifecycle",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        docs_path = lane_root / "docs" / "session.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Session\n", encoding="utf-8")
+
+        worker_exit, _worker_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-268-manege-session-lifecycle",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-268/cursor",
+                output_sha256="d" * 64,
+                result="completed",
+                summary="Worker completed with a private session ref.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(worker_exit, 0)
+
+        session_exit, session_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-268-manege-session-lifecycle",
+                session_action="complete",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-268/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code="completed",
+                summary="Cursor private session completed.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(session_exit, 0)
+        self.assertEqual(session_report["state"], "completed")
+
+        worker_evidence = f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/worker-cursor.json"
+        session_evidence = f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/session-cursor.json"
+        admit_exit, admit_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="admit-worker",
+                task="pr-268-manege-session-lifecycle",
+                worker_output_evidence=worker_evidence,
+                session_ref_evidence=session_evidence,
+                admission_id="cursor",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_admission=True,
+                dry_run=False,
+            ),
+        )
+
+        run_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-cursor.json"
+        self.assertEqual(admit_exit, 0)
+        self.assertEqual(admit_report["status"], "admitted")
+        self.assertEqual(admit_report["session_lifecycle"]["state"], "completed")
+        run_evidence = json.loads(run_path.read_text(encoding="utf-8"))
+        self.assertEqual(run_evidence["worker_admission"]["session_lifecycle"]["state"], "completed")
+        self.assertEqual(
+            run_evidence["worker_admission"]["session_lifecycle"]["ref"],
+            "openclaw-private://sessions/speculoos/pr-268/cursor",
+        )
+
+        report_exit, integration_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="report",
+                task="pr-268-manege-session-lifecycle",
+                run_evidence=[f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/run-cursor.json"],
+                expected_base="dev",
+                conflict_policy="serialize",
+            ),
+        )
+        self.assertEqual(report_exit, 0)
+        self.assertEqual(integration_report["status"], "ready")
+        self.assertEqual(integration_report["lanes"][0]["session_lifecycle"]["state"], "completed")
+        self.assertEqual(integration_report["integration_report"]["accepted_lanes"], ["docs"])
+
+    def test_manege_admit_worker_blocks_cancelled_session_lifecycle(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-268-manege-session-lifecycle",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        docs_path = lane_root / "docs" / "cancelled.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Cancelled\n", encoding="utf-8")
+
+        worker_exit, _worker_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-268-manege-session-lifecycle",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-268/cursor",
+                output_sha256="e" * 64,
+                result="completed",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(worker_exit, 0)
+
+        session_exit, session_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-268-manege-session-lifecycle",
+                session_action="cancel",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-268/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code="operator_cancelled",
+                summary="Cursor private session was cancelled.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(session_exit, 0)
+        self.assertEqual(session_report["state"], "cancelled")
+
+        admit_exit, admit_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="admit-worker",
+                task="pr-268-manege-session-lifecycle",
+                worker_output_evidence=f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                session_ref_evidence=f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/session-cursor.json",
+                admission_id="cursor",
+                max_changed_files="10",
+                confirm_admission=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(admit_exit, 1)
+        self.assertEqual(admit_report["status"], "blocked")
+        self.assertIn("state must be completed", " ".join(admit_report["blockers"]))
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-cursor.json").exists())
+
     def test_manege_runtime_adapter_blocks_tampered_launch_profile(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
