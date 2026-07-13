@@ -1,0 +1,60 @@
+id: pr-269-manege-session-ref-dogfood
+title: Dogfood Manège private session lifecycle refs
+status: implementation
+branch: speculoos/pr-269-manege-session-ref-dogfood
+base_branch: dev
+github:
+  issue: null
+  pull_request: 269
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
+  project_status: In Progress
+  head_sha: 40f8501cad714948c26b0d1dd8af53d0eff3e07a
+post_merge_expected:
+  pull_request: 269
+  base_branch: dev
+  head_branch: speculoos/pr-269-manege-session-ref-dogfood
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - dogfood session-ref lifecycle diagnostics across cursor-composer and codex-openclaw evidence paths
+  - require previous session evidence to match the current launch/head/backend/profile before state transitions
+  - block duplicate create transitions and already-terminal previous states
+  - require safe reason codes for failed, cancelled, or timeout session states
+  - reject terminal session evidence that is missing a required reason code
+  - improve admission blocking diagnostics for non-completed session states
+non_goals:
+  - real Cursor Composer, Codex/OpenClaw, tmux, host shell, provider, or model execution
+  - committing raw argv, prompts, transcripts, host paths, provider payloads, model routes, runner paths, or raw runtime output
+  - changing credentials, billing, provider routes, model routes, rulesets, package publication, or public exposure
+  - dev-to-main promotion, release tag, or package release
+acceptance:
+  - stale previous session evidence is blocked before lifecycle advancement
+  - duplicate create after previous evidence is blocked
+  - fail, cancel, and timeout actions need safe reason codes
+  - terminal session evidence missing a reason code is rejected by consumers
+  - cancelled session admission explains the observed state in the blocker
+  - existing unavailable profile-runner dogfood coverage remains green
+  - local validation passes
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_cli -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_workflow_plans -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - PYTHONPATH=src ./.venv/bin/python -m speculoos validate --repo . --task pr-269-manege-session-ref-dogfood --validation "PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_cli -q" --validation "PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_workflow_plans -q" --validation "PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q" --validation "PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests" --validation "git diff --check" --json
+evidence:
+  - focused session lifecycle/admission/report tests passed
+  - CLI parser tests passed with 46 tests
+  - workflow plan tests passed with 75 tests
+  - full unittest discovery passed with 460 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status passed with active task pr-269-manege-session-ref-dogfood and drift 0
+  - speculoos validate passed with focused, full-suite, compileall, diff-check, private-data, metadata-residue, and commit-identity checks
+  - 'PR #269 opened for pr-269-manege-session-ref-dogfood'
+  - 'PR #269 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyqhok'
+notes:
+  - This slice keeps the public boundary evidence-only. Actual private operator sessions remain outside committed artifacts.

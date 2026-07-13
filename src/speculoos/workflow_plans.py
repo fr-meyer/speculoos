@@ -47,6 +47,17 @@ MANEGE_SESSION_ACTION_STATES = {
     "cancel": "cancelled",
     "timeout": "timeout",
 }
+MANEGE_SESSION_PREVIOUS_STATES = {
+    "create": (),
+    "attach": ("created", "attached", "running"),
+    "running": ("created", "attached", "running"),
+    "complete": ("created", "attached", "running"),
+    "fail": ("created", "attached", "running"),
+    "cancel": ("created", "attached", "running"),
+    "timeout": ("created", "attached", "running"),
+}
+MANEGE_SESSION_REASON_REQUIRED_ACTIONS = ("fail", "cancel", "timeout")
+MANEGE_SESSION_REASON_REQUIRED_STATES = ("failed", "cancelled", "timeout")
 MANEGE_RUNTIME_PROFILE_LAUNCHER_CONTRACT = "speculoos-runtime-profile-v1"
 DEFAULT_MANEGE_RUNTIME_PROFILE_RUNNER = "speculoos-runtime-profile"
 MANEGE_RUNTIME_ADAPTER_CONTRACTS: dict[str, dict[str, Any]] = {
@@ -2061,6 +2072,11 @@ def _session_lifecycle_from_evidence(
     terminal = bool(session_value.get("terminal"))
     if terminal != expected_terminal:
         blockers.append(f"{label} session.terminal must match state")
+    reason_code = _text(evidence.get("reason_code"))
+    if state in MANEGE_SESSION_REASON_REQUIRED_STATES and not reason_code:
+        blockers.append(f"{label} reason_code is required for {state} session state")
+    if reason_code and not _safe_id(reason_code):
+        blockers.append(f"{label} reason_code must be a safe identifier")
 
     backend_value = evidence.get("backend")
     backend: dict[str, Any] = {}
@@ -2073,6 +2089,10 @@ def _session_lifecycle_from_evidence(
             blockers.append(f"{label} backend.runtime_policy must be operator_local_private_session")
     else:
         blockers.append(f"{label} needs backend mapping")
+
+    launch_head_sha = _text(evidence.get("launch_head_sha")).lower()
+    if launch_head_sha and not SHA_RE.fullmatch(launch_head_sha):
+        blockers.append(f"{label} launch_head_sha must be a 40-character SHA")
 
     command_profile_value = evidence.get("command_profile")
     command_profile: dict[str, Any] = {}
@@ -2132,9 +2152,10 @@ def _session_lifecycle_from_evidence(
         "attachable": bool(session_value.get("attachable")),
         "cancel_requested": bool(session_value.get("cancel_requested")),
         "timeout_seconds": session_timeout,
-        "reason_code": _text(evidence.get("reason_code")) or None,
+        "reason_code": reason_code or None,
         "launch_evidence": _text(evidence.get("launch_evidence")) or None,
         "launch_id": _text(evidence.get("launch_id")) or None,
+        "launch_head_sha": launch_head_sha or None,
         "lane": evidence.get("lane") if isinstance(evidence.get("lane"), dict) else {},
         "backend": backend,
         "command_profile": command_profile,
@@ -2212,6 +2233,8 @@ def _manege_session_ref(args: Namespace) -> int:
     reason_code = _bounded_text(getattr(args, "reason_code", None), "--reason-code", blockers, max_length=120)
     if reason_code and not _safe_id(reason_code):
         blockers.append("--reason-code must be a safe identifier")
+    if action in MANEGE_SESSION_REASON_REQUIRED_ACTIONS and not reason_code:
+        blockers.append(f"manege session-ref --session-action {action} needs --reason-code")
     summary = _bounded_text(getattr(args, "summary", None), "--summary", blockers, max_length=240)
     timeout_seconds = _positive_int(getattr(args, "timeout_seconds", None)) or 120
     expected_launch_head_sha = _text(getattr(args, "expected_launch_head_sha", None))
@@ -2331,11 +2354,27 @@ def _manege_session_ref(args: Namespace) -> int:
             blockers.append("previous session ref evidence session_id must match --session-id")
         if previous_lifecycle["ref"] != session_ref:
             blockers.append("previous session ref evidence session ref must match --session-ref")
+        if previous_lifecycle["launch_evidence"] and raw_launch and previous_lifecycle["launch_evidence"] != raw_launch:
+            blockers.append("previous session ref evidence launch_evidence must match --launch-evidence")
+        if previous_lifecycle["launch_head_sha"] and launch_head_sha and previous_lifecycle["launch_head_sha"] != launch_head_sha.lower():
+            blockers.append("previous session ref evidence launch_head_sha must match launch evidence head_sha")
         previous_lane = previous_lifecycle["lane"] if isinstance(previous_lifecycle.get("lane"), dict) else {}
         if previous_lane and lane and previous_lane.get("id") != lane.get("id"):
             blockers.append("previous session ref evidence lane must match launch evidence lane")
+        previous_backend = previous_lifecycle["backend"] if isinstance(previous_lifecycle.get("backend"), dict) else {}
+        if _text(previous_backend.get("key")) and backend_key and _text(previous_backend.get("key")) != backend_key:
+            blockers.append("previous session ref evidence backend must match launch evidence backend")
+        previous_command_profile = previous_lifecycle["command_profile"] if isinstance(previous_lifecycle.get("command_profile"), dict) else {}
+        if _text(previous_command_profile.get("key")) and command_profile and _text(previous_command_profile.get("key")) != command_profile:
+            blockers.append("previous session ref evidence command_profile must match --command-profile")
         if previous_lifecycle["terminal"]:
             blockers.append("previous session ref evidence is already terminal")
+        allowed_previous_states = MANEGE_SESSION_PREVIOUS_STATES.get(action, ())
+        previous_state = _text(previous_lifecycle.get("state"))
+        if action == "create":
+            blockers.append("session action create cannot use --previous-session-ref-evidence")
+        elif previous_state and previous_state not in allowed_previous_states:
+            blockers.append(f"session action {action} cannot follow previous session state {previous_state}")
 
     session_path = launch_path.with_name(f"session-{session_id}.json") if launch_path else None
     session_display = _lane_session_ref_evidence_display(raw_launch, session_id) if raw_launch else None
@@ -3238,7 +3277,9 @@ def _manege_admit_worker(args: Namespace) -> int:
 
     if session_lifecycle:
         if session_lifecycle["state"] != "completed":
-            blockers.append("session ref evidence state must be completed before worker admission")
+            blockers.append(
+                f"session ref evidence state must be completed before worker admission (got {session_lifecycle['state']})"
+            )
 
     if worker:
         if worker.get("kind") != "manege_runtime_worker_output_evidence":

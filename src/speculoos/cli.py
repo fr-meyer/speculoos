@@ -1658,7 +1658,10 @@ def build_parser() -> argparse.ArgumentParser:
         choices=MANEGE_RUNTIME_COMMAND_PROFILES,
         help="Backend-scoped command profile that owns the private session reference.",
     )
-    manege_session_ref_parser.add_argument("--reason-code", help="Optional safe reason code for failed, cancelled, or timeout states.")
+    manege_session_ref_parser.add_argument(
+        "--reason-code",
+        help="Safe reason code for failed, cancelled, or timeout states; required for fail, cancel, and timeout.",
+    )
     manege_session_ref_parser.add_argument("--summary", help="Single-line sanitized session lifecycle summary.")
     manege_session_ref_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the session lifecycle event.")
     manege_session_ref_parser.add_argument("--timeout-seconds", default="120")

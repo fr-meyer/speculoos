@@ -939,12 +939,16 @@ the artifact is an operator-local evidence boundary:
 ```
 
 The session reference must use `openclaw-private://`. Optional
-`--previous-session-ref-evidence` checks same-session transitions and refuses
-to advance from an already-terminal state. `manege admit-worker` may consume a
-completed `session-<id>.json` with `--session-ref-evidence`; it blocks failed,
-cancelled, or timeout session states and carries completed session lifecycle
-metadata into admitted run evidence. `manege report` then surfaces that
-completed lifecycle on accepted lanes.
+`--previous-session-ref-evidence` checks same-session transitions, requires the
+previous evidence to match the current launch evidence/head/backend/profile,
+refuses duplicate `create` transitions, and refuses to advance from an
+already-terminal state. Failed, cancelled, and timeout states require a safe
+`--reason-code`; consumers reject terminal session evidence missing that reason.
+`manege admit-worker` may consume a completed
+`session-<id>.json` with `--session-ref-evidence`; it blocks failed, cancelled,
+or timeout session states and carries completed session lifecycle metadata into
+admitted run evidence. `manege report` then surfaces that completed lifecycle
+on accepted lanes.
 
 ## Manège Worker Output Evidence
 
