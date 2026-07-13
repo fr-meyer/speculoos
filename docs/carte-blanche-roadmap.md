@@ -187,29 +187,39 @@ Target progression:
    files without launching Cursor, Codex/OpenClaw sessions, tmux, host shells,
    providers, pushes, PRs, merges, releases, credentials, model routes, or
    rulesets.
-9. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
+9. **Manège runtime invocation.** Landed as
+   `speculoos manege runtime-invoke`: a dry-run-by-default,
+   `--confirm-invoke`-gated private adapter boundary that consumes launch
+   evidence, verifies the backend contract and exact lane head, and invokes one
+   explicit argv-style operator-local command. Committed evidence records only
+   private refs, byte counts, SHA-256 digests, changed files, and follow-up
+   evidence requirements; raw command material, raw output, prompts,
+   transcripts, host paths, credentials, provider payloads, model routes,
+   pushes, PRs, merges, releases, and worker admission remain outside this
+   gate.
+10. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
    evidence gate that compares lane changed-file evidence before integration,
    blocks overlapping writes unless an explicit conflict policy allows
    serialization, and points the operator back to fresh validation plus
    exact-head review before each accepted lane merge.
-10. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
+11. **Controlled lane sequencing.** Landed as `speculoos manege sequence`: a
    no-write rebase/merge sequencing report that reads run evidence plus lane
    manifests, detects stale lane bases, emits a serial integration order, and
    keeps actual rebase, branch update, PR, merge, release, ruleset, credential,
    and provider actions out of the sequencing report.
-11. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
+12. **Controlled lane integration.** Landed as `speculoos manege integrate`: a
    dry-run-by-default per-lane integration gate that consumes one completed
    lane run evidence file, verifies the lane branch and base freshness, requires
    an exact PR head SHA plus live `merge-plan` review evidence, and can delegate
    to `auto-merge-execute` plus `branch-cleanup-execute` only behind explicit
    confirmation flags. It blocks stale bases instead of rebasing automatically,
    because rebase changes the exact reviewed head.
-12. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
+13. **Controlled lane rebase.** Landed as `speculoos manege rebase`: a
    dry-run-by-default, `--confirm-rebase`-gated local rebase command for one
    stale lane. It verifies the exact old lane head, refuses non-evidence dirty
    worktree changes, writes sanitized rebase evidence, and marks old run/review
    evidence invalid until a fresh post-rebase run and exact-head review exist.
-13. **Integration reporting.** Landed as `speculoos manege report`: a no-write
+14. **Integration reporting.** Landed as `speculoos manege report`: a no-write
     batch report that reads lane run evidence plus manifests, accepts fresh
     lanes, rejects stale, missing, overlapping, incomplete, or
     rebase-invalidated lanes with reasons, and points accepted lanes to
@@ -803,6 +813,14 @@ Current implemented slice:
   `--confirm-worker-output`. It records private-ref output and payload
   changed-file evidence while keeping actual Cursor/Codex host/session
   execution outside committed command material.
+- `speculoos manege runtime-invoke` consumes one sanitized launch authorization
+  artifact, verifies the private runtime backend contract and exact lane head,
+  and can run one explicit argv-style operator-local command only after
+  `--confirm-invoke`. It writes sanitized `invoke-<id>.json` evidence with
+  private refs, output byte counts and digests, changed files, and follow-up
+  worker-output requirements. It does not commit raw command/output, prompts,
+  transcripts, host paths, credentials, provider payloads, model routes, pushes,
+  PRs, merges, releases, or worker admission.
 - `speculoos manege admit-worker` consumes one reviewed private-ref worker
   output artifact, rechecks lane `HEAD` plus actual changed files against the
   worker evidence, and writes normal `run-<id>.json` lane evidence only after
@@ -824,8 +842,8 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- private host/session adapters that actually invoke Cursor/Codex runtimes from
-  launch authorization evidence under operator-local policy
+- adapter-specific host/session helpers for Cursor/Codex so operators do not
+  have to supply the full private argv every time
 
 ## Implementation Order
 

@@ -774,6 +774,76 @@ begin work; it is not worker output and must not include raw prompts,
 transcripts, private host paths, private command strings, credentials, provider
 payloads, or model output.
 
+## Manège Runtime Invocation Evidence
+
+`manege runtime-invoke` consumes one `launch-<id>.json` artifact and can invoke
+one explicit argv-style operator-local command only after `--confirm-invoke`.
+The committed `invoke-<id>.json` artifact records the invocation boundary, not
+the private command or transcript:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_runtime_invocation_evidence",
+  "invoke_id": "cursor",
+  "status": "runtime_invoked",
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "backend": {
+    "key": "cursor-composer",
+    "source": "runtime_invocation_contract",
+    "runtime_policy": "operator_local_private_runtime"
+  },
+  "operator_command": {
+    "ref": "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+    "argv_count": 4,
+    "status": "passed",
+    "returncode": 0,
+    "stdout_bytes": 128,
+    "stderr_bytes": 0,
+    "stdout_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stderr_sha256": null,
+    "stdout_truncated": false,
+    "stderr_truncated": false
+  },
+  "private_output": {
+    "ref": "openclaw-private://sessions/speculoos/pr-252/cursor",
+    "role": "worker_transcript_private_ref"
+  },
+  "changed_files": ["docs/example.md"],
+  "private_boundary": {
+    "committed_command_material": false,
+    "raw_operator_command": "not_committed",
+    "raw_stdout": "not_committed",
+    "raw_stderr": "not_committed",
+    "transcript": "private_ref_only",
+    "host_runtime_details": "operator_local_only"
+  },
+  "next_evidence": {
+    "worker_output_required": true,
+    "accepted_by_integration": false
+  },
+  "safety_boundary": {
+    "runtime_invocation_evidence_written": true,
+    "speculoos_operator_command_executed": true,
+    "speculoos_provider_call_performed": false,
+    "operator_runtime_may_call_provider": true,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The command verifies launch kind/status, task, lane manifest, launch head,
+supported runtime backend, adapter contract, private refs, and current lane
+cleanliness before invocation. After invocation, it records payload changed
+files and enforces launch `request.allowed_paths`. Raw command material, stdout,
+stderr, prompts, transcripts, host-local paths, credentials, provider payloads,
+model routes, and model output must stay out of committed evidence. Invocation
+evidence is still not worker output admission; the lane needs later
+`worker-output`/`runtime-adapter` evidence and `admit-worker` before integration.
+
 ## Manège Worker Output Evidence
 
 `manege worker-output` consumes one `launch-<id>.json` artifact and writes a

@@ -18,24 +18,26 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-251-pr-250-closeout-metadata
-  pull_request: 251
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
-  branch: speculoos/pr-251-pr-250-closeout-metadata
+  id: pr-252-manege-runtime-invoke-gate
+  pull_request: 252
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
+  branch: speculoos/pr-252-manege-runtime-invoke-gate
   status: In Progress
   project_status: In Progress
-  head_sha: ce17562aec01b2295fb11593c6d5e3e3688dd170
-pull_request: 251
+  head_sha: null
+pull_request: 252
 last_closeout_task:
-  id: pr-217-dogfood-closeout-metadata
+  id: pr-251-pr-250-closeout-metadata
   issue: null
-  pull_request: 217
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
+  pull_request: 251
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyaJvE
-  branch: speculoos/pr-217-pr-216-closeout-metadata
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
+  branch: speculoos/pr-251-pr-250-closeout-metadata
   status: self_finalizing_closeout
+  project_status: Done
+  merge_commit: 27e2619f0c240a149ab6cc447695a6cee5085a99
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

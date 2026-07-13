@@ -1582,6 +1582,37 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_adapter_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-runtime-adapter.")
     manege_runtime_adapter_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_runtime_invoke_parser = manege_subparsers.add_parser(
+        "runtime-invoke",
+        help="Invoke an operator-local private runtime command from launch authorization evidence.",
+    )
+    add_common_repo_options(manege_runtime_invoke_parser)
+    manege_runtime_invoke_parser.add_argument("--task", help="Task id for this runtime invocation evidence.")
+    manege_runtime_invoke_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_runtime_invoke_parser.add_argument("--invoke-id", default="lane-invoke")
+    manege_runtime_invoke_parser.add_argument(
+        "--adapter",
+        "--backend",
+        dest="backend",
+        choices=MANEGE_RUNTIME_BACKENDS,
+        help="Private runtime adapter backend expected by launch evidence.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--operator-command",
+        help="Explicit argv-style local operator command. Parsed with shlex; shell expansion is not used.",
+    )
+    manege_runtime_invoke_parser.add_argument("--operator-command-ref", help="Private reference for the operator command/runbook. Must use openclaw-private://.")
+    manege_runtime_invoke_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")
+    manege_runtime_invoke_parser.add_argument("--summary", help="Single-line sanitized runtime invocation summary.")
+    manege_runtime_invoke_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD before invocation.")
+    manege_runtime_invoke_parser.add_argument("--expected-current-head-sha", help="Exact lane HEAD before invocation.")
+    manege_runtime_invoke_parser.add_argument("--timeout-seconds", default="120")
+    manege_runtime_invoke_parser.add_argument("--max-output-bytes", default="12000")
+    manege_runtime_invoke_parser.add_argument("--max-changed-files", default="100")
+    manege_runtime_invoke_parser.add_argument("--confirm-invoke", action="store_true", help="Actually run the operator command and write sanitized invocation evidence.")
+    manege_runtime_invoke_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-invoke.")
+    manege_runtime_invoke_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_admit_worker_parser = manege_subparsers.add_parser(
         "admit-worker",
         help="Admit reviewed private-ref worker output as lane run evidence.",

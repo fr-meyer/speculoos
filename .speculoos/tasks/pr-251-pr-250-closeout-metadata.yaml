@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgykD_w
-  project_status: In Progress
+  project_status: Done
   head_sha: ce17562aec01b2295fb11593c6d5e3e3688dd170
+  merge_commit: 27e2619f0c240a149ab6cc447695a6cee5085a99
 post_merge_expected:
   pull_request: 251
   base_branch: dev
@@ -49,5 +50,7 @@ evidence:
   - 'PR #251 opened for pr-251-pr-250-closeout-metadata'
   - 'PR #251 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgykD_w'
   - PR #251 uses explicit user_api merge because GitHub blocks native Mergeguez approval on bot-authored PRs
+  - PR #251 merged to dev with merge commit 27e2619f0c240a149ab6cc447695a6cee5085a99
+  - PR #251 Project item PVTI_lAHOAZY4Cs4BbaXvzgykD_w moved to Done during the PR #252 hygiene pass
 notes:
   - This is a metadata-only closeout. The runtime adapter contract remains evidence-only; no private runtime execution, public exposure, credential, billing, or model-route change is part of this task.

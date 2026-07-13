@@ -1,0 +1,58 @@
+id: pr-252-manege-runtime-invoke-gate
+title: Add Manege private runtime invocation boundary
+status: implementation
+branch: speculoos/pr-252-manege-runtime-invoke-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: 252
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
+  project_status: In Progress
+  head_sha: null
+post_merge_expected:
+  pull_request: 252
+  base_branch: dev
+  head_branch: speculoos/pr-252-manege-runtime-invoke-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a dry-run-by-default Manege command that consumes sanitized launch authorization evidence and invokes one explicit private operator-local runtime command only after confirmation
+  - verify the supported runtime backend contract, task, lane manifest, exact lane head, private command/output refs, clean pre-invocation payload, and changed-file scope
+  - write sanitized invocation evidence with private refs, byte counts, SHA-256 digests, changed files, and follow-up worker-output requirements
+  - support cursor-composer and codex-openclaw backend contracts while keeping raw commands, prompts, transcripts, output, host details, provider payloads, credentials, and model routes out of committed evidence
+  - add parser, workflow, documentation, and metadata coverage
+non_goals:
+  - committing raw operator commands, stdout, stderr, prompts, transcripts, host-local paths, provider payloads, credentials, SecretRefs, model output, or model routes
+  - admitting runtime output into lane run evidence without the later worker-output or runtime-adapter plus admit-worker gates
+  - pushing lane branches, opening lane PRs, merging lane PRs, deleting branches, promoting dev to main, releasing, changing rulesets, changing credentials, changing billing, or changing public exposure
+  - making adapter-specific Cursor or Codex host/session helpers; this slice accepts one explicit operator-local argv command
+acceptance:
+  - manege runtime-invoke validates one launch evidence artifact and supported backend contract before command execution
+  - command stays dry-run by default and requires --confirm-invoke before executing an operator-local command or writing invocation evidence
+  - confirmed invocation writes invoke evidence without raw command or raw output material
+  - pre-existing payload dirt blocks before operator command execution while evidence-only changes remain allowed
+  - changed files remain repo-relative and inside launch request allowed paths when paths are declared
+  - parser coverage includes the new command and options
+  - focused and full tests pass
+validation:
+  - .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q
+  - .venv/bin/python -m unittest discover tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+evidence:
+  - branch created from dev at 27e2619f0c240a149ab6cc447695a6cee5085a99
+  - PR #251 Project item PVTI_lAHOAZY4Cs4BbaXvzgykD_w verified and moved to Done before this implementation pass
+  - focused workflow tests passed: .venv/bin/python -m unittest tests.test_workflow_plans -q ran 64 tests
+  - broad focused tests passed: .venv/bin/python -m unittest tests.test_workflow_plans tests.test_cli tests.test_compagnonnage tests.test_runtime_gate -q ran 121 tests
+  - full tests passed: .venv/bin/python -m unittest discover tests -q ran 449 tests
+  - compileall passed: .venv/bin/python -m compileall src tests
+  - whitespace gate passed: git diff --check
+  - plancha-status passed with drift 0 and PR #251 closeout Project status Done
+  - Speculoos validate passed with focused tests, full tests, compileall, and diff-check validation commands
+  - 'PR #252 opened for pr-252-manege-runtime-invoke-gate'
+  - 'PR #252 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyliqU'
+notes:
+  - This slice executes only an explicit operator-local argv command under local policy. Runtime provider calls, if any, are behavior of that private runtime and are represented in committed evidence only by private refs, counts, and digests.

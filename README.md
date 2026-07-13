@@ -347,6 +347,14 @@ sanitized `worker-<id>.json` evidence shape as `manege worker-output`, including
 a private output reference, changed-file summary, and adapter contract metadata.
 It does not invoke Cursor, Codex/OpenClaw, tmux, host shells, providers, pushes,
 PRs, merges, releases, credentials, model routes, or rulesets.
+`manege runtime-invoke` is the next private boundary. It consumes the same
+launch evidence, verifies the runtime adapter contract and exact lane HEAD, then
+can run one explicit argv-style operator-local command only with
+`--confirm-invoke`. The committed `invoke-<id>.json` evidence stores private
+refs, byte counts, SHA-256 digests, changed files, and follow-up evidence
+requirements; it does not store the raw command, stdout, stderr, prompts,
+transcripts, host paths, credentials, provider payloads, model routes, pushes,
+PRs, merges, releases, or worker admission.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn

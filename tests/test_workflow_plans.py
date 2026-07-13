@@ -1297,6 +1297,151 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(evidence["runtime_adapter"]["key"], "codex-openclaw")
         self.assertFalse(evidence["safety_boundary"]["speculoos_provider_call_performed"])
 
+    def test_manege_runtime_invoke_dry_run_keeps_no_execution_boundary(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-252-manege-runtime-invoke-gate",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-252-manege-runtime-invoke-gate",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor",
+                backend="cursor-composer",
+                operator_command="python3 -c \"from pathlib import Path; Path('docs/invoked.md').write_text('nope')\"",
+                operator_command_ref="openclaw-private://runtime/speculoos/pr-252/cursor-command",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-252/cursor",
+                summary="Plan private runtime invocation.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=False,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "invoke-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertFalse(report["write_boundary"]["runtime_invocation_evidence_written"])
+        self.assertFalse((lane_root / "docs" / "invoked.md").exists())
+        self.assertFalse(evidence_path.exists())
+
+    def test_manege_runtime_invoke_executes_operator_command_with_sanitized_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-252-manege-runtime-invoke-gate",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-252-manege-runtime-invoke-gate",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor",
+                backend="cursor-composer",
+                operator_command=(
+                    "python3 -c \"from pathlib import Path; "
+                    "Path('docs').mkdir(exist_ok=True); "
+                    "Path('docs/invoked.md').write_text('ok'); "
+                    "print('PRIVATE OUTPUT')\""
+                ),
+                operator_command_ref="openclaw-private://runtime/speculoos/pr-252/cursor-command",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-252/cursor",
+                summary="Invoked private runtime adapter.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "invoke-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "runtime_invoked")
+        self.assertTrue(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertTrue(report["write_boundary"]["runtime_invocation_evidence_written"])
+        self.assertFalse(report["write_boundary"]["speculoos_provider_call_performed"])
+        self.assertEqual(report["changed_files"], ["docs/invoked.md"])
+        self.assertEqual(report["operator_command"]["status"], "passed")
+        self.assertIsNotNone(report["operator_command"]["stdout_sha256"])
+        self.assertTrue(evidence_path.exists())
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["kind"], "manege_runtime_invocation_evidence")
+        self.assertEqual(evidence["backend"]["key"], "cursor-composer")
+        self.assertEqual(evidence["operator_command"]["ref"], "openclaw-private://runtime/speculoos/pr-252/cursor-command")
+        self.assertEqual(evidence["private_output"]["ref"], "openclaw-private://sessions/speculoos/pr-252/cursor")
+        self.assertEqual(evidence["changed_files"], ["docs/invoked.md"])
+        self.assertTrue(evidence["next_evidence"]["worker_output_required"])
+        self.assertFalse(evidence["private_boundary"]["committed_command_material"])
+        self.assertEqual(evidence["private_boundary"]["raw_operator_command"], "not_committed")
+        self.assertEqual(evidence["private_boundary"]["raw_stdout"], "not_committed")
+        self.assertNotIn("PRIVATE OUTPUT", serialized)
+        self.assertNotIn("Path('docs/invoked.md')", serialized)
+
+    def test_manege_runtime_invoke_blocks_dirty_payload_before_operator_command(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-252-manege-runtime-invoke-gate",
+            backend="cursor-composer",
+        )
+        dirty_path = lane_root / "docs" / "preexisting.md"
+        dirty_path.parent.mkdir(parents=True, exist_ok=True)
+        dirty_path.write_text("dirty", encoding="utf-8")
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-252-manege-runtime-invoke-gate",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor",
+                backend="cursor-composer",
+                operator_command="python3 -c \"from pathlib import Path; Path('docs/invoked.md').write_text('nope')\"",
+                operator_command_ref="openclaw-private://runtime/speculoos/pr-252/cursor-command",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-252/cursor",
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("clean payload", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertFalse((lane_root / "docs" / "invoked.md").exists())
+
     def test_manege_runtime_adapter_blocks_tampered_launch_profile(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
