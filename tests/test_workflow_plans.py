@@ -1362,6 +1362,8 @@ class WorkflowPlanTests(unittest.TestCase):
                 invoke_id="cursor",
                 backend="cursor-composer",
                 command_profile="cursor-composer",
+                profile_runner=sys.executable,
+                check_profile_runner=True,
                 summary="Plan private runtime profile invocation.",
                 expected_launch_head_sha=head_sha,
                 expected_current_head_sha=head_sha,
@@ -1384,8 +1386,13 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(report["command_profile"]["key"], "cursor-composer")
         self.assertTrue(report["command_profile"]["operator_command_ref_defaulted"])
         self.assertTrue(report["command_profile"]["private_output_ref_defaulted"])
+        self.assertTrue(report["profile_runner_check"]["checked"])
+        self.assertTrue(report["profile_runner_check"]["available"])
+        self.assertEqual(report["profile_runner_check"]["resolution"], "explicit_path_executable")
+        self.assertEqual(report["profile_runner_check"]["runner_path"], "not_committed")
         self.assertEqual(report["operator_command"]["source"], "command_profile")
         self.assertEqual(report["operator_command"]["ref"], expected_ref)
+        self.assertNotIn(sys.executable, json.dumps(report))
         self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
         self.assertFalse((lane_root / "docs" / "profile-invoked.md").exists())
 
@@ -1528,6 +1535,54 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(evidence["private_boundary"]["profile_runner_path"], "not_committed")
         self.assertNotIn("PRIVATE PROFILE OUTPUT", serialized)
         self.assertNotIn(str(helper_path), serialized)
+
+    def test_manege_runtime_invoke_check_profile_runner_blocks_missing_runner(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-256-manege-runtime-profile-runner-dogfood",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-256-manege-runtime-profile-runner-dogfood",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor",
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                profile_runner="definitely-missing-speculoos-runtime-profile-runner",
+                check_profile_runner=True,
+                profile_session_ref="openclaw-private://sessions/speculoos/pr-256/cursor",
+                summary="Check private runtime profile runner availability.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "invoke-cursor.json"
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("profile runner availability check failed", report["blockers"])
+        self.assertTrue(report["profile_runner_check"]["checked"])
+        self.assertFalse(report["profile_runner_check"]["available"])
+        self.assertEqual(report["profile_runner_check"]["resolution"], "path_lookup_missing")
+        self.assertEqual(report["profile_runner_check"]["runner_path"], "not_committed")
+        self.assertEqual(report["operator_command"]["status"], "not_executed")
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertFalse(evidence_path.exists())
+        self.assertFalse((lane_root / "docs" / "profile-invoked.md").exists())
 
     def test_manege_runtime_invoke_blocks_dirty_payload_before_operator_command(self) -> None:
         repo = self.make_repo()

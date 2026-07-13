@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shlex
+import shutil
 import subprocess
 from argparse import Namespace
 from datetime import UTC, datetime
@@ -1946,6 +1948,39 @@ def _runtime_profile_launcher_command(
     return shlex.join(argv)
 
 
+def _runtime_profile_runner_check(profile_runner: str, enabled: bool) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "checked": enabled,
+        "available": None,
+        "argv_count": None,
+        "runner_name": None,
+        "resolution": "not_checked",
+        "runner_path": "not_committed",
+        "raw_runner": "not_committed",
+    }
+    if not enabled:
+        return record
+    try:
+        runner_argv = shlex.split(profile_runner)
+    except ValueError as exc:
+        record.update({"available": False, "argv_count": 0, "resolution": "parse_error", "error": str(exc)})
+        return record
+    record["argv_count"] = len(runner_argv)
+    if not runner_argv:
+        record.update({"available": False, "resolution": "empty"})
+        return record
+    runner = runner_argv[0]
+    record["runner_name"] = Path(runner).name or "runner"
+    runner_path = Path(runner)
+    if runner_path.is_absolute() or "/" in runner or "\\" in runner:
+        record["available"] = runner_path.is_file() and os.access(runner_path, os.X_OK)
+        record["resolution"] = "explicit_path_executable" if record["available"] else "explicit_path_unavailable"
+        return record
+    record["available"] = shutil.which(runner) is not None
+    record["resolution"] = "path_lookup_found" if record["available"] else "path_lookup_missing"
+    return record
+
+
 def _collect_manege_worker_output(
     args: Namespace,
     *,
@@ -2278,6 +2313,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
         _bounded_text(getattr(args, "profile_runner", None), "--profile-runner", blockers, max_length=500)
         or DEFAULT_MANEGE_RUNTIME_PROFILE_RUNNER
     )
+    check_profile_runner = bool(getattr(args, "check_profile_runner", False))
     profile_session_ref = _private_ref(
         getattr(args, "profile_session_ref", None),
         "--profile-session-ref",
@@ -2488,6 +2524,10 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "runner_path": "not_committed",
             "session_ref": profile_session_ref or None,
         }
+    profile_runner_status = _runtime_profile_runner_check(
+        profile_runner,
+        bool(command_profile_contract and check_profile_runner),
+    )
     checks.append(_check("manege_runtime_invoke_write_gate", "passed" if confirm_invoke else "info", "--confirm-invoke" if confirm_invoke else "dry-run by default"))
     checks.append(_check("manege_runtime_invoke_private_refs", "passed" if operator_command_ref.startswith("openclaw-private://") and private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
     checks.append(
@@ -2497,6 +2537,18 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             command_profile or "explicit operator command",
         )
     )
+    if check_profile_runner and command_profile_contract:
+        checks.append(
+            _check(
+                "manege_runtime_invoke_profile_runner_check",
+                "passed" if profile_runner_status.get("available") else "blocked",
+                _text(profile_runner_status.get("resolution")),
+            )
+        )
+        if not profile_runner_status.get("available"):
+            blockers.append("profile runner availability check failed")
+    elif check_profile_runner:
+        warnings.append("--check-profile-runner only applies with --command-profile")
 
     invoke_path = launch_path.with_name(f"invoke-{invoke_id}.json") if launch_path else None
     invoke_display = _lane_runtime_invoke_evidence_display(raw_launch, invoke_id) if raw_launch else None
@@ -2535,6 +2587,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
         },
         "runtime_adapter": runtime_adapter_contract,
         "command_profile": command_profile_record,
+        "profile_runner_check": profile_runner_status,
         "request": request,
         "executor_profile": executor_profile,
         "operator_command": {
@@ -2605,6 +2658,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     facts["manege_runtime_invoke_dry_run"] = "true" if dry_run else "false"
     facts["manege_runtime_invoke_backend"] = backend_key or "missing"
     facts["manege_runtime_invoke_command_profile"] = command_profile or "none"
+    facts["manege_runtime_invoke_profile_runner_check"] = _text(profile_runner_status.get("resolution"))
     facts["manege_runtime_invoke_changed_files"] = str(len(payload_changed_files))
 
     report.update(
@@ -2621,6 +2675,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "backend": invocation_record["backend"],
             "runtime_adapter": runtime_adapter_contract,
             "command_profile": command_profile_record,
+            "profile_runner_check": profile_runner_status,
             "operator_command": invocation_record["operator_command"],
             "private_output": invocation_record["private_output"],
             "before_payload_changed_files": before_payload_changed_files,

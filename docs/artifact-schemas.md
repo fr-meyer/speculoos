@@ -804,6 +804,15 @@ transcript:
     "generated_argv": "not_committed",
     "runner_path": "not_committed"
   },
+  "profile_runner_check": {
+    "checked": true,
+    "available": true,
+    "argv_count": 1,
+    "runner_name": "speculoos-runtime-profile",
+    "resolution": "path_lookup_found",
+    "runner_path": "not_committed",
+    "raw_runner": "not_committed"
+  },
   "operator_command": {
     "ref": "openclaw-private://runtime/speculoos/pr-252/cursor-command",
     "source": "command_profile",
@@ -849,6 +858,13 @@ transcript:
   }
 }
 ```
+
+`profile_runner_check` appears when operators pass `--check-profile-runner`
+with a command profile. It is a no-execution availability diagnostic only. It
+may say whether the runner was found through PATH lookup or an explicit
+executable path, but it must not record the raw runner command, resolved host
+path, private session details, prompts, transcripts, provider payloads, or model
+routes.
 
 The command verifies launch kind/status, task, lane manifest, launch head,
 supported runtime backend, adapter contract, private refs, and current lane
