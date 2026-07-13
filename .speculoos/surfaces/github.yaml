@@ -17,17 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-254-manege-runtime-command-profiles
-  issue: null
-  pull_request: 254
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
-  branch: speculoos/pr-254-manege-runtime-command-profiles
-  status: in_progress
-  project_status: In Progress
-pull_request: 254
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null

@@ -1,6 +1,6 @@
 id: pr-254-manege-runtime-command-profiles
 title: Add Manege runtime command profiles
-status: in_progress
+status: merged
 branch: speculoos/pr-254-manege-runtime-command-profiles
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
-  project_status: In Progress
-  head_sha: 959c1e4422b14d91d7ac2e90377f61a99df31776
+  project_status: Done
+  head_sha: 9bb3fc1edf37f9ac3e606ba4c793d50ba5a21ff1
+  merge_commit: d9477640a4fb0b7ea94c99367b3e37e0edafc5be
 post_merge_expected:
   pull_request: 254
   base_branch: dev
@@ -53,7 +54,12 @@ evidence:
   - whitespace gate passed: git diff --check
   - plancha-status passed with active task pr-254-manege-runtime-command-profiles, drift 0, stale surface false
   - Speculoos validate passed with focused tests, full tests, compileall, and diff-check validation commands
+  - broker push updated PR #254 branch to exact reviewed metadata head 9bb3fc1edf37f9ac3e606ba4c793d50ba5a21ff1
+  - Mergeguez exact-head review on 9bb3fc1edf37f9ac3e606ba4c793d50ba5a21ff1 approved with 0 blockers and 2 non-blocking findings
   - 'PR #254 opened for pr-254-manege-runtime-command-profiles'
   - 'PR #254 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgylxnA with Status In Progress'
+  - 'PR #254 merged with merge commit d9477640a4fb0b7ea94c99367b3e37e0edafc5be'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgylxnA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice adds a safer command-construction layer; it does not make committed Speculoos metadata a source of private host runtime details.
