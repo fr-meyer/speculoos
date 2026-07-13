@@ -1604,8 +1604,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     manege_runtime_invoke_parser.add_argument(
         "--command-profile",
-        choices=MANEGE_RUNTIME_COMMAND_PROFILES,
-        help="Backend-scoped private runtime command profile that generates a local launcher argv.",
+        help=(
+            "Backend-scoped private runtime command profile that generates a local launcher argv. "
+            f"Supported: {', '.join(MANEGE_RUNTIME_COMMAND_PROFILES)}."
+        ),
     )
     manege_runtime_invoke_parser.add_argument(
         "--profile-runner",

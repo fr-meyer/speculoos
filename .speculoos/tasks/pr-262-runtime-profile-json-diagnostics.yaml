@@ -1,0 +1,68 @@
+id: pr-262-runtime-profile-json-diagnostics
+title: Improve Manege runtime profile JSON diagnostics
+status: merged
+branch: speculoos/pr-262-runtime-profile-json-diagnostics
+base_branch: dev
+github:
+  issue: null
+  pull_request: 262
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgynaeg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynaeg
+  project_status: Done
+  head_sha: merge-plan-exact-head
+  merge_commit: 4b8a59ea859bd3725837016409d516be0941f516
+post_merge_expected:
+  pull_request: 262
+  base_branch: dev
+  head_branch: speculoos/pr-262-runtime-profile-json-diagnostics
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - let unsupported manege runtime-invoke --command-profile values reach Speculoos validation instead of argparse choices
+  - return the normal structured JSON blocker path for unsupported command profiles
+  - keep supported command-profile names visible in CLI help
+  - record v0.6.0 installability smoke and private profile dogfood friction evidence
+non_goals:
+  - adding public private-runner behavior, generated argv, provider calls, model routes, prompts, transcripts, or host paths
+  - changing cursor-composer or codex-openclaw profile semantics
+  - changing credentials, billing, provider routes, model routes, rulesets, package-index publication, or public exposure
+  - adding private session lifecycle behavior before the next boundary task
+acceptance:
+  - parser accepts an unknown runtime-invoke command-profile value when --json is requested
+  - runtime-invoke reports unsupported command profiles as a JSON blocker and does not execute the runner
+  - happy-path command-profile parser behavior remains unchanged
+  - focused CLI and workflow tests cover the diagnostic
+validation:
+  - .venv/bin/python -m unittest tests.test_cli.CliTests.test_workflow_planner_arguments_are_registered tests.test_workflow_plans.WorkflowPlanTests.test_manege_runtime_invoke_reports_unsupported_command_profile_as_json_blocker -q
+  - .venv/bin/python -m unittest tests.test_cli tests.test_workflow_plans -q
+  - .venv/bin/python -m unittest discover -s tests -q
+  - .venv/bin/python -m compileall src tests
+  - git diff --check
+  - .venv/bin/speculoos plancha-status --repo . --json
+  - .venv/bin/speculoos validate --task pr-262-runtime-profile-json-diagnostics --validation "git diff --check" --validation ".venv/bin/python -m compileall src tests" --validation ".venv/bin/python -m unittest discover -s tests -q"
+evidence:
+  - clean v0.6.0 install smoke from the local annotated tag passed in a fresh private venv
+  - packaged v0.6.0 CLI reported speculoos 0.6.0
+  - packaged v0.6.0 manege report accepted one disposable fresh lane
+  - private cursor-composer and codex-openclaw dogfood completed invoke, worker-output, admit-worker, and manege report acceptance after moving private shim output outside the lane worktree
+  - missing profile-runner checks block before execution with sanitized path_lookup_missing evidence
+  - timeout and allowed-file failures block with structured JSON evidence
+  - invalid profile-name probe exposed argparse exit-before-report friction, which this task fixes
+  - focused parser/workflow regression passed
+  - focused CLI/workflow test modules passed with 114 tests
+  - full unittest discovery passed with 453 tests
+  - compileall passed for src and tests
+  - git diff --check passed
+  - plancha-status passed with active task pr-262-runtime-profile-json-diagnostics and drift 0
+  - speculoos validate passed with diff-check, compileall, full unittest, private-data scan, and commit-identity preflight
+  - 'PR #262 opened for pr-262-runtime-profile-json-diagnostics'
+  - 'PR #262 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgynaeg'
+  - 'PR #262 merged with merge commit 4b8a59ea859bd3725837016409d516be0941f516'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgynaeg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+notes:
+  - The private speculoos-runtime-profile shim remains outside the repository under operator-local private storage.
+  - The private shim now writes private output outside lane worktrees by default, so committed evidence only sees the allowed marker file.
+  - Next Manège boundary should be private session lifecycle refs: create/list/attach, sanitized session state, timeout/cancel semantics, and report/admit evidence for completed, failed, or cancelled sessions.

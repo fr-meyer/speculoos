@@ -1,15 +1,15 @@
 tag: v0.6.0
-status: prepared
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
 prep_pr: 258
-promotion_pr: null
-release_url: null
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: null
+promotion_pr: 260
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.6.0
+tag_object_sha: 8973ed299166b3225cc2ba06897c83b9111b4f94
+tag_target_sha: f42a8368fd535407db654fe7bc1ec16d93c3aca7
+main_merge_sha: f42a8368fd535407db654fe7bc1ec16d93c3aca7
+dev_sha: 7d0f0faf6d985fba6678b996a6d3a39e649df1c4
 scope:
   - PR #227 Le Commis/Tourniquet bootstrap commands
   - PR #228 Tourniquet dry-run runtime
@@ -54,6 +54,14 @@ evidence:
   - PR #258 merged to dev with merge commit 9aea49e444a47a2b5a0305858c2dc3f47376d62a
   - PR #258 Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ moved to Done
   - repo-local active task surfaces were cleared after PR #258 merge
+  - PR #260 promoted v0.6.0 to main with merge commit f42a8368fd535407db654fe7bc1ec16d93c3aca7
+  - PR #260 exact-head Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86753505875
+  - PR #260 used ignored exact-head self-managed review evidence because GitHub blocks native Mergeguez approval on broker-authored release PRs
+  - PR #260 Project item PVTI_lAHOAZY4Cs4BbaXvzgym_sk moved to Done
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.6.0
+  - tag object 8973ed299166b3225cc2ba06897c83b9111b4f94
+  - tag target f42a8368fd535407db654fe7bc1ec16d93c3aca7
+  - broker release readback confirmed tag_exists=true and release_exists=true
 notes:
   - v0.6.0 is a minor release because the post-v0.5.14 train adds meaningful command behavior beyond no-write planners: runtime-invoke, command profiles, and profile-runner diagnostics.
-  - Release publication remains gated behind the approved dev-to-main promotion and release command. No package-index publication or public repository switch is included.
+  - Release publication used the approved broker lane. No package-index publication or public repository switch is included.

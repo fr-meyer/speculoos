@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.6.0")
+        self.assertEqual(__version__, "0.6.1")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -1510,6 +1510,27 @@ class CliTests(unittest.TestCase):
             "openclaw-private://sessions/speculoos/pr-254/codex",
         )
         self.assertTrue(manege_runtime_profile.confirm_invoke)
+
+        unsupported_runtime_profile = parser.parse_args(
+            [
+                "manege",
+                "runtime-invoke",
+                "--task",
+                "pr-262-runtime-profile-json-diagnostics",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--invoke-id",
+                "codex",
+                "--backend",
+                "codex-openclaw",
+                "--command-profile",
+                "not-a-profile",
+                "--confirm-invoke",
+                "--json",
+            ]
+        )
+        self.assertEqual(unsupported_runtime_profile.command_profile, "not-a-profile")
+        self.assertTrue(unsupported_runtime_profile.json)
 
         manege_admit_worker = parser.parse_args(
             [

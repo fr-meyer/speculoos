@@ -843,11 +843,15 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- private host runner shims and dogfood for `cursor-composer` and
-  `codex-openclaw` profiles. Public Speculoos should keep only sanitized
-  runner availability diagnostics, private refs, and evidence gates; raw runner
-  paths, argv, prompts, transcripts, provider payloads, model routes,
-  credentials, and host/session details stay operator-local.
+- private session lifecycle refs on top of the now-dogfooded
+  `cursor-composer` and `codex-openclaw` profile runner contract: create, list,
+  and attach private session refs; record sanitized session state; handle
+  timeout and cancel semantics; and carry completed, failed, or cancelled
+  session evidence through report/admit gates.
+- Public Speculoos should keep only sanitized profile/session diagnostics,
+  private refs, and evidence gates; raw runner paths, argv, prompts,
+  transcripts, provider payloads, model routes, credentials, host paths, and
+  concrete session details stay operator-local.
 
 ## Implementation Order
 

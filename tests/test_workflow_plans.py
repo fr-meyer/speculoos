@@ -1584,6 +1584,49 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertFalse(evidence_path.exists())
         self.assertFalse((lane_root / "docs" / "profile-invoked.md").exists())
 
+    def test_manege_runtime_invoke_reports_unsupported_command_profile_as_json_blocker(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-262-runtime-profile-json-diagnostics",
+            backend="codex-openclaw",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-262-runtime-profile-json-diagnostics",
+                launch_evidence=launch_evidence,
+                invoke_id="codex",
+                backend="codex-openclaw",
+                command_profile="not-a-profile",
+                profile_runner="speculoos-runtime-profile",
+                check_profile_runner=True,
+                profile_session_ref="openclaw-private://sessions/speculoos/pr-262/codex",
+                summary="Check unsupported runtime profile diagnostics.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "invoke-codex.json"
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("--command-profile must be supported", report["blockers"])
+        self.assertEqual(report["operator_command"]["status"], "not_executed")
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertFalse(evidence_path.exists())
+
     def test_manege_runtime_invoke_blocks_dirty_payload_before_operator_command(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
