@@ -5,12 +5,12 @@ branch: speculoos/pr-264-v0-6-1-release-prep
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 264
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgynslk
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynslk
   project_status: In Progress
-  head_sha: merge-plan-exact-head
+  head_sha: d94cbd5160df7d61e23186d350c2f2cfe736d1b2
 post_merge_expected:
   pull_request: 264
   base_branch: dev
@@ -69,5 +69,7 @@ evidence:
   - validation wheel built at /tmp/speculoos-wheelhouse-v061-pr264-validate/speculoos-0.6.1-py3-none-any.whl
   - validation wheel sha256 0235ddf9e0aed2338af4dbcc03dc9395f9e37ea4b75cc40fb1d6e672bf36817a
   - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity preflight
+  - 'PR #264 opened for pr-264-v0-6-1-release-prep'
+  - 'PR #264 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgynslk'
 notes:
   - v0.6.1 is intentionally a patch release. The next real Manège capability boundary remains private session lifecycle refs, not broader runtime execution.

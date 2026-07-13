@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-264-v0-6-1-release-prep
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: active
   blocker_summary: []
 publication_policy:
