@@ -5,12 +5,12 @@ branch: speculoos/pr-269-manege-session-ref-dogfood
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 269
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
   project_status: In Progress
-  head_sha: null
+  head_sha: 40f8501cad714948c26b0d1dd8af53d0eff3e07a
 scope:
   - dogfood session-ref lifecycle diagnostics across cursor-composer and codex-openclaw evidence paths
   - require previous session evidence to match the current launch/head/backend/profile before state transitions
@@ -47,5 +47,7 @@ evidence:
   - git diff --check passed
   - plancha-status passed with active task pr-269-manege-session-ref-dogfood and drift 0
   - speculoos validate passed with focused, full-suite, compileall, diff-check, private-data, metadata-residue, and commit-identity checks
+  - 'PR #269 opened for pr-269-manege-session-ref-dogfood'
+  - 'PR #269 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyqhok'
 notes:
   - This slice keeps the public boundary evidence-only. Actual private operator sessions remain outside committed artifacts.
