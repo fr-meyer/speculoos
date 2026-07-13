@@ -23,7 +23,7 @@ release_policy:
   tag_policy: semver-annotated-tags
   release_gate: every-pr-to-main
   first_tag_status: published
-  latest_release_tag: v0.5.14
+  latest_release_tag: v0.6.0
 review_policy:
   self_managed:
     policy: optional
