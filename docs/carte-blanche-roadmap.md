@@ -843,8 +843,11 @@ Current implemented slice:
 
 Remaining Manège work:
 
-- adapter-specific host/session helpers for Cursor/Codex so operators do not
-  have to supply the full private argv every time
+- private host runner shims and dogfood for `cursor-composer` and
+  `codex-openclaw` profiles. Public Speculoos should keep only sanitized
+  runner availability diagnostics, private refs, and evidence gates; raw runner
+  paths, argv, prompts, transcripts, provider payloads, model routes,
+  credentials, and host/session details stay operator-local.
 
 ## Implementation Order
 

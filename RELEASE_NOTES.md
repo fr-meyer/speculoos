@@ -18,6 +18,9 @@
   `codex-openclaw`, deriving safe private refs and a generic local launcher argv
   without committing generated commands, runner paths, host/session details, raw
   output, credentials, provider payloads, or model routes.
+- Added a no-execution `runtime-invoke --check-profile-runner` diagnostic for
+  command profiles. It reports sanitized runner availability while keeping raw
+  runner commands and resolved host paths out of committed evidence.
 
 ## v0.5.14
 

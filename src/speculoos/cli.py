@@ -1612,6 +1612,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional local private profile runner command prefix. Defaults to speculoos-runtime-profile.",
     )
     manege_runtime_invoke_parser.add_argument(
+        "--check-profile-runner",
+        action="store_true",
+        help="Check local profile runner availability without executing it; raw runner paths are not reported.",
+    )
+    manege_runtime_invoke_parser.add_argument(
         "--profile-session-ref",
         help="Optional private session reference passed to the profile launcher. Must use openclaw-private://.",
     )

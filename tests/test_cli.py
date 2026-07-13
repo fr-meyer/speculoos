@@ -1488,6 +1488,7 @@ class CliTests(unittest.TestCase):
                 "codex-openclaw",
                 "--profile-runner",
                 "speculoos-runtime-profile",
+                "--check-profile-runner",
                 "--profile-session-ref",
                 "openclaw-private://sessions/speculoos/pr-254/codex",
                 "--summary",
@@ -1503,6 +1504,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_runtime_profile.backend, "codex-openclaw")
         self.assertEqual(manege_runtime_profile.command_profile, "codex-openclaw")
         self.assertEqual(manege_runtime_profile.profile_runner, "speculoos-runtime-profile")
+        self.assertTrue(manege_runtime_profile.check_profile_runner)
         self.assertEqual(
             manege_runtime_profile.profile_session_ref,
             "openclaw-private://sessions/speculoos/pr-254/codex",
