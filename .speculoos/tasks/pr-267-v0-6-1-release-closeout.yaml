@@ -5,14 +5,14 @@ branch: speculoos/pr-267-v0-6-1-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 267
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
-  head_sha: merge-plan-exact-head
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
+  project_status: In Progress
+  head_sha: 833e3505f55e0ed7716548ed9445f9001e8f4cfd
 post_merge_expected:
-  pull_request: null
+  pull_request: 267
   base_branch: dev
   head_branch: speculoos/pr-267-v0-6-1-release-closeout
   head_sha: merge-plan-exact-head
@@ -64,5 +64,7 @@ evidence:
   - tag object ed1f5778b2785d2a76025161df01c02daee1ee1e
   - tag target 80090f67b973aebaf76f781cce2b919c5c2c248f
   - broker release readback confirmed tag_exists=true and release_exists=true
+  - 'PR #267 opened for pr-267-v0-6-1-release-closeout'
+  - 'PR #267 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyoBCs'
 notes:
   - Release publication used the approved broker lane. No package-index publication, public repository switch, credential change, billing change, provider-route change, model-route change, or real runtime execution was performed.

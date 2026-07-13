@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-267-v0-6-1-release-closeout
+  pull_request: 267
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
+  branch: speculoos/pr-267-v0-6-1-release-closeout
+  status: In Progress
+  project_status: In Progress
+  head_sha: 833e3505f55e0ed7716548ed9445f9001e8f4cfd
+pull_request: 267
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null
