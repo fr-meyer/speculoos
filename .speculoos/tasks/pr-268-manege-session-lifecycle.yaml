@@ -5,11 +5,12 @@ branch: speculoos/pr-268-manege-session-lifecycle
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 268
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
   project_status: In Progress
+  head_sha: 1d06b678d175cb09c236a25c0d63f2b568478761
 scope:
   - add sanitized Manège private session lifecycle evidence
   - support create, attach, running, complete, fail, cancel, timeout, and list session-ref actions
@@ -36,5 +37,7 @@ validation:
   - git diff --check
 evidence:
   - session lifecycle implementation and docs are local on branch speculoos/pr-268-manege-session-lifecycle
+  - 'PR #268 opened for pr-268-manege-session-lifecycle'
+  - 'PR #268 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyoSIA'
 notes:
   - This is a public evidence contract only. Private session creation, attach, cancel, timeout, transcripts, prompts, runner paths, provider payloads, and model routes stay operator-local.

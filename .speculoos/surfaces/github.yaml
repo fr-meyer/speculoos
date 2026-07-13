@@ -19,14 +19,14 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-268-manege-session-lifecycle
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 268
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
   branch: speculoos/pr-268-manege-session-lifecycle
-  status: in_progress
+  status: In Progress
   project_status: In Progress
-  head_sha: null
-pull_request: null
+  head_sha: 1d06b678d175cb09c236a25c0d63f2b568478761
+pull_request: 268
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null
