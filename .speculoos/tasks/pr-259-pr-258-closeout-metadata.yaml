@@ -5,14 +5,14 @@ branch: speculoos/pr-259-pr-258-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 259
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgym7u8
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: In Progress
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgym7u8
+  project_status: Done
+  head_sha: merge-plan-exact-head
 post_merge_expected:
-  pull_request: null
+  pull_request: 259
   base_branch: dev
   head_branch: speculoos/pr-259-pr-258-closeout-metadata
   head_sha: merge-plan-exact-head
@@ -49,5 +49,7 @@ evidence:
   - PR 258 Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ moved to Done
   - surface-sync --close-merged-task cleared repo-local active task metadata
   - local direct push to dev was blocked by protected integration-branch broker policy, so closeout metadata is routed through this PR
+  - PR 259 opened from speculoos/pr-259-pr-258-closeout-metadata to dev at head d04e63b84ff80a320496167303eb33c4c41ad033
+  - PR 259 Project item PVTI_lAHOAZY4Cs4BbaXvzgym7u8 linked and set to Done before merge because this is a self-finalizing closeout
 notes:
   - This is a metadata-only closeout before the v0.6.0 dev-to-main promotion. Private command-profile runner material remains outside committed Speculoos metadata.
