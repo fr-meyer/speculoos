@@ -1,6 +1,6 @@
 id: pr-256-manege-runtime-profile-runner-dogfood
 title: Dogfood Manege runtime profile runner diagnostics
-status: in_progress
+status: merged
 branch: speculoos/pr-256-manege-runtime-profile-runner-dogfood
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
+  merge_commit: 5fe911e57bf7bdecc77885e8bdfc575eb6d425dd
 post_merge_expected:
   pull_request: 256
   base_branch: dev
@@ -62,6 +63,9 @@ evidence:
   - speculoos validate passed with diff-check, compileall, and full unittest validations
   - PR 256 opened from speculoos/pr-256-manege-runtime-profile-runner-dogfood to dev
   - PR 256 Project item PVTI_lAHOAZY4Cs4BbaXvzgymDsE linked and set to In Progress
+  - 'PR #256 merged with merge commit 5fe911e57bf7bdecc77885e8bdfc575eb6d425dd'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgymDsE moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - The private runner shim contract understands cursor-composer, codex-openclaw, launch evidence, private command/output refs, and optional session refs, but that behavior remains operator-local.
   - Public Speculoos only gains an availability/status diagnostic and clearer docs for this boundary.
