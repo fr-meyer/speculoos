@@ -6,11 +6,11 @@ base_branch: dev
 github:
   issue: null
   pull_request: 257
-  project_item: null
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgymHyk
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: In Progress
-  head_sha: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgymHyk
+  project_status: Done
+  head_sha: merge-plan-exact-head
 post_merge_expected:
   pull_request: 257
   base_branch: dev
@@ -48,5 +48,7 @@ evidence:
   - private runner shim stayed under ignored tmp/ and no raw runner argv, host paths, prompts, transcripts, provider payloads, model routes, or raw output were committed
   - private dogfood completed invoke, worker-output, admit-worker, and Manege report acceptance with sanitized committed evidence only
   - surface-sync --close-merged-task cleared repo-local active task metadata
+  - PR 257 opened from speculoos/pr-257-pr-256-closeout-metadata to dev at head d1f09e99906b2fb9f6d601e2b9bf821c4c56c09c
+  - PR 257 Project item PVTI_lAHOAZY4Cs4BbaXvzgymHyk linked and set to Done before merge because this is a self-finalizing closeout
 notes:
   - This is a metadata-only closeout. The runtime profile runner shim remains private operator-local dogfood; no public exposure, credential, billing, model-route, provider-route, or real provider runtime execution change is part of this task.
