@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgynFGU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynFGU
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
 scope:
   - mark v0.6.0 as published
@@ -66,5 +66,6 @@ evidence:
   - publish-check passed with changed-files, release-flow, publication-boundary, task-reference, scope, and scrub-pattern checks
   - PR #261 opened from speculoos/pr-261-v0-6-0-release-closeout to dev at head 32d2c9bbc5afb7355e9684c14ef079e3104daf6f
   - PR #261 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgynFGU with Status In Progress
+  - PR #261 Project item PVTI_lAHOAZY4Cs4BbaXvzgynFGU moved to Done before merge because this is a self-finalizing closeout
 notes:
   - Release publication used the approved broker lane. No package-index publication, public repository switch, credential change, billing change, provider-route change, model-route change, or real runtime execution was performed.
