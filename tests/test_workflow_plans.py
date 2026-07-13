@@ -1735,6 +1735,237 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(list_report["status"], "ok")
         self.assertEqual(list_report["sessions"][0]["state"], "completed")
 
+    def test_manege_session_ref_blocks_stale_previous_launch_evidence(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        original_launch = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-269-manege-session-ref-dogfood",
+            launch_id="cursor",
+            backend="cursor-composer",
+        )
+        refreshed_launch = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-269-manege-session-ref-dogfood",
+            launch_id="cursor-refresh",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        seed_exit, seed_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="create",
+                launch_evidence=original_launch,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-269/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code=None,
+                summary="Cursor private session created.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(seed_exit, 0)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="running",
+                launch_evidence=refreshed_launch,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-269/cursor",
+                previous_session_ref_evidence=seed_report["session_ref_evidence_file"],
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code=None,
+                summary="Cursor private session running from stale previous evidence.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("launch_evidence must match", " ".join(report["blockers"]))
+
+    def test_manege_session_ref_blocks_create_after_previous_state(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-269-manege-session-ref-dogfood",
+            launch_id="cursor",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        seed_exit, seed_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="running",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-269/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code=None,
+                summary="Cursor private session running.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(seed_exit, 0)
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="create",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-269/cursor",
+                previous_session_ref_evidence=seed_report["session_ref_evidence_file"],
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code=None,
+                summary="Cursor private session duplicate create.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("session action create cannot use", " ".join(report["blockers"]))
+
+    def test_manege_session_ref_requires_reason_for_cancel_timeout_or_fail(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-269-manege-session-ref-dogfood",
+            launch_id="codex",
+            backend="codex-openclaw",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="timeout",
+                launch_evidence=launch_evidence,
+                session_id="codex",
+                session_ref="openclaw-private://sessions/speculoos/pr-269/codex",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="codex-openclaw",
+                command_profile="codex-openclaw",
+                reason_code=None,
+                summary="Codex private session timed out.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("--session-action timeout needs --reason-code", " ".join(report["blockers"]))
+        self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "session-codex.json").exists())
+
+    def test_manege_session_ref_list_rejects_terminal_evidence_without_reason(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-269-manege-session-ref-dogfood",
+            launch_id="codex",
+            backend="codex-openclaw",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        session_exit, session_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="timeout",
+                launch_evidence=launch_evidence,
+                session_id="codex",
+                session_ref="openclaw-private://sessions/speculoos/pr-269/codex",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="codex-openclaw",
+                command_profile="codex-openclaw",
+                reason_code="runner_timeout",
+                summary="Codex private session timed out.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(session_exit, 0)
+        self.assertEqual(session_report["state"], "timeout")
+        self.assertEqual(session_report["reason_code"], "runner_timeout")
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "session-codex.json"
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        del evidence["reason_code"]
+        evidence_path.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+        list_exit, list_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-269-manege-session-ref-dogfood",
+                session_action="list",
+                session_ref_evidence=[f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/session-codex.json"],
+            ),
+        )
+
+        self.assertEqual(list_exit, 1)
+        self.assertEqual(list_report["status"], "blocked")
+        self.assertIn("reason_code is required for timeout", " ".join(list_report["blockers"]))
+
     def test_manege_admit_worker_carries_completed_session_lifecycle_to_report(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
@@ -1917,7 +2148,7 @@ class WorkflowPlanTests(unittest.TestCase):
 
         self.assertEqual(admit_exit, 1)
         self.assertEqual(admit_report["status"], "blocked")
-        self.assertIn("state must be completed", " ".join(admit_report["blockers"]))
+        self.assertIn("state must be completed before worker admission (got cancelled)", " ".join(admit_report["blockers"]))
         self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-cursor.json").exists())
 
     def test_manege_runtime_adapter_blocks_tampered_launch_profile(self) -> None:

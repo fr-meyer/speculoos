@@ -860,6 +860,10 @@ Remaining Manège work:
   only sanitized profile/session diagnostics, private refs, and evidence gates;
   raw runner paths, argv, prompts, transcripts, provider payloads, model routes,
   credentials, host paths, and concrete session details stay operator-local.
+- follow-up dogfood hardened the public session lifecycle gate so previous
+  evidence must match the same launch/head/backend/profile, duplicate `create`
+  transitions are blocked, and fail/cancel/timeout states carry a safe reason
+  code.
 
 ## Implementation Order
 
