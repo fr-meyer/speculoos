@@ -5,14 +5,14 @@ branch: speculoos/pr-254-manege-runtime-command-profiles
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 254
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgylxnA
   project_status: In Progress
-  head_sha: null
+  head_sha: 959c1e4422b14d91d7ac2e90377f61a99df31776
 post_merge_expected:
-  pull_request: null
+  pull_request: 254
   base_branch: dev
   head_branch: speculoos/pr-254-manege-runtime-command-profiles
   head_sha: merge-plan-exact-head
@@ -53,5 +53,7 @@ evidence:
   - whitespace gate passed: git diff --check
   - plancha-status passed with active task pr-254-manege-runtime-command-profiles, drift 0, stale surface false
   - Speculoos validate passed with focused tests, full tests, compileall, and diff-check validation commands
+  - 'PR #254 opened for pr-254-manege-runtime-command-profiles'
+  - 'PR #254 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgylxnA with Status In Progress'
 notes:
   - This slice adds a safer command-construction layer; it does not make committed Speculoos metadata a source of private host runtime details.
