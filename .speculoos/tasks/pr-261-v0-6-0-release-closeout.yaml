@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynFGU
   project_status: Done
   head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 261
+  base_branch: dev
+  head_branch: speculoos/pr-261-v0-6-0-release-closeout
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - mark v0.6.0 as published
   - record release prep, promotion, tag, and GitHub Release evidence
