@@ -9,7 +9,7 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
-  project_status: In Progress
+  project_status: Done
   head_sha: 833e3505f55e0ed7716548ed9445f9001e8f4cfd
 post_merge_expected:
   pull_request: 267
