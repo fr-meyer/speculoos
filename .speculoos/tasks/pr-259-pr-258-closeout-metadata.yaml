@@ -1,0 +1,55 @@
+id: pr-259-pr-258-closeout-metadata
+title: Close PR 258 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-259-pr-258-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 259
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgym7u8
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgym7u8
+  project_status: Done
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 259
+  base_branch: dev
+  head_branch: speculoos/pr-259-pr-258-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - archive PR 258 merged and Project Done evidence
+  - record v0.6.0 release-prep merge evidence before promotion
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep this closeout task in self_finalizing_closeout state instead of ordinary implementation
+non_goals:
+  - changing product behavior or command implementations
+  - promoting main, tagging, publishing a GitHub Release, or package-index publication
+  - changing GitHub rulesets, branch protection, credentials, model routes, billing, public exposure, or app permissions
+  - executing Cursor Composer, Codex/OpenClaw, host shells, providers, model runtimes, or private runner behavior
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw output
+acceptance:
+  - PR 258 task metadata records merged, Project Done, merge commit, and cleared active surfaces
+  - v0.6.0 release metadata records PR 258 merge and Project Done evidence
+  - repo-local active task surfaces are idle after the closeout change lands
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - git diff --check
+  - .venv/bin/python -m compileall src tests
+  - .venv/bin/speculoos plancha-status --repo . --json
+  - .venv/bin/speculoos validate --repo . --task pr-258-v0-6-0-release-prep --validation "git diff --check" --validation ".venv/bin/python -m compileall src tests" --validation ".venv/bin/speculoos plancha-status --repo . --json"
+evidence:
+  - PR 258 merged to dev with merge commit 9aea49e444a47a2b5a0305858c2dc3f47376d62a
+  - PR 258 Mergeguez review approved exact head 09d18c8958df0f386713879299a841ffad0bdcf5
+  - PR 258 review URL https://github.com/fr-meyer/speculoos/pull/258#pullrequestreview-4682252701
+  - PR 258 check run passed at https://github.com/fr-meyer/speculoos/runs/86749935648
+  - PR 258 branch cleanup deleted speculoos/pr-258-v0-6-0-release-prep
+  - PR 258 Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - local direct push to dev was blocked by protected integration-branch broker policy, so closeout metadata is routed through this PR
+  - PR 259 opened from speculoos/pr-259-pr-258-closeout-metadata to dev at head d04e63b84ff80a320496167303eb33c4c41ad033
+  - PR 259 Project item PVTI_lAHOAZY4Cs4BbaXvzgym7u8 linked and set to Done before merge because this is a self-finalizing closeout
+notes:
+  - This is a metadata-only closeout before the v0.6.0 dev-to-main promotion. Private command-profile runner material remains outside committed Speculoos metadata.

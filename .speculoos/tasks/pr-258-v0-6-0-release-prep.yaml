@@ -1,6 +1,6 @@
 id: pr-258-v0-6-0-release-prep
 title: Prepare v0.6.0 release
-status: in_progress
+status: merged
 branch: speculoos/pr-258-v0-6-0-release-prep
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgym2PQ
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgym2PQ
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
+  merge_commit: 9aea49e444a47a2b5a0305858c2dc3f47376d62a
 post_merge_expected:
   pull_request: 258
   base_branch: dev
@@ -69,5 +70,8 @@ evidence:
   - speculoos validate passed with version, diff-check, compileall, full unittest, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity checks
   - PR #258 opened from speculoos/pr-258-v0-6-0-release-prep to dev at head 93123ba88dc48777c4ba339235c81a657e87007a
   - PR #258 Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ linked and set to In Progress
+  - 'PR #258 merged with merge commit 9aea49e444a47a2b5a0305858c2dc3f47376d62a'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - Franck asked on 2026-07-13 to dogfood codex-openclaw parity, stabilize the private runner shim outside Speculoos, skip public PRs unless friction appeared, then prepare the release train so the Manege runtime slices after v0.5.14 become installable from a stable tag.
