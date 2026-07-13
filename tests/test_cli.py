@@ -1421,6 +1421,57 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_runtime_adapter.summary, "Adapter recorded private Codex worker evidence.")
         self.assertTrue(manege_runtime_adapter.confirm_runtime_adapter)
 
+        manege_runtime_invoke = parser.parse_args(
+            [
+                "manege",
+                "runtime-invoke",
+                "--task",
+                "pr-252-manege-runtime-invoke-gate",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+                "--invoke-id",
+                "cursor",
+                "--backend",
+                "cursor-composer",
+                "--operator-command",
+                "cursor --resume private-session",
+                "--operator-command-ref",
+                "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+                "--private-output-ref",
+                "openclaw-private://sessions/speculoos/pr-252/cursor",
+                "--summary",
+                "Invoked private runtime adapter.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--expected-current-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--timeout-seconds",
+                "30",
+                "--max-output-bytes",
+                "12000",
+                "--max-changed-files",
+                "10",
+                "--confirm-invoke",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_runtime_invoke.command, "manege")
+        self.assertEqual(manege_runtime_invoke.manege_command, "runtime-invoke")
+        self.assertEqual(manege_runtime_invoke.task, "pr-252-manege-runtime-invoke-gate")
+        self.assertEqual(manege_runtime_invoke.invoke_id, "cursor")
+        self.assertEqual(manege_runtime_invoke.backend, "cursor-composer")
+        self.assertEqual(manege_runtime_invoke.operator_command, "cursor --resume private-session")
+        self.assertEqual(
+            manege_runtime_invoke.operator_command_ref,
+            "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+        )
+        self.assertEqual(manege_runtime_invoke.private_output_ref, "openclaw-private://sessions/speculoos/pr-252/cursor")
+        self.assertEqual(manege_runtime_invoke.summary, "Invoked private runtime adapter.")
+        self.assertEqual(manege_runtime_invoke.timeout_seconds, "30")
+        self.assertEqual(manege_runtime_invoke.max_output_bytes, "12000")
+        self.assertEqual(manege_runtime_invoke.max_changed_files, "10")
+        self.assertTrue(manege_runtime_invoke.confirm_invoke)
+
         manege_admit_worker = parser.parse_args(
             [
                 "manege",

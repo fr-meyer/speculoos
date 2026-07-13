@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import re
+import hashlib
 import json
+import re
 import shlex
 import subprocess
 from argparse import Namespace
@@ -421,6 +422,11 @@ def _lane_launch_evidence_display(raw_handoff: str, launch_id: str) -> str:
 def _lane_worker_output_evidence_display(raw_launch: str, worker_id: str) -> str:
     path = PurePosixPath(raw_launch)
     return str(path.with_name(f"worker-{worker_id}.json"))
+
+
+def _lane_runtime_invoke_evidence_display(raw_launch: str, invoke_id: str) -> str:
+    path = PurePosixPath(raw_launch)
+    return str(path.with_name(f"invoke-{invoke_id}.json"))
 
 
 def _lane_admitted_worker_run_evidence_display(raw_worker: str, admission_id: str) -> str:
@@ -845,6 +851,75 @@ def _run_lane_command(worktree_root: Path, command: str, timeout_seconds: int, m
             "returncode": completed.returncode,
             "stdout": _truncate(completed.stdout, max_output_bytes),
             "stderr": _truncate(completed.stderr, max_output_bytes),
+            "status": "passed" if completed.returncode == 0 else "failed",
+        }
+    )
+    return result
+
+
+def _run_private_runtime_command(
+    worktree_root: Path,
+    command: str,
+    timeout_seconds: int,
+    max_output_bytes: int,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "argv_count": 0,
+        "status": "failed",
+        "returncode": None,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "stdout_sha256": None,
+        "stderr_sha256": None,
+        "stdout_truncated": False,
+        "stderr_truncated": False,
+    }
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        result["error"] = f"invalid argv: {exc}"
+        return result
+    result["argv_count"] = len(argv)
+    if not argv:
+        result["error"] = "empty command"
+        return result
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=worktree_root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout_seconds,
+        )
+    except FileNotFoundError as exc:
+        result["error"] = str(exc)
+        return result
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout or b""
+        stderr = exc.stderr or b""
+        result.update(
+            {
+                "status": "timeout",
+                "stdout_bytes": len(stdout),
+                "stderr_bytes": len(stderr),
+                "stdout_sha256": hashlib.sha256(stdout[:max_output_bytes]).hexdigest() if stdout else None,
+                "stderr_sha256": hashlib.sha256(stderr[:max_output_bytes]).hexdigest() if stderr else None,
+                "stdout_truncated": len(stdout) > max_output_bytes,
+                "stderr_truncated": len(stderr) > max_output_bytes,
+            }
+        )
+        return result
+    stdout = completed.stdout or b""
+    stderr = completed.stderr or b""
+    result.update(
+        {
+            "returncode": completed.returncode,
+            "stdout_bytes": len(stdout),
+            "stderr_bytes": len(stderr),
+            "stdout_sha256": hashlib.sha256(stdout[:max_output_bytes]).hexdigest() if stdout else None,
+            "stderr_sha256": hashlib.sha256(stderr[:max_output_bytes]).hexdigest() if stderr else None,
+            "stdout_truncated": len(stdout) > max_output_bytes,
+            "stderr_truncated": len(stderr) > max_output_bytes,
             "status": "passed" if completed.returncode == 0 else "failed",
         }
     )
@@ -2058,6 +2133,312 @@ def _manege_runtime_adapter(args: Namespace) -> int:
         no_spawn_check="manege_runtime_adapter_no_speculoos_spawn",
         runtime_adapter=True,
     )
+
+
+def _manege_runtime_invoke(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege runtime-invoke")
+    repo_root = Path(report["repo"])
+    raw_launch = _text(getattr(args, "launch_evidence", None))
+    if not raw_launch:
+        blockers.append("manege runtime-invoke needs --launch-evidence")
+    launch_path = _lane_launch_evidence_path(repo_root, raw_launch, blockers) if raw_launch else None
+    launch = _load_json_mapping(launch_path, "launch evidence", blockers) if launch_path else None
+
+    invoke_id = _text(getattr(args, "invoke_id", None)) or "lane-invoke"
+    if not _safe_id(invoke_id):
+        blockers.append("manege runtime-invoke needs safe --invoke-id")
+    requested_backend = _text(getattr(args, "backend", None))
+    operator_command = _text(getattr(args, "operator_command", None))
+    operator_command_ref = _private_ref(
+        getattr(args, "operator_command_ref", None),
+        "--operator-command-ref",
+        blockers,
+        required=True,
+    )
+    private_output_ref = _private_ref(
+        getattr(args, "private_output_ref", None),
+        "--private-output-ref",
+        blockers,
+        required=True,
+    )
+    summary = _bounded_text(getattr(args, "summary", None), "--summary", blockers, max_length=240)
+    timeout_seconds = _positive_int(getattr(args, "timeout_seconds", None)) or 120
+    max_output_bytes = _positive_int(getattr(args, "max_output_bytes", None)) or 12000
+    max_changed_files = _positive_int(getattr(args, "max_changed_files", None)) or 100
+    expected_launch_head_sha = _text(getattr(args, "expected_launch_head_sha", None))
+    if expected_launch_head_sha and not SHA_RE.fullmatch(expected_launch_head_sha):
+        blockers.append("--expected-launch-head-sha must be a 40-character SHA")
+    expected_current_head_sha = _text(getattr(args, "expected_current_head_sha", None))
+    if expected_current_head_sha and not SHA_RE.fullmatch(expected_current_head_sha):
+        blockers.append("--expected-current-head-sha must be a 40-character SHA")
+
+    confirm_invoke = bool(getattr(args, "confirm_invoke", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_invoke
+    if confirm_invoke and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-invoke; no runtime command will be executed")
+    if confirm_invoke and not operator_command:
+        blockers.append("manege runtime-invoke needs --operator-command when --confirm-invoke is used")
+
+    lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
+    launch_id = ""
+    launch_head_sha = ""
+    current_head_sha = ""
+    raw_manifest = ""
+    manifest: dict[str, Any] | None = None
+    worktree_root: Path | None = None
+    request: dict[str, Any] = {}
+    executor_profile: dict[str, Any] = {}
+    launch_policy: dict[str, Any] = {}
+    runtime_backend = ""
+    allowed_paths: list[str] = []
+    before_payload_changed_files: list[str] = []
+    before_evidence_changed_files: list[str] = []
+    changed_files: list[str] = []
+    evidence_changed_files: list[str] = []
+    payload_changed_files: list[str] = []
+    out_of_scope: list[str] = []
+
+    if launch:
+        if launch.get("kind") != "manege_compagnon_launch_evidence":
+            blockers.append("launch evidence kind must be manege_compagnon_launch_evidence")
+        if _text(launch.get("status")) != "launch_ready":
+            blockers.append("launch evidence status must be launch_ready before runtime invocation")
+        launch_id = _text(launch.get("launch_id"))
+        if not _safe_id(launch_id):
+            blockers.append("launch evidence needs safe launch_id")
+        launch_task = _text(launch.get("task"))
+        if report["task"] and launch_task and report["task"] != launch_task:
+            blockers.append("launch evidence task must match --task")
+        elif not report["task"] and launch_task:
+            report["task"] = launch_task
+        lane = _lane_from_run_evidence(launch, "launch evidence", blockers)
+        launch_head_sha = _text(launch.get("head_sha"))
+        if not SHA_RE.fullmatch(launch_head_sha):
+            blockers.append("launch evidence head_sha must be a 40-character SHA")
+        if expected_launch_head_sha and launch_head_sha and expected_launch_head_sha != launch_head_sha:
+            blockers.append("launch evidence head_sha must match --expected-launch-head-sha")
+
+        request_value = launch.get("request")
+        if isinstance(request_value, dict):
+            request = request_value
+            allowed_paths = _bounded_text_list(request.get("allowed_paths"), "launch request allowed_paths", blockers, max_items=30, max_length=200)
+            for path in allowed_paths:
+                _validate_relative_path(path, "launch request allowed_paths", blockers)
+        else:
+            blockers.append("launch evidence needs request mapping")
+
+        executor_profile_value = launch.get("executor_profile")
+        if isinstance(executor_profile_value, dict):
+            executor_profile = executor_profile_value
+        else:
+            blockers.append("launch evidence needs executor_profile mapping")
+        launch_policy_value = launch.get("launch_policy")
+        if isinstance(launch_policy_value, dict):
+            launch_policy = launch_policy_value
+            runtime_backend = _text(launch_policy.get("runtime_backend"))
+            if runtime_backend not in MANEGE_RUNTIME_BACKENDS:
+                blockers.append("launch evidence runtime_backend must be supported")
+            if launch_policy.get("launch_authorized") is not True:
+                blockers.append("launch evidence must have launch_policy.launch_authorized true")
+            if _text(launch_policy.get("external_worker_output_expected")) != "private_ref_only":
+                blockers.append("launch evidence must expect private-ref worker output")
+        else:
+            blockers.append("launch evidence needs launch_policy mapping")
+        if requested_backend and runtime_backend and requested_backend != runtime_backend:
+            blockers.append("--backend must match launch evidence runtime_backend")
+        elif requested_backend and requested_backend not in MANEGE_RUNTIME_BACKENDS:
+            blockers.append("--backend must be supported")
+
+        raw_manifest = _text(launch.get("manifest"))
+        if not raw_manifest:
+            blockers.append("launch evidence needs manifest path")
+        else:
+            manifest_path = _lane_manifest_path(repo_root, raw_manifest, blockers)
+            if manifest_path:
+                manifest = _load_json_mapping(manifest_path, "lane manifest", blockers)
+                worktree_root = _worktree_root_from_manifest_path(manifest_path, blockers)
+        if manifest:
+            if manifest.get("kind") != "manege_lane_manifest":
+                blockers.append("lane manifest kind must be manege_lane_manifest")
+            manifest_lane = manifest.get("lane")
+            if not isinstance(manifest_lane, dict):
+                blockers.append("lane manifest needs lane mapping")
+            else:
+                manifest_lane_id = _text(manifest_lane.get("id"))
+                manifest_lane_branch = _text(manifest_lane.get("branch"))
+                if manifest_lane_id and manifest_lane_id != lane["id"]:
+                    blockers.append("lane manifest id must match launch evidence lane id")
+                if manifest_lane_branch and manifest_lane_branch != lane["branch"]:
+                    blockers.append("lane manifest branch must match launch evidence lane branch")
+        if worktree_root:
+            try:
+                _git_output(worktree_root, "rev-parse", "--is-inside-work-tree")
+                current_head_sha = _git_output(worktree_root, "rev-parse", "HEAD")
+            except subprocess.CalledProcessError:
+                blockers.append("lane worktree HEAD is not resolvable for runtime invocation")
+            if current_head_sha and launch_head_sha and current_head_sha != launch_head_sha:
+                blockers.append("lane worktree HEAD must match launch evidence head_sha before runtime invocation")
+            if expected_current_head_sha and current_head_sha and expected_current_head_sha != current_head_sha:
+                blockers.append("lane worktree HEAD must match --expected-current-head-sha")
+            if current_head_sha and launch_head_sha:
+                before_changed_files = _changed_files_since_head(worktree_root, launch_head_sha, blockers)
+                evidence_dir = _text(manifest.get("evidence_dir") if manifest else "")
+                before_evidence_changed_files, before_payload_changed_files = _split_evidence_changed_files(before_changed_files, evidence_dir)
+                if before_payload_changed_files:
+                    blockers.append("runtime invocation requires a clean payload before operator command execution")
+
+    backend_key = requested_backend or runtime_backend
+    contract_blocker_count = len(blockers)
+    runtime_adapter_contract = _runtime_adapter_contract(backend_key, executor_profile, blockers)
+    checks.append(
+        _check(
+            "manege_runtime_invoke_contract",
+            "blocked" if len(blockers) > contract_blocker_count else "passed",
+            backend_key or "missing",
+        )
+    )
+    checks.append(_check("manege_runtime_invoke_write_gate", "passed" if confirm_invoke else "info", "--confirm-invoke" if confirm_invoke else "dry-run by default"))
+    checks.append(_check("manege_runtime_invoke_private_refs", "passed" if operator_command_ref.startswith("openclaw-private://") and private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
+
+    invoke_path = launch_path.with_name(f"invoke-{invoke_id}.json") if launch_path else None
+    invoke_display = _lane_runtime_invoke_evidence_display(raw_launch, invoke_id) if raw_launch else None
+    command_result: dict[str, Any] | None = None
+    if not blockers and not dry_run and worktree_root:
+        command_result = _run_private_runtime_command(worktree_root, operator_command, timeout_seconds, max_output_bytes)
+        if command_result["status"] != "passed":
+            blockers.append(f"operator runtime command {command_result['status']}")
+        if launch_head_sha:
+            changed_files = _changed_files_since_head(worktree_root, launch_head_sha, blockers)
+            evidence_dir = _text(manifest.get("evidence_dir") if manifest else "")
+            evidence_changed_files, payload_changed_files = _split_evidence_changed_files(changed_files, evidence_dir)
+            if len(payload_changed_files) > max_changed_files:
+                blockers.append(f"runtime invocation changed files exceed --max-changed-files: {len(payload_changed_files)}")
+            out_of_scope = _out_of_scope_files(payload_changed_files, allowed_paths)
+            if out_of_scope:
+                blockers.append(f"runtime invocation changed files outside launch allowed paths: {', '.join(out_of_scope)}")
+
+    invocation_status = "planned" if dry_run else "runtime_invoked" if not blockers else "runtime_invocation_blocked"
+    invocation_record = {
+        "schema_version": "0.1",
+        "kind": "manege_runtime_invocation_evidence",
+        "invoke_id": invoke_id,
+        "status": invocation_status,
+        "task": report["task"],
+        "launch_evidence": raw_launch or None,
+        "launch_id": launch_id or None,
+        "lane": lane,
+        "manifest": raw_manifest or None,
+        "launch_head_sha": launch_head_sha or None,
+        "current_head_sha": current_head_sha or None,
+        "backend": {
+            "key": backend_key or None,
+            "source": "runtime_invocation_contract",
+            "runtime_policy": "operator_local_private_runtime",
+        },
+        "runtime_adapter": runtime_adapter_contract,
+        "request": request,
+        "executor_profile": executor_profile,
+        "operator_command": {
+            "ref": operator_command_ref or None,
+            "argv_count": command_result.get("argv_count") if command_result else None,
+            "status": command_result.get("status") if command_result else "not_executed",
+            "returncode": command_result.get("returncode") if command_result else None,
+            "stdout_bytes": command_result.get("stdout_bytes") if command_result else 0,
+            "stderr_bytes": command_result.get("stderr_bytes") if command_result else 0,
+            "stdout_sha256": command_result.get("stdout_sha256") if command_result else None,
+            "stderr_sha256": command_result.get("stderr_sha256") if command_result else None,
+            "stdout_truncated": bool(command_result.get("stdout_truncated")) if command_result else False,
+            "stderr_truncated": bool(command_result.get("stderr_truncated")) if command_result else False,
+        },
+        "private_output": {
+            "ref": private_output_ref or None,
+            "summary": summary or None,
+            "role": "worker_transcript_private_ref",
+        },
+        "before_payload_changed_files": before_payload_changed_files,
+        "before_evidence_changed_files": before_evidence_changed_files,
+        "changed_files": payload_changed_files,
+        "evidence_changed_files": evidence_changed_files,
+        "out_of_scope_files": out_of_scope,
+        "limits": {
+            "timeout_seconds": timeout_seconds,
+            "max_output_bytes": max_output_bytes,
+            "max_changed_files": max_changed_files,
+        },
+        "created_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "private_boundary": {
+            "committed_command_material": False,
+            "raw_operator_command": "not_committed",
+            "raw_stdout": "not_committed",
+            "raw_stderr": "not_committed",
+            "transcript": "private_ref_only",
+            "host_runtime_details": "operator_local_only",
+        },
+        "next_evidence": {
+            "worker_output_required": True,
+            "accepted_by_integration": False,
+            "expected_command": "manege runtime-adapter or manege worker-output must record private output and changed files before admission",
+        },
+        "safety_boundary": {
+            "runtime_invocation_evidence_written": False,
+            "speculoos_operator_command_executed": bool(command_result),
+            "speculoos_provider_call_performed": False,
+            "operator_runtime_may_call_provider": bool(command_result),
+            "branch_pushed": False,
+            "pull_request_opened": False,
+            "merge_performed": False,
+            "release_performed": False,
+        },
+    }
+    evidence_written = bool(not dry_run and command_result and invoke_path)
+    if evidence_written:
+        assert invoke_path is not None
+        invocation_record["safety_boundary"]["runtime_invocation_evidence_written"] = True
+        invoke_path.parent.mkdir(parents=True, exist_ok=True)
+        invoke_path.write_text(json.dumps(invocation_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    checks.append(_check("manege_runtime_invoke_scope", "blocked" if out_of_scope else "passed", ", ".join(out_of_scope) if out_of_scope else "allowed paths respected"))
+    checks.append(_check("manege_runtime_invoke_raw_output_boundary", "passed", "raw command and output not committed"))
+    facts["manege_runtime_invoke_dry_run"] = "true" if dry_run else "false"
+    facts["manege_runtime_invoke_backend"] = backend_key or "missing"
+    facts["manege_runtime_invoke_changed_files"] = str(len(payload_changed_files))
+
+    report.update(
+        {
+            "status": "blocked" if blockers else invocation_status,
+            "dry_run": dry_run,
+            "launch_evidence": raw_launch or None,
+            "invoke_id": invoke_id,
+            "lane": lane,
+            "manifest": raw_manifest or None,
+            "worktree_path": str(worktree_root) if worktree_root else None,
+            "launch_head_sha": launch_head_sha or None,
+            "current_head_sha": current_head_sha or None,
+            "backend": invocation_record["backend"],
+            "runtime_adapter": runtime_adapter_contract,
+            "operator_command": invocation_record["operator_command"],
+            "private_output": invocation_record["private_output"],
+            "before_payload_changed_files": before_payload_changed_files,
+            "changed_files": payload_changed_files,
+            "evidence_changed_files": evidence_changed_files,
+            "out_of_scope_files": out_of_scope,
+            "invocation_evidence_file": invoke_display,
+            "next_evidence": invocation_record["next_evidence"],
+            "write_boundary": {
+                "runtime_invocation_evidence_written": evidence_written,
+                "speculoos_operator_command_executed": bool(command_result),
+                "speculoos_provider_call_performed": False,
+                "raw_command_committed": False,
+                "raw_output_committed": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
 
 
 def _manege_admit_worker(args: Namespace) -> int:
@@ -3726,6 +4107,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_worker_output(args)
     if getattr(args, "manege_command", None) == "runtime-adapter":
         return _manege_runtime_adapter(args)
+    if getattr(args, "manege_command", None) == "runtime-invoke":
+        return _manege_runtime_invoke(args)
     if getattr(args, "manege_command", None) == "admit-worker":
         return _manege_admit_worker(args)
     if getattr(args, "manege_command", None) == "gate":

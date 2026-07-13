@@ -9,6 +9,11 @@
   sanitized filesystem queue envelopes, duplicate-run idempotency, dry-run-only
   worker claims, real systemd command templates, tests, and docs. Live endpoint,
   SecretRefs, model calls, and PR review publication remain separately gated.
+- Added the Manège `runtime-invoke` boundary for private Cursor/Codex-style
+  runtime adapters: it consumes launch authorization evidence, verifies the
+  adapter contract and exact lane head, and can run one explicit operator-local
+  command behind `--confirm-invoke` while committing only private refs, byte
+  counts, digests, changed files, and follow-up evidence requirements.
 
 ## v0.5.14
 
