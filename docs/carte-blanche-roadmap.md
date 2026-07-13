@@ -191,12 +191,12 @@ Target progression:
    `speculoos manege runtime-invoke`: a dry-run-by-default,
    `--confirm-invoke`-gated private adapter boundary that consumes launch
    evidence, verifies the backend contract and exact lane head, and invokes one
-   explicit argv-style operator-local command. Committed evidence records only
-   private refs, byte counts, SHA-256 digests, changed files, and follow-up
-   evidence requirements; raw command material, raw output, prompts,
-   transcripts, host paths, credentials, provider payloads, model routes,
-   pushes, PRs, merges, releases, and worker admission remain outside this
-   gate.
+   explicit argv-style operator-local command or a backend-scoped command
+   profile. Committed evidence records only private refs, profile metadata, byte
+   counts, SHA-256 digests, changed files, and follow-up evidence requirements;
+   generated argv, raw command material, raw output, prompts, transcripts, host
+   paths, credentials, provider payloads, model routes, pushes, PRs, merges,
+   releases, and worker admission remain outside this gate.
 10. **Parallel integration gate.** Landed as `speculoos manege gate`: a no-write
    evidence gate that compares lane changed-file evidence before integration,
    blocks overlapping writes unless an explicit conflict policy allows
@@ -815,12 +815,13 @@ Current implemented slice:
   execution outside committed command material.
 - `speculoos manege runtime-invoke` consumes one sanitized launch authorization
   artifact, verifies the private runtime backend contract and exact lane head,
-  and can run one explicit argv-style operator-local command only after
-  `--confirm-invoke`. It writes sanitized `invoke-<id>.json` evidence with
-  private refs, output byte counts and digests, changed files, and follow-up
-  worker-output requirements. It does not commit raw command/output, prompts,
-  transcripts, host paths, credentials, provider payloads, model routes, pushes,
-  PRs, merges, releases, or worker admission.
+  and can run one explicit argv-style operator-local command or backend-scoped
+  command profile only after `--confirm-invoke`. It writes sanitized
+  `invoke-<id>.json` evidence with private refs, profile metadata, output byte
+  counts and digests, changed files, and follow-up worker-output requirements.
+  It does not commit generated argv, raw command/output, prompts, transcripts,
+  host paths, credentials, provider payloads, model routes, pushes, PRs, merges,
+  releases, or worker admission.
 - `speculoos manege admit-worker` consumes one reviewed private-ref worker
   output artifact, rechecks lane `HEAD` plus actual changed files against the
   worker evidence, and writes normal `run-<id>.json` lane evidence only after

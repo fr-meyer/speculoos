@@ -14,6 +14,10 @@
   adapter contract and exact lane head, and can run one explicit operator-local
   command behind `--confirm-invoke` while committing only private refs, byte
   counts, digests, changed files, and follow-up evidence requirements.
+- Added `runtime-invoke --command-profile` helpers for `cursor-composer` and
+  `codex-openclaw`, deriving safe private refs and a generic local launcher argv
+  without committing generated commands, runner paths, host/session details, raw
+  output, credentials, provider payloads, or model routes.
 
 ## v0.5.14
 
