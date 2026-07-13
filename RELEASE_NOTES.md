@@ -1,5 +1,33 @@
 ## Unreleased
 
+## v0.6.1
+
+## Fixed
+
+- Made `manege runtime-invoke --command-profile <unknown> --json` reach
+  Speculoos workflow validation and return a structured JSON blocker instead of
+  failing early through argparse usage output. Unsupported profiles still do not
+  execute private runners.
+
+## Changed
+
+- Recorded the v0.6.0 installability smoke and second-round private operator
+  dogfood friction evidence in sanitized task metadata.
+- Clarified that the next real Manège boundary is private session lifecycle
+  refs: create/list/attach private session refs, sanitized state,
+  timeout/cancel semantics, and completed/failed/canceled report/admit evidence.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch or public runtime exposure.
+- No credential, billing, provider-route, or model-route changes.
+- No private runner behavior, raw argv, prompts, transcripts, host paths,
+  provider payloads, model routes, or raw runtime output are embedded in
+  Speculoos.
+- No real Cursor Composer, Codex/OpenClaw, provider, or host runtime execution
+  is included in the packaged tests or release publication.
+
 ## v0.6.0
 
 ## Added

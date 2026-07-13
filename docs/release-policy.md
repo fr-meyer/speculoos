@@ -24,10 +24,11 @@ Speculoos uses Semantic Versioning, even before `1.0`.
   notes.
 - Do not use a minor bump only for release packaging, closeout metadata, docs,
   tracking hygiene, or no-write proposal/planner surfaces.
-- The next `v0.6.0` boundary should be a real capability boundary, such as a
-  live Tourniquet webhook/queue/worker service, a Le Commis-authored PR lane
-  with Mergeguez review dogfood, GitHub-side ruleset/protection enforcement, or
-  first-class product-mode execution beyond no-write planners.
+- After `v0.6.0`, patch releases may package compatible runtime-profile
+  ergonomics and diagnostics. The next minor Manège boundary should be private
+  session lifecycle refs, not broader runtime execution: create/list/attach
+  session refs, sanitized session state, timeout/cancel semantics, and
+  report/admit evidence for completed, failed, or canceled sessions.
 
 Planned early milestones:
 

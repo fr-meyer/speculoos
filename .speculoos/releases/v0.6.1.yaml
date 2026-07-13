@@ -1,0 +1,51 @@
+tag: v0.6.1
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: null
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: ca46a2790a306df043ee2e8663003ac3308fc279
+scope:
+  - PR #262 Manege runtime-profile JSON diagnostics for unsupported command profiles
+  - PR #263 metadata closeout for PR #262 and Plancha surface hygiene
+out_of_scope:
+  - package-index publication
+  - public repository switch or public runtime exposure
+  - Vibe cloud/org API migration or new credential route
+  - credential, billing, provider-route, model-route, ruleset, branch-protection, or GitHub App permission changes
+  - real Cursor Composer, Codex/OpenClaw, provider, host-shell, or model runtime execution during publication
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw runtime output
+validation:
+  - ./.venv/bin/python -m speculoos --version
+  - ./.venv/bin/python -m compileall src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - ./.venv/bin/python -m speculoos release-plan --release-tag v0.6.1 --previous-tag v0.6.0 --release-source-branch dev --release-target-branch main --dry-run --json
+  - ./.venv/bin/python -m speculoos plancha-status --repo . --json
+  - ./.venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v061-pr264
+evidence:
+  - release prep branch created from dev at ca46a2790a306df043ee2e8663003ac3308fc279
+  - v0.6.0 installability smoke from the local annotated tag passed in a fresh private venv
+  - packaged v0.6.0 CLI reported speculoos 0.6.0 and Manege report accepted a disposable fresh lane
+  - private cursor-composer and codex-openclaw dogfood round two exercised missing env, unavailable runner, bad profile name, timeout, allowed-file failure, and stale session-ref cases
+  - observed bad-profile friction led to PR #262, which routes unsupported command-profile values through structured JSON blocker diagnostics
+  - PR #263 closed PR #262 metadata, marked PR #262 Project Done, and returned Plancha readback to drift 0
+  - speculoos --version reports 0.6.1
+  - python compileall passed for src and tests
+  - full unittest discovery passed with 453 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.6.1 passed on the release-prep branch
+  - Plancha readback passed with active release-prep task and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v061-pr264/speculoos-0.6.1-py3-none-any.whl
+  - primary wheel sha256 1b76b5c214c4bf84c9eb2d9d9440d567026be1bd6c01340c0eb25b92bee28be1
+  - validation wheel built at /tmp/speculoos-wheelhouse-v061-pr264-validate/speculoos-0.6.1-py3-none-any.whl
+  - validation wheel sha256 0235ddf9e0aed2338af4dbcc03dc9395f9e37ea4b75cc40fb1d6e672bf36817a
+  - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity preflight
+notes:
+  - v0.6.1 is a patch release because it packages compatible diagnostics/ergonomics after the first stable runtime-profile release.
+  - Private session lifecycle refs remain the next meaningful Manège boundary.
