@@ -875,6 +875,77 @@ model routes, and model output must stay out of committed evidence. Invocation
 evidence is still not worker output admission; the lane needs later
 `worker-output`/`runtime-adapter` evidence and `admit-worker` before integration.
 
+## Manège Private Session Reference Evidence
+
+`manege session-ref` records sanitized private session lifecycle evidence for a
+profile-backed runtime lane. It can write create, attach, running, complete,
+fail, cancel, or timeout state after `--confirm-session-ref`, or list existing
+`session-<id>.json` evidence with `--session-action list`. Speculoos does not
+create, attach, inspect, cancel, or time out the private host session itself;
+the artifact is an operator-local evidence boundary:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_private_session_ref_evidence",
+  "session_id": "cursor",
+  "status": "session_ref_recorded",
+  "action": "complete",
+  "state": "completed",
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "backend": {
+    "key": "cursor-composer",
+    "source": "session_lifecycle_contract",
+    "runtime_policy": "operator_local_private_session"
+  },
+  "command_profile": {
+    "key": "cursor-composer",
+    "backend": "cursor-composer",
+    "launcher_contract": "speculoos-runtime-profile-v1",
+    "session_ref_role": "private_runtime_session_ref",
+    "generated_argv_committed": false,
+    "runner_path_committed": false
+  },
+  "session": {
+    "ref": "openclaw-private://sessions/speculoos/pr-268/cursor",
+    "state": "completed",
+    "state_source": "operator_local_private_runner",
+    "terminal": true,
+    "attachable": false,
+    "cancel_requested": false,
+    "timeout_seconds": 120
+  },
+  "private_boundary": {
+    "session_ref": "private_ref_only",
+    "raw_prompts": "not_committed",
+    "raw_transcripts": "not_committed",
+    "host_paths": "not_committed",
+    "provider_payloads": "not_committed",
+    "model_routes": "not_committed",
+    "raw_runtime_output": "not_committed",
+    "host_runtime_details": "operator_local_only"
+  },
+  "safety_boundary": {
+    "session_ref_evidence_written": true,
+    "speculoos_runtime_executed": false,
+    "speculoos_host_session_spawned": false,
+    "speculoos_provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The session reference must use `openclaw-private://`. Optional
+`--previous-session-ref-evidence` checks same-session transitions and refuses
+to advance from an already-terminal state. `manege admit-worker` may consume a
+completed `session-<id>.json` with `--session-ref-evidence`; it blocks failed,
+cancelled, or timeout session states and carries completed session lifecycle
+metadata into admitted run evidence. `manege report` then surfaces that
+completed lifecycle on accepted lanes.
+
 ## Manège Worker Output Evidence
 
 `manege worker-output` consumes one `launch-<id>.json` artifact and writes a
@@ -988,6 +1059,13 @@ That admitted `run-<id>.json` is the bridge back into `manege report`,
       "ref": "openclaw-private://sessions/speculoos/pr-249/cursor",
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "role": "evidence"
+    },
+    "session_lifecycle": {
+      "source_session_ref_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
+      "session_id": "cursor",
+      "state": "completed",
+      "terminal": true,
+      "ref": "openclaw-private://sessions/speculoos/pr-249/cursor"
     }
   },
   "safety_boundary": {

@@ -18,15 +18,15 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-267-v0-6-1-release-closeout
-  pull_request: 267
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
-  branch: speculoos/pr-267-v0-6-1-release-closeout
-  status: Done
-  project_status: Done
-  head_sha: 833e3505f55e0ed7716548ed9445f9001e8f4cfd
-pull_request: 267
+  id: pr-268-manege-session-lifecycle
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  branch: speculoos/pr-268-manege-session-lifecycle
+  status: in_progress
+  project_status: In Progress
+  head_sha: null
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null

@@ -71,6 +71,7 @@ from .workflow_plans import (
     MANEGE_CONFLICT_POLICIES,
     MANEGE_RUNTIME_COMMAND_PROFILES,
     MANEGE_RUNTIME_BACKENDS,
+    MANEGE_SESSION_ACTIONS,
     MANEGE_WORKER_RESULTS,
     enchainements_command,
     manege_command,
@@ -1634,6 +1635,37 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_invoke_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-invoke.")
     manege_runtime_invoke_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_session_ref_parser = manege_subparsers.add_parser(
+        "session-ref",
+        help="Record or list sanitized private runtime session lifecycle references.",
+    )
+    add_common_repo_options(manege_session_ref_parser)
+    manege_session_ref_parser.add_argument("--task", help="Task id for this private session reference evidence.")
+    manege_session_ref_parser.add_argument(
+        "--session-action",
+        choices=MANEGE_SESSION_ACTIONS,
+        default="create",
+        help="Lifecycle action to record, or list to summarize existing session evidence.",
+    )
+    manege_session_ref_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_session_ref_parser.add_argument("--session-id", default="lane-session", help="Safe id for the private session reference.")
+    manege_session_ref_parser.add_argument("--session-ref", help="Private session reference. Must use openclaw-private://.")
+    manege_session_ref_parser.add_argument("--previous-session-ref-evidence", help="Optional previous session-<id>.json evidence for transition checks.")
+    manege_session_ref_parser.add_argument("--session-ref-evidence", action="append", default=[], help="Session evidence to list when --session-action list is used. Repeatable.")
+    manege_session_ref_parser.add_argument("--backend", choices=MANEGE_RUNTIME_BACKENDS, help="Private runtime backend expected by launch evidence.")
+    manege_session_ref_parser.add_argument(
+        "--command-profile",
+        choices=MANEGE_RUNTIME_COMMAND_PROFILES,
+        help="Backend-scoped command profile that owns the private session reference.",
+    )
+    manege_session_ref_parser.add_argument("--reason-code", help="Optional safe reason code for failed, cancelled, or timeout states.")
+    manege_session_ref_parser.add_argument("--summary", help="Single-line sanitized session lifecycle summary.")
+    manege_session_ref_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the session lifecycle event.")
+    manege_session_ref_parser.add_argument("--timeout-seconds", default="120")
+    manege_session_ref_parser.add_argument("--confirm-session-ref", action="store_true", help="Actually write sanitized session reference evidence.")
+    manege_session_ref_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-session-ref.")
+    manege_session_ref_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_admit_worker_parser = manege_subparsers.add_parser(
         "admit-worker",
         help="Admit reviewed private-ref worker output as lane run evidence.",
@@ -1641,6 +1673,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_repo_options(manege_admit_worker_parser)
     manege_admit_worker_parser.add_argument("--task", help="Task id for this worker admission evidence.")
     manege_admit_worker_parser.add_argument("--worker-output-evidence", help="Repo-safe path to a Manège worker-<id>.json file.")
+    manege_admit_worker_parser.add_argument("--session-ref-evidence", help="Optional repo-safe path to completed Manège session-<id>.json evidence.")
     manege_admit_worker_parser.add_argument("--admission-id", default="admitted-worker")
     manege_admit_worker_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
     manege_admit_worker_parser.add_argument(

@@ -35,6 +35,18 @@ ENCHAINEMENTS_MODES = (
 MANEGE_CONFLICT_POLICIES = ("isolate-and-compare", "stop-on-overlap", "serialize")
 MANEGE_RUNTIME_BACKENDS = ("cursor-composer", "codex-openclaw")
 MANEGE_WORKER_RESULTS = ("completed", "blocked", "cancelled")
+MANEGE_SESSION_ACTIONS = ("create", "attach", "running", "complete", "fail", "cancel", "timeout", "list")
+MANEGE_SESSION_STATES = ("created", "attached", "running", "completed", "failed", "cancelled", "timeout")
+MANEGE_SESSION_TERMINAL_STATES = ("completed", "failed", "cancelled", "timeout")
+MANEGE_SESSION_ACTION_STATES = {
+    "create": "created",
+    "attach": "attached",
+    "running": "running",
+    "complete": "completed",
+    "fail": "failed",
+    "cancel": "cancelled",
+    "timeout": "timeout",
+}
 MANEGE_RUNTIME_PROFILE_LAUNCHER_CONTRACT = "speculoos-runtime-profile-v1"
 DEFAULT_MANEGE_RUNTIME_PROFILE_RUNNER = "speculoos-runtime-profile"
 MANEGE_RUNTIME_ADAPTER_CONTRACTS: dict[str, dict[str, Any]] = {
@@ -456,6 +468,11 @@ def _lane_runtime_invoke_evidence_display(raw_launch: str, invoke_id: str) -> st
     return str(path.with_name(f"invoke-{invoke_id}.json"))
 
 
+def _lane_session_ref_evidence_display(raw_launch: str, session_id: str) -> str:
+    path = PurePosixPath(raw_launch)
+    return str(path.with_name(f"session-{session_id}.json"))
+
+
 def _lane_admitted_worker_run_evidence_display(raw_worker: str, admission_id: str) -> str:
     path = PurePosixPath(raw_worker)
     return str(path.with_name(f"run-{admission_id}.json"))
@@ -541,6 +558,27 @@ def _lane_worker_output_evidence_path(repo_root: Path, raw: str, blockers: list[
         or not path.name.startswith("worker-")
     ):
         blockers.append("--worker-output-evidence must point to a Manège worker-<id>.json file")
+        return None
+    return path
+
+
+def _lane_session_ref_evidence_path(repo_root: Path, raw: str, blockers: list[str], *, label: str = "--session-ref-evidence") -> Path | None:
+    blocker_count = len(blockers)
+    _validate_relative_path(raw, label, blockers, allow_repo_parent=True)
+    if len(blockers) != blocker_count:
+        return None
+    path = repo_root / raw
+    parts = path.parts
+    speculoos_index = parts.index(".speculoos") if ".speculoos" in parts else -1
+    if (
+        speculoos_index < 0
+        or len(parts) <= speculoos_index + 4
+        or parts[speculoos_index + 1] != "manege"
+        or parts[speculoos_index + 3] != "evidence"
+        or path.suffix != ".json"
+        or not path.name.startswith("session-")
+    ):
+        blockers.append(f"{label} must point to a Manège session-<id>.json file")
         return None
     return path
 
@@ -1981,6 +2019,444 @@ def _runtime_profile_runner_check(profile_runner: str, enabled: bool) -> dict[st
     return record
 
 
+def _session_state_from_action(action: str, blockers: list[str]) -> str:
+    if action == "list":
+        return ""
+    state = MANEGE_SESSION_ACTION_STATES.get(action)
+    if not state:
+        blockers.append("--session-action must be supported")
+        return ""
+    return state
+
+
+def _session_lifecycle_from_evidence(
+    evidence: dict[str, Any],
+    label: str,
+    blockers: list[str],
+    *,
+    raw_evidence: str = "",
+) -> dict[str, Any] | None:
+    if evidence.get("kind") != "manege_private_session_ref_evidence":
+        blockers.append(f"{label} kind must be manege_private_session_ref_evidence")
+        return None
+    if _text(evidence.get("status")) != "session_ref_recorded":
+        blockers.append(f"{label} status must be session_ref_recorded")
+
+    session_id = _text(evidence.get("session_id"))
+    if not _safe_id(session_id):
+        blockers.append(f"{label} needs safe session_id")
+    state = _text(evidence.get("state"))
+    if state not in MANEGE_SESSION_STATES:
+        blockers.append(f"{label} state must be supported")
+    expected_terminal = state in MANEGE_SESSION_TERMINAL_STATES
+
+    session_value = evidence.get("session")
+    if not isinstance(session_value, dict):
+        blockers.append(f"{label} needs session mapping")
+        session_value = {}
+    session_ref = _private_ref(session_value.get("ref"), f"{label} session.ref", blockers, required=True)
+    session_state = _text(session_value.get("state"))
+    if session_state and state and session_state != state:
+        blockers.append(f"{label} session.state must match state")
+    terminal = bool(session_value.get("terminal"))
+    if terminal != expected_terminal:
+        blockers.append(f"{label} session.terminal must match state")
+
+    backend_value = evidence.get("backend")
+    backend: dict[str, Any] = {}
+    if isinstance(backend_value, dict):
+        backend = backend_value
+        backend_key = _text(backend.get("key"))
+        if backend_key not in MANEGE_RUNTIME_BACKENDS:
+            blockers.append(f"{label} backend.key must be supported")
+        if _text(backend.get("runtime_policy")) != "operator_local_private_session":
+            blockers.append(f"{label} backend.runtime_policy must be operator_local_private_session")
+    else:
+        blockers.append(f"{label} needs backend mapping")
+
+    command_profile_value = evidence.get("command_profile")
+    command_profile: dict[str, Any] = {}
+    if isinstance(command_profile_value, dict):
+        command_profile = command_profile_value
+        profile_key = _text(command_profile.get("key"))
+        if profile_key not in MANEGE_RUNTIME_COMMAND_PROFILES:
+            blockers.append(f"{label} command_profile.key must be supported")
+        if command_profile.get("generated_argv_committed") is not False:
+            blockers.append(f"{label} command_profile.generated_argv_committed must be false")
+        if command_profile.get("runner_path_committed") is not False:
+            blockers.append(f"{label} command_profile.runner_path_committed must be false")
+    else:
+        blockers.append(f"{label} needs command_profile mapping")
+
+    private_boundary = evidence.get("private_boundary")
+    if not isinstance(private_boundary, dict):
+        blockers.append(f"{label} needs private_boundary mapping")
+    else:
+        if _text(private_boundary.get("session_ref")) != "private_ref_only":
+            blockers.append(f"{label} private_boundary.session_ref must be private_ref_only")
+        for key in (
+            "raw_prompts",
+            "raw_transcripts",
+            "host_paths",
+            "provider_payloads",
+            "model_routes",
+            "raw_runtime_output",
+        ):
+            if _text(private_boundary.get(key)) != "not_committed":
+                blockers.append(f"{label} private_boundary.{key} must be not_committed")
+
+    safety = evidence.get("safety_boundary")
+    if not isinstance(safety, dict):
+        blockers.append(f"{label} needs safety_boundary mapping")
+    else:
+        if safety.get("session_ref_evidence_written") is not True:
+            blockers.append(f"{label} safety_boundary.session_ref_evidence_written must be true")
+        for key in (
+            "speculoos_host_session_spawned",
+            "speculoos_provider_call_performed",
+            "branch_pushed",
+            "pull_request_opened",
+            "merge_performed",
+            "release_performed",
+        ):
+            if bool(safety.get(key)):
+                blockers.append(f"{label} safety_boundary.{key} must be false")
+
+    session_timeout = _positive_int(session_value.get("timeout_seconds"))
+    return {
+        "source_session_ref_evidence": raw_evidence or None,
+        "session_id": session_id or None,
+        "ref": session_ref or None,
+        "state": state or None,
+        "terminal": expected_terminal,
+        "attachable": bool(session_value.get("attachable")),
+        "cancel_requested": bool(session_value.get("cancel_requested")),
+        "timeout_seconds": session_timeout,
+        "reason_code": _text(evidence.get("reason_code")) or None,
+        "launch_evidence": _text(evidence.get("launch_evidence")) or None,
+        "launch_id": _text(evidence.get("launch_id")) or None,
+        "lane": evidence.get("lane") if isinstance(evidence.get("lane"), dict) else {},
+        "backend": backend,
+        "command_profile": command_profile,
+    }
+
+
+def _manege_session_ref(args: Namespace) -> int:
+    report, facts, warnings, blockers, checks = _base_report(args, "manege session-ref")
+    repo_root = Path(report["repo"])
+    action = _text(getattr(args, "session_action", None)) or "create"
+    if action not in MANEGE_SESSION_ACTIONS:
+        blockers.append("--session-action must be supported")
+
+    if action == "list":
+        raw_evidence_paths = _list(getattr(args, "session_ref_evidence", []))
+        if not raw_evidence_paths:
+            blockers.append("manege session-ref --session-action list needs at least one --session-ref-evidence")
+        _block_duplicates(raw_evidence_paths, "session ref evidence", blockers)
+        sessions: list[dict[str, Any]] = []
+        for index, raw_evidence in enumerate(raw_evidence_paths, start=1):
+            evidence_path = _lane_session_ref_evidence_path(repo_root, raw_evidence, blockers) if raw_evidence else None
+            evidence = _load_json_mapping(evidence_path, f"session ref evidence[{index}]", blockers) if evidence_path else None
+            if evidence:
+                lifecycle = _session_lifecycle_from_evidence(
+                    evidence,
+                    f"session ref evidence[{index}]",
+                    blockers,
+                    raw_evidence=raw_evidence,
+                )
+                if lifecycle:
+                    sessions.append(lifecycle)
+
+        checks.append(_check("manege_session_ref_list_count", "passed" if sessions else "blocked", str(len(sessions))))
+        checks.append(_check("manege_session_ref_write_gate", "passed", "read-only list"))
+        facts["manege_session_ref_list_count"] = str(len(sessions))
+        report.update(
+            {
+                "status": "blocked" if blockers else "ok",
+                "session_action": action,
+                "session_ref_evidence": raw_evidence_paths,
+                "sessions": sessions,
+                "write_boundary": {
+                    "writes": False,
+                    "session_ref_evidence_written": False,
+                    "host_session_spawned": False,
+                    "provider_call_performed": False,
+                    "branch_pushed": False,
+                    "pull_request_opened": False,
+                    "merge_performed": False,
+                    "release_performed": False,
+                    "external_calls": False,
+                },
+            }
+        )
+        emit_report(report, bool(getattr(args, "json", False)))
+        return 1 if blockers else 0
+
+    state = _session_state_from_action(action, blockers)
+    raw_launch = _text(getattr(args, "launch_evidence", None))
+    if not raw_launch:
+        blockers.append("manege session-ref needs --launch-evidence")
+    launch_path = _lane_launch_evidence_path(repo_root, raw_launch, blockers) if raw_launch else None
+    launch = _load_json_mapping(launch_path, "launch evidence", blockers) if launch_path else None
+
+    session_id = _text(getattr(args, "session_id", None)) or "lane-session"
+    if not _safe_id(session_id):
+        blockers.append("manege session-ref needs safe --session-id")
+    session_ref = _private_ref(getattr(args, "session_ref", None), "--session-ref", blockers, required=True)
+    requested_backend = _text(getattr(args, "backend", None))
+    command_profile = _text(getattr(args, "command_profile", None))
+    if not command_profile:
+        blockers.append("manege session-ref needs --command-profile")
+    elif command_profile not in MANEGE_RUNTIME_COMMAND_PROFILES:
+        blockers.append("--command-profile must be supported")
+    reason_code = _bounded_text(getattr(args, "reason_code", None), "--reason-code", blockers, max_length=120)
+    if reason_code and not _safe_id(reason_code):
+        blockers.append("--reason-code must be a safe identifier")
+    summary = _bounded_text(getattr(args, "summary", None), "--summary", blockers, max_length=240)
+    timeout_seconds = _positive_int(getattr(args, "timeout_seconds", None)) or 120
+    expected_launch_head_sha = _text(getattr(args, "expected_launch_head_sha", None))
+    if expected_launch_head_sha and not SHA_RE.fullmatch(expected_launch_head_sha):
+        blockers.append("--expected-launch-head-sha must be a 40-character SHA")
+
+    raw_previous = _text(getattr(args, "previous_session_ref_evidence", None))
+    previous_lifecycle: dict[str, Any] | None = None
+    if raw_previous:
+        previous_path = _lane_session_ref_evidence_path(
+            repo_root,
+            raw_previous,
+            blockers,
+            label="--previous-session-ref-evidence",
+        )
+        previous = _load_json_mapping(previous_path, "previous session ref evidence", blockers) if previous_path else None
+        if previous:
+            previous_lifecycle = _session_lifecycle_from_evidence(
+                previous,
+                "previous session ref evidence",
+                blockers,
+                raw_evidence=raw_previous,
+            )
+
+    confirm_session_ref = bool(getattr(args, "confirm_session_ref", False))
+    dry_run = bool(getattr(args, "dry_run", False)) or not confirm_session_ref
+    if confirm_session_ref and getattr(args, "dry_run", False):
+        warnings.append("--dry-run was supplied with --confirm-session-ref; no session reference evidence will be written")
+
+    lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
+    launch_id = ""
+    launch_head_sha = ""
+    raw_manifest = ""
+    request: dict[str, Any] = {}
+    executor_profile: dict[str, Any] = {}
+    launch_policy: dict[str, Any] = {}
+    runtime_backend = ""
+
+    if launch:
+        if launch.get("kind") != "manege_compagnon_launch_evidence":
+            blockers.append("launch evidence kind must be manege_compagnon_launch_evidence")
+        if _text(launch.get("status")) != "launch_ready":
+            blockers.append("launch evidence status must be launch_ready before session reference evidence")
+        launch_id = _text(launch.get("launch_id"))
+        if not _safe_id(launch_id):
+            blockers.append("launch evidence needs safe launch_id")
+        launch_task = _text(launch.get("task"))
+        if report["task"] and launch_task and report["task"] != launch_task:
+            blockers.append("launch evidence task must match --task")
+        elif not report["task"] and launch_task:
+            report["task"] = launch_task
+        lane = _lane_from_run_evidence(launch, "launch evidence", blockers)
+        launch_head_sha = _text(launch.get("head_sha"))
+        if not SHA_RE.fullmatch(launch_head_sha):
+            blockers.append("launch evidence head_sha must be a 40-character SHA")
+        if expected_launch_head_sha and launch_head_sha and expected_launch_head_sha != launch_head_sha:
+            blockers.append("launch evidence head_sha must match --expected-launch-head-sha")
+
+        request_value = launch.get("request")
+        if isinstance(request_value, dict):
+            request = request_value
+        else:
+            blockers.append("launch evidence needs request mapping")
+        executor_profile_value = launch.get("executor_profile")
+        if isinstance(executor_profile_value, dict):
+            executor_profile = executor_profile_value
+        else:
+            blockers.append("launch evidence needs executor_profile mapping")
+        launch_policy_value = launch.get("launch_policy")
+        if isinstance(launch_policy_value, dict):
+            launch_policy = launch_policy_value
+            runtime_backend = _text(launch_policy.get("runtime_backend"))
+            if runtime_backend not in MANEGE_RUNTIME_BACKENDS:
+                blockers.append("launch evidence runtime_backend must be supported")
+            if launch_policy.get("launch_authorized") is not True:
+                blockers.append("launch evidence must have launch_policy.launch_authorized true")
+            if _text(launch_policy.get("external_worker_output_expected")) != "private_ref_only":
+                blockers.append("launch evidence must expect private-ref worker output")
+        else:
+            blockers.append("launch evidence needs launch_policy mapping")
+        if requested_backend and runtime_backend and requested_backend != runtime_backend:
+            blockers.append("--backend must match launch evidence runtime_backend")
+        elif requested_backend and requested_backend not in MANEGE_RUNTIME_BACKENDS:
+            blockers.append("--backend must be supported")
+
+        raw_manifest = _text(launch.get("manifest"))
+        if not raw_manifest:
+            blockers.append("launch evidence needs manifest path")
+
+    backend_key = requested_backend or runtime_backend
+    runtime_adapter_contract: dict[str, Any] | None = None
+    if backend_key:
+        contract_blocker_count = len(blockers)
+        runtime_adapter_contract = _runtime_adapter_contract(backend_key, executor_profile, blockers)
+        checks.append(
+            _check(
+                "manege_session_ref_backend_contract",
+                "blocked" if len(blockers) > contract_blocker_count else "passed",
+                backend_key,
+            )
+        )
+    else:
+        blockers.append("manege session-ref needs --backend or launch runtime_backend")
+
+    profile_blocker_count = len(blockers)
+    command_profile_contract = _runtime_command_profile_contract(command_profile, backend_key, executor_profile, blockers)
+    checks.append(
+        _check(
+            "manege_session_ref_command_profile",
+            "blocked" if len(blockers) > profile_blocker_count else "passed" if command_profile_contract else "blocked",
+            command_profile or "missing",
+        )
+    )
+
+    if previous_lifecycle:
+        if previous_lifecycle["session_id"] != session_id:
+            blockers.append("previous session ref evidence session_id must match --session-id")
+        if previous_lifecycle["ref"] != session_ref:
+            blockers.append("previous session ref evidence session ref must match --session-ref")
+        previous_lane = previous_lifecycle["lane"] if isinstance(previous_lifecycle.get("lane"), dict) else {}
+        if previous_lane and lane and previous_lane.get("id") != lane.get("id"):
+            blockers.append("previous session ref evidence lane must match launch evidence lane")
+        if previous_lifecycle["terminal"]:
+            blockers.append("previous session ref evidence is already terminal")
+
+    session_path = launch_path.with_name(f"session-{session_id}.json") if launch_path else None
+    session_display = _lane_session_ref_evidence_display(raw_launch, session_id) if raw_launch else None
+    terminal = state in MANEGE_SESSION_TERMINAL_STATES
+    session_record = {
+        "schema_version": "0.1",
+        "kind": "manege_private_session_ref_evidence",
+        "session_id": session_id,
+        "status": "planned" if dry_run else "session_ref_recorded",
+        "action": action,
+        "state": state,
+        "task": report["task"],
+        "launch_evidence": raw_launch or None,
+        "launch_id": launch_id or None,
+        "lane": lane,
+        "manifest": raw_manifest or None,
+        "launch_head_sha": launch_head_sha or None,
+        "previous_session_ref_evidence": raw_previous or None,
+        "previous_state": previous_lifecycle["state"] if previous_lifecycle else None,
+        "backend": {
+            "key": backend_key or None,
+            "source": "session_lifecycle_contract",
+            "runtime_policy": "operator_local_private_session",
+        },
+        "runtime_adapter": runtime_adapter_contract,
+        "command_profile": {
+            "key": command_profile_contract["key"] if command_profile_contract else command_profile or None,
+            "backend": command_profile_contract["backend"] if command_profile_contract else backend_key or None,
+            "launcher_contract": command_profile_contract["launcher_contract"] if command_profile_contract else None,
+            "supported_compagnons": command_profile_contract["supported_compagnons"] if command_profile_contract else [],
+            "session_ref_role": "private_runtime_session_ref",
+            "generated_argv_committed": False,
+            "runner_path_committed": False,
+        },
+        "session": {
+            "ref": session_ref or None,
+            "state": state or None,
+            "state_source": "operator_local_private_runner",
+            "terminal": terminal,
+            "attachable": not terminal,
+            "cancel_requested": state == "cancelled",
+            "timeout_seconds": timeout_seconds,
+        },
+        "request": {
+            "allowed_paths": _list(request.get("allowed_paths")) if request else [],
+        },
+        "reason_code": reason_code or None,
+        "summary": summary or None,
+        "created_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "private_boundary": {
+            "session_ref": "private_ref_only",
+            "raw_prompts": "not_committed",
+            "raw_transcripts": "not_committed",
+            "host_paths": "not_committed",
+            "provider_payloads": "not_committed",
+            "model_routes": "not_committed",
+            "raw_runtime_output": "not_committed",
+            "host_runtime_details": "operator_local_only",
+        },
+        "safety_boundary": {
+            "session_ref_evidence_written": False,
+            "speculoos_runtime_executed": False,
+            "speculoos_host_session_spawned": False,
+            "speculoos_provider_call_performed": False,
+            "branch_pushed": False,
+            "pull_request_opened": False,
+            "merge_performed": False,
+            "release_performed": False,
+        },
+        "next_evidence": {
+            "worker_output_required": state == "completed",
+            "admission_allowed_when_state": "completed",
+            "terminal_state": terminal,
+        },
+    }
+    if not blockers and not dry_run:
+        assert session_path is not None
+        session_record["safety_boundary"]["session_ref_evidence_written"] = True
+        session_path.parent.mkdir(parents=True, exist_ok=True)
+        session_path.write_text(json.dumps(session_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    checks.append(_check("manege_session_ref_write_gate", "passed" if confirm_session_ref else "info", "--confirm-session-ref" if confirm_session_ref else "dry-run by default"))
+    checks.append(_check("manege_session_ref_private_ref", "passed" if session_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
+    checks.append(_check("manege_session_ref_no_speculoos_session_spawn", "passed", "session lifecycle evidence only"))
+    facts["manege_session_ref_dry_run"] = "true" if dry_run else "false"
+    facts["manege_session_ref_state"] = state or "missing"
+    facts["manege_session_ref_backend"] = backend_key or "missing"
+
+    report.update(
+        {
+            "status": "blocked" if blockers else "planned" if dry_run else "session_ref_recorded",
+            "dry_run": dry_run,
+            "session_action": action,
+            "session_id": session_id,
+            "state": state or None,
+            "launch_evidence": raw_launch or None,
+            "session_ref_evidence_file": session_display,
+            "lane": lane,
+            "backend": session_record["backend"],
+            "command_profile": session_record["command_profile"],
+            "session": session_record["session"],
+            "previous_session": previous_lifecycle,
+            "reason_code": reason_code or None,
+            "next_evidence": session_record["next_evidence"],
+            "write_boundary": {
+                "session_ref_evidence_written": bool(not blockers and not dry_run),
+                "host_session_spawned": False,
+                "provider_call_performed": False,
+                "runtime_executed": False,
+                "branch_pushed": False,
+                "pull_request_opened": False,
+                "merge_performed": False,
+                "release_performed": False,
+                "external_calls": False,
+            },
+        }
+    )
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if blockers else 0
+
+
 def _collect_manege_worker_output(
     args: Namespace,
     *,
@@ -2709,6 +3185,14 @@ def _manege_admit_worker(args: Namespace) -> int:
         blockers.append("manege admit-worker needs --worker-output-evidence")
     worker_path = _lane_worker_output_evidence_path(repo_root, raw_worker, blockers) if raw_worker else None
     worker = _load_json_mapping(worker_path, "worker output evidence", blockers) if worker_path else None
+    raw_session = _text(getattr(args, "session_ref_evidence", None))
+    session_path = _lane_session_ref_evidence_path(repo_root, raw_session, blockers) if raw_session else None
+    session_evidence = _load_json_mapping(session_path, "session ref evidence", blockers) if session_path else None
+    session_lifecycle = (
+        _session_lifecycle_from_evidence(session_evidence, "session ref evidence", blockers, raw_evidence=raw_session)
+        if session_evidence
+        else None
+    )
 
     admission_id = _text(getattr(args, "admission_id", None)) or "admitted-worker"
     if not _safe_id(admission_id):
@@ -2751,6 +3235,10 @@ def _manege_admit_worker(args: Namespace) -> int:
     out_of_scope_files: list[str] = []
     allowed_paths: list[str] = []
     rebase_evidence: dict[str, Any] | None = None
+
+    if session_lifecycle:
+        if session_lifecycle["state"] != "completed":
+            blockers.append("session ref evidence state must be completed before worker admission")
 
     if worker:
         if worker.get("kind") != "manege_runtime_worker_output_evidence":
@@ -2820,6 +3308,17 @@ def _manege_admit_worker(args: Namespace) -> int:
         else:
             blockers.append("worker output evidence needs private_output mapping")
 
+        if session_lifecycle:
+            if session_lifecycle["ref"] != private_output_ref:
+                blockers.append("session ref evidence session ref must match worker private_output.ref")
+            session_lane = session_lifecycle["lane"] if isinstance(session_lifecycle.get("lane"), dict) else {}
+            if session_lane:
+                if session_lane.get("id") != lane.get("id") or session_lane.get("branch") != lane.get("branch"):
+                    blockers.append("session ref evidence lane must match worker output evidence lane")
+            session_backend = session_lifecycle["backend"] if isinstance(session_lifecycle.get("backend"), dict) else {}
+            if _text(session_backend.get("key")) and backend and _text(session_backend.get("key")) != _text(backend.get("key")):
+                blockers.append("session ref evidence backend must match worker output evidence backend")
+
         authority = worker.get("worker_authority")
         if not isinstance(authority, dict):
             blockers.append("worker output evidence needs worker_authority mapping")
@@ -2876,6 +3375,8 @@ def _manege_admit_worker(args: Namespace) -> int:
             launch_path = _lane_launch_evidence_path(repo_root, raw_launch, blockers)
             if launch_path:
                 launch = _load_json_mapping(launch_path, "launch evidence", blockers)
+        if session_lifecycle and session_lifecycle["launch_evidence"] and raw_launch and session_lifecycle["launch_evidence"] != raw_launch:
+            blockers.append("session ref evidence launch_evidence must match worker output evidence")
         raw_manifest = _text(worker.get("manifest"))
         if not raw_manifest:
             blockers.append("worker output evidence needs manifest path")
@@ -3009,6 +3510,7 @@ def _manege_admit_worker(args: Namespace) -> int:
                 else None,
                 "role": "evidence",
             },
+            "session_lifecycle": session_lifecycle,
             "recorded_changed_files": changed_files,
             "actual_changed_files": actual_changed_files,
             "recorded_evidence_changed_files": evidence_changed_files,
@@ -3041,6 +3543,13 @@ def _manege_admit_worker(args: Namespace) -> int:
 
     checks.append(_check("manege_admit_worker_write_gate", "passed" if confirm_admission else "info", "--confirm-admission" if confirm_admission else "dry-run by default"))
     checks.append(_check("manege_admit_worker_private_ref", "passed" if private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
+    checks.append(
+        _check(
+            "manege_admit_worker_session_lifecycle",
+            "passed" if session_lifecycle and session_lifecycle.get("state") == "completed" else "info" if not raw_session else "blocked",
+            _text(session_lifecycle.get("state")) if session_lifecycle else "not supplied",
+        )
+    )
     checks.append(_check("manege_admit_worker_changed_files", "blocked" if actual_changed_files and actual_changed_files != changed_files else "passed", str(len(changed_files))))
     checks.append(_check("manege_admit_worker_no_runtime_spawn", "passed", "admission writes run evidence only"))
     facts["manege_admit_worker_dry_run"] = "true" if dry_run else "false"
@@ -3058,6 +3567,7 @@ def _manege_admit_worker(args: Namespace) -> int:
             "launch_head_sha": launch_head_sha or None,
             "current_head_sha": current_head_sha or worker_current_head_sha or None,
             "private_output": admission_record["worker_admission"]["private_output"],
+            "session_lifecycle": session_lifecycle,
             "changed_files": actual_changed_files or changed_files,
             "evidence_changed_files": actual_evidence_files or evidence_changed_files,
             "admitted_run_evidence_file": admitted_display,
@@ -3373,6 +3883,28 @@ def _manege_report_lane(
     lane = _lane_from_run_evidence(evidence, label, rejection_reasons)
     changed_files = _changed_files_from_evidence(evidence.get("changed_files"), label, rejection_reasons)
     raw_manifest, manifest = _lane_manifest_from_run_evidence(repo_root, evidence, label, rejection_reasons)
+    session_lifecycle: dict[str, Any] | None = None
+    worker_admission = evidence.get("worker_admission")
+    if isinstance(worker_admission, dict) and isinstance(worker_admission.get("session_lifecycle"), dict):
+        lifecycle = worker_admission["session_lifecycle"]
+        session_state = _text(lifecycle.get("state"))
+        session_ref = _private_ref(
+            lifecycle.get("ref"),
+            f"{label} worker_admission.session_lifecycle.ref",
+            rejection_reasons,
+            required=True,
+        )
+        if session_state != "completed":
+            rejection_reasons.append(f"{label} session lifecycle state must be completed before integration")
+        session_lifecycle = {
+            "source_session_ref_evidence": _text(lifecycle.get("source_session_ref_evidence")) or None,
+            "session_id": _text(lifecycle.get("session_id")) or None,
+            "state": session_state or None,
+            "terminal": bool(lifecycle.get("terminal")),
+            "ref": session_ref or None,
+            "backend": lifecycle.get("backend") if isinstance(lifecycle.get("backend"), dict) else {},
+            "command_profile": lifecycle.get("command_profile") if isinstance(lifecycle.get("command_profile"), dict) else {},
+        }
 
     lane_base_branch = ""
     lane_base_head = ""
@@ -3452,6 +3984,7 @@ def _manege_report_lane(
         },
         "changed_files": changed_files,
         "changed_file_count": len(changed_files),
+        "session_lifecycle": session_lifecycle,
         "rejection_reasons": rejection_reasons,
     }
 
@@ -4369,6 +4902,8 @@ def manege_command(args: Namespace) -> int:
         return _manege_runtime_adapter(args)
     if getattr(args, "manege_command", None) == "runtime-invoke":
         return _manege_runtime_invoke(args)
+    if getattr(args, "manege_command", None) == "session-ref":
+        return _manege_session_ref(args)
     if getattr(args, "manege_command", None) == "admit-worker":
         return _manege_admit_worker(args)
     if getattr(args, "manege_command", None) == "gate":
