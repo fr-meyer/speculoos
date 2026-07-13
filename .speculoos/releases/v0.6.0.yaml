@@ -3,7 +3,7 @@ status: prepared
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
-prep_pr: null
+prep_pr: 258
 promotion_pr: null
 release_url: null
 tag_object_sha: null
@@ -49,6 +49,8 @@ evidence:
   - validation wheel built at /tmp/speculoos-wheelhouse-v060-pr258-validate/speculoos-0.6.0-py3-none-any.whl
   - validation wheel sha256 244a7be88849ac99bbf9e00ea82210a436d206b9b3f597009b8bcc213765464a
   - speculoos validate passed with version, diff-check, compileall, full unittest, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity checks
+  - PR #258 opened from speculoos/pr-258-v0-6-0-release-prep to dev at head 93123ba88dc48777c4ba339235c81a657e87007a
+  - PR #258 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgym2PQ with Status In Progress
 notes:
   - v0.6.0 is a minor release because the post-v0.5.14 train adds meaningful command behavior beyond no-write planners: runtime-invoke, command profiles, and profile-runner diagnostics.
   - Release publication remains gated behind the approved dev-to-main promotion and release command. No package-index publication or public repository switch is included.
