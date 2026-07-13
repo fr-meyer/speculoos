@@ -5,11 +5,11 @@ branch: speculoos/pr-256-manege-runtime-profile-runner-dogfood
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 256
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgymDsE
+  project_status: In Progress
   head_sha: merge-plan-exact-head
 scope:
   - clarify that remaining Manege runtime profile work is private host runner shims plus dogfood, not more committed private argv material
@@ -53,6 +53,8 @@ evidence:
   - git diff --check passed
   - plancha-status passed with active task pr-256-manege-runtime-profile-runner-dogfood and drift 0
   - speculoos validate passed with diff-check, compileall, and full unittest validations
+  - PR 256 opened from speculoos/pr-256-manege-runtime-profile-runner-dogfood to dev
+  - PR 256 Project item PVTI_lAHOAZY4Cs4BbaXvzgymDsE linked and set to In Progress
 notes:
   - The private runner shim contract understands cursor-composer, codex-openclaw, launch evidence, private command/output refs, and optional session refs, but that behavior remains operator-local.
   - Public Speculoos only gains an availability/status diagnostic and clearer docs for this boundary.
