@@ -1,6 +1,6 @@
 id: pr-264-v0-6-1-release-prep
 title: Prepare v0.6.1 release
-status: in_progress
+status: merged
 branch: speculoos/pr-264-v0-6-1-release-prep
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgynslk
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynslk
-  project_status: In Progress
+  project_status: Done
   head_sha: d94cbd5160df7d61e23186d350c2f2cfe736d1b2
+  merge_commit: cb8d5ac6679cc8a42dcc8b9e3aaf44c46fbf3222
 post_merge_expected:
   pull_request: 264
   base_branch: dev
@@ -71,5 +72,8 @@ evidence:
   - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity preflight
   - 'PR #264 opened for pr-264-v0-6-1-release-prep'
   - 'PR #264 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgynslk'
+  - 'PR #264 merged with merge commit cb8d5ac6679cc8a42dcc8b9e3aaf44c46fbf3222'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgynslk moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - v0.6.1 is intentionally a patch release. The next real Manège capability boundary remains private session lifecycle refs, not broader runtime execution.

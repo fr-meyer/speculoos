@@ -1,0 +1,55 @@
+id: pr-265-pr-264-closeout-metadata
+title: Close PR 264 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-265-pr-264-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 265
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgynzLo
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynzLo
+  project_status: Done
+  head_sha: 63d82b943f286933782a065648f8b31774018533
+post_merge_expected:
+  pull_request: 265
+  base_branch: dev
+  head_branch: speculoos/pr-265-pr-264-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - archive PR 264 merged and Project Done evidence
+  - record v0.6.1 release-prep merge evidence before promotion
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep this closeout task in self_finalizing_closeout state instead of ordinary implementation
+non_goals:
+  - changing product behavior or command implementations
+  - promoting main, tagging, publishing a GitHub Release, or package-index publication
+  - changing GitHub rulesets, branch protection, credentials, model routes, billing, public exposure, or app permissions
+  - executing Cursor Composer, Codex/OpenClaw, host shells, providers, model runtimes, or private runner behavior
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw output
+acceptance:
+  - PR 264 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
+  - repo-local active task surfaces are idle after the closeout change lands
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - git diff --check
+  - .venv/bin/python -m compileall src tests
+  - .venv/bin/speculoos plancha-status --repo . --json
+  - .venv/bin/speculoos validate --repo . --task pr-265-pr-264-closeout-metadata --validation "git diff --check" --validation ".venv/bin/python -m compileall src tests" --validation ".venv/bin/speculoos plancha-status --repo . --json"
+evidence:
+  - PR 264 merged to dev with merge commit cb8d5ac6679cc8a42dcc8b9e3aaf44c46fbf3222
+  - PR 264 Mergeguez review approved exact head b1f3afa8d73b22b7d1e5f00b89f4558e85c52501
+  - PR 264 review URL https://github.com/fr-meyer/speculoos/pull/264#pullrequestreview-4683076367
+  - PR 264 check run passed at https://github.com/fr-meyer/speculoos/runs/86771588393
+  - PR 264 branch cleanup deleted speculoos/pr-264-v0-6-1-release-prep
+  - PR 264 Project item PVTI_lAHOAZY4Cs4BbaXvzgynslk moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - Plancha readback passed with no active task and PR 264 as last completed
+  - speculoos validate passed with diff-check, compileall, Plancha readback, private-data scan, metadata closeout residue gate, and commit-identity checks
+  - 'PR #265 opened for pr-265-pr-264-closeout-metadata'
+  - 'PR #265 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgynzLo'
+notes:
+  - This is a metadata-only closeout before the v0.6.1 dev-to-main promotion. Private runner material remains outside committed Speculoos metadata.
