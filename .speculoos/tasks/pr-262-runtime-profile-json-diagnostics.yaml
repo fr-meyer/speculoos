@@ -1,6 +1,6 @@
 id: pr-262-runtime-profile-json-diagnostics
 title: Improve Manege runtime profile JSON diagnostics
-status: in_progress
+status: merged
 branch: speculoos/pr-262-runtime-profile-json-diagnostics
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgynaeg
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynaeg
-  project_status: In Progress
+  project_status: Done
   head_sha: merge-plan-exact-head
+  merge_commit: 4b8a59ea859bd3725837016409d516be0941f516
 post_merge_expected:
   pull_request: 262
   base_branch: dev
@@ -58,6 +59,9 @@ evidence:
   - speculoos validate passed with diff-check, compileall, full unittest, private-data scan, and commit-identity preflight
   - 'PR #262 opened for pr-262-runtime-profile-json-diagnostics'
   - 'PR #262 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgynaeg'
+  - 'PR #262 merged with merge commit 4b8a59ea859bd3725837016409d516be0941f516'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgynaeg moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - The private speculoos-runtime-profile shim remains outside the repository under operator-local private storage.
   - The private shim now writes private output outside lane worktrees by default, so committed evidence only sees the allowed marker file.

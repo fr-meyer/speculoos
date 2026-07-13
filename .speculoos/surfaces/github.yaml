@@ -17,16 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-262-runtime-profile-json-diagnostics
-  pull_request: 262
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgynaeg
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgynaeg
-  branch: speculoos/pr-262-runtime-profile-json-diagnostics
-  status: In Progress
-  project_status: In Progress
-  head_sha: ccc3dd1f944d0bbdf314962c6add58f9c84972d7
-pull_request: 262
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null
