@@ -5,14 +5,14 @@ branch: speculoos/pr-253-pr-252-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 253
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgylmhQ
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgylmhQ
   project_status: Done
-  head_sha: null
+  head_sha: a9eeac321d35f9d0a5e06cfa38b6a8bd7d2c8ea1
 post_merge_expected:
-  pull_request: null
+  pull_request: 253
   base_branch: dev
   head_branch: speculoos/pr-253-pr-252-closeout-metadata
   head_sha: merge-plan-exact-head
@@ -39,6 +39,8 @@ validation:
   - .venv/bin/speculoos plancha-status --json
   - .venv/bin/speculoos validate --task pr-252-manege-runtime-invoke-gate --validation "git diff --check" --validation ".venv/bin/python -m compileall src tests" --validation ".venv/bin/speculoos plancha-status --json"
 evidence:
+  - PR 253 opened from speculoos/pr-253-pr-252-closeout-metadata to dev at head a9eeac321d35f9d0a5e06cfa38b6a8bd7d2c8ea1
+  - PR 253 Project item PVTI_lAHOAZY4Cs4BbaXvzgylmhQ linked and set to Done before merge because this is a self-finalizing closeout
   - PR 252 merged to dev with merge commit 7bf9948216504aa2ff8d49da2fb44fad1961bfad
   - PR 252 Mergeguez review approved exact head 2bce3e3b7a8895ef582410e411353582c2431c29
   - PR 252 review URL https://github.com/fr-meyer/speculoos/pull/252#pullrequestreview-4681265119
