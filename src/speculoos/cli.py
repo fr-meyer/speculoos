@@ -69,6 +69,7 @@ from .validation import validate_command
 from .workflow_plans import (
     ENCHAINEMENTS_MODES,
     MANEGE_CONFLICT_POLICIES,
+    MANEGE_RUNTIME_COMMAND_PROFILES,
     MANEGE_RUNTIME_BACKENDS,
     MANEGE_WORKER_RESULTS,
     enchainements_command,
@@ -1600,6 +1601,19 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_invoke_parser.add_argument(
         "--operator-command",
         help="Explicit argv-style local operator command. Parsed with shlex; shell expansion is not used.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--command-profile",
+        choices=MANEGE_RUNTIME_COMMAND_PROFILES,
+        help="Backend-scoped private runtime command profile that generates a local launcher argv.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--profile-runner",
+        help="Optional local private profile runner command prefix. Defaults to speculoos-runtime-profile.",
+    )
+    manege_runtime_invoke_parser.add_argument(
+        "--profile-session-ref",
+        help="Optional private session reference passed to the profile launcher. Must use openclaw-private://.",
     )
     manege_runtime_invoke_parser.add_argument("--operator-command-ref", help="Private reference for the operator command/runbook. Must use openclaw-private://.")
     manege_runtime_invoke_parser.add_argument("--private-output-ref", help="Private worker transcript/output reference. Must use openclaw-private://.")

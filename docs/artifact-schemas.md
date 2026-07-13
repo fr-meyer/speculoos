@@ -777,9 +777,12 @@ payloads, or model output.
 ## Manège Runtime Invocation Evidence
 
 `manege runtime-invoke` consumes one `launch-<id>.json` artifact and can invoke
-one explicit argv-style operator-local command only after `--confirm-invoke`.
-The committed `invoke-<id>.json` artifact records the invocation boundary, not
-the private command or transcript:
+one operator-local private runtime only after `--confirm-invoke`. The command
+can be supplied explicitly with `--operator-command` or generated from a
+backend-scoped `--command-profile` such as `cursor-composer` or
+`codex-openclaw`. The committed `invoke-<id>.json` artifact records the
+invocation boundary, not the generated argv, private command, runner path, or
+transcript:
 
 ```json
 {
@@ -793,8 +796,18 @@ the private command or transcript:
     "source": "runtime_invocation_contract",
     "runtime_policy": "operator_local_private_runtime"
   },
+  "command_profile": {
+    "key": "cursor-composer",
+    "backend": "cursor-composer",
+    "launcher_contract": "speculoos-runtime-profile-v1",
+    "operator_command_source": "command_profile",
+    "generated_argv": "not_committed",
+    "runner_path": "not_committed"
+  },
   "operator_command": {
     "ref": "openclaw-private://runtime/speculoos/pr-252/cursor-command",
+    "source": "command_profile",
+    "profile": "cursor-composer",
     "argv_count": 4,
     "status": "passed",
     "returncode": 0,
@@ -812,6 +825,8 @@ the private command or transcript:
   "changed_files": ["docs/example.md"],
   "private_boundary": {
     "committed_command_material": false,
+    "generated_operator_command": "not_committed",
+    "profile_runner_path": "not_committed",
     "raw_operator_command": "not_committed",
     "raw_stdout": "not_committed",
     "raw_stderr": "not_committed",

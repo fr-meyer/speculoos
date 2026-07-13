@@ -33,6 +33,8 @@ ENCHAINEMENTS_MODES = (
 MANEGE_CONFLICT_POLICIES = ("isolate-and-compare", "stop-on-overlap", "serialize")
 MANEGE_RUNTIME_BACKENDS = ("cursor-composer", "codex-openclaw")
 MANEGE_WORKER_RESULTS = ("completed", "blocked", "cancelled")
+MANEGE_RUNTIME_PROFILE_LAUNCHER_CONTRACT = "speculoos-runtime-profile-v1"
+DEFAULT_MANEGE_RUNTIME_PROFILE_RUNNER = "speculoos-runtime-profile"
 MANEGE_RUNTIME_ADAPTER_CONTRACTS: dict[str, dict[str, Any]] = {
     "cursor-composer": {
         "key": "cursor-composer",
@@ -57,6 +59,29 @@ MANEGE_RUNTIME_ADAPTER_CONTRACTS: dict[str, dict[str, Any]] = {
         "operator_runtime_required": True,
     },
 }
+MANEGE_RUNTIME_COMMAND_PROFILE_CONTRACTS: dict[str, dict[str, Any]] = {
+    "cursor-composer": {
+        "key": "cursor-composer",
+        "backend": "cursor-composer",
+        "launcher_contract": MANEGE_RUNTIME_PROFILE_LAUNCHER_CONTRACT,
+        "supported_compagnons": ["cursor-composer"],
+        "default_command_ref_suffix": "cursor-composer-command",
+        "default_output_ref_suffix": "cursor-composer-output",
+        "committed_generated_argv": False,
+        "committed_runner_path": False,
+    },
+    "codex-openclaw": {
+        "key": "codex-openclaw",
+        "backend": "codex-openclaw",
+        "launcher_contract": MANEGE_RUNTIME_PROFILE_LAUNCHER_CONTRACT,
+        "supported_compagnons": ["codex-handoff"],
+        "default_command_ref_suffix": "codex-openclaw-command",
+        "default_output_ref_suffix": "codex-openclaw-output",
+        "committed_generated_argv": False,
+        "committed_runner_path": False,
+    },
+}
+MANEGE_RUNTIME_COMMAND_PROFILES = tuple(MANEGE_RUNTIME_COMMAND_PROFILE_CONTRACTS)
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,180}$")
 
 
@@ -1826,6 +1851,101 @@ def _runtime_adapter_contract(
     return resolved
 
 
+def _runtime_command_profile_contract(
+    profile_key: str,
+    backend_key: str,
+    executor_profile: dict[str, Any],
+    blockers: list[str],
+) -> dict[str, Any] | None:
+    if not profile_key:
+        return None
+    contract = MANEGE_RUNTIME_COMMAND_PROFILE_CONTRACTS.get(profile_key)
+    if not contract:
+        blockers.append("--command-profile must be supported")
+        return None
+    resolved = {
+        **contract,
+        "supported_compagnons": list(contract["supported_compagnons"]),
+    }
+    contract_backend = _text(resolved.get("backend"))
+    if backend_key and contract_backend != backend_key:
+        blockers.append("--command-profile must match the launch runtime backend")
+    profile_compagnon = _text(executor_profile.get("compagnon"))
+    if profile_compagnon and profile_compagnon not in resolved["supported_compagnons"]:
+        blockers.append("--command-profile must support the launch Compagnon")
+    return resolved
+
+
+def _runtime_private_ref_segment(value: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._/-]+", "-", value.strip("/"))
+    cleaned = re.sub(r"/+", "/", cleaned).strip("/.-")
+    return cleaned or fallback
+
+
+def _default_runtime_profile_private_ref(
+    repo_slug: str,
+    task: str,
+    lane: dict[str, str],
+    invoke_id: str,
+    profile_contract: dict[str, Any],
+    suffix_key: str,
+) -> str:
+    repo_part = _runtime_private_ref_segment(repo_slug, "repo")
+    task_part = _runtime_private_ref_segment(task, "task")
+    lane_part = _runtime_private_ref_segment(_text(lane.get("id")), "lane")
+    invoke_part = _runtime_private_ref_segment(invoke_id, "invoke")
+    profile_part = _runtime_private_ref_segment(_text(profile_contract.get("key")), "profile")
+    suffix_part = _runtime_private_ref_segment(_text(profile_contract.get(suffix_key)), "ref")
+    return f"openclaw-private://runtime/{repo_part}/{task_part}/{lane_part}/{invoke_part}/{profile_part}/{suffix_part}"
+
+
+def _runtime_profile_launcher_command(
+    *,
+    profile_contract: dict[str, Any],
+    profile_runner: str,
+    raw_launch: str,
+    task: str,
+    lane: dict[str, str],
+    invoke_id: str,
+    backend_key: str,
+    operator_command_ref: str,
+    private_output_ref: str,
+    profile_session_ref: str,
+    blockers: list[str],
+) -> str:
+    try:
+        runner_argv = shlex.split(profile_runner)
+    except ValueError as exc:
+        blockers.append(f"--profile-runner must parse as argv: {exc}")
+        return ""
+    if not runner_argv:
+        blockers.append("--profile-runner must parse as argv")
+        return ""
+    argv = runner_argv + [
+        "--contract",
+        _text(profile_contract.get("launcher_contract")) or MANEGE_RUNTIME_PROFILE_LAUNCHER_CONTRACT,
+        "--profile",
+        _text(profile_contract.get("key")),
+        "--backend",
+        backend_key,
+        "--launch-evidence",
+        raw_launch,
+        "--task",
+        task or "task",
+        "--lane",
+        _text(lane.get("id")) or "lane",
+        "--invoke-id",
+        invoke_id,
+        "--operator-command-ref",
+        operator_command_ref,
+        "--private-output-ref",
+        private_output_ref,
+    ]
+    if profile_session_ref:
+        argv.extend(["--session-ref", profile_session_ref])
+    return shlex.join(argv)
+
+
 def _collect_manege_worker_output(
     args: Namespace,
     *,
@@ -2148,18 +2268,20 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     if not _safe_id(invoke_id):
         blockers.append("manege runtime-invoke needs safe --invoke-id")
     requested_backend = _text(getattr(args, "backend", None))
+    command_profile = _text(getattr(args, "command_profile", None))
+    if command_profile and command_profile not in MANEGE_RUNTIME_COMMAND_PROFILES:
+        blockers.append("--command-profile must be supported")
     operator_command = _text(getattr(args, "operator_command", None))
-    operator_command_ref = _private_ref(
-        getattr(args, "operator_command_ref", None),
-        "--operator-command-ref",
-        blockers,
-        required=True,
+    raw_operator_command_ref = _text(getattr(args, "operator_command_ref", None))
+    raw_private_output_ref = _text(getattr(args, "private_output_ref", None))
+    profile_runner = (
+        _bounded_text(getattr(args, "profile_runner", None), "--profile-runner", blockers, max_length=500)
+        or DEFAULT_MANEGE_RUNTIME_PROFILE_RUNNER
     )
-    private_output_ref = _private_ref(
-        getattr(args, "private_output_ref", None),
-        "--private-output-ref",
+    profile_session_ref = _private_ref(
+        getattr(args, "profile_session_ref", None),
+        "--profile-session-ref",
         blockers,
-        required=True,
     )
     summary = _bounded_text(getattr(args, "summary", None), "--summary", blockers, max_length=240)
     timeout_seconds = _positive_int(getattr(args, "timeout_seconds", None)) or 120
@@ -2176,8 +2298,10 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     dry_run = bool(getattr(args, "dry_run", False)) or not confirm_invoke
     if confirm_invoke and getattr(args, "dry_run", False):
         warnings.append("--dry-run was supplied with --confirm-invoke; no runtime command will be executed")
-    if confirm_invoke and not operator_command:
-        blockers.append("manege runtime-invoke needs --operator-command when --confirm-invoke is used")
+    if operator_command and command_profile:
+        blockers.append("use either --operator-command or --command-profile, not both")
+    if confirm_invoke and not (operator_command or command_profile):
+        blockers.append("manege runtime-invoke needs --operator-command or --command-profile when --confirm-invoke is used")
 
     lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
     launch_id = ""
@@ -2197,6 +2321,8 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     evidence_changed_files: list[str] = []
     payload_changed_files: list[str] = []
     out_of_scope: list[str] = []
+    operator_command_ref_defaulted = False
+    private_output_ref_defaulted = False
 
     if launch:
         if launch.get("kind") != "manege_compagnon_launch_evidence":
@@ -2297,8 +2423,80 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             backend_key or "missing",
         )
     )
+    profile_blocker_count = len(blockers)
+    command_profile_contract = _runtime_command_profile_contract(command_profile, backend_key, executor_profile, blockers)
+    if command_profile_contract and not requested_backend:
+        backend_key = _text(command_profile_contract.get("backend")) or backend_key
+    if command_profile_contract:
+        if not raw_operator_command_ref:
+            raw_operator_command_ref = _default_runtime_profile_private_ref(
+                _text(getattr(args, "repo_slug", None)),
+                report["task"],
+                lane,
+                invoke_id,
+                command_profile_contract,
+                "default_command_ref_suffix",
+            )
+            operator_command_ref_defaulted = True
+        if not raw_private_output_ref:
+            raw_private_output_ref = _default_runtime_profile_private_ref(
+                _text(getattr(args, "repo_slug", None)),
+                report["task"],
+                lane,
+                invoke_id,
+                command_profile_contract,
+                "default_output_ref_suffix",
+            )
+            private_output_ref_defaulted = True
+    operator_command_ref = _private_ref(
+        raw_operator_command_ref,
+        "--operator-command-ref",
+        blockers,
+        required=True,
+    )
+    private_output_ref = _private_ref(
+        raw_private_output_ref,
+        "--private-output-ref",
+        blockers,
+        required=True,
+    )
+    if command_profile_contract and not operator_command:
+        operator_command = _runtime_profile_launcher_command(
+            profile_contract=command_profile_contract,
+            profile_runner=profile_runner,
+            raw_launch=raw_launch,
+            task=report["task"],
+            lane=lane,
+            invoke_id=invoke_id,
+            backend_key=backend_key,
+            operator_command_ref=operator_command_ref,
+            private_output_ref=private_output_ref,
+            profile_session_ref=profile_session_ref,
+            blockers=blockers,
+        )
+    command_profile_record = None
+    if command_profile_contract:
+        command_profile_record = {
+            "key": command_profile_contract["key"],
+            "backend": command_profile_contract["backend"],
+            "launcher_contract": command_profile_contract["launcher_contract"],
+            "supported_compagnons": command_profile_contract["supported_compagnons"],
+            "operator_command_source": "command_profile",
+            "operator_command_ref_defaulted": operator_command_ref_defaulted,
+            "private_output_ref_defaulted": private_output_ref_defaulted,
+            "generated_argv": "not_committed",
+            "runner_path": "not_committed",
+            "session_ref": profile_session_ref or None,
+        }
     checks.append(_check("manege_runtime_invoke_write_gate", "passed" if confirm_invoke else "info", "--confirm-invoke" if confirm_invoke else "dry-run by default"))
     checks.append(_check("manege_runtime_invoke_private_refs", "passed" if operator_command_ref.startswith("openclaw-private://") and private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))
+    checks.append(
+        _check(
+            "manege_runtime_invoke_command_profile",
+            "blocked" if len(blockers) > profile_blocker_count else "passed" if command_profile_contract else "info",
+            command_profile or "explicit operator command",
+        )
+    )
 
     invoke_path = launch_path.with_name(f"invoke-{invoke_id}.json") if launch_path else None
     invoke_display = _lane_runtime_invoke_evidence_display(raw_launch, invoke_id) if raw_launch else None
@@ -2336,10 +2534,13 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "runtime_policy": "operator_local_private_runtime",
         },
         "runtime_adapter": runtime_adapter_contract,
+        "command_profile": command_profile_record,
         "request": request,
         "executor_profile": executor_profile,
         "operator_command": {
             "ref": operator_command_ref or None,
+            "source": "command_profile" if command_profile_record else "explicit_operator_command",
+            "profile": command_profile_record["key"] if command_profile_record else None,
             "argv_count": command_result.get("argv_count") if command_result else None,
             "status": command_result.get("status") if command_result else "not_executed",
             "returncode": command_result.get("returncode") if command_result else None,
@@ -2368,6 +2569,8 @@ def _manege_runtime_invoke(args: Namespace) -> int:
         "created_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "private_boundary": {
             "committed_command_material": False,
+            "generated_operator_command": "not_committed" if command_profile_record else None,
+            "profile_runner_path": "not_committed" if command_profile_record else None,
             "raw_operator_command": "not_committed",
             "raw_stdout": "not_committed",
             "raw_stderr": "not_committed",
@@ -2401,6 +2604,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     checks.append(_check("manege_runtime_invoke_raw_output_boundary", "passed", "raw command and output not committed"))
     facts["manege_runtime_invoke_dry_run"] = "true" if dry_run else "false"
     facts["manege_runtime_invoke_backend"] = backend_key or "missing"
+    facts["manege_runtime_invoke_command_profile"] = command_profile or "none"
     facts["manege_runtime_invoke_changed_files"] = str(len(payload_changed_files))
 
     report.update(
@@ -2416,6 +2620,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "current_head_sha": current_head_sha or None,
             "backend": invocation_record["backend"],
             "runtime_adapter": runtime_adapter_contract,
+            "command_profile": command_profile_record,
             "operator_command": invocation_record["operator_command"],
             "private_output": invocation_record["private_output"],
             "before_payload_changed_files": before_payload_changed_files,

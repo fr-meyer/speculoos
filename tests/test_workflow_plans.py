@@ -6,6 +6,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -1340,6 +1341,54 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertFalse((lane_root / "docs" / "invoked.md").exists())
         self.assertFalse(evidence_path.exists())
 
+    def test_manege_runtime_invoke_command_profile_dry_run_derives_private_refs(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-254-manege-runtime-command-profiles",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-254-manege-runtime-command-profiles",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor",
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                summary="Plan private runtime profile invocation.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=False,
+                dry_run=False,
+            ),
+        )
+
+        expected_ref = (
+            "openclaw-private://runtime/fr-meyer/speculoos/"
+            "pr-254-manege-runtime-command-profiles/docs/cursor/"
+            "cursor-composer/cursor-composer-command"
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertTrue(report["dry_run"])
+        self.assertEqual(report["command_profile"]["key"], "cursor-composer")
+        self.assertTrue(report["command_profile"]["operator_command_ref_defaulted"])
+        self.assertTrue(report["command_profile"]["private_output_ref_defaulted"])
+        self.assertEqual(report["operator_command"]["source"], "command_profile")
+        self.assertEqual(report["operator_command"]["ref"], expected_ref)
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertFalse((lane_root / "docs" / "profile-invoked.md").exists())
+
     def test_manege_runtime_invoke_executes_operator_command_with_sanitized_evidence(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
@@ -1402,6 +1451,83 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(evidence["private_boundary"]["raw_stdout"], "not_committed")
         self.assertNotIn("PRIVATE OUTPUT", serialized)
         self.assertNotIn("Path('docs/invoked.md')", serialized)
+
+    def test_manege_runtime_invoke_command_profile_executes_generated_launcher(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-254-manege-runtime-command-profiles",
+            backend="cursor-composer",
+        )
+        helper_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "profile_runner.py"
+        helper_path.write_text(
+            "\n".join(
+                [
+                    "import argparse",
+                    "from pathlib import Path",
+                    "parser = argparse.ArgumentParser()",
+                    "parser.add_argument('--contract')",
+                    "parser.add_argument('--profile')",
+                    "parser.add_argument('--backend')",
+                    "parser.add_argument('--launch-evidence')",
+                    "parser.add_argument('--task')",
+                    "parser.add_argument('--lane')",
+                    "parser.add_argument('--invoke-id')",
+                    "parser.add_argument('--operator-command-ref')",
+                    "parser.add_argument('--private-output-ref')",
+                    "parser.add_argument('--session-ref')",
+                    "args = parser.parse_args()",
+                    "Path('docs').mkdir(exist_ok=True)",
+                    "Path('docs/profile-invoked.md').write_text(f'{args.profile}:{args.backend}', encoding='utf-8')",
+                    "print('PRIVATE PROFILE OUTPUT')",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-254-manege-runtime-command-profiles",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor",
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                profile_runner=f"{sys.executable} {helper_path}",
+                profile_session_ref="openclaw-private://sessions/speculoos/pr-254/cursor",
+                summary="Invoked private runtime profile.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "invoke-cursor.json"
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "runtime_invoked")
+        self.assertEqual(report["command_profile"]["key"], "cursor-composer")
+        self.assertEqual(report["command_profile"]["session_ref"], "openclaw-private://sessions/speculoos/pr-254/cursor")
+        self.assertEqual(report["operator_command"]["source"], "command_profile")
+        self.assertEqual(report["operator_command"]["profile"], "cursor-composer")
+        self.assertTrue(report["write_boundary"]["speculoos_operator_command_executed"])
+        self.assertEqual(report["changed_files"], ["docs/profile-invoked.md"])
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["command_profile"]["launcher_contract"], "speculoos-runtime-profile-v1")
+        self.assertEqual(evidence["private_boundary"]["generated_operator_command"], "not_committed")
+        self.assertEqual(evidence["private_boundary"]["profile_runner_path"], "not_committed")
+        self.assertNotIn("PRIVATE PROFILE OUTPUT", serialized)
+        self.assertNotIn(str(helper_path), serialized)
 
     def test_manege_runtime_invoke_blocks_dirty_payload_before_operator_command(self) -> None:
         repo = self.make_repo()

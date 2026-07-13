@@ -350,11 +350,15 @@ PRs, merges, releases, credentials, model routes, or rulesets.
 `manege runtime-invoke` is the next private boundary. It consumes the same
 launch evidence, verifies the runtime adapter contract and exact lane HEAD, then
 can run one explicit argv-style operator-local command only with
-`--confirm-invoke`. The committed `invoke-<id>.json` evidence stores private
-refs, byte counts, SHA-256 digests, changed files, and follow-up evidence
-requirements; it does not store the raw command, stdout, stderr, prompts,
-transcripts, host paths, credentials, provider payloads, model routes, pushes,
-PRs, merges, releases, or worker admission.
+`--confirm-invoke`. Operators can either pass that command explicitly or select
+a backend-scoped `--command-profile` such as `cursor-composer` or
+`codex-openclaw`, which builds a generic local launcher argv from launch
+evidence and private refs. The committed `invoke-<id>.json` evidence stores
+private refs, profile metadata, byte counts, SHA-256 digests, changed files, and
+follow-up evidence requirements; it does not store the generated argv, raw
+command, stdout, stderr, prompts, transcripts, host paths, credentials,
+provider payloads, model routes, pushes, PRs, merges, releases, or worker
+admission.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn

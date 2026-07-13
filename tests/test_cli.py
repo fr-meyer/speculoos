@@ -1472,6 +1472,43 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_runtime_invoke.max_changed_files, "10")
         self.assertTrue(manege_runtime_invoke.confirm_invoke)
 
+        manege_runtime_profile = parser.parse_args(
+            [
+                "manege",
+                "runtime-invoke",
+                "--task",
+                "pr-254-manege-runtime-command-profiles",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--invoke-id",
+                "codex",
+                "--backend",
+                "codex-openclaw",
+                "--command-profile",
+                "codex-openclaw",
+                "--profile-runner",
+                "speculoos-runtime-profile",
+                "--profile-session-ref",
+                "openclaw-private://sessions/speculoos/pr-254/codex",
+                "--summary",
+                "Invoked private Codex runtime profile.",
+                "--confirm-invoke",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_runtime_profile.command, "manege")
+        self.assertEqual(manege_runtime_profile.manege_command, "runtime-invoke")
+        self.assertEqual(manege_runtime_profile.task, "pr-254-manege-runtime-command-profiles")
+        self.assertEqual(manege_runtime_profile.invoke_id, "codex")
+        self.assertEqual(manege_runtime_profile.backend, "codex-openclaw")
+        self.assertEqual(manege_runtime_profile.command_profile, "codex-openclaw")
+        self.assertEqual(manege_runtime_profile.profile_runner, "speculoos-runtime-profile")
+        self.assertEqual(
+            manege_runtime_profile.profile_session_ref,
+            "openclaw-private://sessions/speculoos/pr-254/codex",
+        )
+        self.assertTrue(manege_runtime_profile.confirm_invoke)
+
         manege_admit_worker = parser.parse_args(
             [
                 "manege",
