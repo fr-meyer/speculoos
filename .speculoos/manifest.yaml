@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-252-manege-runtime-invoke-gate
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-252-manege-runtime-invoke-gate
+  working_branch: null
   default_branch: main
 status:
-  phase: implementation
-  pret_a_coder: active
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-252-manege-runtime-invoke-gate
+    head_branch: null
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -118,9 +118,4 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task:
-  id: pr-252-manege-runtime-invoke-gate
-  title: Add Manege private runtime invocation boundary
-  branch: speculoos/pr-252-manege-runtime-invoke-gate
-  base_branch: dev
-  status: implementation
+current_task: null

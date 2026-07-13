@@ -17,16 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-252-manege-runtime-invoke-gate
-  pull_request: 252
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
-  branch: speculoos/pr-252-manege-runtime-invoke-gate
-  status: In Progress
-  project_status: In Progress
-  head_sha: null
-pull_request: 252
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null

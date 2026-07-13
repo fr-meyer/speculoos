@@ -1,6 +1,6 @@
 id: pr-252-manege-runtime-invoke-gate
 title: Add Manege private runtime invocation boundary
-status: implementation
+status: merged
 branch: speculoos/pr-252-manege-runtime-invoke-gate
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyliqU
-  project_status: In Progress
+  project_status: Done
   head_sha: null
+  merge_commit: 7bf9948216504aa2ff8d49da2fb44fad1961bfad
 post_merge_expected:
   pull_request: 252
   base_branch: dev
@@ -54,5 +55,8 @@ evidence:
   - Speculoos validate passed with focused tests, full tests, compileall, and diff-check validation commands
   - 'PR #252 opened for pr-252-manege-runtime-invoke-gate'
   - 'PR #252 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyliqU'
+  - 'PR #252 merged with merge commit 7bf9948216504aa2ff8d49da2fb44fad1961bfad'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyliqU moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice executes only an explicit operator-local argv command under local policy. Runtime provider calls, if any, are behavior of that private runtime and are represented in committed evidence only by private refs, counts, and digests.
