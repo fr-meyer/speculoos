@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoSIA
   project_status: In Progress
   head_sha: 1d06b678d175cb09c236a25c0d63f2b568478761
+post_merge_expected:
+  pull_request: 268
+  base_branch: dev
+  head_branch: speculoos/pr-268-manege-session-lifecycle
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add sanitized Manège private session lifecycle evidence
   - support create, attach, running, complete, fail, cancel, timeout, and list session-ref actions
