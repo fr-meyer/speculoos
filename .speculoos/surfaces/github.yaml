@@ -17,16 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-269-manege-session-ref-dogfood
-  pull_request: 269
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
-  branch: speculoos/pr-269-manege-session-ref-dogfood
-  status: In Progress
-  project_status: In Progress
-  head_sha: 40f8501cad714948c26b0d1dd8af53d0eff3e07a
-pull_request: 269
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null

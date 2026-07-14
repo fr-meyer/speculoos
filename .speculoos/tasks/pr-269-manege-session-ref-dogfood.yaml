@@ -1,6 +1,6 @@
 id: pr-269-manege-session-ref-dogfood
 title: Dogfood Manège private session lifecycle refs
-status: implementation
+status: merged
 branch: speculoos/pr-269-manege-session-ref-dogfood
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyqhok
-  project_status: In Progress
+  project_status: Done
   head_sha: 40f8501cad714948c26b0d1dd8af53d0eff3e07a
+  merge_commit: d6c1d36fd290a15ec6d25dd76a6b3c721f18644f
 post_merge_expected:
   pull_request: 269
   base_branch: dev
@@ -56,5 +57,8 @@ evidence:
   - speculoos validate passed with focused, full-suite, compileall, diff-check, private-data, metadata-residue, and commit-identity checks
   - 'PR #269 opened for pr-269-manege-session-ref-dogfood'
   - 'PR #269 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyqhok'
+  - 'PR #269 merged with merge commit d6c1d36fd290a15ec6d25dd76a6b3c721f18644f'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyqhok moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice keeps the public boundary evidence-only. Actual private operator sessions remain outside committed artifacts.
