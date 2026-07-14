@@ -1,6 +1,6 @@
 id: pr-278-release-evidence-broker-gate-plan
 title: Plan broker-aware release evidence gate
-status: in_review
+status: merged
 branch: speculoos/pr-278-release-evidence-broker-gate-plan
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw07A
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw07A
-  project_status: In Progress
-  head_sha: 81976b9b80362a1d88fb2515375f79b6c78ceaf1
+  project_status: Done
+  head_sha: b013191d4be3a6f47515865ad806e23285a58be9
+  merge_commit: 91894264db51aedf4decae5c7f782756b4651f2c
 post_merge_expected:
   pull_request: 278
   base_branch: dev
@@ -47,5 +48,12 @@ evidence:
   - follow-up broker sync-branch main fetched v0.7.0 locally and local release-evidence passed
   - 'PR #278 opened for pr-278-release-evidence-broker-gate-plan'
   - 'PR #278 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyw07A'
+  - PR #278 Mergeguez review approved exact head b013191d4be3a6f47515865ad806e23285a58be9
+  - PR #278 review URL https://github.com/fr-meyer/speculoos/pull/278#pullrequestreview-4693031160
+  - PR #278 check run passed at https://github.com/fr-meyer/speculoos/runs/87053433075
+  - 'PR #278 merged with merge commit 91894264db51aedf4decae5c7f782756b4651f2c'
+  - PR #278 branch cleanup deleted speculoos/pr-278-release-evidence-broker-gate-plan
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgyw07A moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This is a planning/documentation PR. The implementation follow-up should add broker-aware release-evidence behavior and tests.
