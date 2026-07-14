@@ -18,17 +18,17 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-272-documentation-sync-gate
+  id: pr-273-v0-7-0-release-prep
   issue: null
-  pull_request: 271
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyvqGw
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyvqGw
-  branch: speculoos/pr-272-documentation-sync-gate
-  status: implementation
+  pull_request_project_item: null
+  branch: speculoos/pr-273-v0-7-0-release-prep
+  status: In Progress
   project_status: In Progress
-  head_sha: 84fdab041f01b853dfae1abd5d5b26d3aec97fb7
-pull_request: 271
+  head_sha: merge-plan-exact-head
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null

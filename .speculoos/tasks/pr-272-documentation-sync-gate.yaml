@@ -1,6 +1,6 @@
 id: pr-272-documentation-sync-gate
 title: Add documentation sync gate
-status: implementation
+status: merged
 branch: speculoos/pr-272-documentation-sync-gate
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyvqGw
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyvqGw
-  project_status: In Progress
-  head_sha: 84fdab041f01b853dfae1abd5d5b26d3aec97fb7
+  project_status: Done
+  head_sha: 716baa687d32955099fd909f0db5797bd536bdaf
+  merge_commit: a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf
 post_merge_expected:
   pull_request: 271
   base_branch: dev
@@ -44,5 +45,8 @@ evidence:
   - branch created from live dev at fb5575e28f38e87566d6317630e74720fd888469 after PR 270 merged
   - 'PR #271 opened for pr-272-documentation-sync-gate'
   - 'PR #271 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyvqGw'
+  - 'PR #271 reviewed exact head 716baa687d32955099fd909f0db5797bd536bdaf through Mergeguez with 0 blocking findings'
+  - 'PR #271 merged to dev with merge commit a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf'
+  - remote branch speculoos/pr-272-documentation-sync-gate deleted after merge
 notes:
   - This is an internal governance gate. It does not require live GitHub or Vibe writes until PR publication.
