@@ -3,18 +3,19 @@ status: prepared
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
-prep_pr: null
+prep_pr: 273
 promotion_pr: null
 release_url: null
 tag_object_sha: null
 tag_target_sha: null
 main_merge_sha: null
-dev_sha: a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf
+dev_sha: bd45710555f7c5fc5605eebdd536942c6a21232e
 scope:
   - PR #268 Manège private session lifecycle refs
   - PR #269 Manège session-ref dogfood metadata
-  - PR #271 Manège worker registry and handoff gate
-  - PR #272 documentation-sync validation and publish-check gate
+  - PR #270 Manège worker registry and handoff gate
+  - PR #271 documentation-sync validation and publish-check gate
+  - PR #273 v0.7.0 release prep
 out_of_scope:
   - package-index publication
   - public repository switch or public runtime exposure
@@ -52,5 +53,11 @@ evidence:
   - validation wheel sha256 a0c2d3b9606df0547ead0a08423041db7ad119e3276763a45c1aef65985a588d
   - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, documentation-sync gate, closeout residue gate, and commit-identity preflight
   - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, Documentation Impact, task identity/scope consistency, and scrub-pattern checks
+  - PR #273 prepared v0.7.0 and merged to dev with merge commit bd45710555f7c5fc5605eebdd536942c6a21232e
+  - PR #273 reviewed exact head 9bc21254dc3284a4757c64fc6204ba825f0a72b0 through Mergeguez with 0 blocking findings
+  - PR #273 check run passed at https://github.com/fr-meyer/speculoos/runs/87033338331
+  - PR #273 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep-user-authored
+  - PR #272 was the bot-authored duplicate release-prep PR and was superseded by user-authored PR #273
+  - PR #272 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep
 notes:
   - v0.7.0 is a minor release because it packages new Manège command/gate behavior and a new documentation-sync validation gate.

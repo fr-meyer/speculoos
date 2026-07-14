@@ -1,6 +1,6 @@
 id: pr-273-v0-7-0-release-prep
 title: Prepare v0.7.0 release
-status: in_progress
+status: merged
 branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgywFsw
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywFsw
-  project_status: In Progress
+  project_status: Done
   head_sha: 91a82b02a505d95914716e8c7a15aed0776fa328
+  merge_commit: bd45710555f7c5fc5605eebdd536942c6a21232e
 post_merge_expected:
   pull_request: 273
   base_branch: dev
@@ -23,7 +24,7 @@ scope:
   - update README and install docs to point at v0.7.0
   - move the current Unreleased Manège and documentation-sync notes under v0.7.0
   - add v0.7.0 release metadata
-  - package PR 268, PR 269, PR 271, and PR 272 after retry-flow dogfood
+  - package the merged Manège session-lifecycle, worker-registry, handoff-gate, and documentation-sync train after retry-flow dogfood
   - validate package and release artifacts locally
 non_goals:
   - publishing the v0.7.0 tag or GitHub Release from this prep PR
@@ -80,5 +81,8 @@ evidence:
   - 'PR #272 was opened by mergeguez[bot] and cannot receive native Mergeguez review; this branch supersedes it through the user-authored PR lane'
   - 'PR #273 opened for pr-273-v0-7-0-release-prep'
   - 'PR #273 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgywFsw'
+  - 'PR #273 merged with merge commit bd45710555f7c5fc5605eebdd536942c6a21232e'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgywFsw moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - v0.7.0 is a minor release because it packages new Manège command/gate behavior and a new documentation-sync validation gate.
