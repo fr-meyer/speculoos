@@ -1,21 +1,22 @@
 tag: v0.7.0
-status: prepared
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
 prep_pr: 273
-promotion_pr: null
-release_url: null
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: bd45710555f7c5fc5605eebdd536942c6a21232e
+promotion_pr: 275
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.7.0
+tag_object_sha: 186ff65399c49c3bf23d65a7be527521f6026141
+tag_target_sha: 8156bc20fc7563941c17514eb551e894ce29c89b
+main_merge_sha: 8156bc20fc7563941c17514eb551e894ce29c89b
+dev_sha: b4007be50de199fb791e3c5f2e58eb3f49da0da9
 scope:
   - PR #268 Manège private session lifecycle refs
   - PR #269 Manège session-ref dogfood metadata
   - PR #270 Manège worker registry and handoff gate
   - PR #271 documentation-sync validation and publish-check gate
   - PR #273 v0.7.0 release prep
+  - PR #275 v0.7.0 release promotion
 out_of_scope:
   - package-index publication
   - public repository switch or public runtime exposure
@@ -59,5 +60,15 @@ evidence:
   - PR #273 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep-user-authored
   - PR #272 was the bot-authored duplicate release-prep PR and was superseded by user-authored PR #273
   - PR #272 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep
+  - PR #275 promoted v0.7.0 to main with merge commit 8156bc20fc7563941c17514eb551e894ce29c89b
+  - PR #275 reviewed exact head b4007be50de199fb791e3c5f2e58eb3f49da0da9 through Mergeguez with 0 blocking findings
+  - PR #275 check run passed at https://github.com/fr-meyer/speculoos/runs/87038091272
+  - PR #275 merged_by.login verified as fr-meyer through user_api release merge evidence
+  - PR #275 Project item PVTI_lAHOAZY4Cs4BbaXvzgywViI moved to Done
+  - GitHub Release v0.7.0 published at https://github.com/fr-meyer/speculoos/releases/tag/v0.7.0
+  - tag object 186ff65399c49c3bf23d65a7be527521f6026141
+  - tag target 8156bc20fc7563941c17514eb551e894ce29c89b
+  - broker release readback confirmed tag_exists=true and release_exists=true
+  - local release-evidence could not run before tag sync because the local private clone could not fetch the new tag; broker release readback is the publication evidence for this closeout
 notes:
   - v0.7.0 is a minor release because it packages new Manège command/gate behavior and a new documentation-sync validation gate.

@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-276-v0-7-0-release-closeout
+  pull_request: 276
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgywag8
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywag8
+  branch: speculoos/pr-276-v0-7-0-release-closeout
+  status: In Progress
+  project_status: In Progress
+  head_sha: f09a4c4c5796ae96a976ae6e4464bfc074b2242b
+pull_request: 276
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null
@@ -39,6 +47,9 @@ notes:
   - 2026-07-13 PR #266 promoted v0.6.1 to main with merge commit 80090f67b973aebaf76f781cce2b919c5c2c248f; merged_by.login verified as fr-meyer through user_api release merge evidence.
   - 2026-07-13 PR #266 Project item PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo moved to Done.
   - 2026-07-13 v0.6.1 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.6.1 with annotated tag object ed1f5778b2785d2a76025161df01c02daee1ee1e targeting 80090f67b973aebaf76f781cce2b919c5c2c248f.
+  - 2026-07-14 PR #275 promoted v0.7.0 to main with merge commit 8156bc20fc7563941c17514eb551e894ce29c89b; merged_by.login verified as fr-meyer through user_api release merge evidence.
+  - 2026-07-14 PR #275 Project item PVTI_lAHOAZY4Cs4BbaXvzgywViI moved to Done.
+  - 2026-07-14 v0.7.0 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.7.0 with annotated tag object 186ff65399c49c3bf23d65a7be527521f6026141 targeting 8156bc20fc7563941c17514eb551e894ce29c89b.
   - 2026-07-10 PR #218 prepared v0.5.13 and merged to dev with merge commit 0d2b0f01f7d9c20f021acd87e732da90d619a35a.
   - 2026-07-10 PR #220 promoted v0.5.13 to main with reviewed user-authored merge commit ce0828d0e392152e46178a1ac58bf1da53802d36; PR #219 was a bot-authored duplicate that closed as merged by the same commit after #220 landed.
   - 2026-07-10 v0.5.13 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.13 with annotated tag object 145a93b72d34009efdee0ca98b59234672da610e targeting ce0828d0e392152e46178a1ac58bf1da53802d36.
