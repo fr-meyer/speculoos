@@ -5,12 +5,12 @@ branch: speculoos/pr-274-pr-273-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 274
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgywKoI
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywKoI
   project_status: In Progress
-  head_sha: merge-plan-exact-head
+  head_sha: 815e564176dff599a69ba24e06aadbd675daaf25
 post_merge_expected:
   pull_request: 274
   base_branch: dev
@@ -58,5 +58,7 @@ evidence:
   - PR 272 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep
   - surface-sync --close-merged-task cleared repo-local active task metadata
   - publish-check passed with 6 metadata files, canonical release-flow wording, Publication Boundary terms, no-doc-impact rationale, task identity/scope consistency, and scrub-pattern checks
+  - 'PR #274 opened for pr-274-pr-273-closeout-metadata'
+  - 'PR #274 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgywKoI'
 notes:
   - This is a metadata-only closeout before the v0.7.0 dev-to-main promotion. Private runner material remains outside committed Speculoos metadata.
