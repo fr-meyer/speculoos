@@ -19,6 +19,29 @@ Speculoos uses Semantic Versioning, even before `1.0`.
 - The release tag should target the promotion commit on `main`.
 - Post-release metadata updates may follow the tag, but must not move the tag.
 
+## Post-Publication Evidence Gate
+
+After a GitHub Release is published through the approved broker lane, release
+closeout must refresh the stable branch and tag view through the broker before
+recording final metadata:
+
+```bash
+mergeguez sync-branch speculoos main --json
+speculoos release-evidence --repo . --release-tag <tag> --expected-target <main-merge-sha> --json
+```
+
+The closeout task should record both the broker release readback and the local
+`release-evidence` result. Broker readback alone is a degraded fallback for
+private-clone/tag-freshness failures, not the normal closeout state. If local
+`release-evidence` still cannot pass after broker sync, the closeout metadata
+must say so explicitly, include the broker tag/release readback, and link a
+follow-up task.
+
+Planned hardening: make `release-evidence` broker-aware with explicit
+`--broker-command` / `--broker-repo` inputs so private repositories can verify
+tag and release facts through the approved broker lane instead of depending on
+local tag freshness.
+
 ## Pre-1.0 Discipline
 
 - Patch version changes are compatible fixes and documentation corrections.

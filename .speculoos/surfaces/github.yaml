@@ -17,7 +17,14 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
+current_task:
+  id: pr-278-release-evidence-broker-gate-plan
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  branch: speculoos/pr-278-release-evidence-broker-gate-plan
+  status: in_review
+  project_status: In Review
 pull_request: null
 last_closeout_task:
   id: pr-276-v0-7-0-release-closeout
@@ -44,6 +51,7 @@ notes:
   - 2026-07-14 v0.7.0 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.7.0 with annotated tag object 186ff65399c49c3bf23d65a7be527521f6026141 targeting 8156bc20fc7563941c17514eb551e894ce29c89b.
   - 2026-07-14 PR #276 closed v0.7.0 release metadata to dev with merge commit c7f1e6d2bc818e9233c30d4b13c1b7e43bb6a13c; Mergeguez reviewed exact head 54a59d39ef879b55ee5268d25338bed3b31bb6fd.
   - 2026-07-14 PR #276 Project item PVTI_lAHOAZY4Cs4BbaXvzgywag8 moved to Done and remote branch speculoos/pr-276-v0-7-0-release-closeout was deleted.
+  - 2026-07-14 PR-278 plans the release-evidence broker gate after v0.7.0 exposed that local private clones can lag fresh main tags until broker sync-branch refreshes them.
   - 2026-07-10 PR #218 prepared v0.5.13 and merged to dev with merge commit 0d2b0f01f7d9c20f021acd87e732da90d619a35a.
   - 2026-07-10 PR #220 promoted v0.5.13 to main with reviewed user-authored merge commit ce0828d0e392152e46178a1ac58bf1da53802d36; PR #219 was a bot-authored duplicate that closed as merged by the same commit after #220 landed.
   - 2026-07-10 v0.5.13 was published at https://github.com/fr-meyer/speculoos/releases/tag/v0.5.13 with annotated tag object 145a93b72d34009efdee0ca98b59234672da610e targeting ce0828d0e392152e46178a1ac58bf1da53802d36.
