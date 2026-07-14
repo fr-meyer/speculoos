@@ -5,11 +5,12 @@ branch: speculoos/pr-276-v0-7-0-release-closeout
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 276
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgywag8
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: In Review
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywag8
+  project_status: In Progress
+  head_sha: f09a4c4c5796ae96a976ae6e4464bfc074b2242b
 post_merge_expected:
   pull_request: 276
   base_branch: dev
@@ -66,5 +67,7 @@ evidence:
   - tag target 8156bc20fc7563941c17514eb551e894ce29c89b
   - broker release readback confirmed tag_exists=true, release_exists=true, would_create_tag=false, and would_create_release=false
   - local release-evidence could not run before tag sync because the local private clone could not fetch the new tag; broker release readback is the publication evidence for this closeout
+  - 'PR #276 opened for pr-276-v0-7-0-release-closeout'
+  - 'PR #276 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgywag8'
 notes:
   - Release publication used the approved broker lane. No package-index publication, public repository switch, credential change, billing change, provider-route change, model-route change, or real runtime execution was performed.
