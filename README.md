@@ -30,7 +30,7 @@ The current release is distributed as a GitHub Release and can be installed from
 the repository tag with `pipx`:
 
 ```bash
-pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.6.1"
+pipx install "git+https://github.com/fr-meyer/speculoos.git@v0.7.0"
 speculoos --version
 ```
 
@@ -40,41 +40,42 @@ distribution decision and the package-index deferral policy.
 ## Development
 
 ```bash
+./.venv/bin/python -m pip install -e .
 ./.venv/bin/python -m unittest discover -s tests
-PYTHONPATH=src ./.venv/bin/python -m speculoos --version
-PYTHONPATH=src ./.venv/bin/python -m speculoos --help
-PYTHONPATH=src ./.venv/bin/python -m speculoos actors select --role merge_actor --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos auth status --actor user_api --broker-status-check --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos fresque draft --task pr-168-example --objective "Preserve a broad objective" --context docs/carte-blanche-roadmap.md --acceptance "Ready state is explicit" --allowed-path docs/ --validation "python -m unittest discover -s tests" --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos fresque critique --task pr-168-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos fresque revise --task pr-168-example --answer "scope=Keep the first slice no-write." --decision "Commit artifacts only in a later explicit slice." --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos fresque ready --task pr-168-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos fresque split --task pr-168-example --max-tasks 4 --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos fresque status --task pr-168-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton draft --task pr-192-example --objective "Split a larger implementation into verified episodes" --episode "id=validators;objective=Add validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton critique --task pr-192-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton revise --task pr-192-example --episode "id=ready-loop;depends=validators;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton ready --task pr-192-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton advance --task pr-192-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos feuilleton status --task pr-192-example --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos merge-plan --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-222/self-managed-review.json --live-check --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos merge-execute --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --approval "approve user_api merge PR #222 base dev head speculoos/pr-222-example sha <sha> as fr-meyer" --post-merge-metadata-commit --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos surface-sync --repo . --close-merged-task --pr 120 --merge-commit <merge-sha> --project-item <project-item-id> --github-project-status Done --github-issue-state closed --apply --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo . --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos release-evidence --repo . --release-tag v0.6.1 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.6.1.json --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
-PYTHONPATH=src ./.venv/bin/python -m speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
+./.venv/bin/speculoos --version
+./.venv/bin/speculoos --help
+./.venv/bin/speculoos actors select --role merge_actor --json
+./.venv/bin/speculoos auth status --actor user_api --json
+./.venv/bin/speculoos auth status --actor user_api --broker-status-check --json
+./.venv/bin/speculoos fresque draft --task pr-168-example --objective "Preserve a broad objective" --context docs/carte-blanche-roadmap.md --acceptance "Ready state is explicit" --allowed-path docs/ --validation "python -m unittest discover -s tests" --json
+./.venv/bin/speculoos fresque critique --task pr-168-example --json
+./.venv/bin/speculoos fresque revise --task pr-168-example --answer "scope=Keep the first slice no-write." --decision "Commit artifacts only in a later explicit slice." --json
+./.venv/bin/speculoos fresque ready --task pr-168-example --json
+./.venv/bin/speculoos fresque split --task pr-168-example --max-tasks 4 --json
+./.venv/bin/speculoos fresque status --task pr-168-example --json
+./.venv/bin/speculoos artifact validate --kind fresque --file .speculoos/fresques/example.yaml --json
+./.venv/bin/speculoos feuilleton draft --task pr-192-example --objective "Split a larger implementation into verified episodes" --episode "id=validators;objective=Add validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" --json
+./.venv/bin/speculoos feuilleton critique --task pr-192-example --json
+./.venv/bin/speculoos feuilleton revise --task pr-192-example --episode "id=ready-loop;depends=validators;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" --json
+./.venv/bin/speculoos feuilleton ready --task pr-192-example --json
+./.venv/bin/speculoos feuilleton advance --task pr-192-example --json
+./.venv/bin/speculoos feuilleton status --task pr-192-example --json
+./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
+./.venv/bin/speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
+./.venv/bin/speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
+./.venv/bin/speculoos merge-plan --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-222/self-managed-review.json --live-check --json
+./.venv/bin/speculoos merge-execute --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --approval "approve user_api merge PR #222 base dev head speculoos/pr-222-example sha <sha> as fr-meyer" --post-merge-metadata-commit --json
+./.venv/bin/speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
+./.venv/bin/speculoos surface-sync --repo . --close-merged-task --pr 120 --merge-commit <merge-sha> --project-item <project-item-id> --github-project-status Done --github-issue-state closed --apply --json
+./.venv/bin/speculoos simplicity-check --repo . --base dev --ponytail-review-file .speculoos/ponytail-review.md --json
+./.venv/bin/speculoos plancha-status --repo . --json
+./.venv/bin/speculoos plancha-status --repo /path/to/repo --repo-slug owner/repo --json
+./.venv/bin/speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
+./.venv/bin/speculoos release-evidence --repo . --release-tag v0.7.0 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.7.0.json --json
+./.venv/bin/speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
+./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
+./.venv/bin/speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
+./.venv/bin/speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ```
 
 In OpenClaw, ProjectV2 and other privileged GitHub operations should go through

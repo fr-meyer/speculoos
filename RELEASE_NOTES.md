@@ -1,5 +1,38 @@
 ## Unreleased
 
+## v0.7.0
+
+## Added
+
+- Added Manège private-session lifecycle evidence for private runtime refs,
+  including completed, failed, cancelled, and timeout states with safe reason
+  codes and private-ref-only boundaries.
+- Added Manège worker registries and handoff gates so cancelled, failed, or
+  timeout private-session attempts can authorize a follow-up handoff while
+  active, admission-ready, or completed attempts block retries.
+- Added documentation-sync validation and publish-check gates for public
+  Speculoos surface changes, with a task-metadata no-doc-impact rationale path.
+
+## Changed
+
+- Manège reports now carry completed session lifecycle summaries for admitted
+  private-ref worker output without committing private transcripts, prompts,
+  host paths, provider payloads, model routes, or raw runtime output.
+- Release policy now treats this train as the next minor Manège boundary after
+  `v0.6.x`, because it packages new command and gate behavior rather than only
+  diagnostics.
+
+## Boundaries
+
+- No package-index publication.
+- No public repository switch or public runtime exposure.
+- No credential, billing, provider-route, or model-route changes.
+- No real Cursor Composer, Codex/OpenClaw, provider, or host runtime execution
+  is included in the packaged tests or release publication.
+- Private session refs remain `openclaw-private://` evidence pointers only;
+  raw argv, prompts, transcripts, host paths, provider payloads, model routes,
+  and raw runtime output stay outside committed Speculoos metadata.
+
 ## v0.6.1
 
 ## Fixed

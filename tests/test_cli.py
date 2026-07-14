@@ -10,7 +10,7 @@ from speculoos.cli import build_parser, main
 
 class CliTests(unittest.TestCase):
     def test_version_metadata(self) -> None:
-        self.assertEqual(__version__, "0.6.1")
+        self.assertEqual(__version__, "0.7.0")
 
     def test_help_includes_program_name(self) -> None:
         parser = build_parser()
@@ -1294,6 +1294,95 @@ class CliTests(unittest.TestCase):
         self.assertTrue(manege_handoff.require_compagnon_available)
         self.assertTrue(manege_handoff.confirm_handoff)
 
+        manege_worker_registry = parser.parse_args(
+            [
+                "manege",
+                "worker-registry",
+                "--task",
+                "pr-271-manege-worker-registry-handoff-gate",
+                "--registry-id",
+                "retry",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
+                "--worker-output-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-cursor.json",
+                "--confirm-registry",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_worker_registry.command, "manege")
+        self.assertEqual(manege_worker_registry.manege_command, "worker-registry")
+        self.assertEqual(manege_worker_registry.task, "pr-271-manege-worker-registry-handoff-gate")
+        self.assertEqual(manege_worker_registry.registry_id, "retry")
+        self.assertEqual(
+            manege_worker_registry.launch_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json"],
+        )
+        self.assertEqual(
+            manege_worker_registry.session_ref_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json"],
+        )
+        self.assertEqual(
+            manege_worker_registry.worker_output_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json"],
+        )
+        self.assertEqual(
+            manege_worker_registry.run_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/run-cursor.json"],
+        )
+        self.assertTrue(manege_worker_registry.confirm_registry)
+
+        manege_handoff_gate = parser.parse_args(
+            [
+                "manege",
+                "handoff-gate",
+                "--task",
+                "pr-271-manege-worker-registry-handoff-gate",
+                "--worker-registry-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-registry-retry.json",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--handoff-id",
+                "cursor-retry",
+                "--compagnon",
+                "cursor-composer",
+                "--compagnon-mode",
+                "implementation_handoff",
+                "--boussole-profile",
+                "balanced",
+                "--objective",
+                "Retry the docs lane after a cancelled session",
+                "--context-ref",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "docs",
+                "--validation",
+                "python3 -m unittest tests.test_workflow_plans -q",
+                "--expected-output",
+                "follow-up private transcript reference",
+                "--require-compagnon-available",
+                "--confirm-handoff-gate",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_handoff_gate.command, "manege")
+        self.assertEqual(manege_handoff_gate.manege_command, "handoff-gate")
+        self.assertEqual(manege_handoff_gate.task, "pr-271-manege-worker-registry-handoff-gate")
+        self.assertEqual(
+            manege_handoff_gate.worker_registry_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/worker-registry-retry.json",
+        )
+        self.assertEqual(manege_handoff_gate.handoff_id, "cursor-retry")
+        self.assertEqual(manege_handoff_gate.compagnon, "cursor-composer")
+        self.assertEqual(manege_handoff_gate.compagnon_mode, "implementation_handoff")
+        self.assertEqual(manege_handoff_gate.boussole_profile, "balanced")
+        self.assertTrue(manege_handoff_gate.require_compagnon_available)
+        self.assertTrue(manege_handoff_gate.confirm_handoff_gate)
+
         manege_launch = parser.parse_args(
             [
                 "manege",
@@ -1511,6 +1600,64 @@ class CliTests(unittest.TestCase):
         )
         self.assertTrue(manege_runtime_profile.confirm_invoke)
 
+        manege_session_ref = parser.parse_args(
+            [
+                "manege",
+                "session-ref",
+                "--task",
+                "pr-268-manege-session-lifecycle",
+                "--session-action",
+                "complete",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-codex.json",
+                "--session-id",
+                "codex",
+                "--session-ref",
+                "openclaw-private://sessions/speculoos/pr-268/codex",
+                "--backend",
+                "codex-openclaw",
+                "--command-profile",
+                "codex-openclaw",
+                "--reason-code",
+                "completed",
+                "--summary",
+                "Codex private session completed.",
+                "--expected-launch-head-sha",
+                "1111111111111111111111111111111111111111",
+                "--timeout-seconds",
+                "30",
+                "--confirm-session-ref",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_session_ref.command, "manege")
+        self.assertEqual(manege_session_ref.manege_command, "session-ref")
+        self.assertEqual(manege_session_ref.task, "pr-268-manege-session-lifecycle")
+        self.assertEqual(manege_session_ref.session_action, "complete")
+        self.assertEqual(manege_session_ref.session_id, "codex")
+        self.assertEqual(manege_session_ref.session_ref, "openclaw-private://sessions/speculoos/pr-268/codex")
+        self.assertEqual(manege_session_ref.backend, "codex-openclaw")
+        self.assertEqual(manege_session_ref.command_profile, "codex-openclaw")
+        self.assertTrue(manege_session_ref.confirm_session_ref)
+
+        manege_session_ref_list = parser.parse_args(
+            [
+                "manege",
+                "session-ref",
+                "--session-action",
+                "list",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-codex.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_session_ref_list.manege_command, "session-ref")
+        self.assertEqual(manege_session_ref_list.session_action, "list")
+        self.assertEqual(
+            manege_session_ref_list.session_ref_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/session-codex.json"],
+        )
+
         unsupported_runtime_profile = parser.parse_args(
             [
                 "manege",
@@ -1540,6 +1687,8 @@ class CliTests(unittest.TestCase):
                 "pr-249-manege-worker-admission",
                 "--worker-output-evidence",
                 "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
                 "--admission-id",
                 "cursor",
                 "--expected-launch-head-sha",
@@ -1558,6 +1707,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(
             manege_admit_worker.worker_output_evidence,
             "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+        )
+        self.assertEqual(
+            manege_admit_worker.session_ref_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
         )
         self.assertEqual(manege_admit_worker.admission_id, "cursor")
         self.assertEqual(manege_admit_worker.expected_launch_head_sha, "1111111111111111111111111111111111111111")

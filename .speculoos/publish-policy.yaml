@@ -29,6 +29,13 @@ planning_only:
     - "\\benables? automation\\b"
     - "\\bcuts? a release\\b"
     - "\\bpublishes? a release\\b"
+documentation_impact:
+  headings:
+    - Documentation Impact
+    - Docs Impact
+  no_impact_markers:
+    - "No user-facing documentation changes required"
+    - "no-doc-impact"
 scrub_patterns:
   - name: competitor-reference
     regex: "t[r]aycer(-parity)?"

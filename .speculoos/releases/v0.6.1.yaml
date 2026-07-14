@@ -1,15 +1,15 @@
 tag: v0.6.1
-status: prepared
+status: published
 source_branch: dev
 target_branch: main
 release_notes: RELEASE_NOTES.md
-prep_pr: null
-promotion_pr: null
-release_url: null
-tag_object_sha: null
-tag_target_sha: null
-main_merge_sha: null
-dev_sha: ca46a2790a306df043ee2e8663003ac3308fc279
+prep_pr: 264
+promotion_pr: 266
+release_url: https://github.com/fr-meyer/speculoos/releases/tag/v0.6.1
+tag_object_sha: ed1f5778b2785d2a76025161df01c02daee1ee1e
+tag_target_sha: 80090f67b973aebaf76f781cce2b919c5c2c248f
+main_merge_sha: 80090f67b973aebaf76f781cce2b919c5c2c248f
+dev_sha: 8773006a59007c263b96363b2bbd7e1442baac8a
 scope:
   - PR #262 Manege runtime-profile JSON diagnostics for unsupported command profiles
   - PR #263 metadata closeout for PR #262 and Plancha surface hygiene
@@ -46,6 +46,17 @@ evidence:
   - validation wheel built at /tmp/speculoos-wheelhouse-v061-pr264-validate/speculoos-0.6.1-py3-none-any.whl
   - validation wheel sha256 0235ddf9e0aed2338af4dbcc03dc9395f9e37ea4b75cc40fb1d6e672bf36817a
   - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, closeout residue gate, and commit-identity preflight
+  - PR #264 prepared v0.6.1 and merged to dev with merge commit cb8d5ac6679cc8a42dcc8b9e3aaf44c46fbf3222
+  - PR #264 Project item PVTI_lAHOAZY4Cs4BbaXvzgynslk moved to Done
+  - PR #265 closed PR #264 metadata with merge commit 8773006a59007c263b96363b2bbd7e1442baac8a
+  - PR #266 promoted v0.6.1 to main with merge commit 80090f67b973aebaf76f781cce2b919c5c2c248f
+  - PR #266 exact-head Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86775985502
+  - PR #266 used ignored exact-head self-managed review evidence because GitHub blocks native Mergeguez approval on broker-authored release PRs
+  - PR #266 Project item PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo moved to Done
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.6.1
+  - tag object ed1f5778b2785d2a76025161df01c02daee1ee1e
+  - tag target 80090f67b973aebaf76f781cce2b919c5c2c248f
+  - broker release readback confirmed tag_exists=true and release_exists=true
 notes:
   - v0.6.1 is a patch release because it packages compatible diagnostics/ergonomics after the first stable runtime-profile release.
   - Private session lifecycle refs remain the next meaningful Manège boundary.

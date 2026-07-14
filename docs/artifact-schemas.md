@@ -875,6 +875,81 @@ model routes, and model output must stay out of committed evidence. Invocation
 evidence is still not worker output admission; the lane needs later
 `worker-output`/`runtime-adapter` evidence and `admit-worker` before integration.
 
+## Manège Private Session Reference Evidence
+
+`manege session-ref` records sanitized private session lifecycle evidence for a
+profile-backed runtime lane. It can write create, attach, running, complete,
+fail, cancel, or timeout state after `--confirm-session-ref`, or list existing
+`session-<id>.json` evidence with `--session-action list`. Speculoos does not
+create, attach, inspect, cancel, or time out the private host session itself;
+the artifact is an operator-local evidence boundary:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_private_session_ref_evidence",
+  "session_id": "cursor",
+  "status": "session_ref_recorded",
+  "action": "complete",
+  "state": "completed",
+  "launch_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+  "backend": {
+    "key": "cursor-composer",
+    "source": "session_lifecycle_contract",
+    "runtime_policy": "operator_local_private_session"
+  },
+  "command_profile": {
+    "key": "cursor-composer",
+    "backend": "cursor-composer",
+    "launcher_contract": "speculoos-runtime-profile-v1",
+    "session_ref_role": "private_runtime_session_ref",
+    "generated_argv_committed": false,
+    "runner_path_committed": false
+  },
+  "session": {
+    "ref": "openclaw-private://sessions/speculoos/pr-268/cursor",
+    "state": "completed",
+    "state_source": "operator_local_private_runner",
+    "terminal": true,
+    "attachable": false,
+    "cancel_requested": false,
+    "timeout_seconds": 120
+  },
+  "private_boundary": {
+    "session_ref": "private_ref_only",
+    "raw_prompts": "not_committed",
+    "raw_transcripts": "not_committed",
+    "host_paths": "not_committed",
+    "provider_payloads": "not_committed",
+    "model_routes": "not_committed",
+    "raw_runtime_output": "not_committed",
+    "host_runtime_details": "operator_local_only"
+  },
+  "safety_boundary": {
+    "session_ref_evidence_written": true,
+    "speculoos_runtime_executed": false,
+    "speculoos_host_session_spawned": false,
+    "speculoos_provider_call_performed": false,
+    "branch_pushed": false,
+    "pull_request_opened": false,
+    "merge_performed": false,
+    "release_performed": false
+  }
+}
+```
+
+The session reference must use `openclaw-private://`. Optional
+`--previous-session-ref-evidence` checks same-session transitions, requires the
+previous evidence to match the current launch evidence/head/backend/profile,
+refuses duplicate `create` transitions, and refuses to advance from an
+already-terminal state. Failed, cancelled, and timeout states require a safe
+`--reason-code`; consumers reject terminal session evidence missing that reason.
+`manege admit-worker` may consume a completed
+`session-<id>.json` with `--session-ref-evidence`; it blocks failed, cancelled,
+or timeout session states and carries completed session lifecycle metadata into
+admitted run evidence. `manege report` then surfaces that completed lifecycle
+on accepted lanes.
+
 ## Manège Worker Output Evidence
 
 `manege worker-output` consumes one `launch-<id>.json` artifact and writes a
@@ -958,6 +1033,108 @@ provider payloads, and model routes must stay out of committed evidence. Neither
 `worker-output` nor `runtime-adapter` admits the worker output into run evidence;
 that still requires the later `manege admit-worker` gate.
 
+## Manège Worker Registry Evidence
+
+`manege worker-registry` consumes same-lane `launch-<id>.json`,
+`session-<id>.json`, `worker-<id>.json`, and optional admitted
+`run-<id>.json` artifacts and writes one sanitized
+`worker-registry-<id>.json` summary only after `--confirm-registry`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_worker_registry_evidence",
+  "registry_id": "retry",
+  "status": "registry_ready",
+  "task": "pr-271-manege-worker-registry-handoff-gate",
+  "lane": {
+    "id": "docs",
+    "task": "pr-271-manege-worker-registry-handoff-gate",
+    "branch": "speculoos/pr-271-manege-worker-registry-handoff-gate"
+  },
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "attempts": [
+    {
+      "label": "cursor",
+      "launch_id": "cursor",
+      "handoff_id": "cursor",
+      "session_id": "cursor",
+      "state": "handoff_required",
+      "next_action": "handoff-gate",
+      "reason_code": "operator_cancelled"
+    }
+  ],
+  "flow": {
+    "state": "handoff_required",
+    "next_action": "handoff-gate",
+    "attempt_count": 1,
+    "latest_terminal_reason_code": "operator_cancelled",
+    "handoff_gate_allowed": true
+  },
+  "private_boundary": {
+    "session_refs": "private_ref_only",
+    "raw_prompts": "not_committed",
+    "raw_transcripts": "not_committed",
+    "host_paths": "not_committed",
+    "provider_payloads": "not_committed",
+    "model_routes": "not_committed",
+    "raw_runtime_output": "not_committed"
+  }
+}
+```
+
+The registry normalizes one lane's private worker attempts into a single public
+task-flow view. `flow.state` may be `active_session`, `handoff_required`,
+`admission_ready`, `completed`, or `blocked`. `flow.handoff_gate_allowed` must
+only be true when the latest effective state is `handoff_required`. Registry
+evidence never commits raw prompts, transcripts, host paths, provider payloads,
+model routes, or raw runtime output; it only preserves safe ids, lane
+continuity, attempt summaries, private refs, and terminal reason codes needed
+for the next public gate.
+
+## Manège Handoff Gate Evidence
+
+`manege handoff-gate` consumes one `worker-registry-<id>.json` plus the lane
+manifest and writes a follow-up `handoff-<id>.json` only after
+`--confirm-handoff-gate`. It reuses the normal
+`manege_compagnon_handoff_evidence` envelope and adds registry continuity:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_compagnon_handoff_evidence",
+  "handoff_id": "cursor-retry",
+  "status": "handoff_ready",
+  "task": "pr-271-manege-worker-registry-handoff-gate",
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "worker_registry": {
+    "source_worker_registry_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/worker-registry-retry.json",
+    "flow_state": "handoff_required",
+    "next_action": "handoff-gate",
+    "attempt_count": 1,
+    "latest_terminal_attempt_label": "cursor",
+    "latest_terminal_reason_code": "operator_cancelled"
+  },
+  "handoff_gate": {
+    "source": "worker_registry",
+    "allowed": true,
+    "required_flow_state": "handoff_required",
+    "registry_state": "handoff_required"
+  }
+}
+```
+
+The gate blocks follow-up handoffs when the registry is still `active_session`,
+already `admission_ready`, already `completed`, or otherwise not explicitly
+`handoff_required`. It also requires the worker registry lane id, branch,
+manifest, and recorded lane `HEAD` to match the lane manifest, requires a new
+`--handoff-id` that does not reuse an existing launch or handoff id from the
+registry, and refuses local-command Compagnons. Like `manege handoff`, it
+records intent and compatibility only; it does not launch an executor, shell,
+provider call, push, PR, merge, or release.
+
 ## Manège Worker Admission Evidence
 
 `manege admit-worker` consumes one `worker-<id>.json` artifact and writes a
@@ -988,6 +1165,13 @@ That admitted `run-<id>.json` is the bridge back into `manege report`,
       "ref": "openclaw-private://sessions/speculoos/pr-249/cursor",
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "role": "evidence"
+    },
+    "session_lifecycle": {
+      "source_session_ref_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
+      "session_id": "cursor",
+      "state": "completed",
+      "terminal": true,
+      "ref": "openclaw-private://sessions/speculoos/pr-249/cursor"
     }
   },
   "safety_boundary": {

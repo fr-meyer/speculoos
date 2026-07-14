@@ -8,6 +8,9 @@ Speculoos uses Semantic Versioning, even before `1.0`.
 - `dev` is the integration branch.
 - Feature branches target `dev`.
 - Releases are promotion PRs from `dev` to `main`.
+- Feature PRs that change public Speculoos surfaces should land matching
+  user-facing docs updates, or explicitly record a reviewed no-doc-impact
+  rationale in task metadata and the PR packet.
 
 ## Tags and Releases
 

@@ -1,0 +1,70 @@
+id: pr-267-v0-6-1-release-closeout
+title: Close v0.6.1 release metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-267-v0-6-1-release-closeout
+base_branch: dev
+github:
+  issue: null
+  pull_request: 267
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyoBCs
+  project_status: Done
+  head_sha: 833e3505f55e0ed7716548ed9445f9001e8f4cfd
+post_merge_expected:
+  pull_request: 267
+  base_branch: dev
+  head_branch: speculoos/pr-267-v0-6-1-release-closeout
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - mark v0.6.1 as published
+  - record release prep, promotion, tag, and GitHub Release evidence
+  - set latest_release_tag to v0.6.1
+  - record the broker-authored PR #266 native-review limitation and exact-head evidence
+  - keep the release closeout task in self_finalizing_closeout state instead of ordinary implementation
+non_goals:
+  - package-index publication
+  - public repository switch or public runtime exposure
+  - changing Mergeguez review policy
+  - Vibe cloud or org API migration
+  - new GitHub or Vibe credential routes
+  - ruleset, branch-protection, or GitHub App permission changes
+  - credential, billing, provider-route, or model-route changes
+  - real Cursor/Codex/provider/host runtime execution
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw runtime output
+acceptance:
+  - release metadata records GitHub Release URL
+  - release metadata records verified tag object and target
+  - manifest latest_release_tag is v0.6.1
+  - PR #264 release-prep task remains recorded as merged and Done
+  - PR #266 promotion task is recorded as merged and Done
+  - closeout task status is self_finalizing_closeout
+  - local validation passes
+  - live review-evidence is satisfied by primary mergeguez_review
+validation:
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - ./.venv/bin/python -m speculoos release-plan --release-tag v0.6.1 --previous-tag v0.6.0 --release-source-branch dev --release-target-branch main --dry-run --json
+  - ./.venv/bin/python -m speculoos plancha-status --repo . --json
+  - ./.venv/bin/python -m speculoos validate --repo . --task pr-267-v0-6-1-release-closeout --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - PR #264 prepared v0.6.1 and merged to dev with merge commit cb8d5ac6679cc8a42dcc8b9e3aaf44c46fbf3222
+  - PR #264 Project item PVTI_lAHOAZY4Cs4BbaXvzgynslk moved to Done
+  - PR #265 closed PR #264 metadata with merge commit 8773006a59007c263b96363b2bbd7e1442baac8a
+  - PR #266 promoted v0.6.1 to main with merge commit 80090f67b973aebaf76f781cce2b919c5c2c248f
+  - PR #266 exact-head Mergeguez check run passed at https://github.com/fr-meyer/speculoos/runs/86775985502
+  - PR #266 ignored self-managed review artifact approved exact head 8773006a59007c263b96363b2bbd7e1442baac8a with 0 findings and 0 blocking findings
+  - PR #266 merged_by.login verified as fr-meyer through user_api release merge evidence
+  - PR #266 Project item PVTI_lAHOAZY4Cs4BbaXvzgyn4Yo moved to Done
+  - GitHub Release published at https://github.com/fr-meyer/speculoos/releases/tag/v0.6.1
+  - tag object ed1f5778b2785d2a76025161df01c02daee1ee1e
+  - tag target 80090f67b973aebaf76f781cce2b919c5c2c248f
+  - broker release readback confirmed tag_exists=true and release_exists=true
+  - 'PR #267 opened for pr-267-v0-6-1-release-closeout'
+  - 'PR #267 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyoBCs'
+notes:
+  - Release publication used the approved broker lane. No package-index publication, public repository switch, credential change, billing change, provider-route change, model-route change, or real runtime execution was performed.

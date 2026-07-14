@@ -1,0 +1,52 @@
+id: pr-272-documentation-sync-gate
+title: Add documentation sync gate
+status: merged
+branch: speculoos/pr-272-documentation-sync-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: 271
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyvqGw
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyvqGw
+  project_status: Done
+  head_sha: 716baa687d32955099fd909f0db5797bd536bdaf
+  merge_commit: a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf
+post_merge_expected:
+  pull_request: 271
+  base_branch: dev
+  head_branch: speculoos/pr-272-documentation-sync-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a `speculoos validate` documentation-sync gate for public Speculoos surface changes
+  - add a `speculoos publish-check` Documentation Impact packet check
+  - allow explicit task metadata `documentation_impact.status: none` with a rationale when no user-facing docs are required
+  - document the documentation-sync expectation in release/process docs
+non_goals:
+  - changing GitHub, Vibe/Plancha, release, credential, provider, or model-route behavior
+  - running autonomous loops or changing merge actors
+  - cutting or publishing a release
+acceptance:
+  - validation blocks public Speculoos surface changes without docs or an explicit no-doc-impact rationale
+  - validation passes when matching README/docs changes exist
+  - publish-check requires a Documentation Impact section for public surface changes
+  - publish-check verifies changed documentation is named, or verifies explicit no-doc-impact wording and task rationale
+  - focused validation and publish-check tests cover the new gate
+  - local validation passes
+validation:
+  - ./.venv/bin/python -m unittest tests.test_validation tests.test_publish_check -q
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/speculoos validate --repo . --task pr-272-documentation-sync-gate --validation "git diff --check" --json
+evidence:
+  - branch created from live dev at fb5575e28f38e87566d6317630e74720fd888469 after PR 270 merged
+  - 'PR #271 opened for pr-272-documentation-sync-gate'
+  - 'PR #271 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyvqGw'
+  - 'PR #271 reviewed exact head 716baa687d32955099fd909f0db5797bd536bdaf through Mergeguez with 0 blocking findings'
+  - 'PR #271 merged to dev with merge commit a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf'
+  - remote branch speculoos/pr-272-documentation-sync-gate deleted after merge
+notes:
+  - This is an internal governance gate. It does not require live GitHub or Vibe writes until PR publication.

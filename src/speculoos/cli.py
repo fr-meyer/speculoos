@@ -71,6 +71,7 @@ from .workflow_plans import (
     MANEGE_CONFLICT_POLICIES,
     MANEGE_RUNTIME_COMMAND_PROFILES,
     MANEGE_RUNTIME_BACKENDS,
+    MANEGE_SESSION_ACTIONS,
     MANEGE_WORKER_RESULTS,
     enchainements_command,
     manege_command,
@@ -1496,6 +1497,61 @@ def build_parser() -> argparse.ArgumentParser:
     manege_handoff_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-handoff.")
     manege_handoff_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_worker_registry_parser = manege_subparsers.add_parser(
+        "worker-registry",
+        help="Summarize multiple private-session worker attempts into one Manège task-flow registry.",
+    )
+    add_common_repo_options(manege_worker_registry_parser)
+    manege_worker_registry_parser.add_argument("--task", help="Task id for this worker registry evidence.")
+    manege_worker_registry_parser.add_argument("--registry-id", default="lane-workers", help="Safe id for the worker registry evidence.")
+    manege_worker_registry_parser.add_argument("--launch-evidence", action="append", default=[], help="Repo-safe path to a Manège launch-<id>.json file. Repeatable.")
+    manege_worker_registry_parser.add_argument("--session-ref-evidence", action="append", default=[], help="Repo-safe path to a Manège session-<id>.json file. Repeatable.")
+    manege_worker_registry_parser.add_argument("--worker-output-evidence", action="append", default=[], help="Repo-safe path to a Manège worker-<id>.json file. Repeatable.")
+    manege_worker_registry_parser.add_argument("--run-evidence", action="append", default=[], help="Repo-safe path to a Manège run-<id>.json file. Repeatable.")
+    manege_worker_registry_parser.add_argument("--confirm-registry", action="store_true", help="Actually write sanitized worker registry evidence.")
+    manege_worker_registry_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-registry.")
+    manege_worker_registry_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    manege_handoff_gate_parser = manege_subparsers.add_parser(
+        "handoff-gate",
+        help="Authorize a follow-up Manège handoff from worker-registry evidence after terminal private sessions.",
+    )
+    add_common_repo_options(manege_handoff_gate_parser)
+    manege_handoff_gate_parser.add_argument("--task", help="Task id for this lane handoff-gate report.")
+    manege_handoff_gate_parser.add_argument("--worker-registry-evidence", help="Repo-safe path to a Manège worker-registry-<id>.json file.")
+    manege_handoff_gate_parser.add_argument("--lane-manifest", help="Repo-safe path to a lane-manifest.json produced by manege apply.")
+    manege_handoff_gate_parser.add_argument("--handoff-id", default="lane-handoff")
+    manege_handoff_gate_parser.add_argument("--compagnon", "--executor-profile", dest="compagnon", help="Compagnon profile required for this follow-up handoff.")
+    manege_handoff_gate_parser.add_argument(
+        "--compagnon-mode",
+        choices=COMPAGNONNAGE_MODES,
+        default="implementation_handoff",
+        help="Compagnonnage mode to require. Defaults to implementation_handoff.",
+    )
+    manege_handoff_gate_parser.add_argument("--boussole-profile", help="Optional Boussole profile compatibility check for the Compagnon.")
+    manege_handoff_gate_parser.add_argument("--compagnonnage-file", dest="config_file", help="Compagnonnage config file. Defaults to .speculoos/compagnonnage.yaml.")
+    manege_handoff_gate_parser.add_argument("--objective", help="Single-line sanitized objective for the follow-up handoff.")
+    manege_handoff_gate_parser.add_argument("--context-ref", action="append", default=[], help="Reference to already-available context. Repeatable.")
+    manege_handoff_gate_parser.add_argument(
+        "--allowed-path",
+        "--write-path",
+        action="append",
+        default=[],
+        dest="allowed_paths",
+        help="Repo-relative path the external worker may modify. Repeatable.",
+    )
+    manege_handoff_gate_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    manege_handoff_gate_parser.add_argument("--expected-output", action="append", default=[], help="Expected handoff output or evidence item. Repeatable.")
+    manege_handoff_gate_parser.add_argument(
+        "--require-compagnon-available",
+        action="store_true",
+        help="Run the no-execution Compagnonnage availability check and block unavailable adapters.",
+    )
+    manege_handoff_gate_parser.add_argument("--max-changed-files", default="100")
+    manege_handoff_gate_parser.add_argument("--confirm-handoff-gate", action="store_true", help="Actually write sanitized follow-up handoff evidence.")
+    manege_handoff_gate_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-handoff-gate.")
+    manege_handoff_gate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_launch_parser = manege_subparsers.add_parser(
         "launch",
         help="Gate sanitized non-local Compagnon launch evidence from a prepared handoff.",
@@ -1634,6 +1690,40 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_invoke_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-invoke.")
     manege_runtime_invoke_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    manege_session_ref_parser = manege_subparsers.add_parser(
+        "session-ref",
+        help="Record or list sanitized private runtime session lifecycle references.",
+    )
+    add_common_repo_options(manege_session_ref_parser)
+    manege_session_ref_parser.add_argument("--task", help="Task id for this private session reference evidence.")
+    manege_session_ref_parser.add_argument(
+        "--session-action",
+        choices=MANEGE_SESSION_ACTIONS,
+        default="create",
+        help="Lifecycle action to record, or list to summarize existing session evidence.",
+    )
+    manege_session_ref_parser.add_argument("--launch-evidence", help="Repo-safe path to a Manège launch-<id>.json file.")
+    manege_session_ref_parser.add_argument("--session-id", default="lane-session", help="Safe id for the private session reference.")
+    manege_session_ref_parser.add_argument("--session-ref", help="Private session reference. Must use openclaw-private://.")
+    manege_session_ref_parser.add_argument("--previous-session-ref-evidence", help="Optional previous session-<id>.json evidence for transition checks.")
+    manege_session_ref_parser.add_argument("--session-ref-evidence", action="append", default=[], help="Session evidence to list when --session-action list is used. Repeatable.")
+    manege_session_ref_parser.add_argument("--backend", choices=MANEGE_RUNTIME_BACKENDS, help="Private runtime backend expected by launch evidence.")
+    manege_session_ref_parser.add_argument(
+        "--command-profile",
+        choices=MANEGE_RUNTIME_COMMAND_PROFILES,
+        help="Backend-scoped command profile that owns the private session reference.",
+    )
+    manege_session_ref_parser.add_argument(
+        "--reason-code",
+        help="Safe reason code for failed, cancelled, or timeout states; required for fail, cancel, and timeout.",
+    )
+    manege_session_ref_parser.add_argument("--summary", help="Single-line sanitized session lifecycle summary.")
+    manege_session_ref_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the session lifecycle event.")
+    manege_session_ref_parser.add_argument("--timeout-seconds", default="120")
+    manege_session_ref_parser.add_argument("--confirm-session-ref", action="store_true", help="Actually write sanitized session reference evidence.")
+    manege_session_ref_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-session-ref.")
+    manege_session_ref_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     manege_admit_worker_parser = manege_subparsers.add_parser(
         "admit-worker",
         help="Admit reviewed private-ref worker output as lane run evidence.",
@@ -1641,6 +1731,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_repo_options(manege_admit_worker_parser)
     manege_admit_worker_parser.add_argument("--task", help="Task id for this worker admission evidence.")
     manege_admit_worker_parser.add_argument("--worker-output-evidence", help="Repo-safe path to a Manège worker-<id>.json file.")
+    manege_admit_worker_parser.add_argument("--session-ref-evidence", help="Optional repo-safe path to completed Manège session-<id>.json evidence.")
     manege_admit_worker_parser.add_argument("--admission-id", default="admitted-worker")
     manege_admit_worker_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
     manege_admit_worker_parser.add_argument(
