@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgywag8
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywag8
-  project_status: In Progress
+  project_status: Done
   head_sha: f09a4c4c5796ae96a976ae6e4464bfc074b2242b
+  merge_commit: c7f1e6d2bc818e9233c30d4b13c1b7e43bb6a13c
 post_merge_expected:
   pull_request: 276
   base_branch: dev
@@ -69,5 +70,11 @@ evidence:
   - local release-evidence could not run before tag sync because the local private clone could not fetch the new tag; broker release readback is the publication evidence for this closeout
   - 'PR #276 opened for pr-276-v0-7-0-release-closeout'
   - 'PR #276 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgywag8'
+  - PR #276 Mergeguez review approved exact head 54a59d39ef879b55ee5268d25338bed3b31bb6fd
+  - PR #276 review URL https://github.com/fr-meyer/speculoos/pull/276#pullrequestreview-4692504116
+  - PR #276 check run passed at https://github.com/fr-meyer/speculoos/runs/87042406581
+  - PR #276 merged to dev with merge commit c7f1e6d2bc818e9233c30d4b13c1b7e43bb6a13c
+  - PR #276 Project item PVTI_lAHOAZY4Cs4BbaXvzgywag8 moved to Done
+  - PR #276 branch cleanup deleted speculoos/pr-276-v0-7-0-release-closeout
 notes:
   - Release publication used the approved broker lane. No package-index publication, public repository switch, credential change, billing change, provider-route change, model-route change, or real runtime execution was performed.

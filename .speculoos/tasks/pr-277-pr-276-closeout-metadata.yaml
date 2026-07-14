@@ -1,0 +1,56 @@
+id: pr-277-pr-276-closeout-metadata
+title: Close PR 276 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-277-pr-276-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Review
+post_merge_expected:
+  pull_request: 277
+  base_branch: dev
+  head_branch: speculoos/pr-277-pr-276-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - archive PR 276 merged and Project Done evidence
+  - record v0.7.0 release closeout merge evidence
+  - return manifest and GitHub surface metadata to idle
+  - keep this closeout task in self_finalizing_closeout state instead of ordinary implementation
+non_goals:
+  - changing product behavior or command implementations
+  - promoting main, tagging, publishing a GitHub Release, or package-index publication
+  - changing GitHub rulesets, branch protection, credentials, model routes, billing, public exposure, or app permissions
+  - executing Cursor Composer, Codex/OpenClaw, host shells, providers, model runtimes, or private runner behavior
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw output
+documentation_impact:
+  status: none
+  rationale: Metadata closeout only; the user-facing v0.7.0 release notes and install docs landed in PR 273.
+acceptance:
+  - PR 276 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
+  - repo-local active task surfaces are idle after the closeout change lands
+  - v0.7.0 release metadata remains published
+  - manifest latest_release_tag remains v0.7.0
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - git diff --check
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos plancha-status --repo . --json
+  - ./.venv/bin/speculoos validate --repo . --task pr-277-pr-276-closeout-metadata --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - PR #276 merged to dev with merge commit c7f1e6d2bc818e9233c30d4b13c1b7e43bb6a13c
+  - PR #276 Mergeguez review approved exact head 54a59d39ef879b55ee5268d25338bed3b31bb6fd
+  - PR #276 review URL https://github.com/fr-meyer/speculoos/pull/276#pullrequestreview-4692504116
+  - PR #276 check run passed at https://github.com/fr-meyer/speculoos/runs/87042406581
+  - PR #276 branch cleanup deleted speculoos/pr-276-v0-7-0-release-closeout
+  - PR #276 Project item PVTI_lAHOAZY4Cs4BbaXvzgywag8 moved to Done
+  - surface-sync closeout cleared repo-local active task metadata
+notes:
+  - This is a metadata-only closeout after the v0.7.0 release publication and release-metadata closeout. Private runner material remains outside committed Speculoos metadata.
