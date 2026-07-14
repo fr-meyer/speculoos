@@ -5,12 +5,12 @@ branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 273
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgywFsw
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywFsw
   project_status: In Progress
-  head_sha: merge-plan-exact-head
+  head_sha: 91a82b02a505d95914716e8c7a15aed0776fa328
 post_merge_expected:
   pull_request: 273
   base_branch: dev
@@ -78,5 +78,7 @@ evidence:
   - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, documentation-sync gate, closeout residue gate, and commit-identity preflight
   - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, Documentation Impact, task identity/scope consistency, and scrub-pattern checks
   - 'PR #272 was opened by mergeguez[bot] and cannot receive native Mergeguez review; this branch supersedes it through the user-authored PR lane'
+  - 'PR #273 opened for pr-273-v0-7-0-release-prep'
+  - 'PR #273 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgywFsw'
 notes:
   - v0.7.0 is a minor release because it packages new Manège command/gate behavior and a new documentation-sync validation gate.
