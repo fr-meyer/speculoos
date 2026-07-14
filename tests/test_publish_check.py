@@ -193,6 +193,101 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         self.assertEqual(report["status"], "blocked")
         self.assertIn("PR body and commit message must reflect the task title or scope", report["blockers"])
 
+    def test_publish_check_blocks_missing_documentation_impact_section(self) -> None:
+        repo = self.make_repo()
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+        body = self.valid_body().replace(
+            "- `feature.txt`\n",
+            "- `feature.txt`\n- `src/speculoos/doc_gate.py`\n",
+        )
+        body_path, commit_path = self.write_packet(body=body)
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("PR body must include a Documentation Impact section", " ".join(report["blockers"]))
+
+    def test_publish_check_passes_when_docs_are_named(self) -> None:
+        repo = self.make_repo()
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+        doc_path = repo / "docs" / "doc-gate.md"
+        doc_path.parent.mkdir(parents=True, exist_ok=True)
+        doc_path.write_text("# Documentation Gate\n", encoding="utf-8")
+        body = self.valid_body().replace(
+            "- `feature.txt`\n",
+            "- `feature.txt`\n- `src/speculoos/doc_gate.py`\n- `docs/doc-gate.md`\n",
+        ) + """
+
+## Documentation Impact
+
+- Updated `docs/doc-gate.md` to explain the new validation gate.
+"""
+        body_path, commit_path = self.write_packet(body=body)
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "ok")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["documentation_impact"], "passed")
+
+    def test_publish_check_requires_explicit_no_doc_impact_wording(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks/pr-149-publish-check-gate.yaml").write_text(
+            """id: pr-149-publish-check-gate
+title: Add publish-check gate
+scope:
+  - add publish-check
+documentation_impact:
+  status: none
+  rationale: Internal validation and packet wording only; no user-facing docs changed.
+""",
+            encoding="utf-8",
+        )
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+        body = self.valid_body().replace(
+            "- `feature.txt`\n",
+            "- `feature.txt`\n- `.speculoos/tasks/pr-149-publish-check-gate.yaml`\n- `src/speculoos/doc_gate.py`\n",
+        ) + """
+
+## Documentation Impact
+
+- No user-facing documentation changes required: internal validation and packet wording only.
+"""
+        body_path, commit_path = self.write_packet(body=body)
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "ok")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["documentation_impact"], "passed")
+
+    def test_publish_check_blocks_no_doc_impact_without_task_rationale(self) -> None:
+        repo = self.make_repo()
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+        body = self.valid_body().replace(
+            "- `feature.txt`\n",
+            "- `feature.txt`\n- `src/speculoos/doc_gate.py`\n",
+        ) + """
+
+## Documentation Impact
+
+- No user-facing documentation changes required: internal validation and packet wording only.
+"""
+        body_path, commit_path = self.write_packet(body=body)
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("task metadata must declare documentation_impact.status: none", " ".join(report["blockers"]))
+
 
 if __name__ == "__main__":
     unittest.main()

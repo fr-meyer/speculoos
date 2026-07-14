@@ -155,9 +155,92 @@ github:
         self.assertIn("pr-11-pr-010-closeout-metadata#11=implementation", statuses["metadata_closeout_residue"]["detail"])
         self.assertTrue(any("mark them self_finalizing_closeout" in blocker for blocker in report["blockers"]))
 
+    def test_validate_blocks_public_surface_changes_without_docs(self) -> None:
+        repo = self.make_repo()
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "blocked")
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["documentation_sync"]["status"], "failed")
+        self.assertIn("public Speculoos surface changes require README.md or docs/ updates", " ".join(report["blockers"]))
+
+    def test_validate_passes_public_surface_changes_with_docs(self) -> None:
+        repo = self.make_repo()
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+        doc_path = repo / "docs" / "doc-gate.md"
+        doc_path.parent.mkdir(parents=True, exist_ok=True)
+        doc_path.write_text("# Documentation Gate\n", encoding="utf-8")
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "ok")
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["documentation_sync"]["status"], "passed")
+
+    def test_validate_allows_task_documentation_impact_none_with_rationale(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+title: Internal validation tightening
+documentation_impact:
+  status: none
+  rationale: Internal validation and PR packet enforcement only; no user-facing command contract changed.
+""",
+            encoding="utf-8",
+        )
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "ok")
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["documentation_sync"]["status"], "passed")
+        self.assertIn("Internal validation and PR packet enforcement only", statuses["documentation_sync"]["detail"])
+
+    def test_validate_blocks_documentation_impact_none_without_rationale(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+title: Internal validation tightening
+documentation_impact:
+  status: none
+""",
+            encoding="utf-8",
+        )
+        code_path = repo / "src" / "speculoos" / "doc_gate.py"
+        code_path.parent.mkdir(parents=True, exist_ok=True)
+        code_path.write_text("DOC_GATE = True\n", encoding="utf-8")
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "blocked")
+        statuses = {check["name"]: check for check in report["checks"]}
+        self.assertEqual(statuses["documentation_sync"]["status"], "failed")
+        self.assertIn("documentation_impact.status none requires documentation_impact.rationale", " ".join(report["blockers"]))
+
     def test_validate_warns_when_project_sync_pending_and_broker_exists(self) -> None:
         repo = self.make_repo()
         (repo / ".speculoos/surfaces").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+title: Project sync lint fixture
+documentation_impact:
+  status: none
+  rationale: Test-only project sync metadata fixture; no user-facing docs changed.
+""",
+            encoding="utf-8",
+        )
         (repo / ".speculoos/surfaces/github.yaml").write_text(
             "\n".join(
                 [

@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-271-manege-worker-registry-handoff-gate
+canonical_task: pr-272-documentation-sync-gate
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+  working_branch: speculoos/pr-272-documentation-sync-gate
   default_branch: main
 status:
   phase: in_review
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+    head_branch: speculoos/pr-272-documentation-sync-gate
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -119,5 +119,5 @@ gates:
     - private-data-check-pass
     - review-policy-recorded
 current_task:
-  id: pr-271-manege-worker-registry-handoff-gate
-  branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+  id: pr-272-documentation-sync-gate
+  branch: speculoos/pr-272-documentation-sync-gate

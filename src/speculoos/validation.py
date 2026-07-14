@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from .documentation_sync import classify_documentation_sync_paths, parse_documentation_impact
 from .reporting import emit_report
 from .status import collect_status
 from .surfaces import broker_available, default_broker_command, load_github_surface, needs_project_sync
@@ -76,6 +77,16 @@ def _read_yaml_mapping(path: Path) -> dict[str, Any]:
     except (OSError, yaml.YAMLError):
         return {}
     return payload if isinstance(payload, dict) else {}
+
+
+def _load_task_metadata(repo: Path, task: str | None, warnings: list[str]) -> tuple[dict[str, Any], str | None]:
+    if not task:
+        return {}, None
+    path = repo / ".speculoos" / "tasks" / f"{task}.yaml"
+    if not path.exists():
+        warnings.append(f"task metadata not found for documentation-sync lint: {path}")
+        return {}, str(path)
+    return _read_yaml_mapping(path), str(path)
 
 
 def _as_mapping(value: Any) -> dict[str, Any]:
@@ -183,6 +194,40 @@ def changed_files(repo: Path) -> list[str]:
     return sorted(names)
 
 
+def documentation_sync_gate(
+    repo: Path,
+    task_payload: dict[str, Any],
+) -> tuple[dict[str, str], list[str], dict[str, str]]:
+    files = changed_files(repo)
+    public_surface_files, user_facing_docs = classify_documentation_sync_paths(files)
+    facts = {
+        "public_surface_count": str(len(public_surface_files)),
+        "user_facing_doc_count": str(len(user_facing_docs)),
+    }
+    if not public_surface_files:
+        return _check("documentation_sync", "passed", "no public Speculoos surface changes"), [], facts
+
+    impact_status, rationale, errors = parse_documentation_impact(task_payload)
+    if errors:
+        detail = "; ".join(errors)[:300]
+        return _check("documentation_sync", "failed", detail), errors, facts
+
+    if user_facing_docs:
+        detail = f"public={len(public_surface_files)} docs={len(user_facing_docs)}"
+        return _check("documentation_sync", "passed", detail), [], facts
+
+    if impact_status == "none" and rationale:
+        facts["documentation_impact_override"] = "none"
+        return _check("documentation_sync", "passed", rationale[:300]), [], facts
+
+    detail = ", ".join(public_surface_files[:5])
+    blockers = [
+        "public Speculoos surface changes require README.md or docs/ updates, "
+        "or task metadata documentation_impact.status: none with a rationale"
+    ]
+    return _check("documentation_sync", "failed", detail[:300]), blockers, facts
+
+
 def private_data_scan(repo: Path) -> tuple[dict[str, str], str | None]:
     files = changed_files(repo)
     if not files:
@@ -280,6 +325,9 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
         facts["task"] = args.task
     else:
         warnings.append("missing --task; validation will run repo-level checks only")
+    task_payload, task_metadata_path = _load_task_metadata(repo, args.task, warnings)
+    if task_metadata_path:
+        facts["task_file"] = task_metadata_path
 
     github_surface = load_github_surface(repo)
     github_metadata = github_surface.get("metadata", {})
@@ -307,6 +355,12 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
     checks.append(check)
     if blocker:
         blockers.append(blocker)
+
+    check, doc_blockers, doc_facts = documentation_sync_gate(repo, task_payload)
+    checks.append(check)
+    blockers.extend(doc_blockers)
+    for key, value in doc_facts.items():
+        facts[f"documentation_sync.{key}"] = value
 
     check, residue_blockers = metadata_closeout_residue_gate(repo)
     checks.append(check)
