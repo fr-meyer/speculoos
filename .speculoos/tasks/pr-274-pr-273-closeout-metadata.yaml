@@ -1,0 +1,62 @@
+id: pr-274-pr-273-closeout-metadata
+title: Close PR 273 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-274-pr-273-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 274
+  base_branch: dev
+  head_branch: speculoos/pr-274-pr-273-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - archive PR 273 merged and Project Done evidence
+  - record v0.7.0 release-prep merge evidence before promotion
+  - record that bot-authored PR 272 was superseded and closed as merged by PR 273
+  - return manifest, GitHub surface, and Vibe/Plancha mirror metadata to idle
+  - keep this closeout task in self_finalizing_closeout state instead of ordinary implementation
+non_goals:
+  - changing product behavior or command implementations
+  - promoting main, tagging, publishing a GitHub Release, or package-index publication
+  - changing GitHub rulesets, branch protection, credentials, model routes, billing, public exposure, or app permissions
+  - executing Cursor Composer, Codex/OpenClaw, host shells, providers, model runtimes, or private runner behavior
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw output
+documentation_impact:
+  status: none
+  rationale: Metadata closeout only; the user-facing v0.7.0 release notes and install docs landed in PR 273.
+acceptance:
+  - PR 273 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
+  - superseded PR 272 is recorded as bot-authored and branch-cleaned
+  - repo-local active task surfaces are idle after the closeout change lands
+  - v0.7.0 release metadata records PR 273 as the prep PR and dev at the prep merge commit
+  - closeout task status is self_finalizing_closeout
+  - metadata closeout residue validation passes
+validation:
+  - git diff --check
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos plancha-status --repo . --json
+  - ./.venv/bin/speculoos validate --repo . --task pr-274-pr-273-closeout-metadata --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - PR 273 merged to dev with merge commit bd45710555f7c5fc5605eebdd536942c6a21232e
+  - PR 273 Mergeguez review approved exact head 9bc21254dc3284a4757c64fc6204ba825f0a72b0
+  - PR 273 review URL https://github.com/fr-meyer/speculoos/pull/273#pullrequestreview-4692146192
+  - PR 273 check run passed at https://github.com/fr-meyer/speculoos/runs/87033338331
+  - PR 273 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep-user-authored
+  - PR 273 Project item PVTI_lAHOAZY4Cs4BbaXvzgywFsw moved to Done
+  - PR 272 was bot-authored by mergeguez[bot], could not receive native Mergeguez review, and was superseded by user-authored PR 273
+  - PR 272 closed as merged after PR 273 landed
+  - PR 272 branch cleanup deleted speculoos/pr-273-v0-7-0-release-prep
+  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - publish-check passed with 6 metadata files, canonical release-flow wording, Publication Boundary terms, no-doc-impact rationale, task identity/scope consistency, and scrub-pattern checks
+notes:
+  - This is a metadata-only closeout before the v0.7.0 dev-to-main promotion. Private runner material remains outside committed Speculoos metadata.
