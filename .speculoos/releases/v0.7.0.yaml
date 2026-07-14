@@ -1,0 +1,56 @@
+tag: v0.7.0
+status: prepared
+source_branch: dev
+target_branch: main
+release_notes: RELEASE_NOTES.md
+prep_pr: null
+promotion_pr: null
+release_url: null
+tag_object_sha: null
+tag_target_sha: null
+main_merge_sha: null
+dev_sha: a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf
+scope:
+  - PR #268 Manège private session lifecycle refs
+  - PR #269 Manège session-ref dogfood metadata
+  - PR #271 Manège worker registry and handoff gate
+  - PR #272 documentation-sync validation and publish-check gate
+out_of_scope:
+  - package-index publication
+  - public repository switch or public runtime exposure
+  - Vibe cloud/org API migration or new credential route
+  - credential, billing, provider-route, model-route, ruleset, branch-protection, or GitHub App permission changes
+  - real Cursor Composer, Codex/OpenClaw, provider, host-shell, or model runtime execution during publication
+  - committing private runner shims, raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw runtime output
+validation:
+  - ./.venv/bin/speculoos --version
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+  - ./.venv/bin/speculoos release-plan --release-tag v0.7.0 --previous-tag v0.6.1 --release-source-branch dev --release-target-branch main --dry-run --json
+  - ./.venv/bin/speculoos plancha-status --repo . --json
+  - ./.venv/bin/python -m pip wheel . --no-deps --wheel-dir /tmp/speculoos-wheelhouse-v070-pr273
+evidence:
+  - release prep branch created from dev at a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf
+  - PR #270 merged worker registry and handoff-gate support with merge commit fb5575e28f38e87566d6317630e74720fd888469
+  - PR #271 merged documentation-sync validation and publish-check support with merge commit a3cfb8997d8c3938f11a7d9d720fe93a8262bbbf
+  - dogfood cursor-composer path covered cancelled and timeout terminal private-session attempts
+  - dogfood codex-openclaw path covered failed and timeout terminal private-session attempts
+  - dogfood terminal worker registries reported handoff_required and allowed follow-up handoff-gate evidence
+  - dogfood admission-ready registries blocked follow-up handoff-gate evidence for both cursor-composer and codex-openclaw
+  - dogfood report accepted cursor and codex admitted lanes with zero overlap and completed session lifecycle summaries
+  - editable install passed and installed speculoos 0.7.0
+  - speculoos --version reports 0.7.0
+  - python compileall passed for src and tests
+  - full unittest discovery passed with 471 tests
+  - git diff --check passed
+  - release-plan dry-run for v0.7.0 passed
+  - Plancha readback passed with active task pr-273-v0-7-0-release-prep and drift 0
+  - primary wheel built at /tmp/speculoos-wheelhouse-v070-pr273/speculoos-0.7.0-py3-none-any.whl
+  - primary wheel sha256 39765ad314449edf13a3256574ac00b1235f47331996a23437876fa8153022f7
+  - validation wheel built at /tmp/speculoos-wheelhouse-v070-pr273-validate/speculoos-0.7.0-py3-none-any.whl
+  - validation wheel sha256 a0c2d3b9606df0547ead0a08423041db7ad119e3276763a45c1aef65985a588d
+  - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, documentation-sync gate, closeout residue gate, and commit-identity preflight
+  - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, Documentation Impact, task identity/scope consistency, and scrub-pattern checks
+notes:
+  - v0.7.0 is a minor release because it packages new Manège command/gate behavior and a new documentation-sync validation gate.
