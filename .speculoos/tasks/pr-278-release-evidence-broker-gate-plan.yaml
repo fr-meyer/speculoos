@@ -1,0 +1,51 @@
+id: pr-278-release-evidence-broker-gate-plan
+title: Plan broker-aware release evidence gate
+status: in_review
+branch: speculoos/pr-278-release-evidence-broker-gate-plan
+base_branch: dev
+github:
+  issue: null
+  pull_request: 278
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw07A
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw07A
+  project_status: In Progress
+  head_sha: 81976b9b80362a1d88fb2515375f79b6c78ceaf1
+post_merge_expected:
+  pull_request: 278
+  base_branch: dev
+  head_branch: speculoos/pr-278-release-evidence-broker-gate-plan
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - require broker sync of main/tags before release metadata closeout
+  - require local release-evidence to pass after broker sync before normal closeout
+  - define broker readback alone as a degraded fallback that needs explicit metadata and follow-up
+  - plan broker-aware release-evidence inputs for private repositories
+non_goals:
+  - implementing broker-aware release-evidence in this PR
+  - changing release publication behavior
+  - tagging, promoting, or publishing a release
+  - changing credentials, broker permissions, model routes, billing, rulesets, branch protection, or GitHub App permissions
+documentation_impact:
+  status: updated
+  rationale: Release-policy and README operator guidance now record the post-publication evidence gate and planned broker-aware release-evidence follow-up.
+acceptance:
+  - docs/release-policy.md requires broker sync-branch main before release closeout evidence
+  - README Release Evidence section documents the same operator sequence
+  - broker readback alone is documented as degraded fallback after broker-sync/local-evidence failure
+  - future broker-aware release-evidence scope is recorded with broker-command and broker-repo inputs
+validation:
+  - git diff --check
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos plancha-status --repo . --json
+  - ./.venv/bin/speculoos validate --repo . --task pr-278-release-evidence-broker-gate-plan --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - v0.7.0 closeout initially relied on broker release readback because the local clone had not fetched the fresh private tag
+  - follow-up broker sync-branch main fetched v0.7.0 locally and local release-evidence passed
+  - 'PR #278 opened for pr-278-release-evidence-broker-gate-plan'
+  - 'PR #278 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyw07A'
+notes:
+  - This is a planning/documentation PR. The implementation follow-up should add broker-aware release-evidence behavior and tests.

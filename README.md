@@ -170,6 +170,20 @@ requires an annotated tag and emits both `<tag>^{tag}` as `tag_object_sha` and
 brokered release command by making tag object capture independent of transient
 GitHub Release readback timing.
 
+For private repository releases, closeout must first refresh the stable branch
+and tags through the approved broker path:
+
+```bash
+mergeguez sync-branch speculoos main --json
+./.venv/bin/speculoos release-evidence --repo . --release-tag v0.7.0 --expected-target <main-merge-sha> --json
+```
+
+If local `release-evidence` still cannot pass after broker sync, broker release
+readback may be recorded only as a degraded fallback with a follow-up task. The
+planned hardening is broker-aware `release-evidence` so tag and release facts
+can be verified through `--broker-command` / `--broker-repo` without depending
+on local tag freshness.
+
 ## Self-Managed Reviewer Evidence
 
 `self-review-evidence` validates an ignored local reviewer artifact and returns
