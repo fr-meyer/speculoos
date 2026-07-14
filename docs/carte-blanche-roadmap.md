@@ -121,6 +121,10 @@ is richer live execution, evidence writing, and admin-gated rollout:
    auto-commit policy, and no auto-push/merge by default.
 9. **Private facts stay private.** Do not commit tokens, SecretRefs, host paths,
    raw prompts, raw model output, local Vibe SQLite facts, or raw executor logs.
+10. **Documentation ships with the slice.** When commands, evidence schemas, or
+    workflow contracts change, the same PR should refresh the developer install
+    path plus the relevant command map, artifact schema reference, and roadmap
+    or checklist entry.
 
 ## Workflow Runtime Enforcement
 
@@ -813,6 +817,13 @@ Current implemented slice:
   `--confirm-worker-output`. It records private-ref output and payload
   changed-file evidence while keeping actual Cursor/Codex host/session
   execution outside committed command material.
+- `speculoos manege worker-registry` consumes same-lane launch, session-ref,
+  worker-output, and optional admitted run evidence, then writes one sanitized
+  `worker-registry-<id>.json` task-flow summary only after
+  `--confirm-registry`. It reports whether the lane is still active, needs a
+  follow-up handoff, is ready for admission, or is already completed without
+  committing prompts, transcripts, host paths, provider payloads, model routes,
+  or raw runtime output.
 - `speculoos manege runtime-invoke` consumes one sanitized launch authorization
   artifact, verifies the private runtime backend contract and exact lane head,
   and can run one explicit argv-style operator-local command or backend-scoped
@@ -827,6 +838,12 @@ Current implemented slice:
   worker evidence, and writes normal `run-<id>.json` lane evidence only after
   `--confirm-admission`. Blocked/cancelled worker output remains worker
   evidence and cannot enter integration gates.
+- `speculoos manege handoff-gate` consumes one sanitized worker registry,
+  requires a new handoff id plus a non-local `agent_handoff` Compagnon, and
+  writes follow-up `handoff-<id>.json` evidence only when the registry shows a
+  terminal non-admittable attempt. It blocks active sessions, admission-ready
+  worker evidence, completed runs, head drift, and id reuse without launching
+  an executor, shell, provider, push, PR, merge, or release.
 - `speculoos manege integrate` consumes one completed lane run evidence file,
   verifies base freshness and exact lane PR head SHA, requires live merge-plan
   review evidence, and can delegate to the existing auto-merge and
@@ -849,21 +866,23 @@ Completed Manège runtime boundaries:
   validates previous-state transitions, and lets `admit-worker` carry completed
   session evidence into run evidence while blocking failed, cancelled, or
   timeout states from admission.
+- `speculoos manege worker-registry` and `speculoos manege handoff-gate` bridge
+  multiple private worker attempts back into one public lane flow. They expose
+  when a lane must wait, retry through a fresh handoff, admit completed worker
+  output, or stop because a completed run already exists, while keeping the
+  retry continuity in sanitized evidence only.
 
 Remaining Manège work:
 
-- private operator dogfood for the session lifecycle flow across both
-  `cursor-composer` and `codex-openclaw`, including stale ref, bad previous
-  state, unavailable private runner, and timeout/cancel operator feel.
-- public diagnostics only for friction observed during dogfood, such as clearer
-  status wording or session-ref evidence hints. Public Speculoos should keep
-  only sanitized profile/session diagnostics, private refs, and evidence gates;
-  raw runner paths, argv, prompts, transcripts, provider payloads, model routes,
-  credentials, host paths, and concrete session details stay operator-local.
-- follow-up dogfood hardened the public session lifecycle gate so previous
-  evidence must match the same launch/head/backend/profile, duplicate `create`
-  transitions are blocked, and fail/cancel/timeout states carry a safe reason
-  code.
+- multi-attempt operator dogfood across both `cursor-composer` and
+  `codex-openclaw`, including handoff-required retries, admission-ready worker
+  outputs, completed-run registries, and conflicting follow-up handoff ids.
+- public diagnostics only for friction observed during registry/gate dogfood,
+  such as clearer flow-state wording or tighter retry hints. Public Speculoos
+  should keep only sanitized profile/session diagnostics, private refs, and
+  evidence gates; raw runner paths, argv, prompts, transcripts, provider
+  payloads, model routes, credentials, host paths, and concrete session details
+  stay operator-local.
 
 ## Implementation Order
 

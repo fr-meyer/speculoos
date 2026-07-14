@@ -1294,6 +1294,95 @@ class CliTests(unittest.TestCase):
         self.assertTrue(manege_handoff.require_compagnon_available)
         self.assertTrue(manege_handoff.confirm_handoff)
 
+        manege_worker_registry = parser.parse_args(
+            [
+                "manege",
+                "worker-registry",
+                "--task",
+                "pr-271-manege-worker-registry-handoff-gate",
+                "--registry-id",
+                "retry",
+                "--launch-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
+                "--worker-output-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--run-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/run-cursor.json",
+                "--confirm-registry",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_worker_registry.command, "manege")
+        self.assertEqual(manege_worker_registry.manege_command, "worker-registry")
+        self.assertEqual(manege_worker_registry.task, "pr-271-manege-worker-registry-handoff-gate")
+        self.assertEqual(manege_worker_registry.registry_id, "retry")
+        self.assertEqual(
+            manege_worker_registry.launch_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/launch-cursor.json"],
+        )
+        self.assertEqual(
+            manege_worker_registry.session_ref_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json"],
+        )
+        self.assertEqual(
+            manege_worker_registry.worker_output_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json"],
+        )
+        self.assertEqual(
+            manege_worker_registry.run_evidence,
+            ["../worktrees/docs/.speculoos/manege/docs/evidence/run-cursor.json"],
+        )
+        self.assertTrue(manege_worker_registry.confirm_registry)
+
+        manege_handoff_gate = parser.parse_args(
+            [
+                "manege",
+                "handoff-gate",
+                "--task",
+                "pr-271-manege-worker-registry-handoff-gate",
+                "--worker-registry-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-registry-retry.json",
+                "--lane-manifest",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+                "--handoff-id",
+                "cursor-retry",
+                "--compagnon",
+                "cursor-composer",
+                "--compagnon-mode",
+                "implementation_handoff",
+                "--boussole-profile",
+                "balanced",
+                "--objective",
+                "Retry the docs lane after a cancelled session",
+                "--context-ref",
+                "docs/carte-blanche-roadmap.md",
+                "--allowed-path",
+                "docs",
+                "--validation",
+                "python3 -m unittest tests.test_workflow_plans -q",
+                "--expected-output",
+                "follow-up private transcript reference",
+                "--require-compagnon-available",
+                "--confirm-handoff-gate",
+                "--json",
+            ]
+        )
+        self.assertEqual(manege_handoff_gate.command, "manege")
+        self.assertEqual(manege_handoff_gate.manege_command, "handoff-gate")
+        self.assertEqual(manege_handoff_gate.task, "pr-271-manege-worker-registry-handoff-gate")
+        self.assertEqual(
+            manege_handoff_gate.worker_registry_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/worker-registry-retry.json",
+        )
+        self.assertEqual(manege_handoff_gate.handoff_id, "cursor-retry")
+        self.assertEqual(manege_handoff_gate.compagnon, "cursor-composer")
+        self.assertEqual(manege_handoff_gate.compagnon_mode, "implementation_handoff")
+        self.assertEqual(manege_handoff_gate.boussole_profile, "balanced")
+        self.assertTrue(manege_handoff_gate.require_compagnon_available)
+        self.assertTrue(manege_handoff_gate.confirm_handoff_gate)
+
         manege_launch = parser.parse_args(
             [
                 "manege",

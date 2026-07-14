@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: pr-271-manege-worker-registry-handoff-gate
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-271-manege-worker-registry-handoff-gate
   default_branch: main
 status:
-  phase: idle
-  pret_a_coder: idle
+  phase: manege-worker-registry-handoff-gate
+  pret_a_coder: in_progress
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -118,4 +118,6 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: null
+current_task:
+  id: pr-271-manege-worker-registry-handoff-gate
+  branch: speculoos/pr-271-manege-worker-registry-handoff-gate

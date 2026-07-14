@@ -1033,6 +1033,108 @@ provider payloads, and model routes must stay out of committed evidence. Neither
 `worker-output` nor `runtime-adapter` admits the worker output into run evidence;
 that still requires the later `manege admit-worker` gate.
 
+## Manège Worker Registry Evidence
+
+`manege worker-registry` consumes same-lane `launch-<id>.json`,
+`session-<id>.json`, `worker-<id>.json`, and optional admitted
+`run-<id>.json` artifacts and writes one sanitized
+`worker-registry-<id>.json` summary only after `--confirm-registry`:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_worker_registry_evidence",
+  "registry_id": "retry",
+  "status": "registry_ready",
+  "task": "pr-271-manege-worker-registry-handoff-gate",
+  "lane": {
+    "id": "docs",
+    "task": "pr-271-manege-worker-registry-handoff-gate",
+    "branch": "speculoos/pr-271-manege-worker-registry-handoff-gate"
+  },
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "attempts": [
+    {
+      "label": "cursor",
+      "launch_id": "cursor",
+      "handoff_id": "cursor",
+      "session_id": "cursor",
+      "state": "handoff_required",
+      "next_action": "handoff-gate",
+      "reason_code": "operator_cancelled"
+    }
+  ],
+  "flow": {
+    "state": "handoff_required",
+    "next_action": "handoff-gate",
+    "attempt_count": 1,
+    "latest_terminal_reason_code": "operator_cancelled",
+    "handoff_gate_allowed": true
+  },
+  "private_boundary": {
+    "session_refs": "private_ref_only",
+    "raw_prompts": "not_committed",
+    "raw_transcripts": "not_committed",
+    "host_paths": "not_committed",
+    "provider_payloads": "not_committed",
+    "model_routes": "not_committed",
+    "raw_runtime_output": "not_committed"
+  }
+}
+```
+
+The registry normalizes one lane's private worker attempts into a single public
+task-flow view. `flow.state` may be `active_session`, `handoff_required`,
+`admission_ready`, `completed`, or `blocked`. `flow.handoff_gate_allowed` must
+only be true when the latest effective state is `handoff_required`. Registry
+evidence never commits raw prompts, transcripts, host paths, provider payloads,
+model routes, or raw runtime output; it only preserves safe ids, lane
+continuity, attempt summaries, private refs, and terminal reason codes needed
+for the next public gate.
+
+## Manège Handoff Gate Evidence
+
+`manege handoff-gate` consumes one `worker-registry-<id>.json` plus the lane
+manifest and writes a follow-up `handoff-<id>.json` only after
+`--confirm-handoff-gate`. It reuses the normal
+`manege_compagnon_handoff_evidence` envelope and adds registry continuity:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "manege_compagnon_handoff_evidence",
+  "handoff_id": "cursor-retry",
+  "status": "handoff_ready",
+  "task": "pr-271-manege-worker-registry-handoff-gate",
+  "manifest": "../worktrees/docs/.speculoos/manege/docs/evidence/lane-manifest.json",
+  "head_sha": "1111111111111111111111111111111111111111",
+  "worker_registry": {
+    "source_worker_registry_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/worker-registry-retry.json",
+    "flow_state": "handoff_required",
+    "next_action": "handoff-gate",
+    "attempt_count": 1,
+    "latest_terminal_attempt_label": "cursor",
+    "latest_terminal_reason_code": "operator_cancelled"
+  },
+  "handoff_gate": {
+    "source": "worker_registry",
+    "allowed": true,
+    "required_flow_state": "handoff_required",
+    "registry_state": "handoff_required"
+  }
+}
+```
+
+The gate blocks follow-up handoffs when the registry is still `active_session`,
+already `admission_ready`, already `completed`, or otherwise not explicitly
+`handoff_required`. It also requires the worker registry lane id, branch,
+manifest, and recorded lane `HEAD` to match the lane manifest, requires a new
+`--handoff-id` that does not reuse an existing launch or handoff id from the
+registry, and refuses local-command Compagnons. Like `manege handoff`, it
+records intent and compatibility only; it does not launch an executor, shell,
+provider call, push, PR, merge, or release.
+
 ## Manège Worker Admission Evidence
 
 `manege admit-worker` consumes one `worker-<id>.json` artifact and writes a

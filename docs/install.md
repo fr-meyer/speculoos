@@ -32,9 +32,10 @@ pipx install --force "git+https://github.com/fr-meyer/speculoos.git@v0.6.1"
 For local development from a checkout:
 
 ```bash
+./.venv/bin/python -m pip install -e .
 ./.venv/bin/python -m unittest discover -s tests
-PYTHONPATH=src ./.venv/bin/python -m speculoos --version
-PYTHONPATH=src ./.venv/bin/python -m speculoos --help
+./.venv/bin/speculoos --version
+./.venv/bin/speculoos --help
 ```
 
 ## Package Index Policy

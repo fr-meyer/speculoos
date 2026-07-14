@@ -2151,6 +2151,268 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertIn("state must be completed before worker admission (got cancelled)", " ".join(admit_report["blockers"]))
         self.assertFalse((lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "run-cursor.json").exists())
 
+    def test_manege_worker_registry_reports_handoff_required_after_cancelled_session(self) -> None:
+        repo = self.make_repo()
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-271-manege-worker-registry-handoff-gate",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        session_exit, session_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                session_action="cancel",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-271/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code="operator_cancelled",
+                summary="Cursor private session was cancelled.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(session_exit, 0)
+
+        registry_exit, registry_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-registry",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                registry_id="retry",
+                launch_evidence=[],
+                session_ref_evidence=[session_report["session_ref_evidence_file"]],
+                worker_output_evidence=[],
+                run_evidence=[],
+                confirm_registry=True,
+                dry_run=False,
+            ),
+        )
+
+        registry_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "worker-registry-retry.json"
+        self.assertEqual(registry_exit, 0)
+        self.assertEqual(registry_report["status"], "registry_ready")
+        self.assertEqual(registry_report["flow"]["state"], "handoff_required")
+        self.assertEqual(registry_report["flow"]["next_action"], "handoff-gate")
+        self.assertTrue(registry_report["flow"]["handoff_gate_allowed"])
+        self.assertTrue(registry_path.exists())
+        registry_evidence = json.loads(registry_path.read_text(encoding="utf-8"))
+        self.assertEqual(registry_evidence["kind"], "manege_worker_registry_evidence")
+        self.assertEqual(registry_evidence["flow"]["latest_terminal_reason_code"], "operator_cancelled")
+        self.assertEqual(registry_evidence["attempts"][0]["reason_code"], "operator_cancelled")
+
+    def test_manege_handoff_gate_writes_followup_handoff_after_terminal_session(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-271-manege-worker-registry-handoff-gate",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+
+        session_exit, session_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                session_action="cancel",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-271/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code="operator_cancelled",
+                summary="Cursor private session was cancelled.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(session_exit, 0)
+
+        registry_exit, registry_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-registry",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                registry_id="retry",
+                launch_evidence=[],
+                session_ref_evidence=[session_report["session_ref_evidence_file"]],
+                worker_output_evidence=[],
+                run_evidence=[],
+                confirm_registry=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(registry_exit, 0)
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor"):
+            handoff_exit, handoff_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="handoff-gate",
+                    task="pr-271-manege-worker-registry-handoff-gate",
+                    worker_registry_evidence=registry_report["worker_registry_evidence_file"],
+                    lane_manifest=manifest,
+                    handoff_id="cursor-retry",
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    objective="Retry the docs lane after a cancelled session.",
+                    context_ref=["docs/carte-blanche-roadmap.md"],
+                    allowed_paths=["docs"],
+                    validations=["python3 -m unittest tests.test_workflow_plans -q"],
+                    expected_output=["follow-up private transcript reference"],
+                    require_compagnon_available=True,
+                    max_changed_files="10",
+                    confirm_handoff_gate=True,
+                    dry_run=False,
+                ),
+            )
+
+        handoff_path = lane_root / ".speculoos" / "manege" / "docs" / "evidence" / "handoff-cursor-retry.json"
+        self.assertEqual(handoff_exit, 0)
+        self.assertEqual(handoff_report["status"], "handoff_ready")
+        self.assertEqual(handoff_report["worker_registry"]["flow_state"], "handoff_required")
+        self.assertTrue(handoff_report["handoff_gate"]["allowed"])
+        self.assertTrue(handoff_path.exists())
+        handoff_evidence = json.loads(handoff_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            handoff_evidence["worker_registry"]["source_worker_registry_evidence"],
+            registry_report["worker_registry_evidence_file"],
+        )
+        self.assertEqual(handoff_evidence["handoff_gate"]["source"], "worker_registry")
+        self.assertTrue(handoff_evidence["handoff_gate"]["allowed"])
+
+    def test_manege_handoff_gate_blocks_admission_ready_worker_registry(self) -> None:
+        repo = self.make_repo()
+        self.write_compagnonnage(repo)
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-271-manege-worker-registry-handoff-gate",
+        )
+        head_sha = subprocess.check_output(["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True).strip()
+        docs_path = lane_root / "docs" / "registry.md"
+        docs_path.parent.mkdir(parents=True, exist_ok=True)
+        docs_path.write_text("# Registry\n", encoding="utf-8")
+
+        worker_exit, _worker_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-output",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                launch_evidence=launch_evidence,
+                worker_id="cursor",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-271/cursor",
+                output_sha256="f" * 64,
+                result="completed",
+                summary="Worker completed with private output.",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                confirm_worker_output=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(worker_exit, 0)
+
+        session_exit, session_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="session-ref",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                session_action="complete",
+                launch_evidence=launch_evidence,
+                session_id="cursor",
+                session_ref="openclaw-private://sessions/speculoos/pr-271/cursor",
+                previous_session_ref_evidence=None,
+                session_ref_evidence=[],
+                backend="cursor-composer",
+                command_profile="cursor-composer",
+                reason_code="completed",
+                summary="Cursor private session completed.",
+                expected_launch_head_sha=head_sha,
+                timeout_seconds="30",
+                confirm_session_ref=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(session_exit, 0)
+
+        registry_exit, registry_report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="worker-registry",
+                task="pr-271-manege-worker-registry-handoff-gate",
+                registry_id="ready",
+                launch_evidence=[],
+                session_ref_evidence=[session_report["session_ref_evidence_file"]],
+                worker_output_evidence=[f"../{lane_root.parent.name}/docs/.speculoos/manege/docs/evidence/worker-cursor.json"],
+                run_evidence=[],
+                confirm_registry=True,
+                dry_run=False,
+            ),
+        )
+        self.assertEqual(registry_exit, 0)
+        self.assertEqual(registry_report["flow"]["state"], "admission_ready")
+
+        with mock.patch("speculoos.compagnonnage.shutil.which", return_value="/usr/bin/cursor"):
+            handoff_exit, handoff_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="handoff-gate",
+                    task="pr-271-manege-worker-registry-handoff-gate",
+                    worker_registry_evidence=registry_report["worker_registry_evidence_file"],
+                    lane_manifest=manifest,
+                    handoff_id="cursor-retry",
+                    compagnon="cursor-composer",
+                    compagnon_mode="implementation_handoff",
+                    boussole_profile="balanced",
+                    config_file=None,
+                    objective="Retry the docs lane after a ready worker output.",
+                    context_ref=["docs/carte-blanche-roadmap.md"],
+                    allowed_paths=["docs"],
+                    validations=["python3 -m unittest tests.test_workflow_plans -q"],
+                    expected_output=["follow-up private transcript reference"],
+                    require_compagnon_available=True,
+                    max_changed_files="10",
+                    confirm_handoff_gate=True,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(handoff_exit, 1)
+        self.assertEqual(handoff_report["status"], "blocked")
+        self.assertIn("flow state must be handoff_required", " ".join(handoff_report["blockers"]))
+
     def test_manege_runtime_adapter_blocks_tampered_launch_profile(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
