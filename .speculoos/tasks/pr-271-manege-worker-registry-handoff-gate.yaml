@@ -1,6 +1,6 @@
 id: pr-271-manege-worker-registry-handoff-gate
 title: Add Manège worker registry and handoff gate
-status: implementation
+status: merged
 branch: speculoos/pr-271-manege-worker-registry-handoff-gate
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
-  project_status: In Progress
-  head_sha: 04c72180afd8ab939606b5f45e3e4b1e078a2b27
+  project_status: Done
+  head_sha: c7d71bf7078b68383b6030a40dd66c22274122f3
+  merge_commit: fb5575e28f38e87566d6317630e74720fd888469
 post_merge_expected:
   pull_request: 270
   base_branch: dev
@@ -50,6 +51,8 @@ evidence:
   - PR 269 dogfood confirmed stale previous evidence, duplicate create transitions, and terminal reason-code handling before this multi-session follow-up slice
   - 'PR #270 opened for pr-271-manege-worker-registry-handoff-gate'
   - 'PR #270 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyviHs'
+  - 'PR #270 merged with merge commit fb5575e28f38e87566d6317630e74720fd888469'
+  - remote branch speculoos/pr-271-manege-worker-registry-handoff-gate deleted after merge
 notes:
   - The registry and gate stay evidence-only. They coordinate private session retries without introducing private runner implementation into committed Speculoos artifacts.
   - Documentation sync for command/evidence slices should update the developer install path plus the relevant command map, artifact schema, and roadmap/checklist entry in the same PR.

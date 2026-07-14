@@ -8,8 +8,8 @@ project:
   status: local-apply-supported
 task:
   status: implementation
-  id: pr-271-manege-worker-registry-handoff-gate
-  speculoos_task: pr-271-manege-worker-registry-handoff-gate
+  id: pr-272-documentation-sync-gate
+  speculoos_task: pr-272-documentation-sync-gate
   command: null
 notes:
   - Vibe remains a local Plancha surface.

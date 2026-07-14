@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from .documentation_sync import classify_documentation_sync_paths, parse_documentation_impact
 from .reporting import emit_report
 from .validation import changed_files
 
@@ -47,6 +48,13 @@ DEFAULT_POLICY: dict[str, Any] = {
             r"\benables? automation\b",
             r"\bcuts? a release\b",
             r"\bpublishes? a release\b",
+        ],
+    },
+    "documentation_impact": {
+        "headings": ["Documentation Impact", "Docs Impact"],
+        "no_impact_markers": [
+            "No user-facing documentation changes required",
+            "no-doc-impact",
         ],
     },
     "scrub_patterns": [
@@ -208,6 +216,27 @@ def _listed_changed_files(markdown: str, headings: list[str]) -> list[str] | Non
     return sorted(dict.fromkeys(files))
 
 
+def _section_lines(markdown: str, headings: list[str]) -> list[str] | None:
+    wanted = {_normalize_heading(heading) for heading in headings}
+    in_section = False
+    found_heading = False
+    lines: list[str] = []
+    for line in markdown.splitlines():
+        if line.startswith("#"):
+            heading = _normalize_heading(line)
+            if in_section and heading not in wanted:
+                break
+            if heading in wanted:
+                in_section = True
+                found_heading = True
+                continue
+        if in_section:
+            lines.append(line)
+    if not found_heading:
+        return None
+    return lines
+
+
 def _without_changed_files_section(markdown: str, headings: list[str]) -> str:
     wanted = {_normalize_heading(heading) for heading in headings}
     if not wanted:
@@ -326,6 +355,69 @@ def _check_publication_boundary(policy: dict[str, Any], pr_body: str, checks: li
         blockers.append("PR body publication boundary is missing required terms")
     else:
         checks.append(_check("publication_boundary", "passed", f"{len(required)} term(s)"))
+
+
+def _check_documentation_impact(
+    *,
+    repo: Path,
+    policy: dict[str, Any],
+    pr_body: str,
+    base: str,
+    task_payload: dict[str, Any],
+    checks: list[dict[str, str]],
+    blockers: list[str],
+) -> None:
+    public_surface_files, user_facing_docs = classify_documentation_sync_paths(_actual_changed_files(repo, base))
+    if not public_surface_files:
+        checks.append(_check("documentation_impact", "skipped", "no public Speculoos surface changes"))
+        return
+
+    config = policy.get("documentation_impact", {})
+    section_lines = _section_lines(pr_body, [str(item) for item in _as_list(config.get("headings"))])
+    if section_lines is None:
+        checks.append(_check("documentation_impact", "failed", "missing documentation impact section"))
+        blockers.append("PR body must include a Documentation Impact section when public Speculoos surfaces change")
+        return
+
+    section_text = "\n".join(section_lines)
+    impact_status, rationale, errors = parse_documentation_impact(task_payload)
+    if errors:
+        checks.append(_check("documentation_impact", "failed", "; ".join(errors)[:300]))
+        blockers.extend(errors)
+        return
+
+    if user_facing_docs:
+        mentioned = [path for path in user_facing_docs if _contains_casefold(section_text, path)]
+        if not mentioned:
+            checks.append(_check("documentation_impact", "failed", "docs changed but not named in packet"))
+            blockers.append("Documentation Impact section must mention at least one changed user-facing doc path")
+            return
+        checks.append(_check("documentation_impact", "passed", ", ".join(mentioned[:3])[:300]))
+        return
+
+    if impact_status != "none" or not rationale:
+        checks.append(_check("documentation_impact", "failed", "missing task no-doc-impact rationale"))
+        blockers.append(
+            "task metadata must declare documentation_impact.status: none with rationale when public surfaces change without user-facing docs"
+        )
+        return
+
+    markers = [str(item) for item in _as_list(config.get("no_impact_markers"))]
+    marker_hits = [marker for marker in markers if _contains_casefold(section_text, marker)]
+    if not marker_hits:
+        checks.append(_check("documentation_impact", "failed", "missing explicit no-doc-impact wording"))
+        blockers.append("Documentation Impact section must explicitly say why no user-facing docs changed")
+        return
+
+    explanation = _markdown_plain_text(section_text)
+    for marker in marker_hits:
+        explanation = re.sub(re.escape(marker), "", explanation, flags=re.IGNORECASE)
+    if len(explanation.strip(" :-\n\t")) < 8:
+        checks.append(_check("documentation_impact", "failed", "missing no-doc-impact explanation"))
+        blockers.append("Documentation Impact section must include a short no-doc-impact explanation")
+        return
+
+    checks.append(_check("documentation_impact", "passed", rationale[:300]))
 
 
 def _check_planning_overclaim(policy: dict[str, Any], corpus: str, checks: list[dict[str, str]], blockers: list[str]) -> None:
@@ -459,6 +551,15 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
         )
         _check_release_flow(policy, corpus, checks, blockers)
         _check_publication_boundary(policy, pr_body, checks, blockers)
+        _check_documentation_impact(
+            repo=repo,
+            policy=policy,
+            pr_body=pr_body,
+            base=args.base,
+            task_payload=task_payload,
+            checks=checks,
+            blockers=blockers,
+        )
         _check_planning_overclaim(policy, corpus, checks, blockers)
         _check_task_identity(
             task_id=args.task,
