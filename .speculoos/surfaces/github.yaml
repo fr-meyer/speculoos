@@ -18,15 +18,14 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-278-release-evidence-broker-gate-plan
-  pull_request: 278
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw07A
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw07A
-  branch: speculoos/pr-278-release-evidence-broker-gate-plan
+  id: pr-280-pr-278-closeout-metadata
+  pull_request: 280
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
+  branch: speculoos/pr-280-pr-278-closeout-metadata
   status: In Progress
   project_status: In Progress
-  head_sha: 81976b9b80362a1d88fb2515375f79b6c78ceaf1
-pull_request: 278
+pull_request: 280
 last_closeout_task:
   id: pr-276-v0-7-0-release-closeout
   issue: null
