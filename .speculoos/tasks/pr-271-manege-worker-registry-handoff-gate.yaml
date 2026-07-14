@@ -5,12 +5,12 @@ branch: speculoos/pr-271-manege-worker-registry-handoff-gate
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 270
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
   project_status: In Progress
-  head_sha: null
+  head_sha: 04c72180afd8ab939606b5f45e3e4b1e078a2b27
 scope:
   - add a Manège worker-registry command that normalizes multiple launch, session-ref, worker-output, and admitted-run artifacts into one same-lane task-flow view
   - add a Manège handoff-gate command that only authorizes a follow-up handoff when the registry shows the previous private session attempts are terminal and non-admittable
@@ -41,6 +41,8 @@ validation:
 evidence:
   - branch rebased onto live dev at 7d92e229e634acded0208469933bc9ac2953e74a after the PR 269 closeout metadata tree landed
   - PR 269 dogfood confirmed stale previous evidence, duplicate create transitions, and terminal reason-code handling before this multi-session follow-up slice
+  - 'PR #270 opened for pr-271-manege-worker-registry-handoff-gate'
+  - 'PR #270 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyviHs'
 notes:
   - The registry and gate stay evidence-only. They coordinate private session retries without introducing private runner implementation into committed Speculoos artifacts.
   - Documentation sync for command/evidence slices should update the developer install path plus the relevant command map, artifact schema, and roadmap/checklist entry in the same PR.
