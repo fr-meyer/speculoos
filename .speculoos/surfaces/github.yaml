@@ -20,15 +20,15 @@ project:
 current_task:
   id: pr-273-v0-7-0-release-prep
   issue: null
-  pull_request: 272
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgywCvc
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywCvc
-  branch: speculoos/pr-273-v0-7-0-release-prep
+  pull_request_project_item: null
+  branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
   status: In Progress
   project_status: In Progress
-  head_sha: cefd62c936f48c5146eeb5f821daecc37e4ca4d1
-pull_request: 272
+  head_sha: merge-plan-exact-head
+pull_request: null
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null

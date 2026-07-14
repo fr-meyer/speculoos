@@ -6,7 +6,7 @@ repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-273-v0-7-0-release-prep
+  working_branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
   default_branch: main
 status:
   phase: in_review
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: open
     base_branch: dev
-    head_branch: speculoos/pr-273-v0-7-0-release-prep
+    head_branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -120,4 +120,4 @@ gates:
     - review-policy-recorded
 current_task:
   id: pr-273-v0-7-0-release-prep
-  branch: speculoos/pr-273-v0-7-0-release-prep
+  branch: speculoos/pr-273-v0-7-0-release-prep-user-authored

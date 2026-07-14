@@ -1,20 +1,20 @@
 id: pr-273-v0-7-0-release-prep
 title: Prepare v0.7.0 release
 status: in_progress
-branch: speculoos/pr-273-v0-7-0-release-prep
+branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
 base_branch: dev
 github:
   issue: null
-  pull_request: 272
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgywCvc
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgywCvc
+  pull_request_project_item: null
   project_status: In Progress
-  head_sha: cefd62c936f48c5146eeb5f821daecc37e4ca4d1
+  head_sha: merge-plan-exact-head
 post_merge_expected:
-  pull_request: 272
+  pull_request: 273
   base_branch: dev
-  head_branch: speculoos/pr-273-v0-7-0-release-prep
+  head_branch: speculoos/pr-273-v0-7-0-release-prep-user-authored
   head_sha: merge-plan-exact-head
   merge_actor: mergeguez_dev_merge
   delete_branch_after_merge: true
@@ -77,7 +77,6 @@ evidence:
   - validation wheel sha256 a0c2d3b9606df0547ead0a08423041db7ad119e3276763a45c1aef65985a588d
   - speculoos validate passed with version, compileall, full unittest, diff-check, release-plan, Plancha readback, wheel build, private-data scan, documentation-sync gate, closeout residue gate, and commit-identity preflight
   - publish-check passed with 12 changed files, canonical release-flow wording, Publication Boundary terms, Documentation Impact, task identity/scope consistency, and scrub-pattern checks
-  - 'PR #272 opened for pr-273-v0-7-0-release-prep'
-  - 'PR #272 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgywCvc'
+  - 'PR #272 was opened by mergeguez[bot] and cannot receive native Mergeguez review; this branch supersedes it through the user-authored PR lane'
 notes:
   - v0.7.0 is a minor release because it packages new Manège command/gate behavior and a new documentation-sync validation gate.
