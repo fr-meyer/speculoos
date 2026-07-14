@@ -10,7 +10,6 @@ github:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
   project_status: In Progress
-  head_sha: deffcbb80e5132ef12ce308f2b8b6e88abd30ee4
 post_merge_expected:
   pull_request: 280
   base_branch: dev
@@ -41,7 +40,7 @@ validation:
   - git diff --check
   - ./.venv/bin/python -m compileall -q src tests
   - ./.venv/bin/speculoos plancha-status --repo . --json
-  - ./.venv/bin/speculoos validate --repo . --task pr-279-pr-278-closeout-metadata --validation "git diff --check" --json
+  - ./.venv/bin/speculoos validate --repo . --task pr-280-pr-278-closeout-metadata --validation "git diff --check" --json
   - ./.venv/bin/speculoos publish-check
 evidence:
   - PR #278 merged to dev with merge commit 91894264db51aedf4decae5c7f782756b4651f2c
