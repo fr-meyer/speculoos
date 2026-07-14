@@ -11,6 +11,13 @@ github:
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
   project_status: In Progress
   head_sha: 04c72180afd8ab939606b5f45e3e4b1e078a2b27
+post_merge_expected:
+  pull_request: 270
+  base_branch: dev
+  head_branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - add a Manège worker-registry command that normalizes multiple launch, session-ref, worker-output, and admitted-run artifacts into one same-lane task-flow view
   - add a Manège handoff-gate command that only authorizes a follow-up handoff when the registry shows the previous private session attempts are terminal and non-admittable
