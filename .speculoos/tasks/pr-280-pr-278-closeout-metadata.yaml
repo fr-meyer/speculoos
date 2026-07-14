@@ -1,7 +1,7 @@
-id: pr-279-pr-278-closeout-metadata
+id: pr-280-pr-278-closeout-metadata
 title: Close PR 278 metadata
 status: self_finalizing_closeout
-branch: speculoos/pr-279-pr-278-closeout-metadata
+branch: speculoos/pr-280-pr-278-closeout-metadata
 base_branch: dev
 github:
   issue: null
@@ -11,9 +11,9 @@ github:
   pull_request_project_item: null
   project_status: In Review
 post_merge_expected:
-  pull_request: 279
+  pull_request: 280
   base_branch: dev
-  head_branch: speculoos/pr-279-pr-278-closeout-metadata
+  head_branch: speculoos/pr-280-pr-278-closeout-metadata
   head_sha: merge-plan-exact-head
   merge_actor: mergeguez_dev_merge
   delete_branch_after_merge: true
