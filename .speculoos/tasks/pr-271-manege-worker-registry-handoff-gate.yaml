@@ -1,0 +1,55 @@
+id: pr-271-manege-worker-registry-handoff-gate
+title: Add Manège worker registry and handoff gate
+status: implementation
+branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+base_branch: dev
+github:
+  issue: null
+  pull_request: 270
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
+  project_status: In Progress
+  head_sha: 04c72180afd8ab939606b5f45e3e4b1e078a2b27
+post_merge_expected:
+  pull_request: 270
+  base_branch: dev
+  head_branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add a Manège worker-registry command that normalizes multiple launch, session-ref, worker-output, and admitted-run artifacts into one same-lane task-flow view
+  - add a Manège handoff-gate command that only authorizes a follow-up handoff when the registry shows the previous private session attempts are terminal and non-admittable
+  - keep the single-session handoff, launch, worker-output, session-ref, and admit-worker flow compatible while exposing the new multi-session bridge explicitly
+  - document the worker-registry and handoff-gate artifact boundary for private-session retry flows
+non_goals:
+  - real Cursor Composer, Codex/OpenClaw, tmux, host shell, provider, or model execution
+  - storing raw argv, prompts, transcripts, host paths, provider payloads, model routes, or raw runtime output
+  - changing credentials, billing, provider routes, model routes, rulesets, package publication, or public exposure
+  - automatic PR opening, merging, promotion, tagging, or release work
+acceptance:
+  - manege worker-registry summarizes multiple session lifecycle attempts for one lane without committing private runtime material
+  - manege worker-registry reports whether the task flow is active, handoff-required, admission-ready, or already completed
+  - manege handoff-gate blocks follow-up handoffs when an active session, admissible worker output, or admitted run already exists
+  - manege handoff-gate allows a follow-up handoff after cancelled, failed, or timeout terminal attempts and records the registry continuity in the new handoff evidence
+  - README/install docs, command map, artifact schemas, and roadmap entries stay aligned with the worker-registry and handoff-gate behavior before closeout
+  - focused CLI and workflow tests cover the new multi-session task-flow path
+  - local validation passes
+validation:
+  - ./.venv/bin/python -m pip install -e .
+  - ./.venv/bin/speculoos --version
+  - ./.venv/bin/python -m unittest tests.test_cli -q
+  - ./.venv/bin/python -m unittest tests.test_workflow_plans -q
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/speculoos plancha-status --repo . --json
+evidence:
+  - branch rebased onto live dev at 7d92e229e634acded0208469933bc9ac2953e74a after the PR 269 closeout metadata tree landed
+  - PR 269 dogfood confirmed stale previous evidence, duplicate create transitions, and terminal reason-code handling before this multi-session follow-up slice
+  - 'PR #270 opened for pr-271-manege-worker-registry-handoff-gate'
+  - 'PR #270 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyviHs'
+notes:
+  - The registry and gate stay evidence-only. They coordinate private session retries without introducing private runner implementation into committed Speculoos artifacts.
+  - Documentation sync for command/evidence slices should update the developer install path plus the relevant command map, artifact schema, and roadmap/checklist entry in the same PR.

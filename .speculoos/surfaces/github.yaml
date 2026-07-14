@@ -17,8 +17,18 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-271-manege-worker-registry-handoff-gate
+  issue: null
+  pull_request: 270
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyviHs
+  branch: speculoos/pr-271-manege-worker-registry-handoff-gate
+  status: implementation
+  project_status: In Progress
+  head_sha: 04c72180afd8ab939606b5f45e3e4b1e078a2b27
+pull_request: 270
 last_closeout_task:
   id: pr-251-pr-250-closeout-metadata
   issue: null
