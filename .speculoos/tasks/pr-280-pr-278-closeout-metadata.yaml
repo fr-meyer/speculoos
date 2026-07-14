@@ -5,11 +5,12 @@ branch: speculoos/pr-280-pr-278-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 280
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: In Review
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
+  project_status: In Progress
+  head_sha: deffcbb80e5132ef12ce308f2b8b6e88abd30ee4
 post_merge_expected:
   pull_request: 280
   base_branch: dev
@@ -50,5 +51,7 @@ evidence:
   - PR #278 branch cleanup deleted speculoos/pr-278-release-evidence-broker-gate-plan
   - PR #278 Project item PVTI_lAHOAZY4Cs4BbaXvzgyw07A moved to Done
   - surface-sync --close-merged-task cleared repo-local active task metadata
+  - 'PR #280 opened for pr-280-pr-278-closeout-metadata'
+  - 'PR #280 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyw-S4'
 notes:
   - This is a metadata-only closeout after the release-evidence broker gate planning PR.
