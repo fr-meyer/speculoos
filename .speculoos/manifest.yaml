@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
   default_branch: main
 status:
-  phase: local_validated
+  phase: in_review
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -91,7 +91,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
     default_branch: main
@@ -123,4 +123,4 @@ current_task:
   title: Add Fil d'Ariane cockpit-run ingestion
   branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
   base_branch: dev
-  status: local_validated
+  status: in_review

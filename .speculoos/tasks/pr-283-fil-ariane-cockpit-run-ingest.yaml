@@ -1,17 +1,17 @@
 id: pr-283-fil-ariane-cockpit-run-ingest
 title: Add Fil d'Ariane cockpit-run ingestion
-status: local_validated
+status: in_review
 branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 283
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
+  project_status: In Progress
 post_merge_expected:
-  pull_request: planned
+  pull_request: 283
   base_branch: dev
   head_branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
   head_sha: merge-plan-exact-head
@@ -52,6 +52,8 @@ evidence:
   - compileall, YAML parsing, and git diff --check passed
   - Speculoos validate passed private-data, documentation-sync, ProjectV2 lint, and closeout-residue gates
   - clean-branch CLI dogfood proposed a sanitized retry entry with matching digest and no artifact write
+  - PR #283 opened for pr-283-fil-ariane-cockpit-run-ingest
+  - PR #283 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
 notes:
   - The committed artifact is a sanitized index. Raw run evidence remains under an approved private evidence root.
   - A private reference is opaque metadata; this slice does not dereference it.
