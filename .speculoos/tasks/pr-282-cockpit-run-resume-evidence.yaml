@@ -1,6 +1,6 @@
 id: pr-282-cockpit-run-resume-evidence
 title: Add reusable cockpit run evidence
-status: in_review
+status: merged
 branch: speculoos/pr-282-cockpit-run-resume-evidence
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo
-  project_status: In Progress
+  project_status: Done
+  merge_commit: f12707eabd09cbafea4cad777840a3d3db09899a
 post_merge_expected:
   pull_request: 282
   base_branch: dev
@@ -30,8 +31,8 @@ non_goals:
   - storing credentials, SecretRefs, raw prompts, provider payloads, host paths, or model routes
   - promoting dev to main, publishing a release, changing rulesets, branch protection, billing, or public exposure
 documentation_impact:
-  status: updated
-  rationale: cockpit-run gains operator-visible run identity, reusable evidence, and retry-lineage semantics.
+  status: none
+  rationale: The operator-facing documentation landed in PR #282; this post-merge diff records closeout metadata only.
 acceptance:
   - omitted --run-id generates a safe unique id and explicit --run-id accepts only a bounded slug
   - every started attempt writes an immutable runs/<run-id>/run.json with bounded stdout and stderr siblings
@@ -61,6 +62,9 @@ evidence:
   - 'PR #282 opened for pr-282-cockpit-run-resume-evidence'
   - 'PR #282 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo'
   - PR #282 initial head at open was cd14123aff74841eb9ecac9e96b0591b4a3d7791; exact-head gates use live broker readback
+  - 'PR #282 merged with merge commit f12707eabd09cbafea4cad777840a3d3db09899a'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - Resume means a fresh bounded re-attempt with validated lineage; it never claims to restore worker process state.
   - Immutable run directories and latest compatibility files remain under the caller-supplied private evidence root.
