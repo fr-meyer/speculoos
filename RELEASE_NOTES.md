@@ -20,6 +20,13 @@
   verifies the existing tag, GitHub Release, stable branch, and exact expected
   target, and reports whether evidence came from local git, the broker, or both.
 
+## Changed
+
+- Reconciled the Carte Blanche checklist and roadmap after PRs #282 through
+  #284 completed generalized run evidence, sanitized Fil d'Ariane ingestion,
+  and Compagnonnage verification. Selecting another executor adapter and the
+  live Tourniquet architecture remain explicit future product decisions.
+
 ## v0.7.0
 
 ## Added

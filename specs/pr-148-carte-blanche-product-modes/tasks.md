@@ -170,15 +170,19 @@
 - [x] Implement `speculoos feuilleton ready`.
 - [x] Implement `speculoos feuilleton advance`.
 
-### Completed Slice: Embranchements and Compagnonnage Profile Metadata
+### Completed Slice: Embranchements, Compagnonnage, and Generalized Evidence
 
 - [x] Add validators for Embranchements artifacts.
 - [x] Add read-only Compagnonnage config and profile validation.
 - [x] Define committed Compagnon profile schema.
 - [x] Keep private command details out of committed metadata when needed.
 - [x] Add timeout, permission-tier, and shell-policy metadata.
-- [ ] Generalize `cockpit-run` evidence capture.
-- [ ] Add resume metadata for future executor adapters.
+- [x] Generalize `cockpit-run` evidence capture with immutable per-attempt
+      records and a backward-compatible latest view.
+- [x] Add validated fresh-rerun resume metadata for future executor adapters.
+- [x] Ingest private run evidence into a sanitized Fil d'Ariane trail.
+- [x] Verify immutable run evidence against one compatible Compagnon profile
+      and workflow mode.
 
 ### Completed Slice: Épingles and Fil d'Ariane Status
 
@@ -236,8 +240,6 @@
 
 ## Remaining Speculoos Work
 
-- [ ] Generalize `cockpit-run` evidence capture and resume metadata for future
-      executor adapters.
 - [ ] Add live Tourniquet durable queue, webhook ingress, policy engine, budget
       ledger, and worker claim handling after no-write dogfood.
 - [ ] Create/install/configure Le Commis only after explicit approval, app

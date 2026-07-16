@@ -1,0 +1,51 @@
+id: pr-285-generalized-evidence-checklist-reconcile
+title: Reconcile generalized evidence checklist
+status: local_validated
+branch: speculoos/pr-285-generalized-evidence-checklist-reconcile
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+post_merge_expected:
+  pull_request: planned
+  base_branch: dev
+  head_branch: speculoos/pr-285-generalized-evidence-checklist-reconcile
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - mark the PR #282 cockpit-run evidence and resume contract complete in the original Carte Blanche checklist
+  - record PR #283 sanitized Fil d'Ariane ingestion and PR #284 Compagnonnage verification as landed evidence depth
+  - move generalized evidence capture from remaining to landed roadmap work
+  - expose executor selection and live Tourniquet architecture as explicit future decision gates
+non_goals:
+  - changing command behavior, evidence schemas, executor authority, or selecting another executor adapter
+  - implementing or deploying a Tourniquet live service, queue, webhook, policy engine, budget ledger, or worker
+  - creating credentials or SecretRefs, setting up Le Commis, changing rulesets or branch protection, or exposing a public endpoint
+  - promoting dev to main, preparing or publishing a release, or performing destructive cleanup outside policy
+documentation_impact:
+  status: updated
+  rationale: The original Carte Blanche checklist and roadmap must reflect the generalized evidence contract already landed by PRs #282 through #284.
+acceptance:
+  - the Carte Blanche checklist marks cockpit-run evidence and fresh-rerun resume metadata complete
+  - the roadmap records PRs #282 through #284 in landed implementation order
+  - generalized evidence is absent from remaining implementation work unless a concrete next executor adapter is selected
+  - the next Tourniquet slice explicitly names its product, deployment, and SecretRef decision gates
+validation:
+  - ./.venv/bin/python -m unittest discover -s tests
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/speculoos validate --repo . --task pr-285-generalized-evidence-checklist-reconcile --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - Speculoos start preflight passed from clean dev at 3413993b812856f45c43346712a0ab5332fd663b
+  - PR #284 metadata closeout was pushed through the strict exact-parent lane before this task began
+  - full unittest discovery passed with 495 tests
+  - compileall, broad metadata parsing, and git diff --check passed
+  - Speculoos validate passed private-data, documentation-sync, ProjectV2 lint, commit-identity, and closeout-residue gates
+notes:
+  - This slice reconciles committed product state only; it does not authorize the next executor or platform boundary.

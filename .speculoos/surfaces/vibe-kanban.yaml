@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
-  command: null
+  status: local-validated
+  id: pr-285-generalized-evidence-checklist-reconcile
+  speculoos_task: pr-285-generalized-evidence-checklist-reconcile
+  command: speculoos validate --task pr-285-generalized-evidence-checklist-reconcile
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
