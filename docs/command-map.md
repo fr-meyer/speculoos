@@ -36,6 +36,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | review-task handoff | `speculoos loupe handoff` | selects explicit findings for a no-write future Reprise handoff |
 | finding ledger status | `speculoos epingles status` | reads an Épingles artifact and reports selected/resolved/outdated/failing finding counts without writing |
 | evidence trail status | `speculoos fil-ariane status` | reads a Fil d'Ariane artifact and reports evidence trail/private-ref counts without writing |
+| cockpit-run trail ingestion | `speculoos fil-ariane record-run` | validates private cockpit-run `0.2` evidence and proposes a sanitized entry; explicit confirmation plus an expected digest can write only the committed Fil d'Ariane artifact |
 | fix-pass planning | `speculoos reprise plan` | reads selected Épingles and emits an explicit no-write fix plan with target branch/head, allowed paths, validation, and stop conditions |
 | fix-pass apply guard | `speculoos reprise apply` | reads selected Épingles and emits a no-write apply guard with approval, plan evidence, target branch/head, allowed paths, validation, and stop conditions |
 | fix-pass verification | `speculoos reprise verify` | reads selected Épingles and emits no-write proposed state transitions from validation evidence |

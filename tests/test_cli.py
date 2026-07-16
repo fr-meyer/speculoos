@@ -131,6 +131,37 @@ class CliTests(unittest.TestCase):
         self.assertEqual(fil_ariane.artifact_file, ".speculoos/fil-ariane/pr-202.yaml")
         self.assertTrue(fil_ariane.json)
 
+        record_run = parser.parse_args(
+            [
+                "fil-ariane",
+                "record-run",
+                "--task",
+                "pr-283-fil-ariane-cockpit-run-ingest",
+                "--run-evidence",
+                "tmp/private-run-evidence.json",
+                "--private-ref",
+                "openclaw-private://runs/speculoos/pr-283/run-one",
+                "--expected-sha256",
+                "a" * 64,
+                "--entry-id",
+                "cockpit-run-run-one",
+                "--file",
+                ".speculoos/fil-ariane/pr-283.yaml",
+                "--confirm-record",
+                "--json",
+            ]
+        )
+        self.assertEqual(record_run.command, "fil-ariane")
+        self.assertEqual(record_run.fil_ariane_command, "record-run")
+        self.assertEqual(record_run.task, "pr-283-fil-ariane-cockpit-run-ingest")
+        self.assertEqual(record_run.run_evidence, "tmp/private-run-evidence.json")
+        self.assertEqual(record_run.private_ref, "openclaw-private://runs/speculoos/pr-283/run-one")
+        self.assertEqual(record_run.expected_sha256, "a" * 64)
+        self.assertEqual(record_run.entry_id, "cockpit-run-run-one")
+        self.assertEqual(record_run.artifact_file, ".speculoos/fil-ariane/pr-283.yaml")
+        self.assertTrue(record_run.confirm_record)
+        self.assertTrue(record_run.json)
+
         moulinette = parser.parse_args(
             [
                 "artifact",

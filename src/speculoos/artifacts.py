@@ -154,8 +154,11 @@ LOUPE_HANDOFF_STATUSES = {"not_selected", "selected", "handoff_ready", "handoff_
 LOUPE_VERIFICATION_STATUSES = {"not_evaluated", "blocked", "passed", "failed"}
 EPINGLE_STATUSES = LOUPE_FINDING_STATUSES | {"selected-for-fix", "fixed-pending-verify"}
 EPINGLE_SOURCE_KINDS = {"loupe", "review", "mergeguez_review", "manual"}
-FIL_ARIANE_ENTRY_KINDS = {"artifact", "pull_request", "review", "validation", "decision", "private_ref"}
+FIL_ARIANE_ENTRY_KINDS = {"artifact", "pull_request", "review", "validation", "decision", "private_ref", "run"}
 FIL_ARIANE_ENTRY_STATUSES = {"current", "superseded", "resolved", "failed", "pending"}
+FIL_ARIANE_RUN_STATUSES = {"failed", "not_started", "out_of_scope", "succeeded", "timed_out"}
+FIL_ARIANE_RESUMABLE_RUN_STATUSES = {"failed", "not_started", "out_of_scope", "timed_out"}
+FIL_ARIANE_RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MOULINETTE_SOURCE_KINDS = {"fresque", "croquis", "feuilleton", "loupe"}
 MOULINETTE_SHELL_POLICIES = {"argv_only_no_shell", "no_shell", "manual_only"}
 RUNTIME_GATE_STEPS = {
@@ -875,8 +878,8 @@ def _validate_fil_ariane_trail(
         if kind not in FIL_ARIANE_ENTRY_KINDS:
             blockers.append(f"{label}.kind must be one of {sorted(FIL_ARIANE_ENTRY_KINDS)}")
         ref = _text(entry.get("ref"))
-        if kind == "private_ref" and not _is_private_ref(ref):
-            blockers.append(f"{label}.ref must use openclaw-private:// when kind is private_ref")
+        if kind in {"private_ref", "run"} and not _is_private_ref(ref):
+            blockers.append(f"{label}.ref must use openclaw-private:// when kind is {kind}")
         else:
             _validate_ref_string(ref, f"{label}.ref", blockers)
         if not _text(entry.get("summary")):
@@ -886,6 +889,45 @@ def _validate_fil_ariane_trail(
             blockers.append(f"{label}.status must be one of {sorted(FIL_ARIANE_ENTRY_STATUSES)}")
         if "sha256" in entry and not HEX64_RE.fullmatch(_text(entry.get("sha256"))):
             blockers.append(f"{label}.sha256 must be a 64-character lowercase hex digest")
+        if kind == "run":
+            if not HEX64_RE.fullmatch(_text(entry.get("sha256"))):
+                blockers.append(f"{label}.sha256 is required for run entries")
+            if entry.get("source_kind") != "speculoos.cockpit-run":
+                blockers.append(f"{label}.source_kind must be speculoos.cockpit-run")
+            if entry.get("source_schema_version") != "0.2":
+                blockers.append(f"{label}.source_schema_version must be 0.2")
+            run_id = _text(entry.get("run_id"))
+            if not FIL_ARIANE_RUN_ID_RE.fullmatch(run_id):
+                blockers.append(f"{label}.run_id must be a lowercase run-id slug")
+            attempt = entry.get("attempt")
+            _validate_positive_int(attempt, f"{label}.attempt", blockers)
+            run_status = _text(entry.get("run_status"))
+            if run_status not in FIL_ARIANE_RUN_STATUSES:
+                blockers.append(f"{label}.run_status must be one of {sorted(FIL_ARIANE_RUN_STATUSES)}")
+            resumable = entry.get("resumable")
+            if not isinstance(resumable, bool):
+                blockers.append(f"{label}.resumable must be boolean")
+            elif run_status in FIL_ARIANE_RUN_STATUSES and resumable != (
+                run_status in FIL_ARIANE_RESUMABLE_RUN_STATUSES
+            ):
+                blockers.append(f"{label}.resumable conflicts with run_status")
+            expected_entry_status = "current" if run_status == "succeeded" else "failed"
+            if run_status in FIL_ARIANE_RUN_STATUSES and status != expected_entry_status:
+                blockers.append(f"{label}.status conflicts with run_status")
+            executor = _text(entry.get("executor"))
+            if not executor or not SAFE_ALIAS_RE.fullmatch(executor) or "://" in executor:
+                blockers.append(f"{label}.executor must be a safe alias")
+            resume_from_run = entry.get("resume_from_run")
+            if resume_from_run is not None:
+                resume_id = _text(resume_from_run)
+                if not FIL_ARIANE_RUN_ID_RE.fullmatch(resume_id):
+                    blockers.append(f"{label}.resume_from_run must be a lowercase run-id slug")
+                if resume_id == run_id:
+                    blockers.append(f"{label}.resume_from_run must differ from run_id")
+                if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt < 2:
+                    blockers.append(f"{label}.attempt must be at least 2 when resume_from_run is set")
+            elif isinstance(attempt, int) and not isinstance(attempt, bool) and attempt != 1:
+                blockers.append(f"{label}.attempt must be 1 without resume_from_run")
     status = "passed" if len(blockers) == starting_blockers else "blocked"
     checks.append(_check("fil_ariane_trail", status, str(len(value))))
 

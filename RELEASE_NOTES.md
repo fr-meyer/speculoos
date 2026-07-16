@@ -2,6 +2,11 @@
 
 ## Added
 
+- Added dry-run-by-default `fil-ariane record-run` ingestion for immutable
+  `cockpit-run` `0.2` evidence. Confirmed writes require an expected SHA-256,
+  stay under `.speculoos/fil-ariane/`, and commit only private refs plus bounded
+  run identity, terminal status, and retry lineage. Status readback now groups
+  sanitized run entries by terminal state.
 - Added reusable `cockpit-run` evidence with safe unique run ids, immutable
   per-attempt records, a backward-compatible latest view, and fail-closed retry
   lineage through `--resume-from-run`. Retry lineage starts a fresh bounded

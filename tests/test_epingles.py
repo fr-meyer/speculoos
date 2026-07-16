@@ -142,6 +142,21 @@ class EpinglesStatusTests(unittest.TestCase):
                     "status": "current",
                     "sha256": "a" * 64,
                 },
+                {
+                    "id": "cockpit-run-run-one",
+                    "kind": "run",
+                    "ref": "openclaw-private://runs/speculoos/pr-202/run-one",
+                    "summary": "Cockpit run run-one attempt 1 finished with status failed.",
+                    "status": "failed",
+                    "sha256": "b" * 64,
+                    "source_kind": "speculoos.cockpit-run",
+                    "source_schema_version": "0.2",
+                    "run_id": "run-one",
+                    "attempt": 1,
+                    "run_status": "failed",
+                    "resumable": True,
+                    "executor": "local-command",
+                },
             ],
             "ready_state": {"status": "not_evaluated"},
         }
@@ -205,11 +220,15 @@ class EpinglesStatusTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(report["status"], "ok")
-        self.assertEqual(report["facts"]["fil_ariane_entries"], "3")
-        self.assertEqual(report["facts"]["fil_ariane_private_refs"], "1")
+        self.assertEqual(report["facts"]["fil_ariane_entries"], "4")
+        self.assertEqual(report["facts"]["fil_ariane_private_refs"], "2")
+        self.assertEqual(report["facts"]["fil_ariane_run_entries"], "1")
+        self.assertEqual(report["facts"]["fil_ariane.run_status.failed"], "1")
         self.assertEqual(report["fil_ariane_report"]["entry_counts_by_kind"]["review"], 1)
         self.assertEqual(report["fil_ariane_report"]["entry_counts_by_kind"]["validation"], 1)
         self.assertEqual(report["fil_ariane_report"]["entry_counts_by_kind"]["private_ref"], 1)
+        self.assertEqual(report["fil_ariane_report"]["entry_counts_by_kind"]["run"], 1)
+        self.assertEqual(report["fil_ariane_report"]["run_counts_by_status"]["failed"], 1)
         self.assertTrue(report["fil_ariane_report"]["no_write"])
         self.assertEqual(path.read_text(encoding="utf-8"), before)
 

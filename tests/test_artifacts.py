@@ -271,6 +271,21 @@ class ArtifactValidationTests(unittest.TestCase):
                     "status": "current",
                     "sha256": "a" * 64,
                 },
+                {
+                    "id": "cockpit-run-run-one",
+                    "kind": "run",
+                    "ref": "openclaw-private://runs/speculoos/pr-202/run-one",
+                    "summary": "Cockpit run run-one attempt 1 finished with status succeeded.",
+                    "status": "current",
+                    "sha256": "b" * 64,
+                    "source_kind": "speculoos.cockpit-run",
+                    "source_schema_version": "0.2",
+                    "run_id": "run-one",
+                    "attempt": 1,
+                    "run_status": "succeeded",
+                    "resumable": False,
+                    "executor": "local-command",
+                },
             ],
             "ready_state": {"status": "not_evaluated"},
         }
@@ -441,6 +456,18 @@ class ArtifactValidationTests(unittest.TestCase):
         exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
         self.assertEqual(exit_code, 1)
         self.assertIn("must use openclaw-private://", " ".join(report["blockers"]))
+
+    def test_blocks_inconsistent_fil_ariane_run_entry(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][2]["resumable"] = True
+        payload["trail"][2]["attempt"] = 2
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("resumable conflicts with run_status", blockers)
+        self.assertIn("attempt must be 1 without resume_from_run", blockers)
 
     def test_blocks_feature_prs_that_do_not_target_dev(self) -> None:
         repo = self.make_repo()

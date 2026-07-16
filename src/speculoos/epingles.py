@@ -11,6 +11,7 @@ import yaml
 from .artifacts import (
     EPINGLE_STATUSES,
     FIL_ARIANE_ENTRY_KINDS,
+    FIL_ARIANE_RUN_STATUSES,
     FIL_ARIANE_ENTRY_STATUSES,
     LOUPE_FINDING_CATEGORIES,
     LOUPE_FINDING_SEVERITIES,
@@ -181,13 +182,18 @@ def collect_fil_ariane_status(args: Namespace) -> dict[str, Any]:
     kind_counts = _count_by(trail, "kind", FIL_ARIANE_ENTRY_KINDS)
     status_counts = _count_by(trail, "status", FIL_ARIANE_ENTRY_STATUSES)
     private_refs = sum(1 for entry in trail if _text(entry.get("kind")) == "private_ref" or _is_private_ref(entry.get("ref")))
+    run_entries = [entry for entry in trail if _text(entry.get("kind")) == "run"]
+    run_status_counts = _count_by(run_entries, "run_status", FIL_ARIANE_RUN_STATUSES)
 
     facts["fil_ariane_entries"] = str(len(trail))
     facts["fil_ariane_private_refs"] = str(private_refs)
+    facts["fil_ariane_run_entries"] = str(len(run_entries))
     for kind, count in kind_counts.items():
         facts[f"fil_ariane.kind.{kind}"] = str(count)
     for status, count in status_counts.items():
         facts[f"fil_ariane.status.{status}"] = str(count)
+    for run_status, count in run_status_counts.items():
+        facts[f"fil_ariane.run_status.{run_status}"] = str(count)
 
     return {
         "command": "fil-ariane status",
@@ -204,6 +210,7 @@ def collect_fil_ariane_status(args: Namespace) -> dict[str, Any]:
             "private_refs": private_refs,
             "entry_counts_by_kind": kind_counts,
             "entry_counts_by_status": status_counts,
+            "run_counts_by_status": run_status_counts,
             "no_write": True,
         },
     }
@@ -230,13 +237,17 @@ def fil_ariane_command(args: Namespace) -> int:
     command = getattr(args, "fil_ariane_command", None)
     if command == "status":
         report = collect_fil_ariane_status(args)
+    elif command == "record-run":
+        from .fil_ariane import collect_record_run
+
+        report = collect_record_run(args)
     else:
         report = {
             "command": "fil-ariane",
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["fil-ariane needs a subcommand such as status"],
+            "blockers": ["fil-ariane needs a subcommand such as status or record-run"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))
