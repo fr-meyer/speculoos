@@ -1,17 +1,18 @@
 id: pr-285-generalized-evidence-checklist-reconcile
 title: Reconcile generalized evidence checklist
-status: local_validated
+status: in_review
 branch: speculoos/pr-285-generalized-evidence-checklist-reconcile
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 285
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAtFw
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAtFw
+  project_status: In Progress
+  head_sha: e9feb91eea7e47d7c45d67b163cbb08b22e75538
 post_merge_expected:
-  pull_request: planned
+  pull_request: 285
   base_branch: dev
   head_branch: speculoos/pr-285-generalized-evidence-checklist-reconcile
   head_sha: merge-plan-exact-head
@@ -47,5 +48,8 @@ evidence:
   - full unittest discovery passed with 495 tests
   - compileall, broad metadata parsing, and git diff --check passed
   - Speculoos validate passed private-data, documentation-sync, ProjectV2 lint, commit-identity, and closeout-residue gates
+  - 'PR #285 opened for pr-285-generalized-evidence-checklist-reconcile'
+  - 'PR #285 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzAtFw'
+  - PR #285 initial head at open was e9feb91eea7e47d7c45d67b163cbb08b22e75538; exact-head gates use live broker readback
 notes:
   - This slice reconciles committed product state only; it does not authorize the next executor or platform boundary.
