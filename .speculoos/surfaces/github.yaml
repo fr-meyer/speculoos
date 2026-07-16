@@ -17,16 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-284-compagnonnage-cockpit-run-verification
-  pull_request: 284
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q
-  branch: speculoos/pr-284-compagnonnage-cockpit-run-verification
-  status: In Progress
-  project_status: In Progress
-  head_sha: 20f29624a428d42b56f098fd9b961a44f33daf0a
-pull_request: 284
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null

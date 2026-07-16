@@ -1,6 +1,6 @@
 id: pr-284-compagnonnage-cockpit-run-verification
 title: Verify cockpit-run evidence through Compagnonnage
-status: in_review
+status: merged
 branch: speculoos/pr-284-compagnonnage-cockpit-run-verification
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q
-  project_status: In Progress
-  head_sha: 20f29624a428d42b56f098fd9b961a44f33daf0a
+  project_status: Done
+  head_sha: 234acb3179e412f667684a8f1833e4cfdefafe35
+  merge_commit: 96b21885d1e20a7671713a9c5d6cd3249a7ed90b
 post_merge_expected:
   pull_request: 284
   base_branch: dev
@@ -30,8 +31,8 @@ non_goals:
   - writing Fil d'Ariane artifacts or dereferencing openclaw-private references
   - promoting dev to main, publishing a release, deploying services, setting up Le Commis, changing rulesets, branch protection, credentials, model routes, billing, or public exposure
 documentation_impact:
-  status: updated
-  rationale: Compagnonnage gains an operator-visible immutable run verification command and shared evidence contract.
+  status: none
+  rationale: The operator-facing documentation landed in PR #284; this post-merge diff records closeout metadata only.
 acceptance:
   - strict cockpit-run schema, task, digest, authority, terminal-state, and retry-lineage validation passes before profile resolution
   - the evidence executor resolves to exactly one compatible Compagnon or an explicitly selected matching profile
@@ -58,6 +59,11 @@ evidence:
   - 'PR #284 opened for pr-284-compagnonnage-cockpit-run-verification'
   - 'PR #284 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q'
   - PR #284 initial head at open was 20f29624a428d42b56f098fd9b961a44f33daf0a; exact-head gates use live broker readback
+  - PR #284 exact-head Mergeguez review approved 234acb3179e412f667684a8f1833e4cfdefafe35 with zero findings and zero blockers
+  - Mergeguez review https://github.com/fr-meyer/speculoos/pull/284#pullrequestreview-4711204209 and check run https://github.com/fr-meyer/speculoos/runs/87555431141 passed
+  - 'PR #284 merged with merge commit 96b21885d1e20a7671713a9c5d6cd3249a7ed90b'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - The command reads a caller-supplied private evidence file but never returns its path or private payload fields.
   - Omitting --compagnon is safe only when the recorded executor maps to exactly one committed profile.
