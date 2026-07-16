@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
-  command: null
+  status: in-review
+  id: pr-286-task-yaml-hydration
+  speculoos_task: pr-286-task-yaml-hydration
+  command: speculoos pr-sync --task pr-286-task-yaml-hydration --pr 286
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

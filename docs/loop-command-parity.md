@@ -8,9 +8,9 @@ dry-run command surface needed for the current bootstrap phase.
 | Workflow step | CLI command | Current mode |
 | --- | --- | --- |
 | Status | `speculoos status` | read-only |
-| Preflight / PRêt-à-Coder | `speculoos preflight` / `speculoos ready` | read-only |
-| Validation | `speculoos validate` | local validation and safety scans |
-| Start planner | `speculoos start --dry-run` | dry-run |
+| Preflight / PRêt-à-Coder | `speculoos preflight` / `speculoos ready` | read-only; hydrates omitted inputs from matching task YAML |
+| Validation | `speculoos validate` | local validation and safety scans; hydrates commands from task YAML when CLI validation is omitted |
+| Start planner | `speculoos start --dry-run` | dry-run; shares preflight task-YAML hydration |
 | Surface sync planner | `speculoos surface-sync --dry-run` | dry-run |
 | Repo-local merged task closeout | `speculoos surface-sync --close-merged-task --apply` | explicit repo metadata write after supplied completion evidence |
 | Close planner | `speculoos close --dry-run` | dry-run |
@@ -31,6 +31,12 @@ dry-run command surface needed for the current bootstrap phase.
 These commands do not create branches, issues, PRs, project items, Vibe tasks,
 tags, releases, credentials, or merges by default. External writes still go
 through the host-side Mergeguez broker and require explicit approval.
+
+`preflight`, its `ready` alias, and `start` load matching
+`.speculoos/tasks/<task-id>.yaml` metadata for omitted readiness inputs.
+`validate` uses task validation commands only when no explicit command is
+supplied. CLI values override metadata as a complete field, task ids and
+recorded ids must match, and malformed task YAML fails closed.
 
 `review-evidence --live-check` and `merge-plan --live-check` can call the broker,
 and both use a read-only PR-state path. `auth status` reports the future broker

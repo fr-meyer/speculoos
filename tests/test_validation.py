@@ -111,6 +111,68 @@ github:
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["custom_validation_1"], "failed")
 
+    def test_validate_hydrates_commands_from_task_yaml(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+title: Hydrated validation
+documentation_impact:
+  status: none
+  rationale: Test-only task hydration fixture; no user-facing command change.
+validation:
+  - python3 --version
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_validate(self.args(repo, []))
+
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["validation_source"], "task_metadata")
+        self.assertEqual(report["facts"]["validation_count"], "1")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["task_metadata"], "passed")
+        self.assertEqual(statuses["custom_validation_1"], "passed")
+
+    def test_validate_explicit_commands_override_task_yaml(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+title: Hydrated validation
+documentation_impact:
+  status: none
+  rationale: Test-only CLI precedence fixture; no user-facing command change.
+validation:
+  - python3 -c 'raise SystemExit(9)'
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["validation_source"], "cli")
+        self.assertEqual(report["facts"]["validation_count"], "1")
+
+    def test_validate_blocks_mismatched_task_metadata_id(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            "id: pr-999-other\nvalidation: [touch should-not-run]\n",
+            encoding="utf-8",
+        )
+
+        report = collect_validate(self.args(repo, []))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(any("task metadata id mismatch" in blocker for blocker in report["blockers"]))
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["task_metadata"], "failed")
+        self.assertNotIn("custom_validation_1", statuses)
+        self.assertFalse((repo / "should-not-run").exists())
+
     def test_commit_identity_checks_first_parent_only_for_backmerge(self) -> None:
         repo = self.make_repo()
         git(repo, "checkout", "dev")

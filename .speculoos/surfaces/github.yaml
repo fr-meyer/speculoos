@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-286-task-yaml-hydration
+  pull_request: 286
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzFV7w
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzFV7w
+  branch: speculoos/pr-286-task-yaml-hydration
+  status: In Progress
+  project_status: In Progress
+  head_sha: 67ee66712b2963d3074ea198c1936997e371012b
+pull_request: 286
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null
