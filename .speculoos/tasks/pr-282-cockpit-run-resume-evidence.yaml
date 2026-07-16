@@ -1,17 +1,17 @@
 id: pr-282-cockpit-run-resume-evidence
 title: Add reusable cockpit run evidence
-status: implementation
+status: in_review
 branch: speculoos/pr-282-cockpit-run-resume-evidence
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 282
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo
+  project_status: In Progress
 post_merge_expected:
-  pull_request: null
+  pull_request: 282
   base_branch: dev
   head_branch: speculoos/pr-282-cockpit-run-resume-evidence
   head_sha: merge-plan-exact-head
@@ -58,6 +58,9 @@ evidence:
   - intentional retry-one exit 7 was captured as failed and resumable without changing the worktree
   - retry-two accepted exact contract-matched lineage from retry-one, recorded attempt 2, and did not claim process-state restoration
   - persisted dogfood run records and latest.json contain no absolute host paths, credentials, SecretRefs, provider material, or remote-write authority
+  - 'PR #282 opened for pr-282-cockpit-run-resume-evidence'
+  - 'PR #282 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo'
+  - PR #282 initial head at open was cd14123aff74841eb9ecac9e96b0591b4a3d7791; exact-head gates use live broker readback
 notes:
   - Resume means a fresh bounded re-attempt with validated lineage; it never claims to restore worker process state.
   - Immutable run directories and latest compatibility files remain under the caller-supplied private evidence root.

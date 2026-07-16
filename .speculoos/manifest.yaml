@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-282-cockpit-run-resume-evidence
   default_branch: main
 status:
-  phase: implementation
+  phase: in_review
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -91,7 +91,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-282-cockpit-run-resume-evidence
     default_branch: main
@@ -123,4 +123,4 @@ current_task:
   title: Add reusable cockpit run evidence
   branch: speculoos/pr-282-cockpit-run-resume-evidence
   base_branch: dev
-  status: implementation
+  status: in_review

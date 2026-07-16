@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: local-implementation
+  status: in-review
   id: pr-282-cockpit-run-resume-evidence
   speculoos_task: pr-282-cockpit-run-resume-evidence
-  command: speculoos start --task pr-282-cockpit-run-resume-evidence
+  command: speculoos pr-sync --task pr-282-cockpit-run-resume-evidence --pr 282
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
