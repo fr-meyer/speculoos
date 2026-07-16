@@ -1,6 +1,6 @@
 id: pr-280-pr-278-closeout-metadata
 title: Close PR 278 metadata
-status: self_finalizing_closeout
+status: merged
 branch: speculoos/pr-280-pr-278-closeout-metadata
 base_branch: dev
 github:
@@ -9,7 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
-  project_status: In Progress
+  project_status: Done
+  head_sha: 3c7df70a30c85b205ef516c8b3ae21c935a761ae
+  merge_commit: 2635ed8c03657aa65ef36aa5bfe9069367adfa30
 post_merge_expected:
   pull_request: 280
   base_branch: dev
@@ -52,5 +54,11 @@ evidence:
   - surface-sync --close-merged-task cleared repo-local active task metadata
   - 'PR #280 opened for pr-280-pr-278-closeout-metadata'
   - 'PR #280 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgyw-S4'
+  - PR #280 Mergeguez review approved exact head 3c7df70a30c85b205ef516c8b3ae21c935a761ae
+  - PR #280 review URL https://github.com/fr-meyer/speculoos/pull/280#pullrequestreview-4693284016
+  - PR #280 check run passed at https://github.com/fr-meyer/speculoos/runs/87058201321
+  - PR #280 merged to dev with merge commit 2635ed8c03657aa65ef36aa5bfe9069367adfa30
+  - PR #280 branch cleanup left speculoos/pr-280-pr-278-closeout-metadata absent
+  - PR #280 Project item PVTI_lAHOAZY4Cs4BbaXvzgyw-S4 moved to Done
 notes:
   - This is a metadata-only closeout after the release-evidence broker gate planning PR.

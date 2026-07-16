@@ -84,7 +84,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop close` | `speculoos close --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop debrief` | `speculoos debrief --dry-run` | dry-run planner ported |
 | `scripts/speculoos-loop release-plan` | `speculoos release-plan --dry-run` | dry-run planner ported |
-| release tag evidence capture | `speculoos release-evidence --release-tag <tag>` | local annotated tag object and target readback |
+| release tag evidence capture | `speculoos release-evidence --release-tag <tag>` | local annotated-tag evidence or explicit broker dry-run readback |
 | actor policy selection | `speculoos actors select --role merge_actor` | dry-run actor selection ported |
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
@@ -149,7 +149,11 @@ commit, Project `Done`, and closed issue evidence when the task has an issue.
 `speculoos release-evidence` captures the local git tag facts needed for release
 metadata closeout. It requires an annotated tag, records `<tag>^{tag}` as the
 tag object SHA, records `<tag>^{}` as the target commit, and can check that
-target against `--expected-target`.
+target against `--expected-target`. For a private clone with unavailable or
+stale tags, explicit `--broker-command` / `--broker-repo` inputs verify the
+existing tag, GitHub Release, stable branch, and exact target through a broker
+release dry-run. The broker path never writes release state and never fabricates
+a local tag object SHA.
 
 ## Brokered Issue Closeout
 

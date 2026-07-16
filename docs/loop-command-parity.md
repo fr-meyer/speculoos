@@ -17,7 +17,7 @@ dry-run command surface needed for the current bootstrap phase.
 | Brokered issue close | `speculoos close --sync-github-issue` | guarded live issue update through Mergeguez |
 | Debrief planner | `speculoos debrief --dry-run` | dry-run |
 | Release planner | `speculoos release-plan --dry-run` | dry-run |
-| Release tag evidence | `speculoos release-evidence --release-tag <tag>` | read-only local annotated tag object and target readback |
+| Release tag evidence | `speculoos release-evidence --release-tag <tag>` | read-only local annotated-tag evidence with optional broker dry-run fallback |
 | Actor selection | `speculoos actors select` | read-only |
 | Review evidence | `speculoos review-evidence` | read-only, optional live PR check |
 | Merge planning | `speculoos merge-plan` | dry-run |
@@ -66,8 +66,10 @@ repo metadata. Returned local Vibe IDs are private operator evidence unless a
 later task defines a sanitized committed artifact.
 
 `release-evidence` performs no GitHub writes. It reads a local annotated git tag
-and returns the tag object SHA plus target commit, optionally checking the target
-against the expected main merge SHA and writing a JSON evidence artifact.
+and returns the tag object SHA plus target commit. With explicit
+`--broker-command` / `--broker-repo`, it can instead verify an existing tag,
+GitHub Release, stable branch, and exact expected target through the broker's
+release dry-run. Broker-only reports leave the local tag object SHA unset.
 
 ## Remaining Work
 
