@@ -10,8 +10,8 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | Current helper | CLI command | Mode |
 | --- | --- | --- |
 | `scripts/speculoos-loop status` | `speculoos status` | read-only; basic local repo status ported |
-| `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates ported |
-| `scripts/speculoos-loop validate` | `speculoos validate` | local checks; custom validations, private-data scan, and commit identity ported |
+| `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates plus current/legacy task-YAML hydration ported; explicit CLI values override metadata |
+| `scripts/speculoos-loop validate` | `speculoos validate` | local checks; task-YAML validation hydration when CLI commands are omitted, private-data scan, and commit identity ported |
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, release-flow wording, and publication-boundary checks |
 | committed planning artifacts | `speculoos artifact validate` | read-only YAML schema and safety validation for Fresque, Croquis, Embranchements, Feuilleton, Loupe, Épingles, Fil d'Ariane, and Moulinette artifacts |
 | broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |

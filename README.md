@@ -44,6 +44,8 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/python -m unittest discover -s tests
 ./.venv/bin/speculoos --version
 ./.venv/bin/speculoos --help
+./.venv/bin/speculoos preflight --task pr-286-example --json
+./.venv/bin/speculoos validate --task pr-286-example --json
 ./.venv/bin/speculoos actors select --role merge_actor --json
 ./.venv/bin/speculoos auth status --actor user_api --json
 ./.venv/bin/speculoos auth status --actor user_api --broker-status-check --json
@@ -80,6 +82,23 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ./.venv/bin/speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ```
+
+## Task YAML Hydration
+
+`preflight` / `ready`, `start`, and `validate` can reuse a matching
+`.speculoos/tasks/<task-id>.yaml` file. Explicit CLI values always win. When a
+preflight value is omitted, Speculoos can hydrate `title`, `summary` (or legacy
+`objective`), `acceptance` / `acceptance_criteria`, allowed write paths,
+validation commands, executor, branch plan, private-data scan expectation, and
+publish authority from task metadata. `validate --task <id>` uses the task's
+`validation` commands only when no explicit `--validation` is supplied.
+
+Task ids are path-safe, the file must be a regular non-symlink YAML mapping with
+a recorded `id` matching the requested task, and malformed metadata blocks
+rather than silently falling back. Current task
+fields and the legacy ChatIndex `write_scope.allowed`, `acceptance_criteria`,
+`validation_commands`, and `executor_lanes` shapes are accepted so repositories
+can migrate without re-entering the full command envelope.
 
 In OpenClaw, ProjectV2 and other privileged GitHub operations should go through
 the host-side Mergeguez broker. Keep container `gh` unauthenticated unless a

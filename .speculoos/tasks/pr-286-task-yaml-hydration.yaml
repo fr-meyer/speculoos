@@ -1,0 +1,67 @@
+id: pr-286-task-yaml-hydration
+title: Hydrate workflow inputs from task YAML
+summary: Let preflight/start and validate reuse committed task metadata while preserving explicit CLI overrides and existing safety gates.
+status: implementation
+branch: speculoos/pr-286-task-yaml-hydration
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+scope:
+  - load one path-safe matching task YAML for preflight, start, and validate
+  - hydrate omitted readiness inputs from current Speculoos and legacy ChatIndex task field shapes
+  - keep explicit CLI values authoritative over task metadata
+  - use task validation commands only when validate receives no explicit command
+  - fail closed on malformed YAML, unsafe task ids, or recorded task-id mismatch
+non_goals:
+  - changing runtime-gate, Boussole, Compagnonnage, executor, model-route, or provider behavior
+  - executing task validation during preflight or start
+  - inferring external publication authority from repository status or actor policy
+  - creating credentials, permissions, public endpoints, Le Commis, rulesets, releases, or stable promotion
+  - broad cleanup of historical task metadata or GitHub Project items
+documentation_impact:
+  status: updated
+  rationale: README and command-parity documentation describe task hydration, precedence, legacy aliases, and fail-closed behavior.
+acceptance:
+  - preflight and start load matching task metadata for missing readiness inputs
+  - validate uses task validation commands only when no explicit --validation is supplied
+  - CLI values override task metadata and malformed, unsafe, or mismatched task files fail closed
+  - current Speculoos fields and legacy ChatIndex aliases are covered by tests and documentation
+write_paths:
+  - src/speculoos/task_metadata.py
+  - src/speculoos/preflight.py
+  - src/speculoos/validation.py
+  - src/speculoos/cli.py
+  - tests/test_task_metadata.py
+  - tests/test_preflight.py
+  - tests/test_validation.py
+  - tests/test_cli.py
+  - README.md
+  - docs/command-map.md
+  - docs/loop-command-parity.md
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/pr-286-task-yaml-hydration.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+validation:
+  - ./.venv/bin/python -m unittest tests.test_task_metadata tests.test_preflight tests.test_validation tests.test_planners tests.test_cli -q
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: codex-only
+branch_plan: create speculoos/pr-286-task-yaml-hydration from exact origin/dev and merge only through the approved feature-to-dev lane
+private_data_scan: required for all changed and untracked files before publication
+publish_authority: standing code-only Speculoos dev campaign approval; no stable or external boundary
+evidence:
+  - Speculoos start dry-run passed from clean dev at 03ea291b33bb7818abbc31ed66ad258ab7582c56
+  - focused task-metadata, preflight, validation, planner, and CLI suite passed with 104 tests
+  - full unittest discovery passed with 510 tests
+  - compileall and git diff --check passed
+  - all 230 committed task YAML files loaded through the new safe loader with zero errors; 93 expose validation commands
+  - self-dogfood validate used four task-metadata commands with no explicit --validation and passed all validation, private-data, documentation-sync, closeout-residue, and commit-identity gates
+notes:
+  - Runtime-gate wiring already landed in PR #236; this slice closes the remaining task-YAML helper-parity gap without changing that gate.

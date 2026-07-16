@@ -14,6 +14,7 @@ from .documentation_sync import classify_documentation_sync_paths, parse_documen
 from .reporting import emit_report
 from .status import collect_status
 from .surfaces import broker_available, default_broker_command, load_github_surface, needs_project_sync
+from .task_metadata import load_task_metadata, task_validation_commands
 
 SECRET_RE = re.compile(
     r"BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY|"
@@ -77,16 +78,6 @@ def _read_yaml_mapping(path: Path) -> dict[str, Any]:
     except (OSError, yaml.YAMLError):
         return {}
     return payload if isinstance(payload, dict) else {}
-
-
-def _load_task_metadata(repo: Path, task: str | None, warnings: list[str]) -> tuple[dict[str, Any], str | None]:
-    if not task:
-        return {}, None
-    path = repo / ".speculoos" / "tasks" / f"{task}.yaml"
-    if not path.exists():
-        warnings.append(f"task metadata not found for documentation-sync lint: {path}")
-        return {}, str(path)
-    return _read_yaml_mapping(path), str(path)
 
 
 def _as_mapping(value: Any) -> dict[str, Any]:
@@ -325,9 +316,21 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
         facts["task"] = args.task
     else:
         warnings.append("missing --task; validation will run repo-level checks only")
-    task_payload, task_metadata_path = _load_task_metadata(repo, args.task, warnings)
-    if task_metadata_path:
-        facts["task_file"] = task_metadata_path
+    task_metadata = load_task_metadata(repo, args.task)
+    task_payload = task_metadata.payload if not task_metadata.errors else {}
+    if task_metadata.relative_path:
+        facts["task_file"] = task_metadata.relative_path
+    if task_metadata.errors:
+        blockers.extend(task_metadata.errors)
+        checks.append(_check("task_metadata", "failed", "; ".join(task_metadata.errors)[:300]))
+    elif task_metadata.exists:
+        checks.append(_check("task_metadata", "passed", task_metadata.relative_path or "loaded"))
+    elif args.task:
+        warnings.append(
+            f"task metadata not found for validation hydration or documentation-sync lint: "
+            f"{task_metadata.relative_path}"
+        )
+        checks.append(_check("task_metadata", "skipped", "task file not found"))
 
     github_surface = load_github_surface(repo)
     github_metadata = github_surface.get("metadata", {})
@@ -343,9 +346,13 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
     elif github_surface.get("exists"):
         checks.append(_check("github_project_sync_lint", "passed", "no actionable pending ProjectV2 sync"))
 
-    if not args.validations:
-        blockers.append("no --validation commands supplied")
-    for index, command in enumerate(args.validations, start=1):
+    explicit_validations = list(args.validations)
+    validations = explicit_validations or task_validation_commands(task_payload)
+    facts["validation_count"] = str(len(validations))
+    facts["validation_source"] = "cli" if explicit_validations else ("task_metadata" if validations else "missing")
+    if not validations:
+        blockers.append("no --validation commands supplied or recorded in task metadata")
+    for index, command in enumerate(validations, start=1):
         check, blocker = run_shell_validation(repo, index, command)
         checks.append(check)
         if blocker:

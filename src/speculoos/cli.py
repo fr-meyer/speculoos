@@ -120,10 +120,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Check whether a task is ready for implementation.",
     )
     add_common_repo_options(preflight_parser)
-    preflight_parser.add_argument("--task", help="Task id, such as pr-004-example.")
-    preflight_parser.add_argument("--branch", help="Planned implementation branch.")
-    preflight_parser.add_argument("--title", help="Task title.")
-    preflight_parser.add_argument("--summary", help="Task summary.")
+    preflight_parser.add_argument(
+        "--task",
+        help="Task id, such as pr-004-example. Matching task YAML hydrates omitted inputs.",
+    )
+    preflight_parser.add_argument("--branch", help="Planned implementation branch; overrides task YAML.")
+    preflight_parser.add_argument("--title", help="Task title; overrides task YAML.")
+    preflight_parser.add_argument("--summary", help="Task summary; overrides task YAML.")
     preflight_parser.add_argument("--acceptance", action="append", default=[], help="Acceptance criterion.")
     preflight_parser.add_argument("--write-path", "--allowed-path", action="append", default=[], dest="write_paths")
     preflight_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
@@ -138,8 +141,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run configured validation checks and safety scans.",
     )
     add_common_repo_options(validate_parser)
-    validate_parser.add_argument("--task", help="Task id.")
-    validate_parser.add_argument("--validation", "--validation-command", action="append", default=[], dest="validations")
+    validate_parser.add_argument(
+        "--task",
+        help="Task id. Matching task YAML supplies validation commands when --validation is omitted.",
+    )
+    validate_parser.add_argument(
+        "--validation",
+        "--validation-command",
+        action="append",
+        default=[],
+        dest="validations",
+        help="Validation command; repeatable and overrides task YAML when supplied.",
+    )
     validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     artifact_parser = subparsers.add_parser(
