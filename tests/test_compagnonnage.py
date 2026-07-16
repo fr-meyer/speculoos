@@ -319,6 +319,7 @@ class CompagnonnageCommandTests(unittest.TestCase):
         self.assertFalse(report["verification"]["execution"]["runs_executor"])
         self.assertFalse(report["verification"]["execution"]["writes"])
         rendered = json.dumps(report)
+        self.assertNotIn(str(repo), rendered)
         self.assertNotIn(str(evidence), rendered)
         self.assertNotIn("/private/work/run.py", rendered)
         self.assertNotIn("private-token", rendered)

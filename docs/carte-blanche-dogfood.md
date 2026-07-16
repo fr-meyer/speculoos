@@ -4,6 +4,30 @@ This note records no-write Carte Blanche dogfood runs against downstream repos.
 It is evidence for planning surfaces only; it is not release, promotion,
 runtime-route, credential, or GitHub ruleset evidence.
 
+## 2026-07-16 Compagnonnage Cockpit-Run Verification
+
+Goal: verify one real immutable `cockpit-run` record through the new
+Compagnonnage consumer without executing another worker or exposing private run
+material.
+
+Readback:
+
+- A bounded `local-command` cockpit run completed the 64 focused tests with
+  zero changed files and wrote one immutable successful `0.2` record under the
+  ignored private evidence root.
+- `compagnonnage verify-run` accepted the matching SHA-256, auto-resolved the
+  recorded `local-command` executor to exactly one Compagnon, and confirmed
+  `validation` mode plus the profile's structured `run.json` evidence policy.
+- The verification report retained only run id, attempt, terminal status,
+  resumability, digest, executor, profile, mode, permission tier, evidence
+  policy, and denied worker publish/merge authority.
+- The report omitted the private evidence path, argv, allowed and changed
+  paths, stdout/stderr references, timestamps, and absolute host paths. It
+  reported `runs_executor: false` and `writes: false`.
+- Initial dogfood found inherited absolute repository-path status fields. They
+  were removed from this command and covered by a regression assertion before
+  publication.
+
 ## 2026-07-16 Fil d'Ariane Cockpit-Run Ingestion
 
 Goal: exercise the new ingestion boundary from a clean PR-283 branch without

@@ -579,6 +579,8 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
 
     loaded = _load_compagnonnage(args)
     repo: Path = loaded["repo"]
+    loaded["facts"].pop("repo_root", None)
+    loaded["facts"]["repo"] = "."
     config = loaded["config"]
     task = _text(getattr(args, "task", None))
     mode = _text(getattr(args, "mode", None))
@@ -739,7 +741,7 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
 
     return {
         "command": "compagnonnage verify-run",
-        "repo": str(repo),
+        "repo": ".",
         "repo_slug": getattr(args, "repo_slug", None),
         "status": "verified" if verified else "blocked",
         "facts": loaded["facts"],

@@ -51,6 +51,9 @@ evidence:
   - full unittest discovery passed with 495 tests
   - compileall, broad metadata parsing, and git diff --check passed
   - Speculoos validate passed private-data, documentation-sync, ProjectV2 lint, and closeout-residue gates
+  - clean-branch cockpit-run dogfood passed the 64 focused tests with zero changed files and immutable successful evidence
+  - Compagnonnage dogfood verified the matching digest and auto-resolved local-command for validation without executor runs or writes
+  - dogfood removed inherited absolute repository-path fields from verification output and added a regression assertion
 notes:
   - The command reads a caller-supplied private evidence file but never returns its path or private payload fields.
   - Omitting --compagnon is safe only when the recorded executor maps to exactly one committed profile.
