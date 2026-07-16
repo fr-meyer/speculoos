@@ -75,6 +75,7 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 ./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-one --timeout-seconds 1800 --json
 ./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-two --resume-from-run validation-one --timeout-seconds 1800 --json
+./.venv/bin/speculoos fil-ariane record-run --task pr-065-example --run-evidence <private-run-evidence.json> --private-ref openclaw-private://runs/speculoos/pr-065-example/validation-two --expected-sha256 <sha256> --json
 ./.venv/bin/speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ./.venv/bin/speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ```
@@ -117,6 +118,16 @@ output. An explicit `--resume-from-run` starts a fresh rerun only when the sourc
 record is failed or interrupted and its task, executor, argv, allowed paths, and
 timeout match exactly. The new record carries an incremented attempt and lineage;
 it does not claim to restore process memory or a suspended worker.
+
+`fil-ariane record-run` turns one private `cockpit-run` `0.2` record into a
+bounded committed trail entry. The command is read-only by default and returns
+the proposed entry. `--confirm-record` writes only a YAML artifact under
+`.speculoos/fil-ariane/` and requires `--expected-sha256` to protect the private
+input from drift. The committed entry retains the opaque
+`openclaw-private://` reference, evidence digest, run id, attempt, executor,
+terminal status, resumability, and optional retry lineage. It omits argv,
+allowed and changed paths, stdout, stderr, host paths, prompts, transcripts,
+provider payloads, and credentials.
 
 `closeout-evidence` is the local post-merge aggregation step. It reads existing
 merge evidence and bounded executor run evidence, records changed paths,
@@ -272,9 +283,9 @@ execution outside that artifact.
 
 `epingles status` and `fil-ariane status` inspect committed finding-ledger and
 evidence-trail artifacts. They report selected/resolved/outdated/failing
-finding counts, evidence entry counts, and private-reference counts without
-applying fixes, reading private evidence, changing external surfaces, or
-writing files.
+finding counts, evidence entry counts, private-reference counts, and sanitized
+cockpit-run terminal-status counts without applying fixes, dereferencing
+private evidence, changing external surfaces, or writing files.
 
 `reprise plan` consumes selected Épingles and emits an explicit no-write fix
 plan. The report binds the future fix pass to a target branch/head SHA, allowed

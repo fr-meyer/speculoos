@@ -378,21 +378,49 @@ writing files:
 speculoos fil-ariane status --task pr-202-example --json
 ```
 
+`fil-ariane record-run` consumes one private immutable `cockpit-run` `0.2`
+record and proposes a sanitized `run` entry without writing by default:
+
+```bash
+speculoos fil-ariane record-run \
+  --task pr-202-example \
+  --run-evidence <private-run-evidence.json> \
+  --private-ref openclaw-private://runs/speculoos/pr-202-example/run-one \
+  --expected-sha256 <sha256> \
+  --json
+```
+
+Add `--confirm-record` only after checking the proposal. Confirmed writes
+require the expected lowercase SHA-256 digest and are restricted to `.yaml`
+targets under `.speculoos/fil-ariane/`. Existing artifacts are validated before
+an append, and duplicate entry ids, run ids, or evidence digests block. The
+source evidence remains read-only, is bounded to 1 MiB of strict JSON, and is
+never copied into the repository.
+
 `fil_ariane` artifacts require:
 
 - `trail`
 - `ready_state`
 
 Each trail entry has an `id`, `kind`, `ref`, `summary`, and `status`. Kinds are
-`artifact`, `pull_request`, `review`, `validation`, `decision`, and
-`private_ref`. Statuses are `current`, `superseded`, `resolved`, `failed`, and
-`pending`. Entries with `kind: private_ref` must use an
+`artifact`, `pull_request`, `review`, `validation`, `decision`, `private_ref`,
+and `run`. Statuses are `current`, `superseded`, `resolved`, `failed`, and
+`pending`. Entries with `kind: private_ref` or `kind: run` must use an
 `openclaw-private://...` reference; optional `sha256` values must be lowercase
 64-character SHA-256 hex strings.
 
-The status report includes total entries, private reference count, and grouped
-counts by kind and status. It does not read private evidence, call external
-services, or update other surfaces.
+A `run` entry requires `sha256`, `source_kind: speculoos.cockpit-run`,
+`source_schema_version: "0.2"`, `run_id`, positive `attempt`, `run_status`,
+boolean `resumable`, and a safe executor alias. Supported terminal states are
+`succeeded`, `failed`, `timed_out`, `not_started`, and `out_of_scope`.
+Non-success states are resumable and map to trail status `failed`; success maps
+to `current`. A retry also records `resume_from_run`, differs from its own run
+id, and uses attempt 2 or later. Fresh records use attempt 1.
+
+The status report includes total entries, private reference count, run-entry
+count, and grouped counts by kind, trail status, and run terminal status. It
+does not dereference private evidence, call external services, or update other
+surfaces.
 
 ## Reprise Plan Report
 

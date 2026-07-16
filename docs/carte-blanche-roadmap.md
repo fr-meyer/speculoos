@@ -84,8 +84,9 @@ is richer live execution, evidence writing, and admin-gated rollout:
 - GitHub ruleset or branch-protection application, approval-gated
 - richer Plancha/Vibe cockpit views for artifacts, assignments, timelines,
   execution history, and collaboration
-- Fil d'Ariane and Compagnonnage consumption of generalized `cockpit-run`
-  evidence, followed by evidence support for more executor adapters
+- Compagnonnage consumption of generalized `cockpit-run` evidence, now that
+  Fil d'Ariane can ingest sanitized private run records, followed by evidence
+  support for more executor adapters
 - optional Moulinette auto-commit only after validation passes
 - future release packaging for the merged closeout, review, Moulinette, and
   planner slices
@@ -537,11 +538,15 @@ Current implemented slice:
 
 - `speculoos artifact validate --kind fil_ariane`
 - `speculoos fil-ariane status`
-- grouped evidence-trail counts by kind/status and private reference count
+- dry-run-by-default `speculoos fil-ariane record-run`, with explicit confirmed
+  writes restricted to `.speculoos/fil-ariane/`
+- cockpit-run `0.2` schema, authority, terminal-state, retry-lineage, duplicate,
+  private-reference, and expected-digest gates
+- grouped evidence-trail counts by kind/status, run terminal status, and private
+  reference count
 
 Remaining Fil d'Ariane work:
 
-- explicit artifact writers for trail entries
 - integration with Loupe, Épingles, Reprise, Compagnonnage, and closeout
   evidence
 - private evidence readback only through approved private-reference adapters
@@ -936,9 +941,10 @@ Remaining implementation order:
 
 1. **Generalized evidence capture.** `cockpit-run` now gives each attempt a safe
    run id, immutable evidence, a latest compatibility pointer, and validated
-   fresh-rerun lineage. Remaining work is to add Fil d'Ariane writers and let
-   Compagnonnage resolve/verify these reusable run records before extending the
-   contract to more executor adapters.
+   fresh-rerun lineage. Fil d'Ariane can now ingest those private records into a
+   sanitized committed trail. Remaining work is to let Compagnonnage
+   resolve/verify the reusable run records before extending the contract to more
+   executor adapters.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
 3. **Le Commis App.** Create/install/configure only after explicit approval and

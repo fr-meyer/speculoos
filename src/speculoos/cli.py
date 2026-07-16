@@ -714,6 +714,34 @@ def build_parser() -> argparse.ArgumentParser:
     fil_ariane_status_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/fil-ariane/<task>.yaml.")
     fil_ariane_status_parser.add_argument("--file", dest="artifact_file", help="Fil d'Ariane artifact file to inspect.")
     fil_ariane_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    fil_ariane_record_run_parser = fil_ariane_subparsers.add_parser(
+        "record-run",
+        help="Plan or record a sanitized Fil d'Ariane entry from private cockpit-run evidence.",
+    )
+    add_common_repo_options(fil_ariane_record_run_parser)
+    fil_ariane_record_run_parser.add_argument("--task", required=True, help="Task id recorded by cockpit-run.")
+    fil_ariane_record_run_parser.add_argument("--run-evidence", required=True, help="Private cockpit-run v0.2 JSON input.")
+    fil_ariane_record_run_parser.add_argument(
+        "--private-ref",
+        required=True,
+        help="Opaque openclaw-private:// reference committed instead of the private input path.",
+    )
+    fil_ariane_record_run_parser.add_argument(
+        "--expected-sha256",
+        help="Optional expected SHA-256 for fail-closed evidence drift detection.",
+    )
+    fil_ariane_record_run_parser.add_argument("--entry-id", help="Optional deterministic trail entry id.")
+    fil_ariane_record_run_parser.add_argument(
+        "--file",
+        dest="artifact_file",
+        help="Target artifact. Defaults to .speculoos/fil-ariane/<task>.yaml.",
+    )
+    fil_ariane_record_run_parser.add_argument(
+        "--confirm-record",
+        action="store_true",
+        help="Write the validated artifact. Without this flag the command is read-only.",
+    )
+    fil_ariane_record_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     reprise_parser = subparsers.add_parser(
         "reprise",

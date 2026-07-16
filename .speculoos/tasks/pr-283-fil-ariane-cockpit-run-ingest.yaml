@@ -1,0 +1,56 @@
+id: pr-283-fil-ariane-cockpit-run-ingest
+title: Add Fil d'Ariane cockpit-run ingestion
+status: local_validated
+branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+post_merge_expected:
+  pull_request: planned
+  base_branch: dev
+  head_branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add dry-run-by-default Fil d'Ariane ingestion for immutable cockpit-run v0.2 evidence
+  - create or append a validated committed Fil d'Ariane artifact only after explicit confirmation
+  - bind each run entry to an openclaw-private reference and SHA-256 digest
+  - retain only bounded run identity, attempt, executor, terminal status, and retry lineage metadata
+  - extend status readback with run-entry and terminal-status counts
+non_goals:
+  - reading private evidence through the committed private reference
+  - committing commands, changed-file lists, stdout, stderr, host paths, provider payloads, prompts, transcripts, or credentials
+  - executing or resuming a worker, selecting Compagnons, or changing executor authority
+  - pushing, opening a PR, merging, releasing, changing rulesets, branch protection, credentials, model routes, billing, or public exposure from the writer
+documentation_impact:
+  status: updated
+  rationale: Fil d'Ariane gains an operator-visible writer and cockpit-run evidence contract.
+acceptance:
+  - dry-run proposes a deterministic sanitized run trail entry without writing
+  - confirmed ingestion creates or appends a schema-valid Fil d'Ariane artifact
+  - committed entries use only openclaw-private references and evidence SHA-256 digests
+  - malformed, mismatched, unsafe, duplicate, or tampered run evidence blocks before writes
+  - status readback reports run entry and terminal-status counts without private evidence access
+  - focused and full validation pass and docs describe the public contract
+validation:
+  - .venv/bin/python -m unittest tests.test_fil_ariane tests.test_epingles tests.test_artifacts tests.test_cli
+  - .venv/bin/python -m unittest discover -s tests
+  - .venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - .venv/bin/speculoos validate --repo . --task pr-283-fil-ariane-cockpit-run-ingest --validation "git diff --check" --json
+evidence:
+  - Speculoos start preflight passed from clean dev at 21c832e13a29f92ad46f38fd634334a596015ac8
+  - PR #282 metadata closeout was pushed through the strict exact-parent lane before this task began
+  - focused Fil d'Ariane, status, artifact, and CLI validation passed with 71 tests
+  - full unittest discovery passed with 492 tests
+  - compileall, YAML parsing, and git diff --check passed
+  - Speculoos validate passed private-data, documentation-sync, ProjectV2 lint, and closeout-residue gates
+notes:
+  - The committed artifact is a sanitized index. Raw run evidence remains under an approved private evidence root.
+  - A private reference is opaque metadata; this slice does not dereference it.
