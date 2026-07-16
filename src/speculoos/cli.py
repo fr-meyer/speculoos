@@ -1118,6 +1118,47 @@ def build_parser() -> argparse.ArgumentParser:
     compagnonnage_detect_parser.add_argument("--dry-run", action="store_true", help="Plan detection without PATH lookup.")
     compagnonnage_detect_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    compagnonnage_verify_run_parser = compagnonnage_subparsers.add_parser(
+        "verify-run",
+        help="Resolve and verify immutable cockpit-run evidence without running an executor.",
+    )
+    add_common_repo_options(compagnonnage_verify_run_parser)
+    compagnonnage_verify_run_parser.add_argument(
+        "--file",
+        dest="config_file",
+        help="Compagnonnage config file.",
+    )
+    compagnonnage_verify_run_parser.add_argument(
+        "--compagnon",
+        help="Expected Compagnon. Omit to resolve one unambiguous adapter match.",
+    )
+    compagnonnage_verify_run_parser.add_argument(
+        "--mode",
+        choices=COMPAGNONNAGE_MODES,
+        required=True,
+        help="Expected workflow mode the resolved Compagnon must support.",
+    )
+    compagnonnage_verify_run_parser.add_argument(
+        "--task",
+        required=True,
+        help="Task id the cockpit-run evidence must match.",
+    )
+    compagnonnage_verify_run_parser.add_argument(
+        "--run-evidence",
+        required=True,
+        help="Private cockpit-run 0.2 JSON input.",
+    )
+    compagnonnage_verify_run_parser.add_argument(
+        "--expected-sha256",
+        required=True,
+        help="Expected lowercase SHA-256 digest for the immutable evidence file.",
+    )
+    compagnonnage_verify_run_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON.",
+    )
+
     runtime_gate_parser = subparsers.add_parser(
         "runtime-gate",
         help="Check Boussole and Compagnonnage runtime evidence before a step counts.",

@@ -75,6 +75,7 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
 ./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-one --timeout-seconds 1800 --json
 ./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-two --resume-from-run validation-one --timeout-seconds 1800 --json
+./.venv/bin/speculoos compagnonnage verify-run --task pr-065-example --mode validation --run-evidence <private-run-evidence.json> --expected-sha256 <sha256> --json
 ./.venv/bin/speculoos fil-ariane record-run --task pr-065-example --run-evidence <private-run-evidence.json> --private-ref openclaw-private://runs/speculoos/pr-065-example/validation-two --expected-sha256 <sha256> --json
 ./.venv/bin/speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ./.venv/bin/speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
@@ -128,6 +129,16 @@ input from drift. The committed entry retains the opaque
 terminal status, resumability, and optional retry lineage. It omits argv,
 allowed and changed paths, stdout, stderr, host paths, prompts, transcripts,
 provider payloads, and credentials.
+
+`compagnonnage verify-run` applies the same strict `cockpit-run` `0.2`
+validator before resolving the evidence executor to a committed Compagnon. An
+omitted `--compagnon` must resolve to exactly one adapter match; an explicit
+profile must match the recorded executor. The selected profile must support the
+requested mode and require structured evidence. A matching expected SHA-256 is
+mandatory. The command runs no executor, writes nothing, and returns only the
+bounded run identity, terminal status, retry lineage, digest, profile, mode,
+and evidence policy. It omits the private input path, argv, changed files,
+stdout/stderr references, timestamps, and host details.
 
 `closeout-evidence` is the local post-merge aggregation step. It reads existing
 merge evidence and bounded executor run evidence, records changed paths,
@@ -329,12 +340,14 @@ and can check sanitized per-step runtime evidence against a strict contract
 without changing runtime routes, calling models, or carrying secrets. Advisory
 mode emits only a no-secret `model-a-la-carte` request shape for a later bridge.
 
-`compagnonnage list`, `compagnonnage show`, `compagnonnage resolve`, and
-`compagnonnage detect` inspect committed `.speculoos/compagnonnage.yaml`
-executor-profile metadata. They report available Compagnon profiles, resolve
-no-execution handoff policy for a task and mode, and can detect adapter
-availability with PATH lookup only. They do not run executors, change branches,
-publish, merge, or emit private adapter command material.
+`compagnonnage list`, `compagnonnage show`, `compagnonnage resolve`,
+`compagnonnage detect`, and `compagnonnage verify-run` inspect committed
+`.speculoos/compagnonnage.yaml` executor-profile metadata. They report
+available Compagnon profiles, resolve no-execution handoff policy for a task and
+mode, detect adapter availability with PATH lookup only, and verify immutable
+private `cockpit-run` evidence against one compatible profile. They do not run
+executors, change branches, publish, merge, or emit private adapter command or
+run material.
 
 `runtime-gate check` combines those two contracts for one workflow step. It
 requires sanitized Boussole runtime evidence, checks the selected Compagnon mode

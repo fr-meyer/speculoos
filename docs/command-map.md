@@ -52,6 +52,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | executor-profile show | `speculoos compagnonnage show` | resolves one Compagnon profile without private command material |
 | executor-profile resolve | `speculoos compagnonnage resolve` | resolves one no-execution handoff policy for a mode, task, and optional Boussole profile |
 | executor availability detect | `speculoos compagnonnage detect` | checks adapter availability through no-execution PATH lookup and emits no private command material |
+| executor run evidence verification | `speculoos compagnonnage verify-run` | validates one immutable private cockpit-run `0.2` record and digest, resolves one compatible Compagnon/mode, and emits only bounded sanitized evidence without execution or writes |
 | runtime contract gate | `speculoos runtime-gate check` | combines Boussole evidence-check and Compagnonnage resolve/detect for one workflow step without model calls, executor runs, route writes, PRs, or merges |
 | branch/worktree strategy | `speculoos embranchements plan` | inspects git branch/worktree state and emits a no-write execution-location plan |
 | review queue admission | `speculoos tourniquet plan` | emits no-write webhook/event, idempotency, duplicate-run, policy, and budget-counter schemas |

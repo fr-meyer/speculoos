@@ -2,6 +2,10 @@
 
 ## Added
 
+- Added read-only `compagnonnage verify-run` resolution for immutable
+  `cockpit-run` `0.2` evidence. It requires an exact digest, validates the
+  shared run contract, resolves one compatible Compagnon and workflow mode,
+  and omits private paths, commands, changed files, and runtime output.
 - Added dry-run-by-default `fil-ariane record-run` ingestion for immutable
   `cockpit-run` `0.2` evidence. Confirmed writes require an expected SHA-256,
   stay under `.speculoos/fil-ariane/`, and commit only private refs plus bounded
