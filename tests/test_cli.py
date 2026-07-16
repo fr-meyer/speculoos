@@ -138,7 +138,7 @@ class CliTests(unittest.TestCase):
                 "--task",
                 "pr-283-fil-ariane-cockpit-run-ingest",
                 "--run-evidence",
-                "/private/speculoos/run.json",
+                "tmp/private-run-evidence.json",
                 "--private-ref",
                 "openclaw-private://runs/speculoos/pr-283/run-one",
                 "--expected-sha256",
@@ -154,7 +154,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(record_run.command, "fil-ariane")
         self.assertEqual(record_run.fil_ariane_command, "record-run")
         self.assertEqual(record_run.task, "pr-283-fil-ariane-cockpit-run-ingest")
-        self.assertEqual(record_run.run_evidence, "/private/speculoos/run.json")
+        self.assertEqual(record_run.run_evidence, "tmp/private-run-evidence.json")
         self.assertEqual(record_run.private_ref, "openclaw-private://runs/speculoos/pr-283/run-one")
         self.assertEqual(record_run.expected_sha256, "a" * 64)
         self.assertEqual(record_run.entry_id, "cockpit-run-run-one")
