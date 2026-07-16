@@ -5,11 +5,11 @@ branch: speculoos/pr-281-release-evidence-broker-readback
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 281
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_NFI
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_NFI
+  project_status: In Progress
 post_merge_expected:
   pull_request: 281
   base_branch: dev
@@ -56,6 +56,9 @@ evidence:
   - full unittest discovery passed 478 tests
   - editable install, compileall, broad YAML parse, and git diff check passed
   - live v0.7.0 broker smoke verified local+broker evidence, existing tag and release, exact target 8156bc20fc7563941c17514eb551e894ce29c89b, and dry-run boundary
+  - 'PR #281 opened for pr-281-release-evidence-broker-readback'
+  - 'PR #281 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgy_NFI'
+  - PR #281 initial head at open was 2d55a5972c9909a06d55ec3e304bea021da779c3; exact-head gates use live broker readback
 notes:
   - Broker mode is opt-in so existing local-only invocations remain unchanged.
   - Broker evidence must remain sanitized and must never expose credentials or host-held token material.
