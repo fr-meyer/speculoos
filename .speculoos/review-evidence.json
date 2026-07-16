@@ -25,37 +25,37 @@
     "local_validation": {
       "kind": "local_validation",
       "status": "passed",
-      "summary": "Speculoos PR-221 closes v0.5.13 release metadata after approved promotion and publication; metadata parse, diff check, compileall, full tests, release-plan, Plancha readback, Speculoos validate, Project status updates, and metadata residue gate passed locally.",
-      "evidence_ref": ".speculoos/tasks/pr-221-v0-5-13-release-closeout.yaml",
-      "updated_at": "pr-221-v0-5-13-release-closeout"
+      "summary": "PR-282 reusable cockpit evidence passed 59 focused and 484 full tests, compileall, metadata parse, diff check, private-data scan, documentation sync, and a successful real cockpit-run dogfood attempt.",
+      "evidence_ref": "tmp/speculoos/runs/pr-282-cockpit-run-resume-evidence-dogfood/runs/focused-success/run.json",
+      "updated_at": "pr-282-cockpit-run-resume-evidence"
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
       "summary": "Live GitHub checks must be read through the broker before merge execution.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-221-v0-5-13-release-closeout"
+      "updated_at": "pr-282-cockpit-run-resume-evidence"
     },
     "self_managed": {
       "kind": "self_managed",
       "status": "pending",
       "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-221-v0-5-13-release-closeout/self-managed-review.json",
-      "updated_at": "pr-221-v0-5-13-release-closeout"
+      "evidence_ref": "tmp/speculoos/reviews/pr-282-cockpit-run-resume-evidence/self-managed-review.json",
+      "updated_at": "pr-282-cockpit-run-resume-evidence"
     },
     "mergeguez_review": {
       "kind": "mergeguez_review",
       "status": "pending-live-read",
       "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
       "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-221-v0-5-13-release-closeout"
+      "updated_at": "pr-282-cockpit-run-resume-evidence"
     },
     "ponytail": {
       "kind": "ponytail",
       "status": "not-run",
-      "summary": "Native Ponytail review evidence is optional for this metadata closeout branch.",
+      "summary": "Native Ponytail simplicity evidence is optional for this feature branch.",
       "evidence_ref": "speculoos simplicity-check",
-      "updated_at": "pr-221-v0-5-13-release-closeout"
+      "updated_at": "pr-282-cockpit-run-resume-evidence"
     }
   }
 }

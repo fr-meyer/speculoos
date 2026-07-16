@@ -4,6 +4,31 @@ This note records no-write Carte Blanche dogfood runs against downstream repos.
 It is evidence for planning surfaces only; it is not release, promotion,
 runtime-route, credential, or GitHub ruleset evidence.
 
+## 2026-07-16 Reusable Cockpit Evidence
+
+Goal: exercise the generalized `cockpit-run` evidence contract on its own clean
+feature branch before PR publication.
+
+Commands exercised:
+
+- one successful focused executor test run with run id `focused-success`
+- one intentional exit-7 run with run id `retry-one`
+- one exact-contract fresh rerun with run id `retry-two` and
+  `--resume-from-run retry-one`
+
+Readback:
+
+- The successful record remained under `runs/focused-success/` after later
+  attempts updated the backward-compatible latest view.
+- `retry-one` was recorded as `failed`, attempt 1, and resumable.
+- `retry-two` was recorded as `failed`, attempt 2, with fresh-rerun lineage to
+  `retry-one` and `restores_process_state=false`.
+- All three runs reported zero changed files and preserved
+  `worker_may_publish=false` and `worker_may_merge=false`.
+- `latest.json` points only to the newest immutable relative run record; the
+  persisted JSON contains no absolute host path, credential, SecretRef,
+  provider material, or raw private runtime output.
+
 ## 2026-07-10 No-Write Readback
 
 ### `model-a-la-carte` PR #40

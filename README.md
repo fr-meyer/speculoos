@@ -73,7 +73,8 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos plancha-apply --repo . --task pr-110-example --title "Example local Plancha task" --branch speculoos/pr-110-example --status inprogress --json
 ./.venv/bin/speculoos release-evidence --repo . --release-tag v0.7.0 --expected-target <main-merge-sha> --output tmp/speculoos/releases/v0.7.0.json --json
 ./.venv/bin/speculoos cockpit-plan --task pr-064-example --title "Example cockpit plan" --executor codex --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-064-example --validation "python3 -m unittest discover -s tests -q" --timeout-seconds 1800 --merge-approval strict-user-api --json
-./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --timeout-seconds 1800 --json
+./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-one --timeout-seconds 1800 --json
+./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-two --resume-from-run validation-one --timeout-seconds 1800 --json
 ./.venv/bin/speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ./.venv/bin/speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ```
@@ -107,6 +108,15 @@ timeout, captures stdout/stderr plus structured run evidence, and checks changed
 files against the allowed path list. A successful worker run is still evidence,
 not acceptance; validation, review, PR publication, and merge remain separate
 gates.
+
+Each started attempt now has a safe unique run id. Speculoos writes immutable
+evidence under `runs/<run-id>/` and keeps `run.json`, `stdout.txt`, and
+`stderr.txt` at the evidence root as a backward-compatible view of the latest
+attempt. `latest.json` points to the immutable record without embedding worker
+output. An explicit `--resume-from-run` starts a fresh rerun only when the source
+record is failed or interrupted and its task, executor, argv, allowed paths, and
+timeout match exactly. The new record carries an incremented attempt and lineage;
+it does not claim to restore process memory or a suspended worker.
 
 `closeout-evidence` is the local post-merge aggregation step. It reads existing
 merge evidence and bounded executor run evidence, records changed paths,

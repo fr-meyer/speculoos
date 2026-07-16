@@ -84,8 +84,8 @@ is richer live execution, evidence writing, and admin-gated rollout:
 - GitHub ruleset or branch-protection application, approval-gated
 - richer Plancha/Vibe cockpit views for artifacts, assignments, timelines,
   execution history, and collaboration
-- generalized `cockpit-run` evidence capture and resume metadata for more
-  executor adapters
+- Fil d'Ariane and Compagnonnage consumption of generalized `cockpit-run`
+  evidence, followed by evidence support for more executor adapters
 - optional Moulinette auto-commit only after validation passes
 - future release packaging for the merged closeout, review, Moulinette, and
   planner slices
@@ -934,8 +934,11 @@ Landed implementation order after reconciliation:
 
 Remaining implementation order:
 
-1. **Generalized evidence capture.** Extend `cockpit-run`, Fil d'Ariane, and
-   Compagnonnage so executor runs have resume metadata and reusable evidence.
+1. **Generalized evidence capture.** `cockpit-run` now gives each attempt a safe
+   run id, immutable evidence, a latest compatibility pointer, and validated
+   fresh-rerun lineage. Remaining work is to add Fil d'Ariane writers and let
+   Compagnonnage resolve/verify these reusable run records before extending the
+   contract to more executor adapters.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
 3. **Le Commis App.** Create/install/configure only after explicit approval and

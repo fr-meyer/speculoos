@@ -17,8 +17,15 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-282-cockpit-run-resume-evidence
+  pull_request: 282
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_Xgo
+  branch: speculoos/pr-282-cockpit-run-resume-evidence
+  status: In Progress
+  project_status: In Progress
+pull_request: 282
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null

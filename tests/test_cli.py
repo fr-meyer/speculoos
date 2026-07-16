@@ -2274,6 +2274,10 @@ class CliTests(unittest.TestCase):
                 "src/speculoos/executors.py",
                 "--evidence-dir",
                 "tmp/speculoos/runs/pr-065",
+                "--run-id",
+                "attempt-two",
+                "--resume-from-run",
+                "attempt-one",
                 "--timeout-seconds",
                 "1800",
                 "--json",
@@ -2284,6 +2288,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.executor, "local-command")
         self.assertEqual(args.allowed_paths, ["src/speculoos/executors.py"])
         self.assertEqual(args.evidence_dir, "tmp/speculoos/runs/pr-065")
+        self.assertEqual(args.run_id, "attempt-two")
+        self.assertEqual(args.resume_from_run, "attempt-one")
         self.assertEqual(args.timeout_seconds, "1800")
 
     def test_self_review_evidence_arguments_are_registered(self) -> None:
