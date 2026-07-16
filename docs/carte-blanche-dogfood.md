@@ -4,6 +4,24 @@ This note records no-write Carte Blanche dogfood runs against downstream repos.
 It is evidence for planning surfaces only; it is not release, promotion,
 runtime-route, credential, or GitHub ruleset evidence.
 
+## 2026-07-16 Fil d'Ariane Cockpit-Run Ingestion
+
+Goal: exercise the new ingestion boundary from a clean PR-283 branch without
+committing or dereferencing private run evidence.
+
+Readback:
+
+- `fil-ariane record-run` accepted one synthetic `cockpit-run` `0.2` retry
+  record with a matching expected SHA-256 and an opaque
+  `openclaw-private://` reference.
+- The proposed entry retained only run id, attempt, executor, terminal status,
+  resumability, retry lineage, private reference, and evidence digest.
+- The proposal omitted argv, allowed and changed paths, stdout/stderr refs,
+  timestamps, host paths, prompts, transcripts, provider payloads, and
+  credentials.
+- The command reported `status: planned`, `applied: false`, and the default
+  Fil d'Ariane target remained absent.
+
 ## 2026-07-16 Reusable Cockpit Evidence
 
 Goal: exercise the generalized `cockpit-run` evidence contract on its own clean
