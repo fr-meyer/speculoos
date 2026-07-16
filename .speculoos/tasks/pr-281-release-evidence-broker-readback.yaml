@@ -1,6 +1,6 @@
 id: pr-281-release-evidence-broker-readback
 title: Add broker-aware release evidence
-status: in_review
+status: merged
 branch: speculoos/pr-281-release-evidence-broker-readback
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_NFI
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_NFI
-  project_status: In Progress
+  project_status: Done
+  merge_commit: 079f585d8f98d0c93ca2eee3c1a41927a5933ff7
 post_merge_expected:
   pull_request: 281
   base_branch: dev
@@ -59,6 +60,9 @@ evidence:
   - 'PR #281 opened for pr-281-release-evidence-broker-readback'
   - 'PR #281 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgy_NFI'
   - PR #281 initial head at open was 2d55a5972c9909a06d55ec3e304bea021da779c3; exact-head gates use live broker readback
+  - 'PR #281 merged with merge commit 079f585d8f98d0c93ca2eee3c1a41927a5933ff7'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgy_NFI moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - Broker mode is opt-in so existing local-only invocations remain unchanged.
   - Broker evidence must remain sanitized and must never expose credentials or host-held token material.
