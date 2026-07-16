@@ -17,15 +17,8 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
-  id: pr-283-fil-ariane-cockpit-run-ingest
-  pull_request: 283
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
-  branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
-  status: In Progress
-  project_status: In Progress
-pull_request: 283
+current_task: null
+pull_request: null
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null

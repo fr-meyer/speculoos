@@ -1,6 +1,6 @@
 id: pr-283-fil-ariane-cockpit-run-ingest
 title: Add Fil d'Ariane cockpit-run ingestion
-status: in_review
+status: merged
 branch: speculoos/pr-283-fil-ariane-cockpit-run-ingest
 base_branch: dev
 github:
@@ -9,7 +9,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
-  project_status: In Progress
+  project_status: Done
+  merge_commit: e09cd418a7d83adfe816667da382fad74572d8fb
 post_merge_expected:
   pull_request: 283
   base_branch: dev
@@ -29,8 +30,8 @@ non_goals:
   - executing or resuming a worker, selecting Compagnons, or changing executor authority
   - pushing, opening a PR, merging, releasing, changing rulesets, branch protection, credentials, model routes, billing, or public exposure from the writer
 documentation_impact:
-  status: updated
-  rationale: Fil d'Ariane gains an operator-visible writer and cockpit-run evidence contract.
+  status: none
+  rationale: The operator-facing documentation landed in PR #283; this post-merge diff records closeout metadata only.
 acceptance:
   - dry-run proposes a deterministic sanitized run trail entry without writing
   - confirmed ingestion creates or appends a schema-valid Fil d'Ariane artifact
@@ -54,6 +55,9 @@ evidence:
   - clean-branch CLI dogfood proposed a sanitized retry entry with matching digest and no artifact write
   - PR #283 opened for pr-283-fil-ariane-cockpit-run-ingest
   - PR #283 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzAN1U
+  - 'PR #283 merged with merge commit e09cd418a7d83adfe816667da382fad74572d8fb'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzAN1U moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - The committed artifact is a sanitized index. Raw run evidence remains under an approved private evidence root.
   - A private reference is opaque metadata; this slice does not dereference it.
