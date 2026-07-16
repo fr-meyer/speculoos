@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: planned
+  status: in-review
   id: pr-286-task-yaml-hydration
   speculoos_task: pr-286-task-yaml-hydration
-  command: speculoos plancha-apply --task pr-286-task-yaml-hydration --title "Hydrate workflow inputs from task YAML" --branch speculoos/pr-286-task-yaml-hydration --status inprogress
+  command: speculoos pr-sync --task pr-286-task-yaml-hydration --pr 286
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
