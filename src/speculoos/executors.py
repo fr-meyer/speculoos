@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import subprocess
 import time
+import uuid
 from argparse import Namespace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +17,10 @@ from .planners import _check, _missing, _positive_int
 from .reporting import emit_report
 from .status import collect_status
 from .validation import changed_files
+
+
+RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+RESUMABLE_STATUSES = {"failed", "not_started", "out_of_scope", "timed_out"}
 
 
 def _normalize_relative(path: str) -> str:
@@ -51,11 +58,108 @@ def _write_text(path: Path, text: str | None) -> None:
     path.write_text(text or "", encoding="utf-8")
 
 
-def _write_evidence(evidence_dir: Path, evidence: dict[str, Any], stdout: str | None, stderr: str | None) -> None:
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _new_run_id() -> str:
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return f"run-{timestamp}-{uuid.uuid4().hex[:8]}"
+
+
+def _positive_evidence_attempt(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        attempt = int(str(value))
+    except (TypeError, ValueError):
+        return None
+    return attempt if attempt > 0 else None
+
+
+def _read_evidence(path: Path) -> tuple[dict[str, Any] | None, str]:
+    if not path.is_file():
+        return None, "source run evidence is missing"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        return None, "source run evidence could not be read"
+    except json.JSONDecodeError as exc:
+        return None, f"source run evidence has invalid JSON at line {exc.lineno}"
+    if not isinstance(payload, dict):
+        return None, "source run evidence must contain a JSON object"
+    return payload, ""
+
+
+def _resume_contract_errors(
+    payload: dict[str, Any],
+    *,
+    source_run_id: str,
+    task: str,
+    executor: str,
+    command_argv: list[str],
+    allowed_paths: list[str],
+    timeout: int,
+) -> list[str]:
+    errors: list[str] = []
+    expected = {
+        "schema_version": "0.2",
+        "run_id": source_run_id,
+        "task": task,
+        "executor": executor,
+        "command": command_argv,
+        "allowed_paths": allowed_paths,
+        "timeout_seconds": timeout,
+    }
+    for key, value in expected.items():
+        if payload.get(key) != value:
+            errors.append(f"{key} mismatch")
+
+    source_status = str(payload.get("status") or "").strip()
+    if source_status not in RESUMABLE_STATUSES or payload.get("resumable") is not True:
+        errors.append("source run is not resumable")
+    if _positive_evidence_attempt(payload.get("attempt")) is None:
+        errors.append("source attempt is not a positive integer")
+    return errors
+
+
+def _write_evidence(
+    evidence_dir: Path,
+    run_id: str,
+    evidence: dict[str, Any],
+    stdout: str | None,
+    stderr: str | None,
+) -> None:
     evidence_dir.mkdir(parents=True, exist_ok=True)
+    run_dir = evidence_dir / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+
+    _write_text(run_dir / "stdout.txt", stdout)
+    _write_text(run_dir / "stderr.txt", stderr)
+    _write_json(run_dir / "run.json", evidence)
+
+    # Preserve the original cockpit-run contract as a latest-run compatibility view.
     _write_text(evidence_dir / "stdout.txt", stdout)
     _write_text(evidence_dir / "stderr.txt", stderr)
-    (evidence_dir / "run.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    _write_json(evidence_dir / "run.json", evidence)
+    _write_json(
+        evidence_dir / "latest.json",
+        {
+            "attempt": evidence["attempt"],
+            "completed_at": evidence["completed_at"],
+            "kind": "speculoos.cockpit-run.latest",
+            "resumable": evidence["resumable"],
+            "run_evidence": f"runs/{run_id}/run.json",
+            "run_id": run_id,
+            "schema_version": "0.1",
+            "status": evidence["status"],
+            "task": evidence["task"],
+        },
+    )
 
 
 def cockpit_run_command(args: Namespace) -> int:
@@ -72,6 +176,9 @@ def cockpit_run_command(args: Namespace) -> int:
     evidence_dir_text = str(args.evidence_dir or "").strip()
     timeout = _positive_int(args.timeout_seconds)
     command_text = str(args.worker_command or "").strip()
+    requested_run_id = str(getattr(args, "run_id", None) or "").strip()
+    run_id = requested_run_id or _new_run_id()
+    resume_from_run = str(getattr(args, "resume_from_run", None) or "").strip()
 
     facts.update(
         {
@@ -79,6 +186,8 @@ def cockpit_run_command(args: Namespace) -> int:
             "executor": executor,
             "allowed_path_count": str(len(allowed_paths)),
             "evidence_dir": evidence_dir_text or "missing",
+            "run_id": run_id,
+            "resume_from_run": resume_from_run or "none",
             "timeout_seconds": str(timeout or "missing"),
             "worker_authority": "evidence-only",
             "worker_may_merge": "false",
@@ -106,6 +215,12 @@ def cockpit_run_command(args: Namespace) -> int:
     invalid_allowed_paths = _invalid_allowed_paths(allowed_paths)
     for path in invalid_allowed_paths:
         blockers.append(f"invalid --allowed-path: {path}")
+    if not RUN_ID_RE.fullmatch(run_id):
+        blockers.append("--run-id must be a lowercase slug of at most 64 characters")
+    if resume_from_run and not RUN_ID_RE.fullmatch(resume_from_run):
+        blockers.append("--resume-from-run must be a lowercase run-id slug")
+    if resume_from_run and resume_from_run == run_id:
+        blockers.append("--resume-from-run must differ from --run-id")
 
     command_argv: list[str] = []
     if command_text:
@@ -116,6 +231,49 @@ def cockpit_run_command(args: Namespace) -> int:
     if command_text and not command_argv:
         blockers.append("empty --command")
 
+    evidence_dir: Path | None = None
+    run_dir: Path | None = None
+    if evidence_dir_text:
+        evidence_dir = Path(evidence_dir_text)
+        if not evidence_dir.is_absolute():
+            evidence_dir = repo / evidence_dir
+        if RUN_ID_RE.fullmatch(run_id):
+            run_dir = evidence_dir / "runs" / run_id
+            if run_dir.exists():
+                blockers.append(f"run id already exists in evidence root: {run_id}")
+
+    attempt = 1
+    resume_payload: dict[str, Any] | None = None
+    resume_errors: list[str] = []
+    if resume_from_run and evidence_dir is not None and RUN_ID_RE.fullmatch(resume_from_run):
+        resume_file = evidence_dir / "runs" / resume_from_run / "run.json"
+        resume_payload, read_error = _read_evidence(resume_file)
+        if read_error:
+            resume_errors.append(read_error)
+        elif resume_payload is not None and timeout is not None and command_argv:
+            resume_errors.extend(
+                _resume_contract_errors(
+                    resume_payload,
+                    source_run_id=resume_from_run,
+                    task=task,
+                    executor=executor,
+                    command_argv=command_argv,
+                    allowed_paths=allowed_paths,
+                    timeout=timeout,
+                )
+            )
+            source_attempt = _positive_evidence_attempt(resume_payload.get("attempt"))
+            if not resume_errors and source_attempt is not None:
+                attempt = source_attempt + 1
+        for error in resume_errors:
+            blockers.append(f"resume evidence blocked: {error}")
+    facts["attempt"] = str(attempt)
+
+    valid_run_id = RUN_ID_RE.fullmatch(run_id) is not None
+    run_slot_available = run_dir is None or not run_dir.exists()
+    resume_lineage_ready = not resume_from_run or (
+        resume_payload is not None and not resume_errors and RUN_ID_RE.fullmatch(resume_from_run) is not None
+    )
     checks.extend(
         [
             _check("executor_adapter", "passed" if executor == "local-command" else "blocked", executor),
@@ -126,6 +284,17 @@ def cockpit_run_command(args: Namespace) -> int:
                 str(len(allowed_paths)),
             ),
             _check("evidence_dir", "passed" if evidence_dir_text else "blocked", evidence_dir_text or "missing"),
+            _check("run_id", "passed" if valid_run_id else "blocked", run_id),
+            _check(
+                "immutable_run_slot",
+                "passed" if valid_run_id and run_slot_available else "blocked",
+                f"runs/{run_id}",
+            ),
+            _check(
+                "resume_lineage",
+                "passed" if resume_lineage_ready else "blocked",
+                resume_from_run or "fresh run",
+            ),
             _check("timeout_limit", "passed" if timeout is not None else "blocked", str(timeout or "missing")),
             _check("executor_authority", "passed", "worker output is evidence, not truth"),
             _check("merge_authority", "passed", "worker cannot merge"),
@@ -148,10 +317,8 @@ def cockpit_run_command(args: Namespace) -> int:
         emit_report(report, args.json)
         return 1
 
-    evidence_dir = Path(evidence_dir_text)
-    if not evidence_dir.is_absolute():
-        evidence_dir = repo / evidence_dir
-
+    assert evidence_dir is not None
+    started_at = _utc_now()
     start = time.monotonic()
     timed_out = False
     start_error = ""
@@ -180,10 +347,29 @@ def cockpit_run_command(args: Namespace) -> int:
         exit_code = None
         stderr = start_error
     duration_ms = int((time.monotonic() - start) * 1000)
+    completed_at = _utc_now()
 
     files = changed_files(repo)
     out_of_scope = [path for path in files if not _path_is_allowed(path, allowed_paths)]
 
+    if timed_out:
+        blockers.append("worker timed out")
+        terminal_status = "timed_out"
+    elif start_error:
+        blockers.append("worker command could not start")
+        terminal_status = "not_started"
+    elif exit_code != 0:
+        blockers.append("worker command failed")
+        terminal_status = "failed"
+    elif out_of_scope:
+        terminal_status = "out_of_scope"
+    else:
+        terminal_status = "succeeded"
+    if out_of_scope:
+        blockers.append("worker changed files outside allowed paths")
+    resumable = terminal_status in RESUMABLE_STATUSES
+
+    immutable_evidence_file = evidence_dir / "runs" / run_id / "run.json"
     facts.update(
         {
             "duration_ms": str(duration_ms),
@@ -192,20 +378,15 @@ def cockpit_run_command(args: Namespace) -> int:
             "exit_code": "not-started" if start_error else "timeout" if exit_code is None else str(exit_code),
             "changed_file_count": str(len(files)),
             "out_of_scope_file_count": str(len(out_of_scope)),
-            "evidence_file": str(evidence_dir / "run.json"),
-            "stdout_file": str(evidence_dir / "stdout.txt"),
-            "stderr_file": str(evidence_dir / "stderr.txt"),
+            "terminal_status": terminal_status,
+            "resumable": "true" if resumable else "false",
+            "evidence_file": str(immutable_evidence_file),
+            "latest_evidence_file": str(evidence_dir / "latest.json"),
+            "compatibility_evidence_file": str(evidence_dir / "run.json"),
+            "stdout_file": str(evidence_dir / "runs" / run_id / "stdout.txt"),
+            "stderr_file": str(evidence_dir / "runs" / run_id / "stderr.txt"),
         }
     )
-
-    if timed_out:
-        blockers.append("worker timed out")
-    elif start_error:
-        blockers.append("worker command could not start")
-    elif exit_code != 0:
-        blockers.append("worker command failed")
-    if out_of_scope:
-        blockers.append("worker changed files outside allowed paths")
 
     checks.extend(
         [
@@ -215,11 +396,19 @@ def cockpit_run_command(args: Namespace) -> int:
                 facts["exit_code"],
             ),
             _check("path_scope", "blocked" if out_of_scope else "passed", " ".join(out_of_scope)[:300]),
-            _check("evidence_capture", "passed", str(evidence_dir / "run.json")),
+            _check("retry_eligibility", "passed", "resumable" if resumable else "terminal success"),
         ]
     )
 
-    evidence = {
+    evidence: dict[str, Any] = {
+        "schema_version": "0.2",
+        "kind": "speculoos.cockpit-run",
+        "run_id": run_id,
+        "attempt": attempt,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "status": terminal_status,
+        "resumable": resumable,
         "allowed_paths": allowed_paths,
         "changed_files": files,
         "command": command_argv,
@@ -237,7 +426,27 @@ def cockpit_run_command(args: Namespace) -> int:
         "worker_may_publish": False,
         "worker_output_role": "evidence",
     }
-    _write_evidence(evidence_dir, evidence, stdout, stderr)
+    if resume_from_run:
+        evidence["resume"] = {
+            "from_run_id": resume_from_run,
+            "mode": "fresh-rerun",
+            "restores_process_state": False,
+        }
+
+    evidence_error = ""
+    try:
+        _write_evidence(evidence_dir, run_id, evidence, stdout, stderr)
+    except OSError:
+        evidence_error = "private evidence files could not be written"
+        blockers.append("evidence capture failed")
+    facts["evidence_error"] = evidence_error or "none"
+    checks.append(
+        _check(
+            "evidence_capture",
+            "blocked" if evidence_error else "passed",
+            evidence_error or str(immutable_evidence_file),
+        )
+    )
 
     report = {
         "command": "cockpit-run",
@@ -253,6 +462,10 @@ def cockpit_run_command(args: Namespace) -> int:
             "executor": executor,
             "allowed_paths": allowed_paths,
             "evidence_dir": evidence_dir_text,
+            "run_id": run_id,
+            "attempt": attempt,
+            "resume_from_run": resume_from_run or None,
+            "resume_mode": "fresh-rerun" if resume_from_run else None,
             "timeout_seconds": timeout,
             "worker_may_merge": False,
             "worker_may_publish": False,

@@ -2,6 +2,10 @@
 
 ## Added
 
+- Added reusable `cockpit-run` evidence with safe unique run ids, immutable
+  per-attempt records, a backward-compatible latest view, and fail-closed retry
+  lineage through `--resume-from-run`. Retry lineage starts a fresh bounded
+  rerun; it does not restore worker process state.
 - Added opt-in broker-aware `release-evidence` readback for private clones with
   unavailable or stale tags. The command uses only the broker release dry-run,
   verifies the existing tag, GitHub Release, stable branch, and exact expected

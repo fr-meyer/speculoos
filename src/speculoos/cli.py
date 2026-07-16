@@ -1926,6 +1926,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path the worker may modify. Repeat for multiple paths.",
     )
     cockpit_run_parser.add_argument("--evidence-dir", "--evidence-folder", help="Private evidence directory for executor output.")
+    cockpit_run_parser.add_argument(
+        "--run-id",
+        help="Optional unique lowercase run-id slug. Generated when omitted; an existing run-id is never overwritten.",
+    )
+    cockpit_run_parser.add_argument(
+        "--resume-from-run",
+        help="Prior resumable run id under the same evidence root. Starts a fresh rerun with validated lineage.",
+    )
     cockpit_run_parser.add_argument("--timeout-seconds", help="Hard timeout for the bounded worker run.")
     cockpit_run_parser.add_argument("--json", action="store_true")
 

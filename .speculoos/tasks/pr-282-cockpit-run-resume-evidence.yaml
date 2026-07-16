@@ -1,0 +1,59 @@
+id: pr-282-cockpit-run-resume-evidence
+title: Add reusable cockpit run evidence
+status: implementation
+branch: speculoos/pr-282-cockpit-run-resume-evidence
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+post_merge_expected:
+  pull_request: null
+  base_branch: dev
+  head_branch: speculoos/pr-282-cockpit-run-resume-evidence
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - give each cockpit-run attempt a safe unique run id
+  - persist immutable per-run evidence while preserving the legacy latest run.json contract
+  - record bounded timestamps, terminal status, attempt number, and retry eligibility
+  - add explicit validated resume lineage for a fresh rerun of the same executor contract
+  - write a sanitized latest pointer for later Fil d'Ariane and Compagnonnage consumers
+non_goals:
+  - restoring process memory, checkpoints, or a suspended worker
+  - adding Fil d'Ariane writers or Compagnonnage executor selection in this slice
+  - adding new executor adapters, shell execution, push, PR, merge, or release authority to workers
+  - storing credentials, SecretRefs, raw prompts, provider payloads, host paths, or model routes
+  - promoting dev to main, publishing a release, changing rulesets, branch protection, billing, or public exposure
+documentation_impact:
+  status: updated
+  rationale: cockpit-run gains operator-visible run identity, reusable evidence, and retry-lineage semantics.
+acceptance:
+  - omitted --run-id generates a safe unique id and explicit --run-id accepts only a bounded slug
+  - every started attempt writes an immutable runs/<run-id>/run.json with bounded stdout and stderr siblings
+  - legacy run.json, stdout.txt, and stderr.txt remain available as the latest compatibility view
+  - latest.json identifies the newest immutable run without embedding private output
+  - --resume-from-run accepts only a prior failed or interrupted run with the same task, executor, command, paths, timeout, and evidence root
+  - a resumed attempt records source run id and increments attempt without claiming process-state restoration
+  - reused run ids and malformed, missing, successful, or mismatched resume evidence block before worker execution
+  - focused and full validation pass and docs describe the public evidence contract
+validation:
+  - ./.venv/bin/python -m unittest tests.test_executors tests.test_cli
+  - ./.venv/bin/python -m unittest discover -s tests
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/speculoos validate --repo . --task pr-282-cockpit-run-resume-evidence --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - Speculoos start preflight passed from clean dev at bf71593a88d28bf83d8249fb41d154085ed46d5b
+  - PR #281 closeout metadata was pushed through the guarded exact-parent metadata lane before this task began
+  - focused executor and CLI validation passed 59 tests
+  - full unittest discovery passed 484 tests
+  - compileall, broad YAML parse, and git diff check passed
+notes:
+  - Resume means a fresh bounded re-attempt with validated lineage; it never claims to restore worker process state.
+  - Immutable run directories and latest compatibility files remain under the caller-supplied private evidence root.
