@@ -2062,6 +2062,14 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_repo_options(release_evidence_parser)
     release_evidence_parser.add_argument("--release-tag")
     release_evidence_parser.add_argument("--expected-target", help="Expected release target commit SHA.")
+    release_evidence_parser.add_argument(
+        "--broker-command",
+        help="Optional broker executable for read-only release dry-run evidence.",
+    )
+    release_evidence_parser.add_argument(
+        "--broker-repo",
+        help="Broker repository alias. Defaults from repo slug/path when broker mode is enabled.",
+    )
     release_evidence_parser.add_argument("--output", help="Optional local JSON output path.")
     release_evidence_parser.add_argument("--json", action="store_true")
 

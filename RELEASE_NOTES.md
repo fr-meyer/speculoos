@@ -1,5 +1,12 @@
 ## Unreleased
 
+## Added
+
+- Added opt-in broker-aware `release-evidence` readback for private clones with
+  unavailable or stale tags. The command uses only the broker release dry-run,
+  verifies the existing tag, GitHub Release, stable branch, and exact expected
+  target, and reports whether evidence came from local git, the broker, or both.
+
 ## v0.7.0
 
 ## Added

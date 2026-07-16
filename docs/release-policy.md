@@ -30,17 +30,17 @@ mergeguez sync-branch speculoos main --json
 speculoos release-evidence --repo . --release-tag <tag> --expected-target <main-merge-sha> --json
 ```
 
-The closeout task should record both the broker release readback and the local
-`release-evidence` result. Broker readback alone is a degraded fallback for
-private-clone/tag-freshness failures, not the normal closeout state. If local
-`release-evidence` still cannot pass after broker sync, the closeout metadata
-must say so explicitly, include the broker tag/release readback, and link a
-follow-up task.
+The closeout task should normally record both broker and local evidence. If a
+private clone still cannot refresh the tag, `release-evidence` can call the
+approved broker explicitly with `--broker-command` / `--broker-repo`. The
+broker path is hard-wired to the broker release dry-run and passes only when the
+tag and GitHub Release already exist and the tag target plus stable branch
+match the full `--expected-target` SHA. It never creates or moves release state.
 
-Planned hardening: make `release-evidence` broker-aware with explicit
-`--broker-command` / `--broker-repo` inputs so private repositories can verify
-tag and release facts through the approved broker lane instead of depending on
-local tag freshness.
+Broker-only evidence must remain honest: it records the live target and release
+URL, names `broker` as its source, and leaves `tag_object_sha` null because no
+matching local annotated tag object supports the live target. Malformed,
+failed, absent, or mismatched broker evidence blocks closeout.
 
 ## Pre-1.0 Discipline
 

@@ -1,0 +1,64 @@
+id: pr-281-release-evidence-broker-readback
+title: Add broker-aware release evidence
+status: in_review
+branch: speculoos/pr-281-release-evidence-broker-readback
+base_branch: dev
+github:
+  issue: null
+  pull_request: 281
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_NFI
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgy_NFI
+  project_status: In Progress
+post_merge_expected:
+  pull_request: 281
+  base_branch: dev
+  head_branch: speculoos/pr-281-release-evidence-broker-readback
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - add explicit broker command and repository inputs to release-evidence
+  - verify published tag, GitHub Release, and exact expected target through a read-only broker dry-run
+  - allow verified broker facts to replace unavailable or stale local tag evidence
+  - preserve the existing local annotated-tag evidence path and combine both sources when available
+  - normalize the verified PR 280 self-finalizing closeout residue at task start
+non_goals:
+  - creating, moving, deleting, or publishing a tag or GitHub Release
+  - promoting dev to main or changing stable release metadata
+  - modifying the external Mergeguez broker or its permissions
+  - changing credentials, SecretRefs, model routes, billing, rulesets, branch protection, public exposure, or app permissions
+documentation_impact:
+  status: updated
+  rationale: The release-evidence command gains an operator-visible broker readback path and evidence-source semantics.
+acceptance:
+  - release-evidence accepts explicit --broker-command and --broker-repo inputs
+  - broker readback uses the broker release dry-run and performs no GitHub writes
+  - broker evidence succeeds only when the tag and GitHub Release exist and the tag target matches the full expected commit SHA
+  - malformed, failed, absent, or mismatched broker evidence blocks closed
+  - verified broker evidence can satisfy missing or stale local tag state without pretending a local tag object was read
+  - the existing local-only annotated-tag path remains backward compatible
+  - README, release policy, command map, loop parity, and release notes describe the implemented behavior
+validation:
+  - ./.venv/bin/python -m unittest tests.test_release_evidence tests.test_cli
+  - ./.venv/bin/python -m unittest discover -s tests
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/speculoos plancha-status --repo . --json
+  - ./.venv/bin/speculoos validate --repo . --task pr-281-release-evidence-broker-readback --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - Speculoos start preflight passed from clean dev at 2635ed8c03657aa65ef36aa5bfe9069367adfa30
+  - PR #280 live readback verified merged exact head 3c7df70a30c85b205ef516c8b3ae21c935a761ae and merge commit 2635ed8c03657aa65ef36aa5bfe9069367adfa30
+  - PR #280 Project item PVTI_lAHOAZY4Cs4BbaXvzgyw-S4 was normalized to Done
+  - PR #280 remote feature branch was verified absent by guarded cleanup dry-run
+  - focused release-evidence and CLI suite passed 58 tests
+  - full unittest discovery passed 478 tests
+  - editable install, compileall, broad YAML parse, and git diff check passed
+  - live v0.7.0 broker smoke verified local+broker evidence, existing tag and release, exact target 8156bc20fc7563941c17514eb551e894ce29c89b, and dry-run boundary
+  - 'PR #281 opened for pr-281-release-evidence-broker-readback'
+  - 'PR #281 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgy_NFI'
+  - PR #281 initial head at open was 2d55a5972c9909a06d55ec3e304bea021da779c3; exact-head gates use live broker readback
+notes:
+  - Broker mode is opt-in so existing local-only invocations remain unchanged.
+  - Broker evidence must remain sanitized and must never expose credentials or host-held token material.

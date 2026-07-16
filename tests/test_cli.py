@@ -2088,6 +2088,10 @@ class CliTests(unittest.TestCase):
                 "v0.6.0",
                 "--expected-target",
                 "c" * 40,
+                "--broker-command",
+                "/home/node/.openclaw/bin/mergeguez",
+                "--broker-repo",
+                "speculoos",
                 "--output",
                 "tmp/speculoos/releases/v0.6.0.json",
                 "--json",
@@ -2096,6 +2100,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "release-evidence")
         self.assertEqual(args.release_tag, "v0.6.0")
         self.assertEqual(args.expected_target, "c" * 40)
+        self.assertEqual(args.broker_command, "/home/node/.openclaw/bin/mergeguez")
+        self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.json)
 
     def test_plancha_status_arguments_are_registered(self) -> None:
