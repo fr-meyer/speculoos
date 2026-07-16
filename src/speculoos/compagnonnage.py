@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 from argparse import Namespace
@@ -11,6 +12,8 @@ from typing import Any
 
 import yaml
 
+from .artifacts import HEX64_RE, ID_RE
+from .cockpit_evidence import read_cockpit_run_evidence, validate_cockpit_run_evidence
 from .reporting import emit_report
 from .status import collect_status
 
@@ -557,6 +560,196 @@ def collect_compagnonnage_detect(args: Namespace) -> dict[str, Any]:
     }
 
 
+def _profiles_for_adapter(config: dict[str, Any], adapter_key: str) -> list[str]:
+    compagnons = config.get("compagnons")
+    if not isinstance(compagnons, dict):
+        return []
+    matches: list[str] = []
+    for name, raw_profile in compagnons.items():
+        if not isinstance(raw_profile, dict):
+            continue
+        adapter = raw_profile.get("adapter")
+        if isinstance(adapter, dict) and _text(adapter.get("key")) == adapter_key:
+            matches.append(str(name))
+    return sorted(matches)
+
+
+def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
+    """Resolve and verify one immutable cockpit-run record without execution."""
+
+    loaded = _load_compagnonnage(args)
+    repo: Path = loaded["repo"]
+    config = loaded["config"]
+    task = _text(getattr(args, "task", None))
+    mode = _text(getattr(args, "mode", None))
+    evidence_value = _text(getattr(args, "run_evidence", None))
+    expected_sha256 = _text(getattr(args, "expected_sha256", None))
+
+    if not task or not ID_RE.fullmatch(task):
+        loaded["blockers"].append("--task must be a slug-safe id")
+    if mode not in COMPAGNONNAGE_MODES:
+        loaded["blockers"].append(
+            f"Compagnonnage verify-run needs one supported mode: {', '.join(COMPAGNONNAGE_MODES)}"
+        )
+    if not evidence_value:
+        loaded["blockers"].append("missing --run-evidence")
+    if not expected_sha256 or not HEX64_RE.fullmatch(expected_sha256):
+        loaded["blockers"].append("--expected-sha256 must be a 64-character lowercase hex digest")
+
+    evidence_path = Path(evidence_value) if evidence_value else Path("missing")
+    if evidence_value and not evidence_path.is_absolute():
+        evidence_path = repo / evidence_path
+    payload, raw = (
+        read_cockpit_run_evidence(evidence_path, loaded["blockers"])
+        if evidence_value
+        else (None, b"")
+    )
+    run = (
+        validate_cockpit_run_evidence(payload, task, loaded["blockers"])
+        if payload is not None
+        else {
+            "valid": False,
+            "run_id": "",
+            "attempt": None,
+            "run_status": "",
+            "resumable": False,
+            "executor": "",
+            "resume_from_run": None,
+        }
+    )
+    digest = hashlib.sha256(raw).hexdigest() if raw else ""
+    if expected_sha256 and digest and digest != expected_sha256:
+        loaded["blockers"].append("cockpit-run evidence SHA-256 does not match --expected-sha256")
+
+    profile: dict[str, Any] | None = None
+    profile_name = ""
+    adapter_matches: list[str] = []
+    if isinstance(config, dict) and run["executor"]:
+        requested_profile = _text(getattr(args, "compagnon", None))
+        if requested_profile:
+            profile_name = requested_profile
+            profile = _resolve_compagnon(config, profile_name, loaded["blockers"])
+        else:
+            adapter_matches = _profiles_for_adapter(config, run["executor"])
+            if not adapter_matches:
+                loaded["blockers"].append(
+                    f"no Compagnon profile matches cockpit-run executor {run['executor']}"
+                )
+            elif len(adapter_matches) > 1:
+                loaded["blockers"].append(
+                    "cockpit-run executor resolves to multiple Compagnon profiles; use --compagnon"
+                )
+            else:
+                profile_name = adapter_matches[0]
+                profile = _resolve_compagnon(config, profile_name, loaded["blockers"])
+
+    evidence_policy: dict[str, Any] = {}
+    adapter_key = ""
+    if profile is not None:
+        adapter = profile.get("adapter") if isinstance(profile.get("adapter"), dict) else {}
+        adapter_key = _text(adapter.get("key"))
+        if adapter_key != run["executor"]:
+            loaded["blockers"].append(
+                f"Compagnon {profile_name} adapter does not match cockpit-run executor {run['executor']}"
+            )
+        if mode and mode not in profile["modes"]:
+            loaded["blockers"].append(f"Compagnon {profile_name} does not support mode {mode}")
+        raw_evidence_policy = profile.get("evidence")
+        if isinstance(raw_evidence_policy, dict):
+            evidence_policy = raw_evidence_policy
+        if evidence_policy.get("required") is not True:
+            loaded["blockers"].append(
+                f"Compagnon {profile_name} does not require structured run evidence"
+            )
+
+    verified = not loaded["blockers"]
+    loaded["facts"].update(
+        {
+            "compagnonnage_compagnon": profile_name or "unresolved",
+            "compagnonnage_mode": mode or "missing",
+            "cockpit_run_id": _text(run["run_id"]) or "missing",
+            "cockpit_run_executor": _text(run["executor"]) or "missing",
+            "cockpit_run_status": _text(run["run_status"]) or "missing",
+            "cockpit_run_evidence_sha256": digest or "missing",
+            "cockpit_run_source": "read-only private input",
+            "cockpit_run_adapter_match_count": (
+                str(len(adapter_matches))
+                if not _text(getattr(args, "compagnon", None))
+                else "explicit"
+            ),
+        }
+    )
+    loaded["checks"].extend(
+        [
+            _check(
+                "cockpit_run_evidence",
+                "passed" if payload is not None and run["valid"] else "blocked",
+                _text(run["run_id"]) or "missing",
+            ),
+            _check(
+                "cockpit_run_digest",
+                "passed" if digest and digest == expected_sha256 else "blocked",
+                digest or "missing",
+            ),
+            _check(
+                "compagnonnage_adapter_resolution",
+                "passed" if profile is not None and adapter_key == run["executor"] else "blocked",
+                profile_name or "unresolved",
+            ),
+            _check(
+                "compagnonnage_mode_support",
+                "passed" if profile is not None and mode in profile["modes"] else "blocked",
+                mode or "missing",
+            ),
+            _check("compagnonnage_verify_no_execution", "passed", "read-only evidence verification"),
+            _check("private_evidence_boundary", "passed", "input path and private payload fields omitted"),
+        ]
+    )
+
+    verification = {
+        "verified": verified,
+        "source_kind": "speculoos.cockpit-run",
+        "source_schema_version": "0.2",
+        "sha256": digest or None,
+        "run_id": run["run_id"] or None,
+        "attempt": run["attempt"],
+        "terminal_status": run["run_status"] or None,
+        "resumable": run["resumable"] if isinstance(run["resumable"], bool) else None,
+        "resume_from_run": run["resume_from_run"],
+        "executor": run["executor"] or None,
+        "compagnon": profile_name or None,
+        "mode": mode or None,
+        "permission_tier": profile.get("permission_tier") if profile is not None else None,
+        "evidence_policy": {
+            "required": evidence_policy.get("required") is True,
+            "structured_report": _text(evidence_policy.get("structured_report")) or None,
+            "changed_files": _text(evidence_policy.get("changed_files")) or None,
+        },
+        "worker_authority": {
+            "merge": False,
+            "publish": False,
+            "output_role": "evidence",
+        },
+        "execution": {
+            "runs_executor": False,
+            "writes": False,
+        },
+        "private_boundary": "argv, changed files, output, evidence path, and host details omitted",
+    }
+
+    return {
+        "command": "compagnonnage verify-run",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "verified" if verified else "blocked",
+        "facts": loaded["facts"],
+        "warnings": loaded["warnings"],
+        "blockers": loaded["blockers"],
+        "checks": loaded["checks"],
+        "verification": verification,
+    }
+
+
 def compagnonnage_command(args: Namespace) -> int:
     action = getattr(args, "compagnonnage_command", None)
     if action == "list":
@@ -567,6 +760,8 @@ def compagnonnage_command(args: Namespace) -> int:
         report = collect_compagnonnage_resolve(args)
     elif action == "detect":
         report = collect_compagnonnage_detect(args)
+    elif action == "verify-run":
+        report = collect_compagnonnage_verify_run(args)
     else:
         report = {
             "command": "compagnonnage",
@@ -575,7 +770,9 @@ def compagnonnage_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["compagnonnage command needs a subcommand such as list, show, resolve, or detect"],
+            "blockers": [
+                "compagnonnage command needs a subcommand such as list, show, resolve, detect, or verify-run"
+            ],
             "checks": [_check("compagnonnage_subcommand", "blocked", "missing")],
         }
     emit_report(report, getattr(args, "json", False))

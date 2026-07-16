@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import contextlib
+import hashlib
 import io
 import json
 import subprocess
@@ -140,6 +142,8 @@ class CompagnonnageCommandTests(unittest.TestCase):
             "context": [],
             "include_modes": False,
             "dry_run": False,
+            "run_evidence": None,
+            "expected_sha256": None,
             "json": True,
         }
         values.update(overrides)
@@ -150,6 +154,44 @@ class CompagnonnageCommandTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout):
             exit_code = compagnonnage_command(args)
         return exit_code, json.loads(stdout.getvalue())
+
+    def cockpit_run_payload(self, **overrides: object) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "schema_version": "0.2",
+            "kind": "speculoos.cockpit-run",
+            "run_id": "run-one",
+            "attempt": 1,
+            "started_at": "2026-07-16T00:00:00.000Z",
+            "completed_at": "2026-07-16T00:00:01.000Z",
+            "status": "succeeded",
+            "resumable": False,
+            "allowed_paths": ["src"],
+            "changed_files": ["src/example.py"],
+            "command": ["python3", "/private/work/run.py", "--token", "private-token"],
+            "duration_ms": 1000,
+            "executor": "local-command",
+            "exit_code": 0,
+            "out_of_scope_files": [],
+            "start_error": "",
+            "stderr_file": "stderr.txt",
+            "stdout_file": "stdout.txt",
+            "task": "pr-284-compagnonnage-cockpit-run-verification",
+            "timed_out": False,
+            "timeout_seconds": 120,
+            "worker_may_merge": False,
+            "worker_may_publish": False,
+            "worker_output_role": "evidence",
+        }
+        payload.update(overrides)
+        return payload
+
+    def write_cockpit_run(self, payload: dict[str, Any]) -> tuple[Path, str]:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "run.json"
+        raw = (json.dumps(payload, sort_keys=True) + "\n").encode()
+        path.write_bytes(raw)
+        return path, hashlib.sha256(raw).hexdigest()
 
     def test_list_profiles_from_committed_config(self) -> None:
         repo = self.make_repo()
@@ -251,6 +293,107 @@ class CompagnonnageCommandTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertNotIn(mock.call("cursor"), which.call_args_list)
         self.assertEqual(report["detection"]["status"], "planned")
+
+    def test_verify_run_resolves_profile_and_emits_only_sanitized_evidence(self) -> None:
+        repo = self.make_repo()
+        evidence, digest = self.write_cockpit_run(self.cockpit_run_payload())
+
+        exit_code, report = self.run_compagnonnage(
+            self.args(
+                repo,
+                "verify-run",
+                task="pr-284-compagnonnage-cockpit-run-verification",
+                mode="validation",
+                run_evidence=str(evidence),
+                expected_sha256=digest,
+            )
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["command"], "compagnonnage verify-run")
+        self.assertEqual(report["status"], "verified")
+        self.assertEqual(report["verification"]["compagnon"], "local-command")
+        self.assertEqual(report["verification"]["executor"], "local-command")
+        self.assertEqual(report["verification"]["sha256"], digest)
+        self.assertEqual(report["verification"]["evidence_policy"]["structured_report"], "run.json")
+        self.assertFalse(report["verification"]["execution"]["runs_executor"])
+        self.assertFalse(report["verification"]["execution"]["writes"])
+        rendered = json.dumps(report)
+        self.assertNotIn(str(evidence), rendered)
+        self.assertNotIn("/private/work/run.py", rendered)
+        self.assertNotIn("private-token", rendered)
+        self.assertNotIn("src/example.py", rendered)
+
+    def test_verify_run_blocks_digest_authority_profile_and_mode_mismatches(self) -> None:
+        cases = [
+            (
+                "digest",
+                self.cockpit_run_payload(),
+                {"expected_sha256": "0" * 64},
+                "SHA-256 does not match",
+            ),
+            (
+                "authority",
+                self.cockpit_run_payload(worker_may_merge=True),
+                {},
+                "deny worker merge authority",
+            ),
+            (
+                "profile",
+                self.cockpit_run_payload(),
+                {"compagnon": "codex-handoff"},
+                "adapter does not match",
+            ),
+            (
+                "mode",
+                self.cockpit_run_payload(),
+                {"mode": "planning"},
+                "does not support mode",
+            ),
+        ]
+        for label, payload, overrides, expected in cases:
+            with self.subTest(label=label):
+                repo = self.make_repo()
+                evidence, digest = self.write_cockpit_run(payload)
+                args = {
+                    "task": "pr-284-compagnonnage-cockpit-run-verification",
+                    "mode": "validation",
+                    "run_evidence": str(evidence),
+                    "expected_sha256": digest,
+                    **overrides,
+                }
+
+                exit_code, report = self.run_compagnonnage(
+                    self.args(repo, "verify-run", **args)
+                )
+
+                self.assertEqual(exit_code, 1)
+                self.assertIn(expected, " ".join(report["blockers"]))
+                self.assertFalse(report["verification"]["verified"])
+
+    def test_verify_run_requires_unambiguous_adapter_resolution(self) -> None:
+        repo = self.make_repo()
+        config = yaml.safe_load((repo / ".speculoos/compagnonnage.yaml").read_text(encoding="utf-8"))
+        config["compagnons"]["local-command-shadow"] = copy.deepcopy(
+            config["compagnons"]["local-command"]
+        )
+        self.write_compagnonnage(repo, compagnons=config["compagnons"])
+        evidence, digest = self.write_cockpit_run(self.cockpit_run_payload())
+
+        exit_code, report = self.run_compagnonnage(
+            self.args(
+                repo,
+                "verify-run",
+                task="pr-284-compagnonnage-cockpit-run-verification",
+                mode="validation",
+                run_evidence=str(evidence),
+                expected_sha256=digest,
+            )
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("resolves to multiple Compagnon profiles", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["cockpit_run_adapter_match_count"], "2")
 
     def test_resolve_blocks_unsupported_mode_or_profile(self) -> None:
         repo = self.make_repo()

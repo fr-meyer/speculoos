@@ -1,0 +1,56 @@
+id: pr-284-compagnonnage-cockpit-run-verification
+title: Verify cockpit-run evidence through Compagnonnage
+status: local_validated
+branch: speculoos/pr-284-compagnonnage-cockpit-run-verification
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: null
+post_merge_expected:
+  pull_request: planned
+  base_branch: dev
+  head_branch: speculoos/pr-284-compagnonnage-cockpit-run-verification
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - extract the cockpit-run 0.2 reader and validator into a shared evidence module
+  - add read-only Compagnonnage verification for immutable cockpit-run evidence and its expected SHA-256
+  - resolve the recorded executor to exactly one compatible Compagnon or verify an explicit matching profile
+  - enforce workflow-mode support and structured-evidence policy without running an executor
+  - return only bounded run identity, retry lineage, digest, profile, mode, and authority metadata
+non_goals:
+  - executing or resuming a worker, selecting a new executor adapter, or changing executor authority
+  - emitting the private evidence path, argv, changed files, stdout, stderr, timestamps, host paths, provider payloads, prompts, transcripts, credentials, or SecretRefs
+  - writing Fil d'Ariane artifacts or dereferencing openclaw-private references
+  - promoting dev to main, publishing a release, deploying services, setting up Le Commis, changing rulesets, branch protection, credentials, model routes, billing, or public exposure
+documentation_impact:
+  status: updated
+  rationale: Compagnonnage gains an operator-visible immutable run verification command and shared evidence contract.
+acceptance:
+  - strict cockpit-run schema, task, digest, authority, terminal-state, and retry-lineage validation passes before profile resolution
+  - the evidence executor resolves to exactly one compatible Compagnon or an explicitly selected matching profile
+  - the selected mode is supported and the report contains only bounded run identity, digest, profile, and evidence-policy metadata
+  - malformed, tampered, mismatched, ambiguous, or unsupported evidence blocks with no writes or executor runs
+  - focused and full validation pass and public docs describe the contract
+validation:
+  - ./.venv/bin/python -m unittest tests.test_compagnonnage tests.test_fil_ariane tests.test_cli
+  - ./.venv/bin/python -m unittest discover -s tests
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/speculoos validate --repo . --task pr-284-compagnonnage-cockpit-run-verification --validation "git diff --check" --json
+  - ./.venv/bin/speculoos publish-check
+evidence:
+  - Speculoos start preflight passed from clean dev at a858429c6f4b28986d87d5ecea64fc732502886e
+  - PR #283 metadata closeout was pushed through the strict exact-parent lane before this task began
+  - focused Compagnonnage, Fil d'Ariane, and CLI validation passed with 64 tests
+  - full unittest discovery passed with 495 tests
+  - compileall, broad metadata parsing, and git diff --check passed
+  - Speculoos validate passed private-data, documentation-sync, ProjectV2 lint, and closeout-residue gates
+notes:
+  - The command reads a caller-supplied private evidence file but never returns its path or private payload fields.
+  - Omitting --compagnon is safe only when the recorded executor maps to exactly one committed profile.

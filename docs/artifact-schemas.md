@@ -678,6 +678,35 @@ speculoos moulinette pause --run-id pr-223-run --reason "operator review" --json
 speculoos moulinette resume --run-id pr-223-run --json
 ```
 
+## Compagnonnage Run Verification
+
+`compagnonnage verify-run` consumes one private immutable `cockpit-run` `0.2`
+record and resolves its executor against committed Compagnonnage profiles:
+
+```bash
+speculoos compagnonnage verify-run \
+  --task pr-284-compagnonnage-cockpit-run-verification \
+  --mode validation \
+  --run-evidence <private-run-evidence.json> \
+  --expected-sha256 <sha256> \
+  --json
+```
+
+The input is bounded to 1 MiB of strict, duplicate-key-safe UTF-8 JSON. The
+shared validator checks schema and kind, task, safe run and executor ids,
+positive attempt, terminal status, resumability, exit and timeout semantics,
+retry lineage, and denial of worker publish/merge authority. The expected
+lowercase SHA-256 is mandatory.
+
+With no `--compagnon`, the evidence executor must map to exactly one committed
+profile adapter. An explicit profile must use the same adapter key. In both
+cases the profile must support `--mode` and require structured evidence. The
+report contains only the digest, run id, attempt, terminal status, resumability,
+retry predecessor, executor, resolved profile, mode, permission tier, and
+bounded evidence-policy fields. It omits the input path, argv, allowed and
+changed paths, output references, timestamps, host details, and private
+payload fields. The command performs no writes and never runs an executor.
+
 ## Runtime Gate
 
 `runtime-gate check` is the reusable enforcement surface for Boussole and

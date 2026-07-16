@@ -84,9 +84,8 @@ is richer live execution, evidence writing, and admin-gated rollout:
 - GitHub ruleset or branch-protection application, approval-gated
 - richer Plancha/Vibe cockpit views for artifacts, assignments, timelines,
   execution history, and collaboration
-- Compagnonnage consumption of generalized `cockpit-run` evidence, now that
-  Fil d'Ariane can ingest sanitized private run records, followed by evidence
-  support for more executor adapters
+- evidence support for more executor adapters after Compagnonnage and
+  Fil d'Ariane proved the shared `cockpit-run` contract with `local-command`
 - optional Moulinette auto-commit only after validation passes
 - future release packaging for the merged closeout, review, Moulinette, and
   planner slices
@@ -516,13 +515,16 @@ Current implemented slice:
   modes
 - `speculoos compagnonnage detect` no-execution adapter availability lookup
 - no-execution handoff policy reporting for a mode/task/profile combination
+- `speculoos compagnonnage verify-run` shared `cockpit-run` `0.2` validation,
+  mandatory digest verification, unambiguous adapter-to-profile resolution,
+  mode compatibility, and sanitized no-execution readback
 
 Remaining Compagnonnage work:
 
 - prepare/apply guards for future executor-profile changes
 - add a live Cursor Composer executor adapter; keep private host command
   material outside the repository
-- integration with Reprise and Fil d'Ariane evidence trails
+- integration with Reprise evidence trails
 - broader adapters beyond the current local-command and handoff policy shapes
 - explicit worker-run selection once profile resolution and evidence storage are stable
 
@@ -939,12 +941,12 @@ Landed implementation order after reconciliation:
 
 Remaining implementation order:
 
-1. **Generalized evidence capture.** `cockpit-run` now gives each attempt a safe
-   run id, immutable evidence, a latest compatibility pointer, and validated
-   fresh-rerun lineage. Fil d'Ariane can now ingest those private records into a
-   sanitized committed trail. Remaining work is to let Compagnonnage
-   resolve/verify the reusable run records before extending the contract to more
-   executor adapters.
+1. **Generalized evidence capture.** `cockpit-run` gives each attempt a safe run
+   id, immutable evidence, a latest compatibility pointer, and validated
+   fresh-rerun lineage. Fil d'Ariane can ingest those private records into a
+   sanitized committed trail, while Compagnonnage can resolve and verify them
+   against one compatible executor profile and mode. Extend the shared contract
+   only when a specific next executor adapter is selected.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
 3. **Le Commis App.** Create/install/configure only after explicit approval and

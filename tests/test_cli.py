@@ -1012,6 +1012,32 @@ class CliTests(unittest.TestCase):
         self.assertTrue(detected.dry_run)
         self.assertTrue(detected.json)
 
+        verified = parser.parse_args(
+            [
+                "compagnonnage",
+                "verify-run",
+                "--compagnon",
+                "local-command",
+                "--mode",
+                "validation",
+                "--task",
+                "pr-284-compagnonnage-cockpit-run-verification",
+                "--run-evidence",
+                "/private/evidence/run.json",
+                "--expected-sha256",
+                "a" * 64,
+                "--json",
+            ]
+        )
+        self.assertEqual(verified.command, "compagnonnage")
+        self.assertEqual(verified.compagnonnage_command, "verify-run")
+        self.assertEqual(verified.compagnon, "local-command")
+        self.assertEqual(verified.mode, "validation")
+        self.assertEqual(verified.task, "pr-284-compagnonnage-cockpit-run-verification")
+        self.assertEqual(verified.run_evidence, "/private/evidence/run.json")
+        self.assertEqual(verified.expected_sha256, "a" * 64)
+        self.assertTrue(verified.json)
+
     def test_runtime_gate_arguments_are_registered(self) -> None:
         parser = build_parser()
         args = parser.parse_args(
