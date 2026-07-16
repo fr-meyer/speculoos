@@ -54,6 +54,10 @@ evidence:
   - focused executor and CLI validation passed 59 tests
   - full unittest discovery passed 484 tests
   - compileall, broad YAML parse, and git diff check passed
+  - real focused-success cockpit-run dogfood completed with zero changed files and immutable run evidence
+  - intentional retry-one exit 7 was captured as failed and resumable without changing the worktree
+  - retry-two accepted exact contract-matched lineage from retry-one, recorded attempt 2, and did not claim process-state restoration
+  - persisted dogfood run records and latest.json contain no absolute host paths, credentials, SecretRefs, provider material, or remote-write authority
 notes:
   - Resume means a fresh bounded re-attempt with validated lineage; it never claims to restore worker process state.
   - Immutable run directories and latest compatibility files remain under the caller-supplied private evidence root.
