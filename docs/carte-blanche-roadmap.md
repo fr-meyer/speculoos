@@ -938,23 +938,29 @@ Landed implementation order after reconciliation:
     readback, and optional direct `.speculoos` metadata commit landed.
 13. **Platform/product planners.** Tourniquet, Le Commis, ruleset,
     Enchaînements, and Manège no-write planners landed.
+14. **Generalized evidence capture.** PR #282 added safe run ids, immutable
+    per-attempt `cockpit-run` evidence, a backward-compatible latest view, and
+    validated fresh-rerun lineage. PR #283 added sanitized Fil d'Ariane
+    ingestion, and PR #284 added read-only Compagnonnage verification against
+    one compatible profile and workflow mode.
+
+The shared evidence contract is complete for the current adapter set. A
+further extension begins only after a specific next executor adapter is
+selected; that is a product decision rather than unfinished contract work.
 
 Remaining implementation order:
 
-1. **Generalized evidence capture.** `cockpit-run` gives each attempt a safe run
-   id, immutable evidence, a latest compatibility pointer, and validated
-   fresh-rerun lineage. Fil d'Ariane can ingest those private records into a
-   sanitized committed trail, while Compagnonnage can resolve and verify them
-   against one compatible executor profile and mode. Extend the shared contract
-   only when a specific next executor adapter is selected.
-2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
+1. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
-3. **Le Commis App.** Create/install/configure only after explicit approval and
+   Starting this slice requires explicit durable-queue and host selection,
+   allowlist and retention policy, budget and kill-switch ownership, plus the
+   separately gated deployment and SecretRef work.
+2. **Le Commis App.** Create/install/configure only after explicit approval and
    host-held SecretRef setup.
-4. **GitHub rulesets.** Compare and apply only through an approved admin lane.
-5. **Plancha/Vibe cockpit depth.** Add artifact comments, assignments,
+3. **GitHub rulesets.** Compare and apply only through an approved admin lane.
+4. **Plancha/Vibe cockpit depth.** Add artifact comments, assignments,
    timelines, execution history, and collaboration views.
-6. **Optional release packaging.** Cut a later release once the merged slices
+5. **Optional release packaging.** Cut a later release once the merged slices
    are stable and dogfood evidence is complete.
 
 ## Release Policy

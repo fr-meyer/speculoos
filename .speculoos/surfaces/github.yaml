@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-285-generalized-evidence-checklist-reconcile
+  pull_request: 285
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAtFw
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAtFw
+  branch: speculoos/pr-285-generalized-evidence-checklist-reconcile
+  status: In Progress
+  project_status: In Progress
+  head_sha: e9feb91eea7e47d7c45d67b163cbb08b22e75538
+pull_request: 285
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null
