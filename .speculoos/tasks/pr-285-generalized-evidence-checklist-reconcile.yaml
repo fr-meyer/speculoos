@@ -1,6 +1,6 @@
 id: pr-285-generalized-evidence-checklist-reconcile
 title: Reconcile generalized evidence checklist
-status: in_review
+status: merged
 branch: speculoos/pr-285-generalized-evidence-checklist-reconcile
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAtFw
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAtFw
-  project_status: In Progress
-  head_sha: e9feb91eea7e47d7c45d67b163cbb08b22e75538
+  project_status: Done
+  head_sha: 70de8be4b4282e03c5dab69ad0c8b64c27486eb3
+  merge_commit: caa89b3a1fc299de7442aca64d99ad7a5bb107a0
 post_merge_expected:
   pull_request: 285
   base_branch: dev
@@ -29,8 +30,8 @@ non_goals:
   - creating credentials or SecretRefs, setting up Le Commis, changing rulesets or branch protection, or exposing a public endpoint
   - promoting dev to main, preparing or publishing a release, or performing destructive cleanup outside policy
 documentation_impact:
-  status: updated
-  rationale: The original Carte Blanche checklist and roadmap must reflect the generalized evidence contract already landed by PRs #282 through #284.
+  status: none
+  rationale: The user-facing checklist, roadmap, and release-note updates landed in PR #285; this post-merge diff records closeout metadata only.
 acceptance:
   - the Carte Blanche checklist marks cockpit-run evidence and fresh-rerun resume metadata complete
   - the roadmap records PRs #282 through #284 in landed implementation order
@@ -51,5 +52,12 @@ evidence:
   - 'PR #285 opened for pr-285-generalized-evidence-checklist-reconcile'
   - 'PR #285 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzAtFw'
   - PR #285 initial head at open was e9feb91eea7e47d7c45d67b163cbb08b22e75538; exact-head gates use live broker readback
+  - PR #285 exact-head Mergeguez review approved 70de8be4b4282e03c5dab69ad0c8b64c27486eb3 with zero actionable or blocking findings
+  - all five inline review notes were informational confirmations of scope, validation, checklist, roadmap, and release-note correctness
+  - Mergeguez review https://github.com/fr-meyer/speculoos/pull/285#pullrequestreview-4711394494 and check run https://github.com/fr-meyer/speculoos/runs/87561162593 passed
+  - 'PR #285 merged with merge commit caa89b3a1fc299de7442aca64d99ad7a5bb107a0'
+  - remote branch speculoos/pr-285-generalized-evidence-checklist-reconcile deleted at exact reviewed head 70de8be4b4282e03c5dab69ad0c8b64c27486eb3
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzAtFw moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - This slice reconciles committed product state only; it does not authorize the next executor or platform boundary.
