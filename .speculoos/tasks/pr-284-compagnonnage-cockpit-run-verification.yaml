@@ -1,17 +1,18 @@
 id: pr-284-compagnonnage-cockpit-run-verification
 title: Verify cockpit-run evidence through Compagnonnage
-status: local_validated
+status: in_review
 branch: speculoos/pr-284-compagnonnage-cockpit-run-verification
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 284
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q
+  project_status: In Progress
+  head_sha: 20f29624a428d42b56f098fd9b961a44f33daf0a
 post_merge_expected:
-  pull_request: planned
+  pull_request: 284
   base_branch: dev
   head_branch: speculoos/pr-284-compagnonnage-cockpit-run-verification
   head_sha: merge-plan-exact-head
@@ -54,6 +55,9 @@ evidence:
   - clean-branch cockpit-run dogfood passed the 64 focused tests with zero changed files and immutable successful evidence
   - Compagnonnage dogfood verified the matching digest and auto-resolved local-command for validation without executor runs or writes
   - dogfood removed inherited absolute repository-path fields from verification output and added a regression assertion
+  - 'PR #284 opened for pr-284-compagnonnage-cockpit-run-verification'
+  - 'PR #284 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzAf_Q'
+  - PR #284 initial head at open was 20f29624a428d42b56f098fd9b961a44f33daf0a; exact-head gates use live broker readback
 notes:
   - The command reads a caller-supplied private evidence file but never returns its path or private payload fields.
   - Omitting --compagnon is safe only when the recorded executor maps to exactly one committed profile.

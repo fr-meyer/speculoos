@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: local-validated
+  status: in-review
   id: pr-284-compagnonnage-cockpit-run-verification
   speculoos_task: pr-284-compagnonnage-cockpit-run-verification
-  command: speculoos compagnonnage verify-run --task pr-284-compagnonnage-cockpit-run-verification --mode validation
+  command: speculoos pr-sync --task pr-284-compagnonnage-cockpit-run-verification --pr 284
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
