@@ -46,14 +46,14 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | bounded executor run evidence | `speculoos cockpit-run` | runs one explicit argv-only `local-command`, writes immutable per-run evidence plus a latest compatibility view, and can start a fresh contract-matched retry with recorded lineage; workers still cannot push, publish, review, or merge |
 | model-profile list | `speculoos boussole list` | reads committed Boussole profile metadata without calling models |
 | model-profile show | `speculoos boussole show` | resolves one inherited Boussole profile without writes |
-| model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret `model-a-la-carte` advisory shape |
-| model-profile evidence gate | `speculoos boussole evidence-check` | checks sanitized per-step runtime evidence against the selected profile's strict contract without model calls or route writes |
+| model-profile resolve | `speculoos boussole resolve` | resolves one workflow-step policy and can emit a no-secret, exact-head, policy- and sanitized-context-digested `model-a-la-carte` advisory shape with a recomputable request binding |
+| model-profile evidence gate | `speculoos boussole evidence-check` | checks direct runtime evidence or an exact-byte digest-pinned advisory bundle plus externally supplied selection, context-digest, and request-digest pins against the selected profile's strict contract, without model calls or route writes |
 | executor-profile list | `speculoos compagnonnage list` | reads committed Compagnonnage profile metadata without running executors |
 | executor-profile show | `speculoos compagnonnage show` | resolves one Compagnon profile without private command material |
 | executor-profile resolve | `speculoos compagnonnage resolve` | resolves one no-execution handoff policy for a mode, task, and optional Boussole profile |
 | executor availability detect | `speculoos compagnonnage detect` | checks adapter availability through no-execution PATH lookup and emits no private command material |
 | executor run evidence verification | `speculoos compagnonnage verify-run` | validates one immutable private cockpit-run `0.2` record and digest, resolves one compatible Compagnon/mode, and emits only bounded sanitized evidence without execution or writes |
-| runtime contract gate | `speculoos runtime-gate check` | combines Boussole evidence-check and Compagnonnage resolve/detect for one workflow step without model calls, executor runs, route writes, PRs, or merges |
+| runtime contract gate | `speculoos runtime-gate check` | combines Boussole evidence-check (including advisory bundle/context/request correlation and selected executor-to-Compagnon-adapter binding) with Compagnonnage resolve/detect for one workflow step without model calls, executor runs, route writes, PRs, or merges |
 | branch/worktree strategy | `speculoos embranchements plan` | inspects git branch/worktree state and emits a no-write execution-location plan |
 | review queue admission | `speculoos tourniquet plan` | emits no-write webhook/event, idempotency, duplicate-run, policy, and budget-counter schemas |
 | PR-author app setup | `speculoos le-commis plan` | emits approval-gated GitHub App identity, permission, SecretRef, forced-bridge, and dogfood requirements without creating the app |

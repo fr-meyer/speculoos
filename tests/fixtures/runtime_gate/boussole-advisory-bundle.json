@@ -1,0 +1,25 @@
+{
+  "caveats": [
+    "Fixture only; exact head and digests must be regenerated for a live check."
+  ],
+  "context_digest": "4444444444444444444444444444444444444444444444444444444444444444",
+  "kind": "boussole_advisory_bundle",
+  "policy_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+  "ranked_recommendations": [
+    {
+      "capability": "verification",
+      "executor": "local-command",
+      "id": "balanced-validation",
+      "model_id": "public-balanced-alias",
+      "profile": "balanced",
+      "route_class": "current_default"
+    }
+  ],
+  "rationale": "Sanitized fixture for the no-call advisory bundle contract.",
+  "repo_head_sha": "1111111111111111111111111111111111111111",
+  "request_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+  "schema_version": "0.1",
+  "source": "model-a-la-carte-advisory.v1",
+  "step": "verification",
+  "task": "pr-287-boussole-advisory-bundle"
+}

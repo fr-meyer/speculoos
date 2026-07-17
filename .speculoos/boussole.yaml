@@ -16,12 +16,23 @@ advisory_bridge:
   mode: no-secret-advisory
   writes: false
   request_fields:
+    - profile
     - step
     - task
+    - repo_head_sha
+    - policy_digest
+    - context_digest
+    - request_digest
     - context
     - candidate_profiles
     - constraints
   response_fields:
+    - task
+    - step
+    - repo_head_sha
+    - context_digest
+    - request_digest
+    - policy_digest
     - ranked_recommendations
     - rationale
     - caveats
@@ -39,6 +50,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       planning:
         route_policy: current_default
         capability: structured_planning
@@ -48,6 +60,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       critique:
         route_policy: current_default
         capability: critique
@@ -57,6 +70,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       review:
         route_policy: current_default
         capability: code_review
@@ -66,6 +80,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       verification:
         route_policy: current_default
         capability: verification
@@ -75,6 +90,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       summarization:
         route_policy: current_default
         capability: summarization
@@ -84,6 +100,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       implementation_handoff:
         route_policy: current_default
         capability: handoff
@@ -93,6 +110,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
       fallback:
         route_policy: current_default
         capability: fallback
@@ -102,6 +120,7 @@ profiles:
           required_route_class: current_default
           allowed_evidence_sources:
             - boussole-runtime-evidence.v1
+            - model-a-la-carte-advisory.v1
   cheap:
     mode: custom-profile
     inherits: balanced

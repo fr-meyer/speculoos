@@ -752,6 +752,16 @@ class CliTests(unittest.TestCase):
                 "--max-validation-seconds",
                 "30",
                 "--allow-dirty",
+                "--boussole-evidence",
+                ".speculoos/evidence/boussole/pr-287-advisory.json",
+                "--boussole-evidence-sha256",
+                "a" * 64,
+                "--boussole-advisory-selection",
+                "balanced-validation",
+                "--boussole-advisory-context-digest",
+                "c" * 64,
+                "--boussole-advisory-request-digest",
+                "b" * 64,
                 "--json",
             ]
         )
@@ -761,6 +771,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run.run_id, "pr-223-run")
         self.assertEqual(run.max_validation_seconds, "30")
         self.assertTrue(run.allow_dirty)
+        self.assertEqual(run.boussole_evidence_file, ".speculoos/evidence/boussole/pr-287-advisory.json")
+        self.assertEqual(run.boussole_evidence_sha256, "a" * 64)
+        self.assertEqual(run.boussole_advisory_selection, "balanced-validation")
+        self.assertEqual(run.boussole_advisory_context_digest, "c" * 64)
+        self.assertEqual(run.boussole_advisory_request_digest, "b" * 64)
 
         status = parser.parse_args(["moulinette", "status", "--run-id", "pr-223-run", "--json"])
         self.assertEqual(status.moulinette_command, "status")
@@ -944,6 +959,14 @@ class CliTests(unittest.TestCase):
                 "pr-234-boussole-strict-contracts",
                 "--evidence",
                 ".speculoos/boussole-evidence.json",
+                "--expected-evidence-sha256",
+                "a" * 64,
+                "--advisory-selection",
+                "balanced-default",
+                "--advisory-context-digest",
+                "c" * 64,
+                "--advisory-request-digest",
+                "b" * 64,
                 "--json",
             ]
         )
@@ -953,6 +976,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(checked.step, "planning")
         self.assertEqual(checked.task, "pr-234-boussole-strict-contracts")
         self.assertEqual(checked.evidence_file, ".speculoos/boussole-evidence.json")
+        self.assertEqual(checked.expected_evidence_sha256, "a" * 64)
+        self.assertEqual(checked.advisory_selection, "balanced-default")
+        self.assertEqual(checked.advisory_context_digest, "c" * 64)
+        self.assertEqual(checked.advisory_request_digest, "b" * 64)
         self.assertTrue(checked.json)
 
     def test_compagnonnage_arguments_are_registered(self) -> None:
@@ -1056,6 +1083,14 @@ class CliTests(unittest.TestCase):
                 "local-command",
                 "--boussole-evidence",
                 ".speculoos/evidence/boussole/pr-236-verification.json",
+                "--boussole-evidence-sha256",
+                "a" * 64,
+                "--boussole-advisory-selection",
+                "balanced-validation",
+                "--boussole-advisory-context-digest",
+                "c" * 64,
+                "--boussole-advisory-request-digest",
+                "b" * 64,
                 "--require-executor-available",
                 "--json",
             ]
@@ -1068,6 +1103,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.boussole_profile, "balanced")
         self.assertEqual(args.compagnon, "local-command")
         self.assertEqual(args.boussole_evidence_file, ".speculoos/evidence/boussole/pr-236-verification.json")
+        self.assertEqual(args.boussole_evidence_sha256, "a" * 64)
+        self.assertEqual(args.boussole_advisory_selection, "balanced-validation")
+        self.assertEqual(args.boussole_advisory_context_digest, "c" * 64)
+        self.assertEqual(args.boussole_advisory_request_digest, "b" * 64)
         self.assertTrue(args.require_executor_available)
         self.assertTrue(args.json)
 

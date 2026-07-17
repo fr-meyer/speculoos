@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-287-boussole-advisory-bundle
+  pull_request: 287
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzH8uo
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzH8uo
+  branch: speculoos/pr-287-boussole-advisory-bundle
+  status: In Progress
+  project_status: In Progress
+  head_sha: 085d9a14a801a9d614e385a33a194ed8922152eb
+pull_request: 287
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null
