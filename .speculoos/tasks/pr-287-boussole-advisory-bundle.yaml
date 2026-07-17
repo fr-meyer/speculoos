@@ -6,12 +6,12 @@ branch: speculoos/pr-287-boussole-advisory-bundle
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 287
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzH8uo
   issue_project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzH8uo
   project_status: In Progress
-  head_sha: null
+  head_sha: 085d9a14a801a9d614e385a33a194ed8922152eb
   merge_commit: null
 scope:
   - emit stable request and policy digests with no-secret Boussole advisory requests
@@ -68,5 +68,7 @@ publish_authority: standing code-only Speculoos dev campaign approval; no provid
 evidence:
   - Speculoos start dry-run passed from clean dev at 92521793e7dd36157a8b57c933bdfe8658929976
   - focused pre-slice Boussole, runtime-gate, and Moulinette baseline passed with 22 tests
+  - 'PR #287 opened for pr-287-boussole-advisory-bundle'
+  - 'PR #287 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzH8uo'
 notes:
   - Approval is an explicit checker input bound to an immutable bundle digest, selection id, and the context/request digests emitted by resolve; the bundle cannot approve itself.
