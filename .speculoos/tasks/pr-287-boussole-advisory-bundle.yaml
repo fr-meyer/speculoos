@@ -13,6 +13,13 @@ github:
   project_status: In Progress
   head_sha: 085d9a14a801a9d614e385a33a194ed8922152eb
   merge_commit: null
+post_merge_expected:
+  pull_request: 287
+  base_branch: dev
+  head_branch: speculoos/pr-287-boussole-advisory-bundle
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 scope:
   - emit stable request and policy digests with no-secret Boussole advisory requests
   - accept one versioned sanitized model-a-la-carte advisory bundle through boussole evidence-check
