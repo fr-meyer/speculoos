@@ -135,13 +135,17 @@ choice auditable before a worker starts and verifiable after it finishes.
 
 Target progression:
 
-1. **Strict Boussole contracts.** The first slice adds per-step
-   `strict_contract` metadata and `speculoos boussole evidence-check` for
-   sanitized runtime evidence. Planning, critique, review, verification,
-   summarization, and implementation handoff can now require an approved
-   Boussole profile and route class before evidence counts. Remaining work is
-   to make Cockpit, Moulinette, review request, and executor adapters call this
-   gate automatically.
+1. **Strict Boussole contracts.** Per-step `strict_contract` metadata and
+   `speculoos boussole evidence-check` first gated sanitized direct runtime
+   evidence. The next depth slice adds a no-call advisory-bundle path: resolve
+   emits exact-head policy, sanitized-context, and recomputable request-binding
+   digests, while evidence-check accepts only an immutable bundle digest plus a separately
+   supplied recommendation id and request binding. Planning, critique, review,
+   verification, summarization, and
+   implementation handoff can therefore enforce direct or advisory evidence
+   without trusting a bundle's own approval claim. Moulinette already calls the
+   shared runtime gate; Cockpit, review request, and future executor adapters
+   still need equivalent automatic model-evidence capture and enforcement.
 2. **Cursor Composer Compagnon.** Landed profile metadata records allowed modes,
    compatible Boussole profiles, permission tier, timeout and evidence
    expectations, while private host command material stays outside the repo.
@@ -474,11 +478,20 @@ Required step keys:
 - `implementation_handoff`
 - `fallback`
 
+Landed Boussole depth:
+
+- strict contracts accept direct `boussole-runtime-evidence.v1` evidence
+- a no-call advisory bridge emits stable policy, sanitized-context, and
+  recomputable request-binding digests and accepts a sanitized
+  `model-a-la-carte-advisory.v1` bundle only
+  when the caller pins the exact bundle bytes, current request binding,
+  repository head, and an explicit recommendation id outside the bundle
+- the shared runtime gate and declared Moulinette runtime gates propagate the
+  same advisory correlation without treating model output as approval authority
+
 Remaining Boussole work:
 
-- extend strict contracts to accept approved `model-a-la-carte` advisory bundles
-  as an alternative to direct profile evidence
-- record runtime model evidence from Cockpit, Moulinette, review request, and
+- record runtime model evidence from Cockpit, review request, and selected
   executor adapters without committing provider credentials or raw prompts
 - make those execution and review gates reject missing, stale, or mismatched
   model evidence before worker output can count as task evidence

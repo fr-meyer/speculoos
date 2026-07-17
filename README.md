@@ -357,7 +357,15 @@ request review, merge, release, change credentials, or alter model routes.
 model-profile metadata. They resolve abstract profile policy for workflow steps
 and can check sanitized per-step runtime evidence against a strict contract
 without changing runtime routes, calling models, or carrying secrets. Advisory
-mode emits only a no-secret `model-a-la-carte` request shape for a later bridge.
+resolution emits a no-secret `model-a-la-carte` request shape bound to the
+current policy, repository HEAD, and a SHA-256 digest of the sanitized context
+by a recomputable binding that never stores context text in the bundle.
+`evidence-check` can consume either direct runtime evidence or one
+sanitized advisory bundle. An advisory bundle counts only when the caller
+separately supplies its exact file digest, emitted context and request binding
+digests, and selected recommendation id; a self-asserted `approved` field is
+rejected and no
+provider or route write occurs.
 
 `compagnonnage list`, `compagnonnage show`, `compagnonnage resolve`,
 `compagnonnage detect`, and `compagnonnage verify-run` inspect committed
@@ -371,11 +379,15 @@ run material.
 `runtime-gate check` combines those two contracts for one workflow step. It
 requires sanitized Boussole runtime evidence, checks the selected Compagnon mode
 and Boussole-profile compatibility, and can optionally require no-execution
-adapter availability. It does not call models, run executors, change model
-routes, push, request review, publish, or merge. `moulinette run` enforces the
-same gate automatically when a committed Moulinette artifact declares
-`runtime_gate.required: true`; legacy artifacts without that gate keep their
-current behavior.
+adapter availability. For an advisory bundle it propagates the expected bundle
+SHA-256, explicit recommendation id, and caller-pinned context and request
+digests into the same Boussole gate. It does not call models, run executors,
+change model routes, push, request
+review, publish, or merge. `moulinette run` enforces the same gate automatically
+when a descriptor-verified regular, non-symlink Moulinette artifact whose bytes
+and normalized executable mode match one captured immutable repository HEAD declares
+`runtime_gate.required: true`;
+legacy artifacts without that gate keep their current behavior.
 
 `embranchements plan` inspects git branch/worktree state and emits a no-write
 execution-location plan. It detects dirty current worktrees, existing git

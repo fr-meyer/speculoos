@@ -32,6 +32,8 @@ SECRET_RE = re.compile(
     r"(BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|"
     r"\bsk-[A-Za-z0-9_-]{8,}|"
     r"\bgh[pousr]_[A-Za-z0-9_]{8,}|"
+    r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|"
+    r"\bAIza[0-9A-Za-z_-]{35}\b|"
     r"\bxox[baprs]-[A-Za-z0-9-]{8,}|"
     r"\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]|"
     r"\bSecretRef\b)",
@@ -44,12 +46,15 @@ SAFE_CONVERSATION_OWNERS = {"openclaw", "cli", "plancha-ui"}
 UNSAFE_KEYS = {
     "access_token",
     "api_key",
+    "authorization",
+    "client_secret",
     "db_path",
     "executor_log",
     "executor_logs",
     "host_path",
     "local_path",
     "model_output",
+    "passphrase",
     "password",
     "private_key",
     "prompt",
@@ -1027,6 +1032,41 @@ def _validate_runtime_gate(
     for key in ("boussole_evidence", "boussole_file", "compagnonnage_file"):
         if key in value and value.get(key) is not None:
             _validate_ref_string(value.get(key), f"{label}.{key}", blockers)
+
+    advisory_fields = (
+        "boussole_evidence_sha256",
+        "boussole_advisory_selection",
+        "boussole_advisory_context_digest",
+        "boussole_advisory_request_digest",
+    )
+    advisory_values: dict[str, str] = {}
+    advisory_present = {key: key in value for key in advisory_fields}
+    for key in advisory_fields:
+        if not advisory_present[key]:
+            advisory_values[key] = ""
+            continue
+        raw = value.get(key)
+        if not isinstance(raw, str):
+            blockers.append(f"{label}.{key} must be a string")
+            advisory_values[key] = ""
+        elif not raw:
+            blockers.append(f"{label}.{key} must not be empty")
+            advisory_values[key] = ""
+        else:
+            advisory_values[key] = raw
+    if any(advisory_present.values()) and not all(advisory_values.values()):
+        blockers.append(f"{label} advisory bundle correlation fields must be supplied together")
+    for key in (
+        "boussole_evidence_sha256",
+        "boussole_advisory_context_digest",
+        "boussole_advisory_request_digest",
+    ):
+        digest = advisory_values[key]
+        if digest and not HEX64_RE.fullmatch(digest):
+            blockers.append(f"{label}.{key} must be a 64-character lowercase hex digest")
+    selection = advisory_values["boussole_advisory_selection"]
+    if selection and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", selection):
+        blockers.append(f"{label}.boussole_advisory_selection must be a safe selection id")
 
     if "require_executor_available" in value and not isinstance(value.get("require_executor_available"), bool):
         blockers.append(f"{label}.require_executor_available must be boolean")

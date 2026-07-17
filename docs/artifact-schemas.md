@@ -111,7 +111,13 @@ runtime route file. It declares required workflow steps, named profiles such as
 ```bash
 speculoos boussole list --json
 speculoos boussole show --profile balanced --json
-speculoos boussole resolve --profile advisory --step review --advisory --json
+speculoos boussole resolve \
+  --profile balanced \
+  --step planning \
+  --task pr-287-example \
+  --context "safe task summary" \
+  --advisory \
+  --json
 speculoos boussole evidence-check \
   --profile balanced \
   --step planning \
@@ -138,9 +144,92 @@ runtime evidence envelope is deliberately small and sanitized:
 ```
 
 `evidence-check` validates schema, kind, source, task, step, selected profile,
-route class, and optional capability/executor requirements. The Boussole
-commands are read-only. They do not call models, change active model routes,
-read credentials, touch GitHub or Plancha, create worktrees, or run executors.
+route class, and optional capability/executor requirements.
+
+Advisory resolution also emits `repo_head_sha`, `policy_digest`,
+`context_digest`, and a stable `request_digest` binding. The policy digest
+covers the requested profile plus the advertised concrete candidate-profile
+policies and strict contracts for that step. `context_digest` binds the exact
+ordered sanitized context without placing that context text in the later
+bundle. The checker requires the caller to supply both the `context_digest`
+and `request_digest` emitted by `boussole resolve`, then recomputes the request
+binding from the requested profile, task, step, exact repository HEAD, policy
+digest, and that caller-pinned context digest. A bundle-provided context digest
+cannot establish correlation on its own. An
+`advisory` meta-profile may therefore select one advertised concrete profile,
+and the selected recommendation is checked against that profile's current
+route, capability, executor, and evidence-source contract. A later no-call
+bridge may return this sanitized bundle:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "boussole_advisory_bundle",
+  "source": "model-a-la-carte-advisory.v1",
+  "task": "pr-287-example",
+  "step": "planning",
+  "repo_head_sha": "1111111111111111111111111111111111111111",
+  "context_digest": "4444444444444444444444444444444444444444444444444444444444444444",
+  "request_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+  "policy_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+  "ranked_recommendations": [
+    {
+      "id": "balanced-default",
+      "profile": "balanced",
+      "route_class": "current_default",
+      "capability": "structured_planning",
+      "executor": "codex",
+      "model_id": "public-balanced-alias"
+    }
+  ],
+  "rationale": "Sanitized recommendation rationale.",
+  "caveats": []
+}
+```
+
+The bundle does not approve itself. `--context` is transient, bounded, and
+rejected when it contains secret-like or host-local material. Only its SHA-256
+`context_digest` is stored in advisory evidence and bound into the request; the
+context text itself is not. The operator or reviewed caller must pin the
+bundle's exact bytes, copy both emitted digests from `boussole resolve`, and
+make the selection outside the bundle:
+
+```bash
+speculoos boussole evidence-check \
+  --profile balanced \
+  --step planning \
+  --task pr-287-example \
+  --evidence .speculoos/evidence/boussole/pr-287-advisory.json \
+  --expected-evidence-sha256 <bundle-sha256> \
+  --advisory-selection balanced-default \
+  --advisory-context-digest <context-digest-from-resolve> \
+  --advisory-request-digest <request-digest-from-resolve> \
+  --json
+```
+
+The checker rejects unknown bundle/recommendation fields, including a
+self-asserted `approved` field; secret-like or host-local material; malformed or
+duplicate recommendations; wrong task/step/profile/route or selected-profile
+capability/executor constraint; a changed candidate policy or recomputed
+request binding; a file-digest mismatch; and a `repo_head_sha` that no longer
+matches the checked worktree's exact HEAD. Standalone `boussole evidence-check`
+validates the executor against the selected Boussole contract; `runtime-gate
+check` separately binds that executor to the selected Compagnon's resolved
+`adapter_key`. Relative evidence paths must resolve inside the checked
+repository. Any advisory correlation input activates strict bundle loading:
+the path must be a regular file with no symlink components before any bytes are
+read or JSON is parsed. The legacy direct `boussole_runtime_evidence` path,
+without advisory inputs, retains in-repository symlink behavior. The checker
+opens the Boussole config only as a regular file with no symlink
+components, without blocking on special files, and requires the exact config
+bytes it parsed to match the immutable blob at that same HEAD. Invalid or
+sensitive evidence is not normalized or echoed; successful checks return only
+the selected evidence summary, not
+rationale, caveats, or raw model output.
+
+The Boussole commands are read-only. They do not call models, change active
+model routes, read credentials, touch GitHub or Plancha, create worktrees, or
+run executors.
 
 ## Embranchements Planning
 
@@ -632,8 +721,12 @@ applies fixes, creates commits, pushes, requests review, merges, releases,
 changes credentials/model routes, updates GitHub Projects, or mutates
 Plancha/Vibe.
 
-`moulinette run` is the conservative local runner MVP. It reads a committed
-Moulinette artifact, requires `shell_policy: argv_only_no_shell`, runs the
+`moulinette run` is the conservative local runner MVP. It captures one
+immutable repository HEAD, resolves the artifact blob from that snapshot, and
+opens the worktree artifact through a verified regular non-symlink descriptor
+before reading it. The opened file's bytes and normalized executable mode must
+match the tracked blob at that exact HEAD. The runner requires
+`shell_policy: argv_only_no_shell`, runs the
 artifact's validation commands as argument vectors without invoking a shell, and
 writes a local state file under `.speculoos/moulinettes/runs/<run-id>.yaml`.
 It does not apply fixes, spawn agents, create commits, push, request review,
@@ -658,8 +751,31 @@ runtime_gate:
 When `required` is true, `moulinette run` calls `speculoos runtime-gate check`
 before running validations. The gate requires matching Boussole runtime evidence
 and a compatible Compagnon profile/mode; it can also require a no-execution
-availability check. Missing or mismatched evidence blocks the run before
-validation commands execute.
+availability check. Advisory correlation fields are all-or-none and propagate
+the immutable bundle digest plus the caller's external selection, context, and
+request pins. Because an exact-head runtime bundle cannot safely commit its own
+final digest and HEAD into the same commit, keep only its stable relative path
+in the artifact and pass the four dynamic values to `moulinette run`:
+
+```bash
+speculoos moulinette run \
+  --file .speculoos/moulinettes/pr-287.yaml \
+  --run-id pr-287-advisory \
+  --boussole-evidence .speculoos/evidence/boussole/pr-287-advisory.json \
+  --boussole-evidence-sha256 <bundle-sha256> \
+  --boussole-advisory-selection balanced-validation \
+  --boussole-advisory-context-digest <context-digest-from-resolve> \
+  --boussole-advisory-request-digest <request-digest-from-resolve> \
+  --allow-dirty \
+  --json
+```
+
+The exact-head bundle is generated after the artifact/config commit, so a
+repo-relative bundle is necessarily an uncommitted worktree file. Use
+`--allow-dirty` for this reviewed, digest-pinned local evidence file; the flag
+does not relax the artifact exact-HEAD check or any runtime-gate correlation
+check. Missing, stale, or mismatched
+evidence blocks the run before validation commands execute.
 
 ```bash
 speculoos moulinette run \
@@ -721,6 +837,20 @@ speculoos runtime-gate check \
   --compagnon local-command \
   --boussole-evidence .speculoos/evidence/boussole/pr-236-verification.json \
   --require-executor-available \
+  --json
+
+# Add these four together when --boussole-evidence is an advisory bundle:
+speculoos runtime-gate check \
+  --task pr-287-example \
+  --step verification \
+  --mode validation \
+  --boussole-profile balanced \
+  --compagnon local-command \
+  --boussole-evidence .speculoos/evidence/boussole/pr-287-advisory.json \
+  --boussole-evidence-sha256 <bundle-sha256> \
+  --boussole-advisory-selection balanced-validation \
+  --boussole-advisory-context-digest <context-digest-from-resolve> \
+  --boussole-advisory-request-digest <request-digest-from-resolve> \
   --json
 ```
 

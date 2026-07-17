@@ -1006,6 +1006,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow local validation against a dirty worktree.",
     )
+    moulinette_run_parser.add_argument(
+        "--boussole-evidence",
+        dest="boussole_evidence_file",
+        help="Runtime override for the declared Boussole evidence path.",
+    )
+    moulinette_run_parser.add_argument(
+        "--boussole-evidence-sha256",
+        dest="boussole_evidence_sha256",
+        help="Runtime expected SHA-256 for immutable Boussole evidence.",
+    )
+    moulinette_run_parser.add_argument(
+        "--boussole-advisory-selection",
+        help="Runtime advisory recommendation id selected outside the bundle.",
+    )
+    moulinette_run_parser.add_argument(
+        "--boussole-advisory-context-digest",
+        help="Runtime context digest emitted by boussole resolve.",
+    )
+    moulinette_run_parser.add_argument(
+        "--boussole-advisory-request-digest",
+        help="Runtime request digest emitted by boussole resolve.",
+    )
     moulinette_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     moulinette_status_parser = moulinette_subparsers.add_parser(
         "status",
@@ -1081,6 +1103,22 @@ def build_parser() -> argparse.ArgumentParser:
     boussole_evidence_parser.add_argument("--step", choices=BOUSSOLE_STEPS, required=True)
     boussole_evidence_parser.add_argument("--task", help="Optional task id that evidence must match.")
     boussole_evidence_parser.add_argument("--evidence", dest="evidence_file", help="Sanitized Boussole evidence JSON file.")
+    boussole_evidence_parser.add_argument(
+        "--expected-evidence-sha256",
+        help="Required lowercase SHA-256 for immutable advisory bundles.",
+    )
+    boussole_evidence_parser.add_argument(
+        "--advisory-selection",
+        help="Explicit ranked recommendation id selected outside an advisory bundle.",
+    )
+    boussole_evidence_parser.add_argument(
+        "--advisory-context-digest",
+        help="Context digest emitted by boussole resolve; required for advisory bundles.",
+    )
+    boussole_evidence_parser.add_argument(
+        "--advisory-request-digest",
+        help="Request digest emitted by boussole resolve; required for advisory bundles.",
+    )
     boussole_evidence_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     compagnonnage_parser = subparsers.add_parser(
@@ -1188,6 +1226,23 @@ def build_parser() -> argparse.ArgumentParser:
     runtime_gate_check_parser.add_argument("--boussole-profile", required=True, help="Required Boussole profile.")
     runtime_gate_check_parser.add_argument("--compagnon", required=True, help="Required Compagnon profile.")
     runtime_gate_check_parser.add_argument("--boussole-evidence", dest="boussole_evidence_file", required=True)
+    runtime_gate_check_parser.add_argument(
+        "--boussole-evidence-sha256",
+        dest="boussole_evidence_sha256",
+        help="Required lowercase SHA-256 when Boussole evidence is an advisory bundle.",
+    )
+    runtime_gate_check_parser.add_argument(
+        "--boussole-advisory-selection",
+        help="Explicit ranked recommendation id selected outside an advisory bundle.",
+    )
+    runtime_gate_check_parser.add_argument(
+        "--boussole-advisory-context-digest",
+        help="Context digest emitted by boussole resolve for an advisory bundle.",
+    )
+    runtime_gate_check_parser.add_argument(
+        "--boussole-advisory-request-digest",
+        help="Request digest emitted by boussole resolve for an advisory bundle.",
+    )
     runtime_gate_check_parser.add_argument("--boussole-file", dest="boussole_config_file", help="Boussole config file.")
     runtime_gate_check_parser.add_argument("--compagnonnage-file", dest="compagnonnage_config_file", help="Compagnonnage config file.")
     runtime_gate_check_parser.add_argument(

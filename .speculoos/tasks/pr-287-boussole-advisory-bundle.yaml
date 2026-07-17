@@ -1,0 +1,72 @@
+id: pr-287-boussole-advisory-bundle
+title: Accept bound Boussole advisory bundles
+summary: Validate exact-head, digest-pinned model-a-la-carte advisory bundles as an explicit operator-selected alternative to direct Boussole runtime evidence.
+status: implementation
+branch: speculoos/pr-287-boussole-advisory-bundle
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+  merge_commit: null
+scope:
+  - emit stable request and policy digests with no-secret Boussole advisory requests
+  - accept one versioned sanitized model-a-la-carte advisory bundle through boussole evidence-check
+  - bind advisory bundles to task, step, exact repo head, current policy, separately caller-pinned sanitized-context and request digests, exact file digest, and an explicit external selection id
+  - normalize the selected recommendation into the existing Boussole evidence summary
+  - propagate advisory correlation fields through runtime-gate and declared Moulinette runtime gates
+  - preserve the existing direct runtime evidence contract
+non_goals:
+  - calling model-a-la-carte or any model/provider
+  - trusting a self-asserted approved flag or treating advisory output as review or merge authority
+  - changing active model routes, model aliases, executor selection, or provider configuration
+  - storing credentials, SecretRefs, raw prompts, raw model output, host paths, or private logs
+  - creating credentials, permissions, public endpoints, Le Commis, rulesets, releases, or stable promotion
+  - broad cleanup of historical task metadata or GitHub Project items
+documentation_impact:
+  status: required
+  rationale: README, command map, artifact schema reference, and roadmap must document the advisory-bundle contract and no-call trust boundary.
+acceptance:
+  - resolve emits stable request and policy digests for no-secret advisory requests
+  - evidence-check accepts only an exact-byte digest-pinned bundle bound to task, step, current policy, separately supplied context and request digests emitted by resolve, and exact repository head
+  - the selected recommendation is supplied explicitly outside the bundle and normalizes into the existing Boussole evidence summary
+  - malformed, unselected, mismatched, stale, secret-bearing, or unknown-field bundles fail closed
+  - direct runtime evidence remains backward compatible and runtime-gate plus Moulinette propagate advisory bundle inputs
+write_paths:
+  - .speculoos/boussole.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/pr-287-boussole-advisory-bundle.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - src/speculoos/boussole.py
+  - src/speculoos/runtime_gate.py
+  - src/speculoos/moulinette.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - tests/test_boussole.py
+  - tests/test_runtime_gate.py
+  - tests/test_moulinette.py
+  - tests/test_cli.py
+  - tests/fixtures/runtime_gate/boussole-advisory-bundle.json
+  - README.md
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+validation:
+  - ./.venv/bin/python -m unittest tests.test_boussole tests.test_runtime_gate tests.test_moulinette tests.test_cli -q
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: codex-only
+branch_plan: create speculoos/pr-287-boussole-advisory-bundle from exact origin/dev and merge only through the approved feature-to-dev lane
+private_data_scan: required for all changed and untracked files before publication
+publish_authority: standing code-only Speculoos dev campaign approval; no provider calls, route mutation, credentials, stable promotion, or release
+evidence:
+  - Speculoos start dry-run passed from clean dev at 92521793e7dd36157a8b57c933bdfe8658929976
+  - focused pre-slice Boussole, runtime-gate, and Moulinette baseline passed with 22 tests
+notes:
+  - Approval is an explicit checker input bound to an immutable bundle digest, selection id, and the context/request digests emitted by resolve; the bundle cannot approve itself.
