@@ -1,7 +1,7 @@
 id: pr-287-boussole-advisory-bundle
 title: Accept bound Boussole advisory bundles
 summary: Validate exact-head, digest-pinned model-a-la-carte advisory bundles as an explicit operator-selected alternative to direct Boussole runtime evidence.
-status: implementation
+status: merged
 branch: speculoos/pr-287-boussole-advisory-bundle
 base_branch: dev
 github:
@@ -10,9 +10,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzH8uo
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzH8uo
-  project_status: In Progress
-  head_sha: 085d9a14a801a9d614e385a33a194ed8922152eb
-  merge_commit: null
+  project_status: Done
+  head_sha: 39454017d9365a3e5c6c7e3421c28f71737b8c25
+  merge_commit: e2d06512fdb5d1d355a12e6ec47fa384e69147cb
 post_merge_expected:
   pull_request: 287
   base_branch: dev
@@ -35,8 +35,8 @@ non_goals:
   - creating credentials, permissions, public endpoints, Le Commis, rulesets, releases, or stable promotion
   - broad cleanup of historical task metadata or GitHub Project items
 documentation_impact:
-  status: required
-  rationale: README, command map, artifact schema reference, and roadmap must document the advisory-bundle contract and no-call trust boundary.
+  status: none
+  rationale: User-facing documentation landed in PR #287; this direct post-merge commit only records merge, review, Project, cleanup, and idle-surface evidence.
 acceptance:
   - resolve emits stable request and policy digests for no-secret advisory requests
   - evidence-check accepts only an exact-byte digest-pinned bundle bound to task, step, current policy, separately supplied context and request digests emitted by resolve, and exact repository head
@@ -77,5 +77,12 @@ evidence:
   - focused pre-slice Boussole, runtime-gate, and Moulinette baseline passed with 22 tests
   - 'PR #287 opened for pr-287-boussole-advisory-bundle'
   - 'PR #287 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzH8uo'
+  - final task validation passed with 130 focused and 572 full tests, compileall, diff, private-data, documentation-sync, and commit-identity checks
+  - PR #287 exact-head Mergeguez review approved 39454017d9365a3e5c6c7e3421c28f71737b8c25 with zero blocking findings
+  - Mergeguez review https://github.com/fr-meyer/speculoos/pull/287#pullrequestreview-4718703880 and check run https://github.com/fr-meyer/speculoos/runs/87782493631 passed
+  - 'PR #287 merged by mergeguez[bot] with merge commit e2d06512fdb5d1d355a12e6ec47fa384e69147cb'
+  - remote branch speculoos/pr-287-boussole-advisory-bundle deleted at exact reviewed head 39454017d9365a3e5c6c7e3421c28f71737b8c25
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzH8uo moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
 notes:
   - Approval is an explicit checker input bound to an immutable bundle digest, selection id, and the context/request digests emitted by resolve; the bundle cannot approve itself.
