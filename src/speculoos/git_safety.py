@@ -6,6 +6,7 @@ import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, BinaryIO
 
 
 @dataclass(frozen=True)
@@ -129,3 +130,45 @@ def git_command(context: GitContext, *arguments: str) -> list[str]:
         str(context.root),
         *arguments,
     ]
+
+
+_SUBPROCESS_BOUNDARY_KWARGS = frozenset({"cwd", "env", "executable", "preexec_fn", "shell"})
+
+
+def _validate_subprocess_kwargs(kwargs: dict[str, Any]) -> None:
+    overrides = sorted(_SUBPROCESS_BOUNDARY_KWARGS.intersection(kwargs))
+    if overrides:
+        raise ValueError(f"Git subprocess boundary kwargs are not allowed: {', '.join(overrides)}")
+
+
+def run_git(
+    context: GitContext,
+    *arguments: str,
+    check: bool = False,
+    **kwargs: Any,
+) -> subprocess.CompletedProcess[Any]:
+    """Run Git through one exact context and sanitized environment."""
+
+    _validate_subprocess_kwargs(kwargs)
+    return subprocess.run(
+        git_command(context, *arguments),
+        check=check,
+        env=scrubbed_git_environment(context),
+        **kwargs,
+    )
+
+
+def popen_git(
+    context: GitContext,
+    *arguments: str,
+    flush: bool = False,
+    **kwargs: Any,
+) -> subprocess.Popen[BinaryIO]:
+    """Start Git through one exact context and sanitized environment."""
+
+    _validate_subprocess_kwargs(kwargs)
+    return subprocess.Popen(
+        git_command(context, *arguments),
+        env=scrubbed_git_environment(context, flush=flush),
+        **kwargs,
+    )

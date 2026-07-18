@@ -11,6 +11,8 @@ from speculoos.git_safety import (
     GitContext,
     discover_git_context,
     git_command,
+    popen_git,
+    run_git,
     scrubbed_git_environment,
 )
 
@@ -88,6 +90,45 @@ class GitSafetyTests(unittest.TestCase):
             with self.subTest(argument=argument):
                 with self.assertRaisesRegex(ValueError, "context override"):
                     git_command(context, argument)
+
+    def test_run_git_owns_command_and_environment(self) -> None:
+        context = GitContext(Path("/repo"), Path("/repo/.git"))
+
+        with patch("speculoos.git_safety.subprocess.run") as run:
+            run_git(context, "status", check=True, text=True)
+
+        arguments, kwargs = run.call_args
+        self.assertEqual(arguments[0], git_command(context, "status"))
+        self.assertTrue(kwargs["check"])
+        self.assertTrue(kwargs["text"])
+        self.assertEqual(kwargs["env"]["GIT_DIR"], "/repo/.git")
+        self.assertEqual(kwargs["env"]["GIT_WORK_TREE"], "/repo")
+
+    def test_popen_git_sets_flush_in_owned_environment(self) -> None:
+        context = GitContext(Path("/repo"), Path("/repo/.git"))
+
+        with patch("speculoos.git_safety.subprocess.Popen") as popen:
+            popen_git(context, "update-ref", "--stdin", flush=True)
+
+        arguments, kwargs = popen.call_args
+        self.assertEqual(arguments[0], git_command(context, "update-ref", "--stdin"))
+        self.assertEqual(kwargs["env"]["GIT_FLUSH"], "1")
+
+    def test_git_wrappers_reject_subprocess_boundary_overrides(self) -> None:
+        context = GitContext(Path("/repo"), Path("/repo/.git"))
+
+        overrides = (
+            ("cwd", "/attacker"),
+            ("env", {}),
+            ("executable", "/attacker/git"),
+            ("preexec_fn", lambda: None),
+            ("shell", True),
+        )
+        for wrapper in (run_git, popen_git):
+            for key, value in overrides:
+                with self.subTest(wrapper=wrapper.__name__, key=key):
+                    with self.assertRaisesRegex(ValueError, "boundary kwargs"):
+                        wrapper(context, "status", **{key: value})
 
     def test_scrubbed_environment_replaces_ambient_git_routing(self) -> None:
         context = GitContext(Path("/repo"), Path("/repo/.git"))
