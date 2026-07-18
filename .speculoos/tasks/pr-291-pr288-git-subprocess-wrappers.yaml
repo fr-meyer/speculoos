@@ -6,13 +6,13 @@ branch: speculoos/pr-291-pr288-git-subprocess-wrappers
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 291
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: planned
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
+  project_status: In Progress
 post_merge_expected:
-  pull_request: pending
+  pull_request: 291
   base_branch: dev
   head_branch: speculoos/pr-291-pr288-git-subprocess-wrappers
   head_sha: merge-plan-exact-head
@@ -55,3 +55,4 @@ evidence:
   - Speculoos start dry-run passed from clean dev at ef24826de8944d090b74397d3e3f5b34d4f4bc21
   - dependency PR 290 merged and closed at dev ef24826de8944d090b74397d3e3f5b34d4f4bc21
   - preserved source branch safety/pr288-exact-head-5ee55a1-20260718 remains at exact PR 288 head
+  - PR 291 opened and linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzQtb8

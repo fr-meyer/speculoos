@@ -19,13 +19,13 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-291-pr288-git-subprocess-wrappers
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 291
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
   branch: speculoos/pr-291-pr288-git-subprocess-wrappers
-  status: Planned
-  project_status: Planned
-pull_request: null
+  status: In Progress
+  project_status: In Progress
+pull_request: 291
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null
