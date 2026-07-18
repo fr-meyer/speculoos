@@ -15,6 +15,7 @@ from unittest import mock
 
 import yaml
 
+from speculoos.cockpit_evidence import command_argv_sha256
 from speculoos.compagnonnage import compagnonnage_command
 
 
@@ -144,6 +145,7 @@ class CompagnonnageCommandTests(unittest.TestCase):
             "dry_run": False,
             "run_evidence": None,
             "expected_sha256": None,
+            "expected_command_sha256": None,
             "json": True,
         }
         values.update(overrides)
@@ -315,6 +317,10 @@ class CompagnonnageCommandTests(unittest.TestCase):
         self.assertEqual(report["verification"]["compagnon"], "local-command")
         self.assertEqual(report["verification"]["executor"], "local-command")
         self.assertEqual(report["verification"]["sha256"], digest)
+        self.assertEqual(
+            report["verification"]["command_sha256"],
+            command_argv_sha256(self.cockpit_run_payload()["command"]),
+        )
         self.assertEqual(report["verification"]["evidence_policy"]["structured_report"], "run.json")
         self.assertFalse(report["verification"]["execution"]["runs_executor"])
         self.assertFalse(report["verification"]["execution"]["writes"])
@@ -332,6 +338,12 @@ class CompagnonnageCommandTests(unittest.TestCase):
                 self.cockpit_run_payload(),
                 {"expected_sha256": "0" * 64},
                 "SHA-256 does not match",
+            ),
+            (
+                "command",
+                self.cockpit_run_payload(),
+                {"expected_command_sha256": "0" * 64},
+                "command does not match declared Reprise validation",
             ),
             (
                 "authority",

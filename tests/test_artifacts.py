@@ -412,6 +412,113 @@ class ArtifactValidationTests(unittest.TestCase):
         self.assertEqual(report["facts"]["artifact_declared_kind"], "fil_ariane")
         self.assertEqual(report["facts"]["artifact_task_id"], "pr-202-epingles-fil-ariane-status")
 
+    def test_blocks_malformed_openclaw_private_refs_in_generic_ref_fields(self) -> None:
+        malformed = [
+            "openclaw-private://",
+            "openclaw-private://runs//run-one",
+            "openclaw-private://runs/run-one?opaque=value",
+            "openclaw-private://runs/run-one#fragment",
+            "openclaw-private:/runs/run-one",
+        ]
+        for index, value in enumerate(malformed):
+            with self.subTest(value=value):
+                repo = self.make_repo()
+                payload = self.fil_ariane_payload()
+                payload["trail"][0]["ref"] = value
+                path = self.write_artifact(
+                    repo,
+                    f".speculoos/fil-ariane/pr-202-{index}.yaml",
+                    payload,
+                )
+                exit_code, report = self.run_artifact(
+                    self.args(repo, path, "fil_ariane")
+                )
+                serialized = json.dumps(report, sort_keys=True)
+                self.assertEqual(exit_code, 1)
+                self.assertEqual(report["status"], "blocked")
+                self.assertIn(
+                    "must be a sanitized openclaw-private reference",
+                    " ".join(report["blockers"]),
+                )
+                self.assertNotIn(value, serialized)
+
+    def test_blocks_combined_legacy_and_nested_reprise_verify_bindings(self) -> None:
+        for index, legacy_field in enumerate(
+            [
+                "workflow_transition",
+                "finding_ids",
+                "requested_outcome",
+                "target_head_sha",
+                "compagnon",
+                "mode",
+                "validation_sha256",
+                "evidence_ref",
+            ]
+        ):
+            with self.subTest(legacy_field=legacy_field):
+                repo = self.make_repo()
+                payload = self.fil_ariane_payload()
+                entry = payload["trail"][2]
+                nested = {
+                    "workflow_transition": "reprise-verify",
+                    "finding_ids": ["missing-guard"],
+                    "requested_outcome": "resolved",
+                    "target_head_sha": "c" * 40,
+                    "compagnon": "local-command",
+                    "mode": "validation",
+                    "validation_sha256": "d" * 64,
+                    "evidence_ref": entry["ref"],
+                }
+                entry["reprise_verify"] = nested
+                entry[legacy_field] = nested[legacy_field]
+                path = self.write_artifact(
+                    repo,
+                    f".speculoos/fil-ariane/pr-202-{index}.yaml",
+                    payload,
+                )
+
+                exit_code, report = self.run_artifact(
+                    self.args(repo, path, "fil_ariane")
+                )
+
+                self.assertEqual(exit_code, 1)
+                self.assertIn(
+                    "must not combine nested reprise_verify with legacy top-level "
+                    "Reprise metadata",
+                    " ".join(report["blockers"]),
+                )
+
+    def test_blocks_explicit_null_reprise_verify_with_or_without_legacy_fields(
+        self,
+    ) -> None:
+        for with_legacy in (False, True):
+            with self.subTest(with_legacy=with_legacy):
+                repo = self.make_repo()
+                payload = self.fil_ariane_payload()
+                entry = payload["trail"][2]
+                entry["reprise_verify"] = None
+                if with_legacy:
+                    entry["workflow_transition"] = "reprise-verify"
+                path = self.write_artifact(
+                    repo,
+                    f".speculoos/fil-ariane/pr-202-null-{with_legacy}.yaml",
+                    payload,
+                )
+
+                exit_code, report = self.run_artifact(
+                    self.args(repo, path, "fil_ariane")
+                )
+                blockers = " ".join(report["blockers"])
+
+                self.assertEqual(exit_code, 1)
+                self.assertIn("reprise_verify must be an object", blockers)
+                if with_legacy:
+                    self.assertIn(
+                        "must not combine nested reprise_verify with legacy top-level "
+                        "Reprise metadata",
+                        blockers,
+                    )
+
     def test_validates_feuilleton_artifact(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", self.feuilleton_payload())
@@ -447,6 +554,207 @@ class ArtifactValidationTests(unittest.TestCase):
         exit_code, report = self.run_artifact(self.args(repo, path, "epingles"))
         self.assertEqual(exit_code, 1)
         self.assertIn("status must be one of", " ".join(report["blockers"]))
+
+    def test_validates_fil_ariane_reprise_verify_run_context(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][2]["reprise_verify"] = {
+            "workflow_transition": "reprise-verify",
+            "finding_ids": ["missing-guard"],
+            "requested_outcome": "resolved",
+            "target_head_sha": "c" * 40,
+            "compagnon": "local-command",
+            "mode": "validation",
+            "validation_sha256": "d" * 64,
+            "evidence_ref": payload["trail"][2]["ref"],
+        }
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+
+    def test_blocks_partial_or_unsafe_fil_ariane_reprise_verify_context(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][2]["reprise_verify"] = {
+            "workflow_transition": "reprise-verify",
+            "finding_ids": ["missing-guard", "missing-guard"],
+            "requested_outcome": "merged",
+            "target_head_sha": "not-a-sha",
+            "compagnon": "https://private.example",
+            "validation_sha256": "not-a-digest",
+            "evidence_ref": "file:///private/run.json",
+        }
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("reprise_verify is missing mode", blockers)
+        self.assertIn("finding_ids must not contain duplicates", blockers)
+        self.assertIn("requested_outcome must be one of", blockers)
+        self.assertIn("target_head_sha must be a 40-character", blockers)
+        self.assertIn("compagnon must be a safe alias", blockers)
+
+    def test_blocks_non_string_fil_ariane_reprise_verify_identifiers(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][2]["reprise_verify"] = {
+            "workflow_transition": "reprise-verify",
+            "finding_ids": [123],
+            "requested_outcome": "resolved",
+            "target_head_sha": "c" * 40,
+            "compagnon": 123,
+            "mode": "validation",
+            "validation_sha256": "d" * 64,
+            "evidence_ref": payload["trail"][2]["ref"],
+        }
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("finding_ids must be a non-empty list", blockers)
+        self.assertIn("compagnon must be a safe alias", blockers)
+
+    def test_accepts_failed_fil_ariane_still_failing_transition(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][2].update(
+            {
+                "status": "failed",
+                "run_status": "failed",
+                "resumable": True,
+                "reprise_verify": {
+                    "workflow_transition": "reprise-verify",
+                    "finding_ids": ["missing-guard"],
+                    "requested_outcome": "still-failing",
+                    "target_head_sha": "c" * 40,
+                    "compagnon": "local-command",
+                    "mode": "validation",
+                    "validation_sha256": "d" * 64,
+                    "evidence_ref": payload["trail"][2]["ref"],
+                },
+            }
+        )
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+
+    def test_legacy_reprise_transition_accepts_absent_bindings_but_validates_present_ones(self) -> None:
+        cases = [
+            (None, None, True),
+            ("d" * 64, "matching", True),
+            ("not-a-digest", "matching", False),
+            ("d" * 64, "mismatched", False),
+        ]
+        for digest, evidence_ref_mode, expected_valid in cases:
+            with self.subTest(
+                digest=digest,
+                evidence_ref_mode=evidence_ref_mode,
+            ):
+                repo = self.make_repo()
+                payload = self.fil_ariane_payload()
+                entry = payload["trail"][2]
+                entry.update(
+                    {
+                        "workflow_transition": "reprise-verify",
+                        "finding_ids": ["missing-guard"],
+                        "requested_outcome": "resolved",
+                        "target_head_sha": "c" * 40,
+                        "compagnon": "local-command",
+                        "mode": "validation",
+                    }
+                )
+                if digest is not None:
+                    entry["validation_sha256"] = digest
+                if evidence_ref_mode == "matching":
+                    entry["evidence_ref"] = entry["ref"]
+                elif evidence_ref_mode == "mismatched":
+                    entry["evidence_ref"] = (
+                        "openclaw-private://runs/speculoos/pr-202/other-run"
+                    )
+                path = self.write_artifact(
+                    repo,
+                    ".speculoos/fil-ariane/pr-202.yaml",
+                    payload,
+                )
+
+                exit_code, report = self.run_artifact(
+                    self.args(repo, path, "fil_ariane")
+                )
+
+                self.assertEqual(exit_code, 0 if expected_valid else 1)
+                if not expected_valid:
+                    self.assertTrue(
+                        any(
+                            marker in " ".join(report["blockers"])
+                            for marker in (
+                                "validation_sha256 must be a 64-character",
+                                "evidence_ref must match the run entry ref",
+                            )
+                        )
+                    )
+
+    def test_fil_ariane_reprise_outcome_status_matrix(self) -> None:
+        cases = [
+            ("resolved", "succeeded", True),
+            ("resolved", "failed", False),
+            ("fixed-pending-verify", "succeeded", True),
+            ("fixed-pending-verify", "failed", False),
+            ("still-failing", "failed", True),
+            ("still-failing", "succeeded", False),
+            ("accepted-risk", "succeeded", True),
+            ("accepted-risk", "failed", True),
+            ("accepted-risk", "timed_out", False),
+        ]
+        for outcome, run_status, expected_valid in cases:
+            with self.subTest(outcome=outcome, run_status=run_status):
+                repo = self.make_repo()
+                payload = self.fil_ariane_payload()
+                entry = payload["trail"][2]
+                entry["run_status"] = run_status
+                entry["status"] = "current" if run_status == "succeeded" else "failed"
+                entry["resumable"] = run_status != "succeeded"
+                entry["reprise_verify"] = {
+                    "workflow_transition": "reprise-verify",
+                    "finding_ids": ["missing-guard"],
+                    "requested_outcome": outcome,
+                    "target_head_sha": "c" * 40,
+                    "compagnon": "local-command",
+                    "mode": "validation",
+                    "validation_sha256": "d" * 64,
+                    "evidence_ref": entry["ref"],
+                }
+                path = self.write_artifact(
+                    repo,
+                    ".speculoos/fil-ariane/pr-202.yaml",
+                    payload,
+                )
+
+                exit_code, report = self.run_artifact(
+                    self.args(repo, path, "fil_ariane")
+                )
+
+                self.assertEqual(exit_code, 0 if expected_valid else 1)
+                if not expected_valid:
+                    self.assertIn(
+                        "conflicts with requested_outcome",
+                        " ".join(report["blockers"]),
+                    )
+
+    def test_legacy_fil_ariane_run_metadata_does_not_trigger_reprise_validation(self) -> None:
+        repo = self.make_repo()
+        payload = self.fil_ariane_payload()
+        payload["trail"][2]["mode"] = "validation"
+        payload["trail"][2]["compagnon"] = "legacy-profile"
+        path = self.write_artifact(repo, ".speculoos/fil-ariane/pr-202.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "fil_ariane"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
 
     def test_blocks_fil_ariane_private_ref_without_private_scheme(self) -> None:
         repo = self.make_repo()

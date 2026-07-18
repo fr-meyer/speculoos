@@ -630,6 +630,21 @@ class CliTests(unittest.TestCase):
                 "tmp/speculoos/reprise/pr-206/validation.json",
                 "--outcome",
                 "resolved",
+                "--run-evidence",
+                "/private/speculoos/run.json",
+                "--expected-sha256",
+                "a" * 64,
+                "--private-ref",
+                "openclaw-private://runs/speculoos/pr-206/run-one",
+                "--compagnon",
+                "local-command",
+                "--compagnonnage-config",
+                ".speculoos/compagnonnage.yaml",
+                "--fil-ariane-file",
+                ".speculoos/fil-ariane/pr-206.yaml",
+                "--fil-ariane-entry-id",
+                "reprise-verify-run-one",
+                "--confirm-fil-ariane",
                 "--json",
             ]
         )
@@ -643,6 +658,14 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.validations, [".venv/bin/python -m unittest tests.test_reprise -q"])
         self.assertEqual(args.evidence_refs, ["tmp/speculoos/reprise/pr-206/validation.json"])
         self.assertEqual(args.outcome, "resolved")
+        self.assertEqual(args.run_evidence, "/private/speculoos/run.json")
+        self.assertEqual(args.expected_sha256, "a" * 64)
+        self.assertEqual(args.private_ref, "openclaw-private://runs/speculoos/pr-206/run-one")
+        self.assertEqual(args.compagnon, "local-command")
+        self.assertEqual(args.compagnonnage_config_file, ".speculoos/compagnonnage.yaml")
+        self.assertEqual(args.fil_ariane_file, ".speculoos/fil-ariane/pr-206.yaml")
+        self.assertEqual(args.fil_ariane_entry_id, "reprise-verify-run-one")
+        self.assertTrue(args.confirm_fil_ariane)
         self.assertTrue(args.json)
 
     def test_reprise_request_review_arguments_are_registered(self) -> None:

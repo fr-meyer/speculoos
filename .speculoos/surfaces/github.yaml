@@ -17,8 +17,16 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task: null
-pull_request: null
+current_task:
+  id: pr-288-reprise-verify-fil-ariane
+  pull_request: 288
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzITYg
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzITYg
+  branch: speculoos/pr-288-reprise-verify-fil-ariane
+  status: In Progress
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+pull_request: 288
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null

@@ -9,6 +9,8 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
+from .git_safety import GitContext, discover_git_context, run_git
+
 SPECULOOS_FILES = (
     ".speculoos/goal.md",
     ".speculoos/manifest.yaml",
@@ -19,9 +21,10 @@ SPECULOOS_FILES = (
 TOOLS = ("git", "ruby", "python3")
 
 
-def _git(repo: Path, *args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args],
+def _git(context: GitContext, *args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
+    return run_git(
+        context,
+        *args,
         check=check,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -29,23 +32,17 @@ def _git(repo: Path, *args: str, check: bool = False) -> subprocess.CompletedPro
     )
 
 
-def _git_text(repo: Path, *args: str) -> str | None:
-    result = _git(repo, *args)
+def _git_text(context: GitContext, *args: str) -> str | None:
+    result = _git(context, *args)
     if result.returncode != 0:
         return None
     return result.stdout.strip()
 
 
-def _repo_root(repo: Path) -> tuple[Path, str | None]:
-    result = _git(repo, "rev-parse", "--show-toplevel")
-    if result.returncode != 0:
-        return repo.resolve(), result.stderr.strip() or "not a git repository"
-    return Path(result.stdout.strip()).resolve(), None
-
-
 def collect_status(repo: str | Path = ".", base: str = "dev", repo_slug: str | None = None) -> dict[str, Any]:
     requested_repo = Path(repo)
-    root, repo_error = _repo_root(requested_repo)
+    context, repo_error = discover_git_context(requested_repo)
+    root = context.root if context is not None else requested_repo.resolve()
 
     facts: dict[str, str] = {
         "repo": str(requested_repo),
@@ -60,12 +57,13 @@ def collect_status(repo: str | Path = ".", base: str = "dev", repo_slug: str | N
     if repo_error:
         blockers.append(repo_error)
     else:
-        branch = _git_text(root, "rev-parse", "--abbrev-ref", "HEAD") or "unknown"
-        head = _git_text(root, "rev-parse", "--short", "HEAD") or "unknown"
-        upstream = _git_text(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
-        dirty = bool(_git_text(root, "status", "--porcelain"))
-        base_local = _git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{base}").returncode == 0
-        base_remote = _git(root, "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{base}").returncode == 0
+        assert context is not None
+        branch = _git_text(context, "rev-parse", "--abbrev-ref", "HEAD") or "unknown"
+        head = _git_text(context, "rev-parse", "--short", "HEAD") or "unknown"
+        upstream = _git_text(context, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+        dirty = bool(_git_text(context, "status", "--porcelain"))
+        base_local = _git(context, "show-ref", "--verify", "--quiet", f"refs/heads/{base}").returncode == 0
+        base_remote = _git(context, "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{base}").returncode == 0
 
         facts.update(
             {
@@ -77,7 +75,7 @@ def collect_status(repo: str | Path = ".", base: str = "dev", repo_slug: str | N
         )
         if upstream:
             facts["upstream"] = upstream
-            counts = _git_text(root, "rev-list", "--left-right", "--count", "HEAD...@{u}")
+            counts = _git_text(context, "rev-list", "--left-right", "--count", "HEAD...@{u}")
             if counts:
                 ahead, behind = counts.split()
                 facts["ahead"] = ahead

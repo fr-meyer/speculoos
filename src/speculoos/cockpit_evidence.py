@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,24 @@ from .executors import RESUMABLE_STATUSES, RUN_ID_RE
 
 COCKPIT_RUN_STATUSES = {"failed", "not_started", "out_of_scope", "succeeded", "timed_out"}
 MAX_RUN_EVIDENCE_BYTES = 1_048_576
+
+
+def command_argv_sha256(value: object) -> str:
+    """Return a domain-separated digest for one exact non-empty argv vector."""
+
+    if (
+        not isinstance(value, list)
+        or not value
+        or not all(isinstance(item, str) and item for item in value)
+    ):
+        return ""
+    canonical = json.dumps(
+        {"kind": "speculoos.validation-argv", "argv": value},
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _text(value: object) -> str:
@@ -91,24 +110,34 @@ def validate_cockpit_run_evidence(
     evidence_task = _text(payload.get("task"))
     if evidence_task != task:
         blockers.append("cockpit-run evidence task does not match --task")
-    run_id = _text(payload.get("run_id"))
+    run_id_value = payload.get("run_id")
+    run_id = run_id_value.strip() if isinstance(run_id_value, str) else ""
     if not RUN_ID_RE.fullmatch(run_id):
         blockers.append("cockpit-run evidence run_id is invalid")
+        run_id = ""
     attempt = _positive_int(payload.get("attempt"))
     if attempt is None:
         blockers.append("cockpit-run evidence attempt must be a positive integer")
-    run_status = _text(payload.get("status"))
+    status_value = payload.get("status")
+    run_status = status_value.strip() if isinstance(status_value, str) else ""
     if run_status not in COCKPIT_RUN_STATUSES:
         blockers.append("cockpit-run evidence status is unsupported")
+        run_status = ""
     resumable = payload.get("resumable")
     if not isinstance(resumable, bool):
         blockers.append("cockpit-run evidence resumable must be boolean")
     elif resumable != (run_status in RESUMABLE_STATUSES):
         blockers.append("cockpit-run evidence resumable conflicts with status")
 
-    executor = _text(payload.get("executor"))
-    if not executor or not SAFE_ALIAS_RE.fullmatch(executor) or "://" in executor:
+    executor_value = payload.get("executor")
+    executor = executor_value.strip() if isinstance(executor_value, str) else ""
+    if (
+        not executor
+        or not SAFE_ALIAS_RE.fullmatch(executor)
+        or any(character in executor for character in "/\\:@")
+    ):
         blockers.append("cockpit-run evidence executor must be a safe alias")
+        executor = ""
     if payload.get("worker_may_merge") is not False:
         blockers.append("cockpit-run evidence must deny worker merge authority")
     if payload.get("worker_may_publish") is not False:
@@ -116,7 +145,10 @@ def validate_cockpit_run_evidence(
     if payload.get("worker_output_role") != "evidence":
         blockers.append("cockpit-run worker_output_role must be evidence")
 
-    for field in ("command", "allowed_paths", "changed_files", "out_of_scope_files"):
+    command_sha256 = command_argv_sha256(payload.get("command"))
+    if not command_sha256:
+        blockers.append("cockpit-run evidence command must be a non-empty string list")
+    for field in ("allowed_paths", "changed_files", "out_of_scope_files"):
         value = payload.get(field)
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
             blockers.append(f"cockpit-run evidence {field} must be a list")
@@ -145,9 +177,11 @@ def validate_cockpit_run_evidence(
         if not isinstance(resume, dict):
             blockers.append("cockpit-run evidence resume must be an object")
         else:
-            resume_from_run = _text(resume.get("from_run_id"))
+            resume_value = resume.get("from_run_id")
+            resume_from_run = resume_value.strip() if isinstance(resume_value, str) else ""
             if not RUN_ID_RE.fullmatch(resume_from_run):
                 blockers.append("cockpit-run evidence resume.from_run_id is invalid")
+                resume_from_run = None
             if resume.get("mode") != "fresh-rerun":
                 blockers.append("cockpit-run evidence resume.mode must be fresh-rerun")
             if resume.get("restores_process_state") is not False:
@@ -167,4 +201,5 @@ def validate_cockpit_run_evidence(
         "resumable": resumable,
         "executor": executor,
         "resume_from_run": resume_from_run,
+        "command_sha256": command_sha256,
     }
