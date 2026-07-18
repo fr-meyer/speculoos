@@ -14,6 +14,12 @@ class GitContext:
     root: Path
     git_dir: Path
 
+    def __post_init__(self) -> None:
+        """Freeze both declared paths as absolute paths at context creation."""
+
+        object.__setattr__(self, "root", self.root.resolve())
+        object.__setattr__(self, "git_dir", self.git_dir.resolve())
+
 
 def scrubbed_git_environment(
     context: GitContext | None = None,

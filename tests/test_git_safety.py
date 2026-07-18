@@ -9,6 +9,14 @@ from speculoos.git_safety import GitContext, git_command, scrubbed_git_environme
 
 
 class GitSafetyTests(unittest.TestCase):
+    def test_context_freezes_relative_paths_as_absolute(self) -> None:
+        context = GitContext(Path("repo"), Path("repo/.git"))
+
+        self.assertEqual(context.root, (Path.cwd() / "repo").resolve())
+        self.assertEqual(context.git_dir, (Path.cwd() / "repo/.git").resolve())
+        command = git_command(context)
+        self.assertTrue(all(Path(command[index]).is_absolute() for index in (3, 5, 9)))
+
     def test_scrubbed_environment_replaces_ambient_git_routing(self) -> None:
         context = GitContext(Path("/repo"), Path("/repo/.git"))
         ambient = {
