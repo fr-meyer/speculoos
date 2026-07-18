@@ -19,13 +19,14 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-289-pr288-git-env-primitives
-  pull_request: null
-  project_item: null
+  pull_request: 289
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQmks
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQmks
   branch: speculoos/pr-289-pr288-git-env-primitives
-  status: Planned
-  project_status: Planned
-  head_sha: null
-pull_request: null
+  status: In Progress
+  project_status: In Progress
+  head_sha: 874d3dee46067908aaeae468ec15672419e00dca
+pull_request: 289
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null

@@ -8,9 +8,9 @@ project:
   status: local-apply-supported
 task:
   status: planned
-  id: null
+  id: pr-289-pr288-git-env-primitives
   speculoos_task: pr-289-pr288-git-env-primitives
-  command: speculoos plancha-task --task pr-289-pr288-git-env-primitives --branch speculoos/pr-289-pr288-git-env-primitives --status todo
+  command: speculoos plancha-apply --task pr-289-pr288-git-env-primitives --title "Add anchored Git environment primitives" --branch speculoos/pr-289-pr288-git-env-primitives --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
