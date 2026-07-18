@@ -1,7 +1,7 @@
 id: pr-289-pr288-git-env-primitives
 title: Add anchored Git environment primitives
 summary: Add the first reviewable PR 288 replacement slice with scrubbed Git environment and exact-context command construction, without changing callers.
-status: in_progress
+status: merged
 branch: speculoos/pr-289-pr288-git-env-primitives
 base_branch: dev
 github:
@@ -10,7 +10,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQmks
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQmks
-  project_status: In Progress
+  project_status: Done
+  merge_commit: 46657f8015c33705c281b49d7c8f2841d0948771
 post_merge_expected:
   pull_request: 289
   base_branch: dev
@@ -57,3 +58,8 @@ evidence:
   - preserved source branch safety/pr288-exact-head-5ee55a1-20260718 remains at exact PR 288 head
   - PR 289 opened and linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzQmks
   - full 574-test validation and exact-diff review passed before publication
+  - Mergeguez approved exact head e855d7b9dfda13190cdb3b28b839ac64b165628f with zero findings; review https://github.com/fr-meyer/speculoos/pull/289#pullrequestreview-4727901631 and check https://github.com/fr-meyer/speculoos/runs/88053952736 passed
+  - 'PR #289 merged by mergeguez[bot] with merge commit 46657f8015c33705c281b49d7c8f2841d0948771'
+  - remote branch speculoos/pr-289-pr288-git-env-primitives deleted at the reviewed head
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzQmks moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
