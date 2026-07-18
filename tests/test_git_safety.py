@@ -17,6 +17,23 @@ class GitSafetyTests(unittest.TestCase):
         command = git_command(context)
         self.assertTrue(all(Path(command[index]).is_absolute() for index in (3, 5, 9)))
 
+    def test_git_command_rejects_context_override_arguments(self) -> None:
+        context = GitContext(Path("/repo"), Path("/repo/.git"))
+
+        for argument in (
+            "--git-dir",
+            "--git-dir=/attacker",
+            "--work-tree=/attacker",
+            "-C/attacker",
+            "-c",
+            "--config-env=core.fsmonitor=ATTACKER",
+            "--namespace=attacker",
+            "--replace-objects",
+        ):
+            with self.subTest(argument=argument):
+                with self.assertRaisesRegex(ValueError, "context override"):
+                    git_command(context, argument)
+
     def test_scrubbed_environment_replaces_ambient_git_routing(self) -> None:
         context = GitContext(Path("/repo"), Path("/repo/.git"))
         ambient = {

@@ -11,7 +11,6 @@ github:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQmks
   project_status: In Progress
-  head_sha: 874d3dee46067908aaeae468ec15672419e00dca
 post_merge_expected:
   pull_request: 289
   base_branch: dev

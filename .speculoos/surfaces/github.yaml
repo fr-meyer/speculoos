@@ -25,7 +25,6 @@ current_task:
   branch: speculoos/pr-289-pr288-git-env-primitives
   status: In Progress
   project_status: In Progress
-  head_sha: 874d3dee46067908aaeae468ec15672419e00dca
 pull_request: 289
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata

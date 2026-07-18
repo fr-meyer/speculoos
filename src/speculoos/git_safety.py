@@ -49,8 +49,27 @@ def scrubbed_git_environment(
     return environment
 
 
+_CONTEXT_OVERRIDE_ARGUMENTS = {
+    "--bare",
+    "--config-env",
+    "--exec-path",
+    "--git-dir",
+    "--namespace",
+    "--replace-objects",
+    "--super-prefix",
+    "--work-tree",
+    "-C",
+    "-c",
+}
+_CONTEXT_OVERRIDE_PREFIXES = tuple(f"{option}=" for option in _CONTEXT_OVERRIDE_ARGUMENTS if option.startswith("--")) + ("-C", "-c")
+
+
 def git_command(context: GitContext, *arguments: str) -> list[str]:
     """Build an exact-context Git command that ignores replacement objects."""
+
+    for argument in arguments:
+        if argument in _CONTEXT_OVERRIDE_ARGUMENTS or argument.startswith(_CONTEXT_OVERRIDE_PREFIXES):
+            raise ValueError(f"Git context override argument is not allowed: {argument}")
 
     return [
         "git",
