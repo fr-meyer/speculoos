@@ -19,13 +19,13 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-290-pr288-git-context-discovery
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 290
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
   branch: speculoos/pr-290-pr288-git-context-discovery
-  status: Planned
-  project_status: Planned
-pull_request: null
+  status: In Progress
+  project_status: In Progress
+pull_request: 290
 last_closeout_task:
   id: pr-280-pr-278-closeout-metadata
   issue: null
