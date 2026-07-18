@@ -1,0 +1,58 @@
+id: pr-290-pr288-git-context-discovery
+title: Discover an exact Git repository context
+summary: Resolve one exact worktree and Git directory under a scrubbed environment as the second reviewable PR 288 replacement slice.
+status: in_progress
+branch: speculoos/pr-290-pr288-git-context-discovery
+base_branch: dev
+github:
+  issue: null
+  pull_request: 290
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
+  project_status: In Progress
+post_merge_expected:
+  pull_request: 290
+  base_branch: dev
+  head_branch: speculoos/pr-290-pr288-git-context-discovery
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - resolve one exact requested repository root and absolute Git directory
+  - run discovery without replacement objects, external Git configuration, terminal prompts, or ambient Git routing
+  - reject command failure, malformed or relative output, unavailable directories, and subdirectory aliases
+  - preserve exact source head 5ee55a10261a62762b19a1c06476fee8797081b8 as the re-landing oracle
+non_goals:
+  - adding Git subprocess wrappers or migrating existing callers
+  - changing status, Fil d Ariane, Reprise, runtime behavior, or public commands
+  - changing PR 288, credentials, model routes, budgets, permissions, deployment, rulesets, main, or releases
+documentation_impact:
+  status: none
+  rationale: This slice adds an inert internal discovery helper with no caller or user-facing behavior change.
+acceptance:
+  - valid exact roots return one absolute existing context despite hostile ambient Git variables
+  - non-repositories and subdirectory aliases fail closed
+  - focused and full tests pass
+  - critical per-file patches stay below 3500 characters before publication
+write_paths:
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/pr-290-pr288-git-context-discovery.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - src/speculoos/git_safety.py
+  - tests/test_git_safety.py
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_git_safety -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: codex-only
+branch_plan: created from exact dev 27ba374 and merged only through the exact-head Mergeguez feature-to-dev lane
+private_data_scan: required for every changed and untracked file before publication
+publish_authority: approved bounded Speculoos routine-dev campaign; code-only dev slice with no excluded boundary
+evidence:
+  - Speculoos start dry-run passed from clean dev at 27ba37436bb7bf67c78311b346229129eedbd692
+  - dependency PR 289 merged and closed at dev 27ba37436bb7bf67c78311b346229129eedbd692
+  - preserved source branch safety/pr288-exact-head-5ee55a1-20260718 remains at exact PR 288 head
+  - PR 290 opened and linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzQqUA

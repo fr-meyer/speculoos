@@ -1,14 +1,69 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from speculoos.git_safety import GitContext, git_command, scrubbed_git_environment
+from speculoos.git_safety import (
+    GitContext,
+    discover_git_context,
+    git_command,
+    scrubbed_git_environment,
+)
 
 
 class GitSafetyTests(unittest.TestCase):
+    def make_repo(self) -> Path:
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tempdir.cleanup)
+        repo = Path(self.tempdir.name) / "repo"
+        subprocess.run(
+            ["git", "init", "-b", "dev", str(repo)],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        return repo.resolve()
+
+    def test_discovery_ignores_ambient_git_overrides(self) -> None:
+        repo = self.make_repo()
+        ambient = {"GIT_DIR": "/attacker/git", "GIT_WORK_TREE": "/attacker/tree"}
+
+        with patch.dict(os.environ, ambient, clear=False):
+            context, error = discover_git_context(repo)
+
+        self.assertIsNone(error)
+        self.assertEqual(context, GitContext(repo, repo / ".git"))
+
+    def test_discovery_rejects_subdirectory_alias(self) -> None:
+        repo = self.make_repo()
+        subdirectory = repo / "nested"
+        subdirectory.mkdir()
+
+        context, error = discover_git_context(subdirectory)
+
+        self.assertIsNone(context)
+        self.assertEqual(error, "requested repository path resolved to a different repository root")
+
+    def test_discovery_fails_closed_when_git_cannot_launch(self) -> None:
+        with patch("speculoos.git_safety.subprocess.run", side_effect=OSError("missing")):
+            context, error = discover_git_context(".")
+
+        self.assertIsNone(context)
+        self.assertEqual(error, "could not launch Git for repository context discovery")
+
+    def test_discovery_rejects_non_repository(self) -> None:
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: directory.rmdir())
+
+        context, error = discover_git_context(directory)
+
+        self.assertIsNone(context)
+        self.assertEqual(error, "could not resolve repository root and Git directory")
+
     def test_context_freezes_relative_paths_as_absolute(self) -> None:
         context = GitContext(Path("repo"), Path("repo/.git"))
 
