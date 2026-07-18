@@ -1,7 +1,7 @@
 id: pr-291-pr288-git-subprocess-wrappers
 title: Run Git through the anchored context
 summary: Add run and Popen wrappers that own the sanitized environment and executable boundary as the third reviewable PR 288 replacement slice.
-status: in_progress
+status: merged
 branch: speculoos/pr-291-pr288-git-subprocess-wrappers
 base_branch: dev
 github:
@@ -10,7 +10,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
-  project_status: In Progress
+  project_status: Done
+  merge_commit: e98c1f0b3b77dedf77b17238c6e3f4f59513f867
 post_merge_expected:
   pull_request: 291
   base_branch: dev
@@ -21,7 +22,7 @@ post_merge_expected:
 scope:
   - run or start Git only through the exact context command and scrubbed environment
   - support ordinary subprocess output, input, checking, text, lifecycle, and flush options
-  - reject caller overrides for cwd, environment, executable, or shell
+  - reject caller overrides for cwd, environment, executable, pre-exec hooks, or shell
   - preserve exact source head 5ee55a10261a62762b19a1c06476fee8797081b8 as the re-landing oracle
 non_goals:
   - migrating status, Fil d Ariane, Reprise, or any existing caller
@@ -56,3 +57,8 @@ evidence:
   - dependency PR 290 merged and closed at dev ef24826de8944d090b74397d3e3f5b34d4f4bc21
   - preserved source branch safety/pr288-exact-head-5ee55a1-20260718 remains at exact PR 288 head
   - PR 291 opened and linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzQtb8
+  - Mergeguez approved exact head eab75342859256a1830044b856d772ed178a9a84 with zero findings; review https://github.com/fr-meyer/speculoos/pull/291#pullrequestreview-4728112499 and check https://github.com/fr-meyer/speculoos/runs/88059483737 passed
+  - 'PR #291 merged by mergeguez[bot] with merge commit e98c1f0b3b77dedf77b17238c6e3f4f59513f867'
+  - local and remote branch speculoos/pr-291-pr288-git-subprocess-wrappers deleted at the reviewed head
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzQtb8 moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
