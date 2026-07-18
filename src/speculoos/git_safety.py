@@ -54,23 +54,26 @@ def discover_git_context(repo: str | Path) -> tuple[GitContext | None, str | Non
     """Resolve one exact repository root and Git directory without ambient overrides."""
 
     requested = Path(repo).resolve()
-    result = subprocess.run(
-        [
-            "git",
-            "--no-replace-objects",
-            "-c",
-            "core.fsmonitor=false",
-            "-C",
-            str(requested),
-            "rev-parse",
-            "--show-toplevel",
-            "--absolute-git-dir",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        env=scrubbed_git_environment(),
-    )
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "--no-replace-objects",
+                "-c",
+                "core.fsmonitor=false",
+                "-C",
+                str(requested),
+                "rev-parse",
+                "--show-toplevel",
+                "--absolute-git-dir",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=scrubbed_git_environment(),
+        )
+    except OSError:
+        return None, "could not launch Git for repository context discovery"
     if result.returncode != 0:
         return None, "could not resolve repository root and Git directory"
 

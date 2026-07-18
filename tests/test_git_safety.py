@@ -48,6 +48,13 @@ class GitSafetyTests(unittest.TestCase):
         self.assertIsNone(context)
         self.assertEqual(error, "requested repository path resolved to a different repository root")
 
+    def test_discovery_fails_closed_when_git_cannot_launch(self) -> None:
+        with patch("speculoos.git_safety.subprocess.run", side_effect=OSError("missing")):
+            context, error = discover_git_context(".")
+
+        self.assertIsNone(context)
+        self.assertEqual(error, "could not launch Git for repository context discovery")
+
     def test_discovery_rejects_non_repository(self) -> None:
         directory = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: directory.rmdir())
