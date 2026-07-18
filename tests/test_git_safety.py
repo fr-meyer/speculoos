@@ -117,8 +117,15 @@ class GitSafetyTests(unittest.TestCase):
     def test_git_wrappers_reject_subprocess_boundary_overrides(self) -> None:
         context = GitContext(Path("/repo"), Path("/repo/.git"))
 
+        overrides = (
+            ("cwd", "/attacker"),
+            ("env", {}),
+            ("executable", "/attacker/git"),
+            ("preexec_fn", lambda: None),
+            ("shell", True),
+        )
         for wrapper in (run_git, popen_git):
-            for key, value in (("cwd", "/attacker"), ("env", {}), ("executable", "/attacker/git"), ("shell", True)):
+            for key, value in overrides:
                 with self.subTest(wrapper=wrapper.__name__, key=key):
                     with self.assertRaisesRegex(ValueError, "boundary kwargs"):
                         wrapper(context, "status", **{key: value})

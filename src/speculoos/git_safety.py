@@ -132,7 +132,7 @@ def git_command(context: GitContext, *arguments: str) -> list[str]:
     ]
 
 
-_SUBPROCESS_BOUNDARY_KWARGS = frozenset({"cwd", "env", "executable", "shell"})
+_SUBPROCESS_BOUNDARY_KWARGS = frozenset({"cwd", "env", "executable", "preexec_fn", "shell"})
 
 
 def _validate_subprocess_kwargs(kwargs: dict[str, Any]) -> None:
