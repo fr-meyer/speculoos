@@ -1,7 +1,7 @@
 id: pr-290-pr288-git-context-discovery
 title: Discover an exact Git repository context
 summary: Resolve one exact worktree and Git directory under a scrubbed environment as the second reviewable PR 288 replacement slice.
-status: in_progress
+status: merged
 branch: speculoos/pr-290-pr288-git-context-discovery
 base_branch: dev
 github:
@@ -10,7 +10,8 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
-  project_status: In Progress
+  project_status: Done
+  merge_commit: e5a8c9bb2fd2ea80d659da6b939156cc4b785bd4
 post_merge_expected:
   pull_request: 290
   base_branch: dev
@@ -56,3 +57,8 @@ evidence:
   - dependency PR 289 merged and closed at dev 27ba37436bb7bf67c78311b346229129eedbd692
   - preserved source branch safety/pr288-exact-head-5ee55a1-20260718 remains at exact PR 288 head
   - PR 290 opened and linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzQqUA
+  - Mergeguez approved exact head 7f1fcd724bac2202ec0f88a2d96a69a382092ed9 with zero findings; review https://github.com/fr-meyer/speculoos/pull/290#pullrequestreview-4727956751 and check https://github.com/fr-meyer/speculoos/runs/88055786750 passed
+  - 'PR #290 merged by mergeguez[bot] with merge commit e5a8c9bb2fd2ea80d659da6b939156cc4b785bd4'
+  - remote branch speculoos/pr-290-pr288-git-context-discovery deleted at the reviewed head
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzQqUA moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata
