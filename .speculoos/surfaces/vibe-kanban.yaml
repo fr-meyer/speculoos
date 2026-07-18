@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
-  command: null
+  status: planned
+  id: pr-290-pr288-git-context-discovery
+  speculoos_task: pr-290-pr288-git-context-discovery
+  command: speculoos plancha-apply --task pr-290-pr288-git-context-discovery --title "Discover an exact Git repository context" --branch speculoos/pr-290-pr288-git-context-discovery --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

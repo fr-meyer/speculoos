@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,6 +48,47 @@ def scrubbed_git_environment(
         environment["GIT_DIR"] = str(context.git_dir)
         environment["GIT_WORK_TREE"] = str(context.root)
     return environment
+
+
+def discover_git_context(repo: str | Path) -> tuple[GitContext | None, str | None]:
+    """Resolve one exact repository root and Git directory without ambient overrides."""
+
+    requested = Path(repo).resolve()
+    result = subprocess.run(
+        [
+            "git",
+            "--no-replace-objects",
+            "-c",
+            "core.fsmonitor=false",
+            "-C",
+            str(requested),
+            "rev-parse",
+            "--show-toplevel",
+            "--absolute-git-dir",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=scrubbed_git_environment(),
+    )
+    if result.returncode != 0:
+        return None, "could not resolve repository root and Git directory"
+
+    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if len(lines) != 2:
+        return None, "Git context discovery returned malformed output"
+
+    resolved_root = Path(lines[0])
+    resolved_git_dir = Path(lines[1])
+    if not resolved_root.is_absolute() or not resolved_git_dir.is_absolute():
+        return None, "Git context discovery did not return absolute paths"
+    resolved_root = resolved_root.resolve()
+    resolved_git_dir = resolved_git_dir.resolve()
+    if resolved_root != requested:
+        return None, "requested repository path resolved to a different repository root"
+    if not resolved_root.is_dir() or not resolved_git_dir.is_dir():
+        return None, "resolved repository root or Git directory is unavailable"
+    return GitContext(root=resolved_root, git_dir=resolved_git_dir), None
 
 
 _CONTEXT_OVERRIDE_ARGUMENTS = {
