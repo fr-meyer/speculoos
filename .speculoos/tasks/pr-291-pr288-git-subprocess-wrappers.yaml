@@ -1,0 +1,57 @@
+id: pr-291-pr288-git-subprocess-wrappers
+title: Run Git through the anchored context
+summary: Add run and Popen wrappers that own the sanitized environment and executable boundary as the third reviewable PR 288 replacement slice.
+status: in_progress
+branch: speculoos/pr-291-pr288-git-subprocess-wrappers
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: planned
+post_merge_expected:
+  pull_request: pending
+  base_branch: dev
+  head_branch: speculoos/pr-291-pr288-git-subprocess-wrappers
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - run or start Git only through the exact context command and scrubbed environment
+  - support ordinary subprocess output, input, checking, text, lifecycle, and flush options
+  - reject caller overrides for cwd, environment, executable, or shell
+  - preserve exact source head 5ee55a10261a62762b19a1c06476fee8797081b8 as the re-landing oracle
+non_goals:
+  - migrating status, Fil d Ariane, Reprise, or any existing caller
+  - changing public commands or runtime behavior in this slice
+  - changing PR 288, credentials, model routes, budgets, permissions, deployment, rulesets, main, or releases
+documentation_impact:
+  status: none
+  rationale: This slice adds inert internal subprocess wrappers with no caller or user-facing behavior change.
+acceptance:
+  - run and Popen receive only the anchored command and owned environment
+  - boundary override kwargs fail closed
+  - focused and full tests pass
+  - critical per-file patches stay below 3500 characters before publication
+write_paths:
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/pr-291-pr288-git-subprocess-wrappers.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - src/speculoos/git_safety.py
+  - tests/test_git_safety.py
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_git_safety -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: codex-only
+branch_plan: created from exact dev ef24826 and merged only through the exact-head Mergeguez feature-to-dev lane
+private_data_scan: required for every changed and untracked file before publication
+publish_authority: approved bounded Speculoos routine-dev campaign; code-only dev slice with no excluded boundary
+evidence:
+  - Speculoos start dry-run passed from clean dev at ef24826de8944d090b74397d3e3f5b34d4f4bc21
+  - dependency PR 290 merged and closed at dev ef24826de8944d090b74397d3e3f5b34d4f4bc21
+  - preserved source branch safety/pr288-exact-head-5ee55a1-20260718 remains at exact PR 288 head

@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: idle
-  id: null
-  speculoos_task: null
-  command: null
+  status: planned
+  id: pr-291-pr288-git-subprocess-wrappers
+  speculoos_task: pr-291-pr288-git-subprocess-wrappers
+  command: speculoos plancha-apply --task pr-291-pr288-git-subprocess-wrappers --title "Run Git through the anchored context" --branch speculoos/pr-291-pr288-git-subprocess-wrappers --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
