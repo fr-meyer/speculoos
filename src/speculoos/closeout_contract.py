@@ -14,6 +14,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from . import github_pr_state
+from .task_metadata import load_task_metadata
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -197,11 +198,12 @@ def collect_post_merge_contract(
             "contract": {},
         }
 
-    task_path = repo / ".speculoos" / "tasks" / f"{task_id}.yaml"
-    task_payload = _read_yaml_mapping(task_path)
-    if not task_payload:
-        blockers.append(f"missing or invalid task metadata: .speculoos/tasks/{task_id}.yaml")
-        checks.append(_check("post_merge_contract_task", "blocked", f".speculoos/tasks/{task_id}.yaml"))
+    task_metadata = load_task_metadata(repo, task_id)
+    task_payload = task_metadata.payload
+    if task_metadata.errors or not task_metadata.exists:
+        detail = "; ".join(task_metadata.errors) or f"missing task metadata: {task_metadata.relative_path}"
+        blockers.append(detail)
+        checks.append(_check("post_merge_contract_task", "blocked", detail[:300]))
         return {
             "status": "blocked",
             "facts": facts,
@@ -212,7 +214,7 @@ def collect_post_merge_contract(
             "contract": {},
         }
 
-    checks.append(_check("post_merge_contract_task", "passed", f".speculoos/tasks/{task_id}.yaml"))
+    checks.append(_check("post_merge_contract_task", "passed", task_metadata.relative_path or "loaded"))
     contract = task_payload.get("post_merge_expected")
     if not isinstance(contract, dict):
         facts["post_merge_contract"] = "blocked"

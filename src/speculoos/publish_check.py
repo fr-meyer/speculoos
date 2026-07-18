@@ -10,8 +10,10 @@ from typing import Any
 
 import yaml
 
+from .delivery_policy_repo import collect_repo_delivery_policy
 from .documentation_sync import classify_documentation_sync_paths, parse_documentation_impact
 from .reporting import emit_report
+from .task_metadata import load_task_metadata
 from .validation import changed_files
 
 DEFAULT_POLICY: dict[str, Any] = {
@@ -440,19 +442,11 @@ def _load_task(repo: Path, task: str | None, blockers: list[str]) -> tuple[dict[
     if not task:
         blockers.append("missing --task")
         return {}, None
-    path = repo / ".speculoos" / "tasks" / f"{task}.yaml"
-    if not path.exists():
-        blockers.append(f"task metadata not found: {path}")
-        return {}, str(path)
-    try:
-        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError as exc:
-        blockers.append(f"task metadata is invalid YAML: {exc}")
-        return {}, str(path)
-    if not isinstance(payload, dict):
-        blockers.append("task metadata must be a YAML mapping")
-        return {}, str(path)
-    return payload, str(path)
+    metadata = load_task_metadata(repo, task)
+    blockers.extend(metadata.errors)
+    if not metadata.exists and not metadata.errors:
+        blockers.append(f"task metadata not found: {metadata.relative_path}")
+    return metadata.payload, metadata.relative_path
 
 
 def _check_task_identity(
@@ -525,12 +519,12 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
     warnings: list[str] = []
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
+    delivery_facts: dict[str, str] = {}
 
     policy, policy_path = _load_policy(repo, args.policy, warnings, blockers)
     pr_body, pr_body_path = _read_required_text(repo, args.pr_body, "pr-body", blockers)
     commit_message, commit_message_path = _read_required_text(repo, args.commit_message, "commit-message", blockers)
     task_payload, task_path = _load_task(repo, args.task, blockers)
-    task_text = yaml.safe_dump(task_payload, sort_keys=True, allow_unicode=True) if task_payload else ""
 
     corpus = "\n".join([pr_body, commit_message])
     changed_file_headings = [str(item) for item in _as_list(policy.get("changed_files", {}).get("headings"))]
@@ -570,6 +564,11 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
             checks=checks,
             blockers=blockers,
         )
+        delivery = collect_repo_delivery_policy(repo, task_payload, extra_text=corpus)
+        blockers.extend(delivery["blockers"])
+        warnings.extend(delivery["warnings"])
+        checks.extend(delivery["checks"])
+        delivery_facts.update(delivery["facts"])
         _check_scrub_patterns(policy, corpus, checks, blockers)
 
     return {
@@ -583,6 +582,7 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
             "pr_body": pr_body_path,
             "commit_message": commit_message_path,
             "task_file": task_path,
+            **delivery_facts,
         },
         "warnings": warnings,
         "blockers": blockers,

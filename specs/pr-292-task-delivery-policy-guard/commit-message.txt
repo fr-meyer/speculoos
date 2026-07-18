@@ -1,0 +1,7 @@
+feat: align task delivery intent with branch policy
+
+Add a structured delivery policy, reject ambiguous inherited early-stop wording, and make validation, publication, and merge planning report and enforce the effective continuation boundary.
+
+Task: pr-292-task-delivery-policy-guard
+
+Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>

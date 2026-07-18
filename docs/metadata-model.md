@@ -261,7 +261,29 @@ is limited to clearing the active task pointers in `.speculoos/manifest.yaml`,
 then recording merged/Done evidence in the task file after explicit merge
 commit, Project `Done`, and closed issue evidence is supplied.
 
-Task files can now carry an original-PR closeout contract:
+Task delivery intent is structured and defaults to the selected branch policy:
+
+```yaml
+delivery_policy:
+  mode: inherit_branch_policy
+```
+
+Under inherited enabled feature-to-dev auto-merge, exact-head review is a gate,
+not the completion boundary. The effective boundary includes integration merge
+and configured branch cleanup. A deliberate review-only task must say so:
+
+```yaml
+delivery_policy:
+  mode: stop_after_review
+  reason: deliberate human comparison checkpoint
+```
+
+Only these modes are accepted. `stop_after_review` requires a non-empty string
+reason. Unknown keys, null/scalar mappings, malformed branch auto-merge config,
+and ambiguous inherited prose such as “stop before merge” fail closed. Stable
+promotion remains governed by its separate branch policy and approval gate.
+
+Task files can also carry an original-PR closeout contract:
 
 ```yaml
 post_merge_expected:

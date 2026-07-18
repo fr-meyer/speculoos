@@ -11,6 +11,7 @@ from .actors import ACTORS_FILE, load_actor_profiles, select_branch_policy
 from .auto_merge_policy import auto_merge_report
 from .branch_cleanup_policy import branch_cleanup_report
 from .closeout_contract import collect_post_merge_contract
+from .delivery_merge_plan import collect_merge_delivery_policy
 from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
@@ -231,6 +232,18 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     warnings.extend(post_merge_contract["warnings"])
     checks.extend(post_merge_contract["checks"])
 
+    delivery = collect_merge_delivery_policy(
+        repo=repo,
+        task=post_merge_contract.get("task") or getattr(args, "task", None),
+        branch_policy=branch_policy,
+        auto_merge=auto_merge,
+        pr_number=pr_number,
+        merge_method=args.merge_method,
+    )
+    blockers.extend(delivery["blockers"])
+    warnings.extend(delivery["warnings"])
+    checks.extend(delivery["checks"])
+
     facts.update(
         {
             "pr_number": pr_number or "unknown",
@@ -284,18 +297,23 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
     )
     facts.update(live_state["facts"])
     facts.update(post_merge_contract["facts"])
+    facts.update(delivery["facts"])
 
+    continuation_actions = delivery["planned_actions"]
     planned_actions = [
         "read live PR state through the approved broker path",
         "verify PR number, base branch, head branch when supplied, and exact head SHA",
         "verify the original PR task post_merge_expected contract when task metadata is present",
         "verify normalized reviewer, checks, and local validation evidence",
-        f"ask for explicit approval naming PR #{pr_number or 'unknown'} and the expected head SHA",
-        "resolve private actor credentials only after a future auth setup is approved",
-        f"execute the GitHub merge API with method {args.merge_method} in a future write command",
-        "read post-merge PR state through the broker and verify merge commit plus branch deletion evidence",
-        "optionally create a strict .speculoos-only metadata commit after local dev is exactly at the merge commit",
+        *continuation_actions,
     ]
+    if not delivery["blockers"]:
+        planned_actions.extend(
+            [
+                "after a completed approved merge write, read post-merge PR state through the broker and verify merge commit plus branch deletion evidence",
+                "optionally create a strict .speculoos-only metadata commit after local dev is exactly at the merge commit",
+            ]
+        )
 
     report = {
         "command": "merge-plan",

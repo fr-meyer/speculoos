@@ -8,9 +8,9 @@ project:
   status: local-apply-supported
 task:
   status: planned
-  id: pr-288-reprise-verify-fil-ariane
-  speculoos_task: pr-288-reprise-verify-fil-ariane
-  command: speculoos plancha-apply --task pr-288-reprise-verify-fil-ariane --title "Bind Reprise verify to Compagnonnage and Fil d'Ariane" --branch speculoos/pr-288-reprise-verify-fil-ariane --status inprogress
+  id: pr-292-task-delivery-policy-guard
+  speculoos_task: pr-292-task-delivery-policy-guard
+  command: speculoos plancha-apply --task pr-292-task-delivery-policy-guard --title "Align task delivery intent with branch policy" --branch speculoos/pr-292-task-delivery-policy-guard --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

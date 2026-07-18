@@ -8,8 +8,8 @@ dry-run command surface needed for the current bootstrap phase.
 | Workflow step | CLI command | Current mode |
 | --- | --- | --- |
 | Status | `speculoos status` | read-only |
-| Preflight / PRêt-à-Coder | `speculoos preflight` / `speculoos ready` | read-only; hydrates omitted inputs from matching task YAML |
-| Validation | `speculoos validate` | local validation and safety scans; hydrates commands from task YAML when CLI validation is omitted |
+| Preflight / PRêt-à-Coder | `speculoos preflight` / `speculoos ready` | read-only; hydrates task YAML and checks task/branch delivery alignment |
+| Validation | `speculoos validate` | local validation, safety scans, and task/branch delivery alignment |
 | Start planner | `speculoos start --dry-run` | dry-run; shares preflight task-YAML hydration |
 | Surface sync planner | `speculoos surface-sync --dry-run` | dry-run |
 | Repo-local merged task closeout | `speculoos surface-sync --close-merged-task --apply` | explicit repo metadata write after supplied completion evidence |
@@ -20,7 +20,7 @@ dry-run command surface needed for the current bootstrap phase.
 | Release tag evidence | `speculoos release-evidence --release-tag <tag>` | read-only local annotated-tag evidence with optional broker dry-run fallback |
 | Actor selection | `speculoos actors select` | read-only |
 | Review evidence | `speculoos review-evidence` | read-only, optional live PR check |
-| Merge planning | `speculoos merge-plan` | dry-run |
+| Merge planning | `speculoos merge-plan` | dry-run; reports and enforces the effective task delivery boundary |
 | Auth lane status | `speculoos auth status` | read-only |
 | Local Plancha status | `speculoos plancha-status` | read-only local Vibe service/SQLite status |
 | Local Plancha task mapping | `speculoos plancha-task` | dry-run Vibe task/workspace mapping plan |
@@ -34,9 +34,12 @@ through the host-side Mergeguez broker and require explicit approval.
 
 `preflight`, its `ready` alias, and `start` load matching
 `.speculoos/tasks/<task-id>.yaml` metadata for omitted readiness inputs.
-`validate` uses task validation commands only when no explicit command is
-supplied. CLI values override metadata as a complete field, task ids and
-recorded ids must match, and malformed task YAML fails closed.
+`preflight`, `validate`, `publish-check`, and `merge-plan` also resolve
+`delivery_policy` against the selected `.speculoos/actors.json` branch policy.
+Inherited enabled feature auto-merge cannot be cancelled by ambiguous prose;
+`stop_after_review` is the explicit reasoned override and blocks merge planning.
+CLI values override metadata as a complete field, task ids and recorded ids
+must match, and malformed task YAML fails closed.
 
 `review-evidence --live-check` and `merge-plan --live-check` can call the broker,
 and both use a read-only PR-state path. `auth status` reports the future broker

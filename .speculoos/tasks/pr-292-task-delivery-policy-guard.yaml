@@ -1,0 +1,72 @@
+id: pr-292-task-delivery-policy-guard
+title: Align task delivery intent with branch policy
+summary: Prevent ambiguous task prose from overriding configured feature-to-dev continuation.
+status: in_progress
+branch: speculoos/pr-292-task-delivery-policy-guard
+base_branch: dev
+github:
+  pull_request: 292
+  project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+post_merge_expected:
+  pull_request: 292
+  base_branch: dev
+  head_branch: speculoos/pr-292-task-delivery-policy-guard
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+delivery_policy:
+  mode: inherit_branch_policy
+scope:
+  - resolve structured task delivery intent against the selected branch policy
+  - block ambiguous early-stop prose under inherited enabled auto-merge
+  - expose and enforce the effective boundary in validate, publish-check, and merge-plan
+non_goals:
+  - changing credentials, permissions, deployment, main, releases, or stable promotion
+  - modifying PR 288, recovery worktrees, or unrelated cleanup
+acceptance:
+  - inherited feature_to_dev resolves through integration closeout
+  - ambiguous inherited wording blocks validation and publication
+  - reasoned stop_after_review validates but blocks merge execution
+  - auto-merge-disabled policies remain manual gates
+  - focused and full gates pass; review-critical patches remain bounded
+write_paths:
+  - .speculoos/README.md
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/pr-292-task-delivery-policy-guard.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - docs/actor-policy.md
+  - docs/loop-command-parity.md
+  - docs/metadata-model.md
+  - specs/pr-292-task-delivery-policy-guard/commit-message.txt
+  - specs/pr-292-task-delivery-policy-guard/pr-body.md
+  - src/speculoos/delivery_merge_plan.py
+  - src/speculoos/delivery_policy.py
+  - src/speculoos/delivery_policy_repo.py
+  - src/speculoos/delivery_policy_schema.py
+  - src/speculoos/delivery_wording.py
+  - src/speculoos/closeout_contract.py
+  - src/speculoos/merge_plan.py
+  - src/speculoos/preflight.py
+  - src/speculoos/publish_check.py
+  - src/speculoos/validation.py
+  - tests/test_delivery_policy.py
+  - tests/test_delivery_policy_validation.py
+  - tests/test_merge_plan.py
+  - tests/test_preflight.py
+  - tests/test_publish_check.py
+  - tests/test_validation.py
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_delivery_policy tests.test_delivery_policy_validation tests.test_preflight tests.test_validation tests.test_publish_check tests.test_merge_plan -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/ruff check src/speculoos/closeout_contract.py src/speculoos/delivery_*.py src/speculoos/merge_plan.py src/speculoos/preflight.py src/speculoos/publish_check.py src/speculoos/validation.py tests/test_delivery_policy.py tests/test_delivery_policy_validation.py tests/test_merge_plan.py tests/test_preflight.py tests/test_publish_check.py tests/test_validation.py
+  - git diff --check
+executor: codex-only
+branch_plan: created from exact dev 46d0a00 and continues through exact-head feature-to-dev merge, configured cleanup, and closeout; stop before stable promotion
+private_data_scan: required before publication
+publish_authority: approved routine-dev campaign through dev closeout; stable promotion, release, deployment, credentials, and unrelated cleanup remain excluded
+evidence:
+  - Franck approved the core guard then Millefeuille dogfood; branch starts at clean dev 46d0a00d679083c5d2a19762968030f4ee357b6e and leaves PR 288 untouched
