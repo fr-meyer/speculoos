@@ -1,0 +1,65 @@
+schema_version: '0.1'
+kind: croquis
+id: pr-295-feuilleton-queue-contract
+task_id: pr-295-feuilleton-queue-contract
+status: ready
+objective: Normalize Feuilleton episode lifecycle states, require explicit per-episode task and base-branch identity, and expose deterministic read-only next-feature selection.
+target_paths:
+  - src/speculoos/feuilleton.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - tests/test_feuilleton.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+read_paths:
+  - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  - src/speculoos/task_metadata.py
+allowed_paths:
+  - src/speculoos/feuilleton.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - tests/test_feuilleton.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - .speculoos
+  - specs/pr-295-feuilleton-queue-contract
+blocked_paths:
+  - .github/workflows
+  - pyproject.toml
+acceptance_criteria:
+  - 'Artifact validation and feuilleton advance share exactly one lifecycle vocabulary: planned, in_progress, blocked, completed, skipped.'
+  - Every executable episode requires task_id and base_branch; unsafe identifiers, forward dependencies, missing task bindings, and non-dev feature bases fail closed.
+  - Read-only next selection returns exactly one dependency-satisfied planned episode with task id, base branch, and head branch, or a machine-readable exhausted or blocked reason.
+  - Advance applies replay-safe planned-to-in_progress and in_progress-to-completed transitions without writing branches, PRs, surfaces, or unrelated files.
+  - Existing Feuilleton artifacts remain readable through an explicit compatibility path or produce actionable migration errors.
+implementation_steps:
+  - Unify lifecycle constants and validators between artifacts.py and feuilleton.py.
+  - Extend episode parsing, revision, summaries, and readiness with task_id and base_branch.
+  - Add deterministic eligibility selection and a read-only feuilleton next command or equivalent status projection.
+  - Make claim and completion transitions idempotent and artifact-only.
+  - Add migration, negative, replay, CLI, and artifact-schema tests plus documentation.
+validation:
+  - ./.venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli -q
+  - ruff check src/speculoos/feuilleton.py src/speculoos/artifacts.py src/speculoos/cli.py tests/test_feuilleton.py tests/test_artifacts.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+risk_notes:
+  - Tightening required episode identity could reject historical committed artifacts without a documented compatibility boundary.
+  - An eligibility selector could skip blocked dependencies or pick two episodes if ordering and replay semantics are not centralized.
+ready_state:
+  status: ready
+  missing: []
+run_location:
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: implementation
+  strategy: new-worktree
+  branch: speculoos/pr-295-feuilleton-queue-contract
+  base_branch: dev
+  artifact_path: .speculoos/croquis/pr-295-feuilleton-queue-contract.yaml

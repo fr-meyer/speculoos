@@ -1,0 +1,74 @@
+id: pr-295-feuilleton-queue-contract
+title: Normalize the Feuilleton project queue contract
+summary: Unify episode lifecycle states, bind every episode to a task and base branch, and expose deterministic read-only next-feature selection.
+status: implementation
+branch: speculoos/pr-295-feuilleton-queue-contract
+base_branch: dev
+github:
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+post_merge_expected:
+  pull_request: 295
+  base_branch: dev
+  head_branch: speculoos/pr-295-feuilleton-queue-contract
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+delivery_policy:
+  mode: inherit_branch_policy
+scope:
+  - normalize Feuilleton lifecycle states across artifact validation, status, and advancement
+  - require explicit safe task_id and base_branch identity for executable episodes
+  - expose deterministic dependency-checked next-feature selection
+  - add replay-safe artifact-only claim and completion transitions
+  - document compatibility or actionable migration behavior for historical artifacts
+non_goals:
+  - implementing the Ritournelle reducer, worker execution, publication, review, Reprise, merge, or recurring supervisor
+  - promoting main, tagging, releasing, deploying, or changing credentials, rulesets, app permissions, model routes, or schedulers
+acceptance:
+  - validator and advancement share exactly one lifecycle vocabulary: planned, in_progress, blocked, completed, skipped
+  - every executable episode requires safe task_id and base_branch values; forward dependencies and non-dev feature bases fail closed
+  - read-only next selection returns exactly one eligible episode or a machine-readable exhausted or blocked reason
+  - claim and completion transitions are idempotent and modify only the requested Feuilleton artifact
+  - existing artifacts remain readable through explicit compatibility behavior or actionable migration errors
+write_paths:
+  - .speculoos/croquis/pr-295-feuilleton-queue-contract.yaml
+  - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  - .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - .speculoos/tasks/pr-294-autonomous-project-loop.yaml
+  - .speculoos/tasks/pr-295-feuilleton-queue-contract.yaml
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - specs/pr-294-autonomous-project-loop/tasks.md
+  - specs/pr-295-feuilleton-queue-contract/commit-message.txt
+  - specs/pr-295-feuilleton-queue-contract/plan.md
+  - specs/pr-295-feuilleton-queue-contract/pr-body.md
+  - specs/pr-295-feuilleton-queue-contract/spec.md
+  - specs/pr-295-feuilleton-queue-contract/tasks.md
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - src/speculoos/feuilleton.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - tests/test_feuilleton.py
+validation:
+  - ./.venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli -q
+  - ruff check src/speculoos/feuilleton.py src/speculoos/artifacts.py src/speculoos/cli.py tests/test_feuilleton.py tests/test_artifacts.py tests/test_cli.py
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml --json
+  - git diff --check
+executor: codex-only
+branch_plan: create one isolated Manège lane from exact dev 26bdc85aaea966dfc810e370c5d31ef23615f925; continue through validation, exact-head Mergeguez review, eligible dev merge, cleanup, closeout, Feuilleton advance, and immediate next-episode selection
+private_data_scan: required before publication
+publish_authority: approved autonomous Speculoos self-building campaign through routine dev review, eligible merge, cleanup, closeout, and next-episode continuation; stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, and destructive cleanup remain excluded
+evidence:
+  - PR 294 merged the ready eleven-episode autonomous project queue to dev at 26bdc85aaea966dfc810e370c5d31ef23615f925
+  - PR 294 exact-head review required explicit task_id and base_branch fields; those are now carried by every episode
+  - Speculoos Croquis draft, critique, and ready gates passed for this episode before launch

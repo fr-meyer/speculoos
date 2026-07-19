@@ -18,25 +18,26 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-294-autonomous-project-loop
-  pull_request: 294
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
-  branch: speculoos/pr-294-autonomous-project-loop
+  id: pr-295-feuilleton-queue-contract
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  branch: speculoos/pr-295-feuilleton-queue-contract
   status: In Progress
   project_status: In Progress
-pull_request: 294
+pull_request: null
 last_closeout_task:
-  id: pr-280-pr-278-closeout-metadata
+  id: pr-294-autonomous-project-loop
   issue: null
-  pull_request: 280
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
+  pull_request: 294
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgyw-S4
-  branch: speculoos/pr-280-pr-278-closeout-metadata
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
+  branch: speculoos/pr-294-autonomous-project-loop
   status: merged
   project_status: Done
-  merge_commit: 2635ed8c03657aa65ef36aa5bfe9069367adfa30
+  reviewed_head_sha: 21dfa2c0357ae25ee9d43bd51f838a5f235ae514
+  merge_commit: 26bdc85aaea966dfc810e370c5d31ef23615f925
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.

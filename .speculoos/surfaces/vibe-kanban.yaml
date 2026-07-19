@@ -8,9 +8,9 @@ project:
   status: local-apply-supported
 task:
   status: planned
-  id: pr-294-autonomous-project-loop
-  speculoos_task: pr-294-autonomous-project-loop
-  command: speculoos plancha-apply --task pr-294-autonomous-project-loop --title "Specify the autonomous project feature loop" --branch speculoos/pr-294-autonomous-project-loop --status inprogress
+  id: pr-295-feuilleton-queue-contract
+  speculoos_task: pr-295-feuilleton-queue-contract
+  command: speculoos plancha-apply --task pr-295-feuilleton-queue-contract --title "Normalize the Feuilleton project queue contract" --branch speculoos/pr-295-feuilleton-queue-contract --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

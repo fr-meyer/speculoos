@@ -13,7 +13,7 @@ objective: Build the missing project-level controller that turns a committed Fre
   PR closeout with project completion.
 episodes:
 - id: feuilleton-queue-contract
-  status: planned
+  status: in_progress
   objective: Normalize Feuilleton lifecycle states, add explicit per-episode task
     identity and deterministic next-feature selection
   dependencies: []

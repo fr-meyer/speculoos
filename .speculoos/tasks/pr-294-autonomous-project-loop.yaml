@@ -1,19 +1,19 @@
 id: pr-294-autonomous-project-loop
 title: Specify the autonomous project feature loop
 summary: Commit a ready Fresque and Feuilleton that keep Speculoos self-building across multiple bounded feature PRs.
-status: implementation
+status: merged
 branch: speculoos/pr-294-autonomous-project-loop
 base_branch: dev
 github:
   pull_request: 294
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
-  project_status: In Progress
+  project_status: Done
 post_merge_expected:
   pull_request: 294
   base_branch: dev
   head_branch: speculoos/pr-294-autonomous-project-loop
-  head_sha: merge-plan-exact-head
+  head_sha: 21dfa2c0357ae25ee9d43bd51f838a5f235ae514
   merge_actor: mergeguez_dev_merge
   delete_branch_after_merge: true
 delivery_policy:
@@ -72,3 +72,8 @@ evidence:
   - PR 294 was added to Speculoos Project 4 as item PVTI_lAHOAZY4Cs4BbaXvzgzUlhU with status In Progress
   - first exact-head Mergeguez review at https://github.com/fr-meyer/speculoos/pull/294#pullrequestreview-4730293040 covered all 12 files and requested explicit per-episode task and base-branch bindings
   - every queued episode now carries task_id plus base_branch dev in addition to its isolated branch strategy
+  - final exact-head review approved 21dfa2c0357ae25ee9d43bd51f838a5f235ae514 with zero findings and complete 12-file coverage at https://github.com/fr-meyer/speculoos/pull/294#pullrequestreview-4730298520
+  - successful Mergeguez review check https://github.com/fr-meyer/speculoos/runs/88167564143
+  - PR 294 merged to dev at 26bdc85aaea966dfc810e370c5d31ef23615f925 by mergeguez[bot] on 2026-07-19T07:07:26Z
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzUlhU moved to Done and the remote feature branch was deleted
+  - Feuilleton immediately advanced into pr-295-feuilleton-queue-contract preparation
