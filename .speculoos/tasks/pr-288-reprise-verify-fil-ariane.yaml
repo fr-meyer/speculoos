@@ -1,0 +1,148 @@
+id: pr-288-reprise-verify-fil-ariane
+title: Bind Reprise verify to Compagnonnage and Fil d'Ariane
+summary: Verify optional immutable cockpit-run evidence through Compagnonnage during Reprise verification and propose or explicitly record one sanitized Fil d'Ariane verify-transition trail.
+status: in_progress
+branch: speculoos/pr-288-reprise-verify-fil-ariane
+base_branch: dev
+github:
+  issue: null
+  pull_request: 288
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzITYg
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzITYg
+  project_status: In Progress
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: 288
+  base_branch: dev
+  head_branch: speculoos/pr-288-reprise-verify-fil-ariane
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - preserve the existing no-runtime-evidence Reprise verify flow
+  - accept an optional all-or-none private cockpit-run evidence, expected digest, and opaque private reference contract
+  - verify supplied cockpit-run evidence through the existing Compagnonnage validation-mode resolver before proposing any trail write
+  - emit bounded Compagnonnage readback alongside the existing Reprise transition proposal
+  - reuse Fil d'Ariane run ingestion to propose or explicitly record one deterministic verify-transition entry
+  - require runtime-bound Épingles bytes to come from a bounded non-symlinked regular in-repository file committed at exact HEAD without Git replacement-object influence
+  - bind every security-sensitive Git read and ref transaction to the verified repository with a sanitized Git environment
+  - bind runtime evidence to one exact declared validation argv digest and one declared opaque private evidence reference
+  - preserve generic legacy Fil d'Ariane runs and already-emitted top-level Reprise transition entries while requiring the new nested binding shape for newly proposed entries
+  - map each requested Reprise outcome to an allowed terminal run status and fail closed on mismatches
+  - redact invalid private values and blocked proposals from runtime reports
+  - serialize confirmed Fil d'Ariane trail writes with a no-follow artifact-parent lock, install with atomic no-replace/exchange primitives, preserve the displaced prior artifact or failed pre-replacement temp for inspection rather than unlink by name, and durably replace through file and directory fsync
+  - verify replacement-independent repository HEAD after temporary-file fsync and hold its Git ref locked through an exact-HEAD-bound Fil d'Ariane replacement
+  - require an exact transaction-abort acknowledgement and zero lock-process exit before reporting a confirmed trail write as successful
+  - report post-replacement rename, lock-loss, protocol, process, or directory-fsync failures as indeterminate instead of claiming a clean failure or success
+  - block invalid Reprise state, tampered evidence, adapter ambiguity, duplicates, or unsafe targets before writes
+non_goals:
+  - implementing live reprise apply or plan/apply transition recording
+  - adding executor adapters or running an executor, model, provider, or host command
+  - dereferencing committed private references or exposing private evidence paths, argv, output, changed files, prompts, transcripts, host details, or credentials
+  - changing runtime routes, model defaults, budgets, credentials, permissions, deployment, rulesets, branch protection, Le Commis, releases, or stable promotion
+  - broad Loupe, Epingles, closeout, Plancha, or Vibe integration
+documentation_impact:
+  status: updated
+  rationale: README, artifact-schema, command-map, and roadmap guidance document the replacement-object-independent exact-HEAD Épingles gate, blocked-report redaction, no-follow serialized destination boundary, exact lock lifecycle, and indeterminate post-replacement failures.
+acceptance:
+  - legacy reprise verify remains backward compatible when runtime evidence is absent
+  - optional cockpit-run evidence requires the declared target head to equal current repository HEAD, then is digest-verified and resolved through Compagnonnage validation mode
+  - successful runtime verification emits bounded Compagnonnage readback and a deterministic Fil d'Ariane verify-transition proposal
+  - only explicit confirmation may append the validated entry under .speculoos/fil-ariane after repository HEAD stability is rechecked
+  - external, traversing, symlinked, untracked, modified, oversized, non-regular, or replacement-object-substituted Épingles sources block before runtime-bound writes
+  - malformed private values, validation argv, and blocked Fil d'Ariane proposals are omitted from reports
+  - runtime evidence matches exactly one declared validation digest and one declared opaque private evidence reference
+  - requested outcomes accept only their documented succeeded or failed terminal statuses
+  - generic legacy runs and explicit top-level schema-0.1 Reprise transitions retain compatibility without activating Reprise validation from unrelated fields
+  - symlinked Fil d'Ariane destination roots or components block before confirmed writes
+  - concurrent confirmed writers serialize without lost updates, raced destination identities fail closed without overwriting evidence, displaced artifacts are reported as preserved, and tracked or untracked temp-pattern user files are never removed by automatic stale cleanup
+  - a repository HEAD change during temporary-file preparation blocks the final replacement and leaves the randomized invocation temp for inspection rather than risking a name-swap deletion
+  - the verified HEAD ref remains locked through replacement so a concurrent Git update cannot create a post-check race
+  - all security-sensitive Git subprocesses ignore poisoning variables and remain bound to the verified repository
+  - an exact abort acknowledgement, zero update-ref exit, reader completion, and exact protocol EOF are required before a write is reported successful
+  - post-replacement destination, lock-lifecycle, or durability uncertainty is surfaced as indeterminate and blocks blind retry
+  - tampered, mismatched, ambiguous, duplicate, unsafe, or failed runtime evidence blocks before any write
+write_paths:
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/pr-288-reprise-verify-fil-ariane.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - src/speculoos/reprise.py
+  - src/speculoos/cockpit_evidence.py
+  - src/speculoos/compagnonnage.py
+  - src/speculoos/fil_ariane.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/git_safety.py
+  - src/speculoos/status.py
+  - src/speculoos/cli.py
+  - tests/test_reprise.py
+  - tests/test_fil_ariane.py
+  - tests/test_compagnonnage.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - README.md
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_reprise tests.test_fil_ariane tests.test_compagnonnage tests.test_artifacts tests.test_cli -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: codex-only
+branch_plan: create the owned feature branch from exact origin/dev and merge only through the approved exact-head feature-to-dev lane
+private_data_scan: required for every changed and untracked file before publication
+publish_authority: standing code-only Speculoos dev campaign authorization; no provider calls, route or billing changes, credentials, deployment, stable promotion, or release
+evidence:
+  - Speculoos start dry-run passed from clean dev at cbb8cf2c16b1cef00b98bb0103c8d9edbdcf0cfe
+  - focused pre-slice Reprise, Fil d'Ariane, Compagnonnage, and CLI baseline passed with 77 tests
+  - focused Reprise, Fil d'Ariane, artifact, Compagnonnage, and CLI validation passed with 102 tests
+  - full unittest discovery passed with 582 tests
+  - compileall, all 260 Speculoos YAML files, and git diff --check passed
+  - Speculoos validate passed task hydration, four task validation commands, private-data scan, documentation sync, ProjectV2 lint, and closeout-residue checks
+  - publication preflight passed all nine changed-file, release-flow, boundary, documentation, task, scope, and scrub checks
+  - 'PR #288 opened for pr-288-reprise-verify-fil-ariane'
+  - 'PR #288 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzITYg'
+  - post_merge_expected.pull_request set to 288 after PR publication
+  - exact-head self-managed review at c6df0b6 requested remediation for committed-source provenance, private-value redaction, schema string types, and runtime-input matrix coverage
+  - focused remediation validation passed with 112 tests
+  - full remediation discovery passed with 592 tests; compileall, all 260 Speculoos YAML parses, and git diff --check passed
+  - remediation Speculoos validate passed four hydrated commands, private-data scan, documentation sync, ProjectV2 lint, closeout-residue, and commit-identity gates
+  - remediation publication preflight passed all nine changed-file, release-flow, boundary, documentation, task, scope, and scrub checks
+  - remediation implementation committed as 88a83764c6f61abd98cc30d48b4794c2bcb7ddb1
+  - exact-head self-managed review at f1418de passed R288-002 through R288-004 and requested replacement-object and Fil d'Ariane destination hardening in R288-005 and R288-006
+  - second remediation focused validation passed with 115 tests, including direct replacement-object cleanliness/source and clean committed symlink-root exploit reproductions
+  - second remediation full discovery passed with 595 tests; compileall, all 260 Speculoos YAML parses, and git diff --check passed
+  - second remediation Speculoos validate passed four hydrated commands, private-data scan, documentation sync, ProjectV2 lint, closeout-residue, and commit-identity gates
+  - second remediation publication preflight passed all nine changed-file, release-flow, boundary, documentation, task, scope, and scrub checks
+  - exact-head self-managed review at ef9a3fc passed replacement-object, path, privacy, runtime-contract, and compatibility gates but reproduced the final pre-replacement HEAD race as R288-007
+  - third remediation focused validation passed with 116 tests, including a deterministic HEAD advance during temporary-file fsync that now blocks replacement and removes the temporary file
+  - third remediation full discovery passed with 596 tests; compileall, all 260 Speculoos YAML parses, and git diff --check passed
+  - third remediation Speculoos validate passed four hydrated commands, private-data scan, documentation sync, ProjectV2 lint, closeout-residue, and commit-identity gates
+  - third remediation publication preflight passed all nine changed-file, release-flow, boundary, documentation, task, scope, and scrub checks
+  - final race remediation adds a prepared Git ref transaction that verifies exact HEAD and holds its lock through replacement; a deterministic concurrent commit attempt is refused while the write succeeds at the retained head
+  - final remediation focused validation passed with 117 tests and full discovery passed with 597 tests
+  - final remediation compileall, all 260 Speculoos YAML parses, git diff --check, private-data scan, documentation sync, ProjectV2 lint, closeout-residue, and commit-identity gates passed
+  - final exact-HEAD ref-lock remediation committed as e4b5e666d442b5ec3ef7972e097808138977b8af
+  - exact-head self-managed review at 4117e33 passed all prior gates but reproduced update-ref process loss and abort failure as R288-008
+  - R288-008 remediation requires exact protocol completion and process success, with deterministic rollback coverage for process exit, abort failure, timeout, and an existing destination
+  - R288-008 focused validation passed with 121 tests and full discovery passed with 601 tests
+  - R288-008 compileall, all 260 Speculoos YAML parses, git diff --check, private-data scan, documentation sync, ProjectV2 lint, closeout-residue, commit-identity, and publication gates passed
+  - R288-008 remediation committed as 69b99234c915385925f2eb93d5c3af11b3de3901
+  - post-review safety remediation removes pattern-based and pathname-based failed-temp deletion, classifies rename-took-effect errors as indeterminate, bounds lock-protocol EOF and process-group cleanup with a graceful ref-lock release window, rejects malformed private refs and mixed legacy/nested Reprise bindings, and removes contradictory passed write-boundary checks
+  - post-review focused validation passed with 163 tests and full discovery passed with 643 tests, including invalid private-reference redaction, exact-one private-reference binding, direct concurrent HEAD symbolic-ref retarget refusal, real prepared-ref lock cleanup, inherited-stdout process-group cleanup without PID/PGID reuse, destination-race indeterminate classification, preserved pre-replacement residue, and post-replacement identity-probe failure classification; compileall, all 262 Speculoos YAML/JSON parses, git diff --check, changed-file private-data scan, documentation sync, ProjectV2 lint, closeout-residue, and commit-identity gates passed
+  - post-review publication preflight passed all ten changed-file, release-flow, boundary, documentation, task, scope, and scrub checks
+  - independent consistency and security rereviews approved implementation head d64dd88e0566d89a4629ca45623b36e9005c7682 after all bounded remediation findings were closed
+  - exact source head 5ee55a10261a62762b19a1c06476fee8797081b8 was preserved as a safety oracle before re-landing on current dev
+  - PRs 289 through 291 landed the anchored Git environment, exact context discovery, and owned Git subprocess wrappers on dev through exact-head Mergeguez review
+  - clean PR 288 replacement tree was reconstructed on dev 46d0a00d679083c5d2a19762968030f4ee357b6e while retaining the canonical dev git_safety foundation
+  - re-landed focused validation passed 174 Git-safety, Reprise, Fil d'Ariane, Compagnonnage, artifact, and CLI tests
+  - re-landed full discovery passed 654 tests; compileall, all Speculoos YAML and JSON parses, and git diff --check passed
+  - github.head_sha uses merge-plan-exact-head to avoid a self-referential committed SHA while requiring live exact-head evidence at review and merge time
+notes:
+  - Reprise verify first validates its own transition and Compagnonnage evidence before Fil d'Ariane can write.
+  - The private evidence path is input-only and must never appear in committed metadata or reports.
+  - Runtime-bound writes accept an explicit absolute path only when it resolves to the same committed in-repository Épingles file without symlink components.
+  - Security-sensitive Git reads and cleanliness checks ignore replacement objects, and exact-HEAD-bound Fil d'Ariane writes hold a verified Git ref lock through replacement while using no-follow parent descriptors.
+  - A confirmed trail is reported successful only after exact abort acknowledgement, zero update-ref exit, exact protocol completion, and durable replacement; any unconfirmed post-replacement state is reported indeterminate and requires inspection before retry.

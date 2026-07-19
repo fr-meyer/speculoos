@@ -758,7 +758,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     reprise_parser = subparsers.add_parser(
         "reprise",
-        help="Plan explicit no-write fixer passes from selected Épingles.",
+        help="Plan explicit fixer passes and optionally record sanitized verification trails.",
     )
     reprise_subparsers = reprise_parser.add_subparsers(dest="reprise_command")
     reprise_plan_parser = reprise_subparsers.add_parser(
@@ -857,7 +857,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     reprise_verify_parser = reprise_subparsers.add_parser(
         "verify",
-        help="Read selected Épingles and emit a no-write verification report.",
+        help="Verify selected Épingles and optionally record bound runtime evidence in Fil d'Ariane.",
     )
     add_common_repo_options(reprise_verify_parser)
     reprise_verify_parser.add_argument("--task", help="Task id. Defaults file to .speculoos/epingles/<task>.yaml.")
@@ -889,6 +889,40 @@ def build_parser() -> argparse.ArgumentParser:
     reprise_verify_parser.add_argument(
         "--outcome",
         help="Requested finding outcome: fixed-pending-verify, resolved, accepted-risk, or still-failing.",
+    )
+    reprise_verify_parser.add_argument(
+        "--run-evidence",
+        help="Optional private cockpit-run v0.2 JSON input verified through Compagnonnage.",
+    )
+    reprise_verify_parser.add_argument(
+        "--expected-sha256",
+        help="Required exact SHA-256 whenever --run-evidence or Fil d'Ariane recording is requested.",
+    )
+    reprise_verify_parser.add_argument(
+        "--private-ref",
+        help="Opaque openclaw-private:// reference stored instead of the private runtime evidence path.",
+    )
+    reprise_verify_parser.add_argument(
+        "--compagnon",
+        help="Optional Compagnon profile; otherwise the cockpit-run executor must resolve unambiguously.",
+    )
+    reprise_verify_parser.add_argument(
+        "--compagnonnage-config",
+        dest="compagnonnage_config_file",
+        help="Optional Compagnonnage config path. Defaults to .speculoos/compagnonnage.yaml.",
+    )
+    reprise_verify_parser.add_argument(
+        "--fil-ariane-file",
+        help="Optional target under .speculoos/fil-ariane; defaults from the task id.",
+    )
+    reprise_verify_parser.add_argument(
+        "--fil-ariane-entry-id",
+        help="Optional deterministic trail entry id; defaults from the cockpit run id.",
+    )
+    reprise_verify_parser.add_argument(
+        "--confirm-fil-ariane",
+        action="store_true",
+        help="Append the validated sanitized trail entry. Without this flag the integration is read-only.",
     )
     reprise_verify_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 

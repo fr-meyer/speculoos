@@ -27,6 +27,11 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 OWNER_SESSION_RE = re.compile(r"^openclaw-session:[A-Za-z0-9._-]+$")
 SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+PRIVATE_REF_RE = re.compile(
+    r"^openclaw-private://[A-Za-z0-9][A-Za-z0-9._-]*"
+    r"(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*$"
+)
 WINDOWS_ABSOLUTE_RE = re.compile(r"^[A-Za-z]:[\\/]")
 SECRET_RE = re.compile(
     r"(BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|"
@@ -164,6 +169,23 @@ FIL_ARIANE_ENTRY_STATUSES = {"current", "superseded", "resolved", "failed", "pen
 FIL_ARIANE_RUN_STATUSES = {"failed", "not_started", "out_of_scope", "succeeded", "timed_out"}
 FIL_ARIANE_RESUMABLE_RUN_STATUSES = {"failed", "not_started", "out_of_scope", "timed_out"}
 FIL_ARIANE_RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+FIL_ARIANE_WORKFLOW_TRANSITIONS = {"reprise-verify"}
+FIL_ARIANE_REPRISE_VERIFY_OUTCOMES = {
+    "fixed-pending-verify",
+    "resolved",
+    "accepted-risk",
+    "still-failing",
+}
+FIL_ARIANE_REPRISE_VERIFY_FIELDS = {
+    "workflow_transition",
+    "finding_ids",
+    "requested_outcome",
+    "target_head_sha",
+    "compagnon",
+    "mode",
+    "validation_sha256",
+    "evidence_ref",
+}
 MOULINETTE_SOURCE_KINDS = {"fresque", "croquis", "feuilleton", "loupe"}
 MOULINETTE_SHELL_POLICIES = {"argv_only_no_shell", "no_shell", "manual_only"}
 RUNTIME_GATE_STEPS = {
@@ -202,8 +224,21 @@ def _is_url(value: str) -> bool:
     return value.startswith(("http://", "https://"))
 
 
+def is_private_ref(value: object) -> bool:
+    """Accept only bounded, opaque private-reference aliases without traversal."""
+
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    return (
+        len(text) <= 500
+        and ".." not in text
+        and PRIVATE_REF_RE.fullmatch(text) is not None
+    )
+
+
 def _is_private_ref(value: str) -> bool:
-    return value.startswith("openclaw-private://") and len(value) > len("openclaw-private://")
+    return is_private_ref(value)
 
 
 def _is_host_path(value: str) -> bool:
@@ -237,6 +272,9 @@ def _looks_like_path_field(key: object) -> bool:
 def _validate_repo_path(value: object, label: str, blockers: list[str]) -> None:
     text = _text(value)
     if not text or _is_url(text) or _is_private_ref(text):
+        return
+    if text.lower().startswith("openclaw-private:"):
+        blockers.append(f"{label} must be a sanitized openclaw-private reference")
         return
     if _is_host_path(text):
         blockers.append(f"{label} must be a relative repo path, not a host path")
@@ -413,6 +451,9 @@ def _validate_ref_string(value: object, label: str, blockers: list[str]) -> None
         blockers.append(f"{label} must not be empty")
         return
     if _is_url(text) or _is_private_ref(text):
+        return
+    if text.lower().startswith("openclaw-private:"):
+        blockers.append(f"{label} must be a sanitized openclaw-private reference")
         return
     _validate_repo_path(text, label, blockers)
 
@@ -853,6 +894,90 @@ def _validate_epingles(
     _validate_ready_state(data.get("ready_state"), blockers, checks)
 
 
+def _validate_reprise_verify_metadata(
+    value: object,
+    label: str,
+    run_status: str,
+    entry_ref: str,
+    blockers: list[str],
+    *,
+    require_binding: bool,
+) -> None:
+    if not isinstance(value, dict):
+        blockers.append(f"{label} must be an object")
+        return
+    required_fields = set(FIL_ARIANE_REPRISE_VERIFY_FIELDS)
+    if not require_binding:
+        required_fields.difference_update({"validation_sha256", "evidence_ref"})
+    missing_fields = sorted(required_fields.difference(value))
+    if missing_fields:
+        blockers.append(
+            f"{label} is missing {', '.join(missing_fields)}"
+        )
+    unsupported_fields = sorted(set(value).difference(FIL_ARIANE_REPRISE_VERIFY_FIELDS))
+    if unsupported_fields:
+        blockers.append(
+            f"{label} has unsupported fields: {', '.join(unsupported_fields)}"
+        )
+
+    workflow_transition = _text(value.get("workflow_transition"))
+    if workflow_transition != "reprise-verify":
+        blockers.append(f"{label}.workflow_transition must be reprise-verify")
+    finding_ids = value.get("finding_ids")
+    if (
+        not isinstance(finding_ids, list)
+        or not finding_ids
+        or not all(isinstance(finding_id, str) for finding_id in finding_ids)
+    ):
+        blockers.append(f"{label}.finding_ids must be a non-empty list")
+    else:
+        normalized_finding_ids = [finding_id.strip() for finding_id in finding_ids]
+        if any(not ID_RE.fullmatch(finding_id) for finding_id in normalized_finding_ids):
+            blockers.append(f"{label}.finding_ids must contain only slug-safe ids")
+        if len(set(normalized_finding_ids)) != len(normalized_finding_ids):
+            blockers.append(f"{label}.finding_ids must not contain duplicates")
+
+    requested_outcome = _text(value.get("requested_outcome"))
+    if requested_outcome not in FIL_ARIANE_REPRISE_VERIFY_OUTCOMES:
+        blockers.append(
+            f"{label}.requested_outcome must be one of "
+            f"{sorted(FIL_ARIANE_REPRISE_VERIFY_OUTCOMES)}"
+        )
+    if not HEX40_RE.fullmatch(_text(value.get("target_head_sha"))):
+        blockers.append(f"{label}.target_head_sha must be a 40-character lowercase hex SHA")
+    compagnon_value = value.get("compagnon")
+    compagnon = compagnon_value.strip() if isinstance(compagnon_value, str) else ""
+    if not compagnon or not SAFE_ALIAS_RE.fullmatch(compagnon) or "://" in compagnon:
+        blockers.append(f"{label}.compagnon must be a safe alias")
+    if value.get("mode") != "validation":
+        blockers.append(f"{label}.mode must be validation")
+
+    validation_sha256 = value.get("validation_sha256")
+    validate_digest = require_binding or "validation_sha256" in value
+    if validate_digest and not HEX64_RE.fullmatch(_text(validation_sha256)):
+        blockers.append(
+            f"{label}.validation_sha256 must be a 64-character lowercase hex digest"
+        )
+    evidence_ref = value.get("evidence_ref")
+    validate_evidence_ref = require_binding or "evidence_ref" in value
+    if validate_evidence_ref and not _is_private_ref(_text(evidence_ref)):
+        blockers.append(f"{label}.evidence_ref must use openclaw-private://")
+    elif validate_evidence_ref and _text(evidence_ref) != entry_ref:
+        blockers.append(f"{label}.evidence_ref must match the run entry ref")
+
+    allowed_statuses = {
+        "resolved": {"succeeded"},
+        "fixed-pending-verify": {"succeeded"},
+        "still-failing": {"failed"},
+        "accepted-risk": {"succeeded", "failed"},
+    }.get(requested_outcome, set())
+    if run_status and run_status not in allowed_statuses:
+        blockers.append(
+            f"{label} run_status {run_status} conflicts with requested_outcome "
+            f"{requested_outcome or 'missing'}"
+        )
+
+
 def _validate_fil_ariane_trail(
     value: object,
     blockers: list[str],
@@ -933,6 +1058,48 @@ def _validate_fil_ariane_trail(
                     blockers.append(f"{label}.attempt must be at least 2 when resume_from_run is set")
             elif isinstance(attempt, int) and not isinstance(attempt, bool) and attempt != 1:
                 blockers.append(f"{label}.attempt must be 1 without resume_from_run")
+
+            has_reprise_verify = "reprise_verify" in entry
+            reprise_verify = entry.get("reprise_verify")
+            if has_reprise_verify:
+                _validate_reprise_verify_metadata(
+                    reprise_verify,
+                    f"{label}.reprise_verify",
+                    run_status,
+                    ref,
+                    blockers,
+                    require_binding=True,
+                )
+
+            # Backward compatibility for already emitted schema-0.1 transition entries:
+            # the explicit workflow discriminator alone activates the legacy shape.
+            legacy_field_names = FIL_ARIANE_REPRISE_VERIFY_FIELDS.intersection(entry)
+            if has_reprise_verify and legacy_field_names:
+                blockers.append(
+                    f"{label} must not combine nested reprise_verify with "
+                    "legacy top-level Reprise metadata"
+                )
+            elif "workflow_transition" in entry:
+                legacy_fields = {
+                    field: entry.get(field)
+                    for field in legacy_field_names
+                }
+                _validate_reprise_verify_metadata(
+                    legacy_fields,
+                    label,
+                    run_status,
+                    ref,
+                    blockers,
+                    require_binding=False,
+                )
+            elif {
+                "finding_ids",
+                "requested_outcome",
+                "target_head_sha",
+            }.intersection(entry):
+                blockers.append(
+                    f"{label} has Reprise metadata without workflow_transition"
+                )
     status = "passed" if len(blockers) == starting_blockers else "blocked"
     checks.append(_check("fil_ariane_trail", status, str(len(value))))
 

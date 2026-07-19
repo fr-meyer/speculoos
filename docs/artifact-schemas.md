@@ -481,10 +481,34 @@ speculoos fil-ariane record-run \
 
 Add `--confirm-record` only after checking the proposal. Confirmed writes
 require the expected lowercase SHA-256 digest and are restricted to `.yaml`
-targets under `.speculoos/fil-ariane/`. Existing artifacts are validated before
-an append, and duplicate entry ids, run ids, or evidence digests block. The
-source evidence remains read-only, is bounded to 1 MiB of strict JSON, and is
-never copied into the repository.
+targets under `.speculoos/fil-ariane/`. The artifact parent is locked before
+the existing trail is read and remains locked through validation, append, and
+atomic replacement, so concurrent confirmations cannot overwrite one another.
+Temporary contents and the replacement directory are fsynced. Automatic
+pattern-based stale-temp cleanup is deliberately forbidden. A new destination is
+installed with an atomic no-replace rename. An existing destination is atomically
+exchanged with the verified temporary inode, then both installed and displaced
+inode identities are checked; the displaced prior artifact remains under that
+invocation's randomized temporary name because POSIX has no atomic conditional
+unlink-by-inode operation. A failed pre-replacement attempt likewise leaves its
+randomized temporary file for inspection. This avoids a stat/unlink name-swap
+race and keeps tracked or untracked user files with temp-like names untouched.
+Platforms without the required no-replace/exchange primitive fail closed. The
+live artifact-parent and destination identities are checked around replacement.
+If a rename, exact-HEAD lock loss, or directory-fsync failure occurs after
+replacement may have happened, the command fails closed with
+`write_state: indeterminate` and exposes no passed write/no-write boundary check.
+The report records `temporary_residue` as `none`, `preserved`, `unknown`, or
+`displaced_preserved`. `preserved` and `unknown` block the write boundary and
+require inspection before retrying; `displaced_preserved` confirms only that a
+replacement displaced and preserved the prior inode. Overall write confirmation
+still requires both `write_state: applied` and `applied: true`; an indeterminate
+write may also report `displaced_preserved` while retaining the superseded artifact
+for explicit inspection/removal.
+Existing artifacts are validated before an append, and
+duplicate entry ids, run ids, or evidence digests block. The source evidence
+remains read-only, is bounded to 1 MiB of strict JSON, and is never copied into
+the repository.
 
 `fil_ariane` artifacts require:
 
@@ -505,6 +529,39 @@ boolean `resumable`, and a safe executor alias. Supported terminal states are
 Non-success states are resumable and map to trail status `failed`; success maps
 to `current`. A retry also records `resume_from_run`, differs from its own run
 id, and uses attempt 2 or later. Fresh records use attempt 1.
+
+A newly created `reprise verify` run stores transition metadata in a nested
+`reprise_verify` object. That object requires:
+
+- `workflow_transition: reprise-verify`
+- non-empty, unique, slug-safe `finding_ids`
+- a supported `requested_outcome`
+- the caller-declared 40-character `target_head_sha`
+- the resolved safe `compagnon`
+- `mode: validation`
+- `validation_sha256`, a domain-separated SHA-256 digest of the exact parsed
+  validation argv
+- `evidence_ref`, matching the run entry's `openclaw-private://...` `ref`
+
+The raw validation argv is not copied into the Fil d'Ariane artifact or the
+runtime-facing Reprise report. Rejected local evidence paths are omitted too;
+valid opaque `openclaw-private://` references remain available for binding and
+traceability. Reprise accepts runtime evidence only when one declared
+`--validation` parses to the same argv digest as the immutable cockpit run and
+the runtime `--private-ref` matches exactly one declared private
+`--evidence-ref`; additional non-private evidence references may remain.
+Outcome and terminal status are
+bound as follows: `resolved` and `fixed-pending-verify` require `succeeded`;
+`still-failing` requires `failed`; `accepted-risk` permits `succeeded` or
+`failed`. Other terminal statuses block the transition.
+
+Schema `0.1` remains backward compatible: an already emitted top-level
+transition shape is validated only when it explicitly carries
+`workflow_transition: reprise-verify`, and its historical lack of the two new
+binding fields remains accepted. A run entry must use either that legacy
+shape or the nested `reprise_verify` shape, never both. Generic legacy run
+fields such as `mode` or `compagnon` do not by themselves activate Reprise
+validation.
 
 The status report includes total entries, private reference count, run-entry
 count, and grouped counts by kind, trail status, and run terminal status. It
@@ -594,7 +651,9 @@ exact-head review after a fix commit.
 ## Reprise Verify Report
 
 `reprise verify` reads the same committed Épingles artifact and emits a no-write
-verification report for explicit selected findings:
+verification proposal for explicit selected findings. It can optionally bind
+that proposal to one immutable Compagnonnage-verified run and a sanitized Fil
+d'Ariane trail entry:
 
 ```bash
 speculoos reprise verify \
@@ -605,8 +664,29 @@ speculoos reprise verify \
   --validation ".venv/bin/python -m unittest tests.test_reprise -q" \
   --evidence-ref tmp/speculoos/reprise/pr-206/validation.json \
   --outcome resolved \
+  --run-evidence <private-run-evidence.json> \
+  --expected-sha256 <sha256> \
+  --private-ref openclaw-private://runs/speculoos/pr-202/run-one \
   --json
 ```
+
+Omit the last three options for the backward-compatible transition-only flow.
+When runtime evidence is supplied, all three are required together. The
+caller-declared target head must also equal the exact current repository HEAD.
+The Épingles source must be a regular file inside the repository, have no
+symlink components, remain within the 1 MiB input limit, and match the committed
+blob bytes and executable mode at that captured HEAD. Git replacement objects
+are ignored when reading HEAD, its tree and blob, and worktree cleanliness.
+Repository-relative and absolute paths to that same file are both accepted;
+external, traversing, untracked, modified, symlinked, oversized, and non-regular
+sources are refused.
+The command validates the private `cockpit-run` `0.2` record and exact digest
+through Compagnonnage in `validation` mode, requires a successful terminal
+state, and returns only bounded `runtime_evidence.compagnonnage` readback plus a
+deterministic `runtime_evidence.fil_ariane.proposed_entry`. The input path,
+argv, changed files, output, timestamps, host details, and private payload fields
+are omitted. If validation blocks, invalid values and the proposed entry are
+redacted rather than echoed.
 
 The emitted `reprise_verification` contains:
 
@@ -623,13 +703,35 @@ target branch, a 40-character lowercase target head SHA, at least one validation
 command, at least one sanitized evidence reference, and an outcome of
 `fixed-pending-verify`, `resolved`, `accepted-risk`, or `still-failing`.
 Evidence references may be safe repo-relative paths, `http`/`https` URLs, or
-sanitized `openclaw-private://...` references; local absolute paths, traversal,
-Windows-drive paths, backslashes, and unsafe schemes are refused.
+bounded segment-only `openclaw-private://...` references; malformed private
+scheme attempts, empty or doubled path segments, traversal, query/fragment
+suffixes, local absolute paths, Windows-drive paths, backslashes, and unsafe
+schemes are refused and omitted from blocked runtime reports.
 
-`policy.no_write` is always true. The report proposes Épingles state
-transitions only; it never updates the artifact, applies fixes, creates commits,
-pushes, merges, requests review, releases, changes credentials/model routes,
-updates GitHub Projects, or mutates Plancha/Vibe.
+`reprise_verification.policy.no_write` is always true and the command never
+updates Épingles. Runtime integration is also read-only unless
+`--confirm-fil-ariane` is supplied. That confirmation revalidates the exact
+private input and digest, rechecks that repository HEAD has not changed, rejects
+duplicate entry ids/run ids/digests, and may append only the sanitized `run`
+entry to a `.yaml` target under `.speculoos/fil-ariane/`. Existing source and
+destination components must not be symlinks; confirmed writes create and open
+each parent through no-follow directory descriptors, then atomically replace
+the target relative to the verified parent descriptor while a prepared Git ref
+transaction verifies and holds replacement-independent HEAD through
+replacement. The write is accepted only after an exact abort acknowledgement,
+zero process exit, bounded exact protocol EOF, and confirmed directory
+durability. Binary protocol reads use monotonic deadlines. Failed lock
+transactions receive a bounded `SIGTERM` grace period so Git can remove prepared
+ref lockfiles before process-group `SIGKILL` escalation; inherited stdout still
+cannot make cleanup unbounded. Process loss, timeout, malformed or extra protocol output,
+parent/destination-identity drift, or any other unconfirmed post-replacement
+state reports `write_state: indeterminate` and requires inspection before retry instead of
+claiming rollback or success. Every Reprise or Compagnonnage blocker stops
+before that write.
+The command never applies fixes,
+creates commits, pushes, merges,
+requests review, releases, changes credentials/model routes, updates GitHub
+Projects, or mutates Plancha/Vibe.
 
 ## Reprise Request-Review Report
 

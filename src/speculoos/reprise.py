@@ -2,23 +2,84 @@
 
 from __future__ import annotations
 
+import os
 import re
+import shlex
+import stat
+import subprocess
 from argparse import Namespace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
 
-from .artifacts import validate_artifact
+from .artifacts import (
+    FIL_ARIANE_RUN_ID_RE,
+    HEX40_RE,
+    HEX64_RE,
+    ID_RE,
+    SAFE_ALIAS_RE,
+    is_private_ref,
+    validate_artifact,
+)
+from .cockpit_evidence import command_argv_sha256
+from .compagnonnage import collect_compagnonnage_verify_run
+from .fil_ariane import collect_record_run
+from .git_safety import discover_git_context, run_git
 from .reporting import emit_report
 from .status import collect_status
 
-HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
-SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 SAFE_EVIDENCE_SCHEMES = {"http", "https", "openclaw-private"}
 VERIFY_OUTCOMES = {"fixed-pending-verify", "resolved", "accepted-risk", "still-failing"}
 SUPPORTED_REVIEWERS = {"mergeguez"}
+MAX_EPINGLES_ARTIFACT_BYTES = 1_048_576
+SAFE_RUNTIME_STATUSES = {"failed", "not_started", "out_of_scope", "succeeded", "timed_out"}
+SAFE_PERMISSION_TIERS = {"read_only", "local_command", "agent_handoff", "manual"}
+SAFE_COMPAGNONNAGE_BLOCKERS = {
+    "--expected-command-sha256 must be a 64-character lowercase hex digest",
+    "--expected-sha256 must be a 64-character lowercase hex digest",
+    "--task must be a slug-safe id",
+    "cockpit-run evidence SHA-256 does not match --expected-sha256",
+    "cockpit-run evidence allowed_paths must be a list",
+    "cockpit-run evidence attempt must be a positive integer",
+    "cockpit-run evidence changed_files must be a list",
+    "cockpit-run evidence cannot resume from its own run_id",
+    "cockpit-run evidence command must be a non-empty string list",
+    "cockpit-run evidence command does not match declared Reprise validation",
+    "cockpit-run evidence duration_ms must be a non-negative integer",
+    "cockpit-run evidence executor must be a safe alias",
+    "cockpit-run evidence exit_code must be an integer or null",
+    "cockpit-run evidence file could not be read",
+    "cockpit-run evidence file is missing",
+    "cockpit-run evidence kind must be speculoos.cockpit-run",
+    "cockpit-run evidence must be valid UTF-8 JSON",
+    "cockpit-run evidence must contain a JSON object",
+    "cockpit-run evidence must deny worker merge authority",
+    "cockpit-run evidence must deny worker publish authority",
+    "cockpit-run evidence must not claim process-state restoration",
+    "cockpit-run evidence out_of_scope_files must be a list",
+    "cockpit-run evidence resume must be an object",
+    "cockpit-run evidence resume.from_run_id is invalid",
+    "cockpit-run evidence resume.mode must be fresh-rerun",
+    "cockpit-run evidence resumable conflicts with status",
+    "cockpit-run evidence resumable must be boolean",
+    "cockpit-run evidence run_id is invalid",
+    "cockpit-run evidence schema_version must be 0.2",
+    "cockpit-run evidence status is unsupported",
+    "cockpit-run evidence task does not match --task",
+    "cockpit-run evidence timed_out conflicts with status",
+    "cockpit-run evidence timeout_seconds must be a positive integer",
+    "cockpit-run evidence without resume lineage must use attempt 1",
+    "cockpit-run evidence exceeds the 1 MiB input limit",
+    "cockpit-run failed evidence must have a non-zero exit_code",
+    "cockpit-run not_started evidence must have a null exit_code",
+    "cockpit-run resume evidence attempt must be at least 2",
+    "cockpit-run succeeded evidence must have exit_code 0",
+    "cockpit-run timed_out evidence must have a null exit_code",
+    "cockpit-run worker_output_role must be evidence",
+    "missing --run-evidence",
+}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -53,7 +114,316 @@ def _artifact_file(repo: Path, file_value: str, task: str) -> Path | None:
 def _relative_or_absolute(path: Path | None, repo: Path) -> str:
     if path is None:
         return "missing"
-    return str(path.relative_to(repo)) if path.is_relative_to(repo) else str(path)
+    relative = _repo_relative_path(repo, path)
+    if relative is None:
+        return "external"
+    rendered = relative.as_posix()
+    return "unsafe" if any(character in rendered for character in "\r\n\t\\") else rendered
+
+
+def _path_is_regular_without_symlinks(path: Path) -> bool:
+    """Preflight only; descriptor-relative traversal remains authoritative."""
+
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    try:
+        for part in absolute.parts[1:]:
+            current /= part
+            mode = os.lstat(current).st_mode
+            if stat.S_ISLNK(mode):
+                return False
+        return stat.S_ISREG(os.lstat(absolute).st_mode)
+    except OSError:
+        return False
+
+
+def _repo_relative_path(repo: Path, path: Path) -> Path | None:
+    try:
+        return Path(os.path.abspath(path)).relative_to(repo.resolve())
+    except (OSError, ValueError):
+        return None
+
+
+def _open_epingles_parent(path: Path) -> tuple[int | None, str]:
+    """Open one absolute parent through no-follow directory descriptors."""
+
+    absolute = Path(os.path.abspath(path))
+    if not absolute.anchor or len(absolute.parts) < 2:
+        return None, "unsafe"
+    if os.open not in os.supports_dir_fd or os.stat not in os.supports_dir_fd:
+        return None, "unsupported"
+    directory_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        current = os.open(absolute.anchor, directory_flags)
+    except OSError:
+        return None, "unreadable"
+    try:
+        for part in absolute.parts[1:-1]:
+            child = os.open(part, directory_flags, dir_fd=current)
+            os.close(current)
+            current = child
+    except OSError:
+        os.close(current)
+        return None, "not regular or symlinked"
+    return current, "ok"
+
+
+def _epingles_parent_matches_path(path: Path, parent: int) -> bool:
+    current, status = _open_epingles_parent(path)
+    if current is None or status != "ok":
+        return False
+    try:
+        return os.path.samestat(os.fstat(parent), os.fstat(current))
+    except OSError:
+        return False
+    finally:
+        os.close(current)
+
+
+def _read_epingles_snapshot(
+    path: Path,
+    *,
+    require_descriptor_traversal: bool = False,
+) -> tuple[bytes | None, os.stat_result | None, str]:
+    """Read one bounded regular Épingles file through a held parent descriptor."""
+
+    absolute = Path(os.path.abspath(path))
+    parent, parent_status = _open_epingles_parent(absolute)
+    if parent is None:
+        if require_descriptor_traversal or parent_status != "unsupported":
+            return None, None, parent_status
+        # Descriptor-relative traversal is unavailable on this platform. Keep
+        # transition-only planning importable, but confirmed/runtime-bound
+        # evidence paths fail closed through ``require_descriptor_traversal``.
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+        try:
+            descriptor = os.open(absolute, flags)
+            opened = os.fstat(descriptor)
+            current = os.lstat(absolute)
+            if (
+                stat.S_ISLNK(current.st_mode)
+                or not stat.S_ISREG(opened.st_mode)
+                or not os.path.samestat(opened, current)
+            ):
+                os.close(descriptor)
+                return None, None, "not regular or symlinked"
+        except OSError:
+            return None, None, "unreadable"
+        owns_parent = False
+    else:
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+        )
+        try:
+            descriptor = os.open(absolute.name, flags, dir_fd=parent)
+            opened = os.fstat(descriptor)
+            current = os.stat(absolute.name, dir_fd=parent, follow_symlinks=False)
+            if (
+                not stat.S_ISREG(opened.st_mode)
+                or not os.path.samestat(opened, current)
+                or not _epingles_parent_matches_path(absolute, parent)
+            ):
+                os.close(descriptor)
+                os.close(parent)
+                return None, None, "not regular or symlinked"
+        except OSError:
+            os.close(parent)
+            return None, None, "unreadable"
+        owns_parent = True
+
+    try:
+        if opened.st_size > MAX_EPINGLES_ARTIFACT_BYTES:
+            return None, None, "too large"
+        chunks: list[bytes] = []
+        total = 0
+        while total <= MAX_EPINGLES_ARTIFACT_BYTES:
+            chunk = os.read(
+                descriptor,
+                min(65_536, MAX_EPINGLES_ARTIFACT_BYTES + 1 - total),
+            )
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        if total > MAX_EPINGLES_ARTIFACT_BYTES:
+            return None, None, "too large"
+        if owns_parent:
+            final_entry = os.stat(absolute.name, dir_fd=parent, follow_symlinks=False)
+            if (
+                not os.path.samestat(opened, os.fstat(descriptor))
+                or not os.path.samestat(opened, final_entry)
+                or not _epingles_parent_matches_path(absolute, parent)
+            ):
+                return None, None, "changed during read"
+        return b"".join(chunks), opened, "ok"
+    except OSError:
+        return None, None, "unreadable"
+    finally:
+        os.close(descriptor)
+        if owns_parent:
+            os.close(parent)
+
+
+def _load_committed_epingles_for_runtime(
+    repo: Path,
+    path: Path | None,
+    head_sha: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> dict[str, Any] | None:
+    """Load runtime-bound Épingles bytes only when they match one exact HEAD."""
+
+    relative = _repo_relative_path(repo, path) if path is not None else None
+    if relative is None or path is None:
+        blockers.append(
+            "reprise verify runtime evidence requires a regular Épingles artifact inside the repository with no symlink components"
+        )
+        checks.append(
+            _check("reprise_runtime_epingles_exact_head", "blocked", "outside repository")
+        )
+        return None
+    if not HEX40_RE.fullmatch(head_sha):
+        blockers.append("reprise verify runtime evidence could not capture exact repository HEAD")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "HEAD unavailable"))
+        return None
+
+    if not _path_is_regular_without_symlinks(path):
+        blockers.append(
+            "reprise verify runtime evidence requires a regular Épingles artifact inside the repository with no symlink components"
+        )
+        checks.append(
+            _check(
+                "reprise_runtime_epingles_exact_head",
+                "blocked",
+                "not regular or symlinked",
+            )
+        )
+        return None
+
+    git_context, git_error = discover_git_context(repo)
+    if git_context is None or git_context.root != repo.resolve():
+        blockers.append(
+            "reprise verify runtime evidence could not anchor Git to the repository"
+        )
+        checks.append(
+            _check(
+                "reprise_runtime_epingles_exact_head",
+                "blocked",
+                "Git context unavailable" if git_error else "repository mismatch",
+            )
+        )
+        return None
+
+    tree_entry = run_git(
+        git_context,
+        "--literal-pathspecs",
+        "ls-tree",
+        "-z",
+        head_sha,
+        "--",
+        relative.as_posix(),
+        check=False,
+        capture_output=True,
+    )
+    entry = tree_entry.stdout.rstrip(b"\0") if tree_entry.returncode == 0 else b""
+    if b"\0" in entry or b"\t" not in entry:
+        metadata: list[bytes] = []
+        entry_path = b""
+    else:
+        header, entry_path = entry.split(b"\t", 1)
+        metadata = header.split()
+    expected_path = relative.as_posix().encode("utf-8")
+    if (
+        len(metadata) != 3
+        or metadata[0] not in {b"100644", b"100755"}
+        or metadata[1] != b"blob"
+        or entry_path != expected_path
+    ):
+        blockers.append(
+            "reprise verify runtime evidence requires the Épingles artifact committed as a regular file at exact repository HEAD"
+        )
+        checks.append(
+            _check("reprise_runtime_epingles_exact_head", "blocked", "not a regular HEAD blob")
+        )
+        return None
+
+    object_id = metadata[2].decode("ascii")
+    size_result = run_git(
+        git_context,
+        "cat-file",
+        "-s",
+        object_id,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    try:
+        committed_size = int(size_result.stdout.strip()) if size_result.returncode == 0 else -1
+    except ValueError:
+        committed_size = -1
+    if committed_size < 0:
+        blockers.append("reprise verify runtime evidence could not read bounded Épingles bytes from exact repository HEAD")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "HEAD blob unavailable"))
+        return None
+    if committed_size > MAX_EPINGLES_ARTIFACT_BYTES:
+        blockers.append("reprise verify runtime evidence requires Épingles bytes not exceeding the 1 MiB input limit")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "HEAD blob too large"))
+        return None
+
+    committed = run_git(
+        git_context,
+        "cat-file",
+        "blob",
+        object_id,
+        check=False,
+        capture_output=True,
+    )
+    if committed.returncode != 0 or len(committed.stdout) != committed_size:
+        blockers.append("reprise verify runtime evidence could not read bounded Épingles bytes from exact repository HEAD")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "HEAD blob unavailable"))
+        return None
+
+    current, current_metadata, read_status = _read_epingles_snapshot(
+        path,
+        require_descriptor_traversal=True,
+    )
+    if read_status != "ok" or current is None or current_metadata is None:
+        blockers.append(
+            "reprise verify runtime evidence requires a bounded regular Épingles artifact with no symlink components"
+        )
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", read_status))
+        return None
+    expected_executable = metadata[0] == b"100755"
+    current_executable = bool(current_metadata.st_mode & stat.S_IXUSR)
+    if current_executable != expected_executable:
+        blockers.append("reprise verify runtime evidence requires Épingles mode matching exact repository HEAD")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "worktree mode differs"))
+        return None
+    if current != committed.stdout:
+        blockers.append("reprise verify runtime evidence requires Épingles bytes matching exact repository HEAD")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "worktree bytes differ"))
+        return None
+
+    try:
+        payload = yaml.safe_load(committed.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, yaml.YAMLError):
+        blockers.append("reprise verify runtime Épingles artifact must be valid UTF-8 YAML")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "invalid YAML"))
+        return None
+    if not isinstance(payload, dict):
+        blockers.append("reprise verify runtime Épingles artifact must contain a mapping")
+        checks.append(_check("reprise_runtime_epingles_exact_head", "blocked", "not mapping"))
+        return None
+    checks.append(_check("reprise_runtime_epingles_exact_head", "passed", relative.as_posix()))
+    return payload
 
 
 def _safe_branch(value: str) -> bool:
@@ -103,6 +473,11 @@ def _validate_evidence_ref(value: str, label: str, blockers: list[str]) -> None:
         scheme = scheme_match.group(1).lower()
         if scheme not in SAFE_EVIDENCE_SCHEMES:
             blockers.append(f"{label} must use http, https, or openclaw-private scheme")
+        elif scheme == "openclaw-private" and not is_private_ref(value):
+            blockers.append(f"{label} must be a sanitized openclaw-private reference")
+        return
+    if value.lower().startswith("openclaw-private:"):
+        blockers.append(f"{label} must be a sanitized openclaw-private reference")
         return
     _validate_repo_path(value, label, blockers)
 
@@ -126,31 +501,51 @@ def _load_epingles_artifact(args: Namespace, subcommand: str) -> dict[str, Any]:
     checks: list[dict[str, str]] = list(status["checks"])
     task = _text(getattr(args, "task", None))
     path = _artifact_file(repo, _text(getattr(args, "artifact_file", None)), task)
-    facts["epingles_file"] = _relative_or_absolute(path, repo)
+    display_path = _relative_or_absolute(path, repo)
+    facts["epingles_file"] = display_path
+    runtime_requested = subcommand == "verify" and _reprise_runtime_evidence_requested(args)
+    repo_head_sha = _exact_repo_head(repo) if runtime_requested else ""
 
     artifact: dict[str, Any] | None = None
     if path is None:
         blockers.append(f"reprise {subcommand} needs --file or --task")
         checks.append(_check("reprise_epingles_file", "blocked", "missing"))
+    elif runtime_requested:
+        artifact = _load_committed_epingles_for_runtime(
+            repo,
+            path,
+            repo_head_sha,
+            blockers,
+            checks,
+        )
+        if artifact is not None:
+            checks.append(_check("reprise_epingles_file", "passed", display_path))
     elif not path.exists():
-        blockers.append(f"missing Epingles artifact file: {path}")
-        checks.append(_check("reprise_epingles_file", "blocked", str(path)))
+        blockers.append("missing Epingles artifact file")
+        checks.append(_check("reprise_epingles_file", "blocked", display_path))
     else:
-        try:
-            payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except OSError as exc:
-            blockers.append(f"cannot read Epingles artifact file {path}: {exc}")
-            checks.append(_check("reprise_epingles_file", "blocked", str(exc)))
-        except yaml.YAMLError as exc:
-            blockers.append(f"invalid Epingles artifact YAML: {exc}")
-            checks.append(_check("reprise_epingles_yaml", "blocked", str(exc)))
+        raw, _, read_status = _read_epingles_snapshot(path)
+        if raw is None or read_status != "ok":
+            blockers.append(
+                "cannot read bounded regular Epingles artifact without symlink components"
+            )
+            checks.append(_check("reprise_epingles_file", "blocked", read_status))
         else:
-            if not isinstance(payload, dict):
-                blockers.append("Epingles artifact YAML must contain a mapping")
-                checks.append(_check("reprise_epingles_mapping", "blocked", "not mapping"))
+            try:
+                payload = yaml.safe_load(raw.decode("utf-8"))
+            except UnicodeDecodeError:
+                blockers.append("Epingles artifact must be valid UTF-8")
+                checks.append(_check("reprise_epingles_yaml", "blocked", "invalid UTF-8"))
+            except yaml.YAMLError:
+                blockers.append("invalid Epingles artifact YAML")
+                checks.append(_check("reprise_epingles_yaml", "blocked", "invalid YAML"))
             else:
-                artifact = payload
-                checks.append(_check("reprise_epingles_file", "passed", str(path)))
+                if not isinstance(payload, dict):
+                    blockers.append("Epingles artifact YAML must contain a mapping")
+                    checks.append(_check("reprise_epingles_mapping", "blocked", "not mapping"))
+                else:
+                    artifact = payload
+                    checks.append(_check("reprise_epingles_file", "passed", display_path))
 
     if artifact is not None:
         validation = validate_artifact(artifact, "epingles")
@@ -158,6 +553,13 @@ def _load_epingles_artifact(args: Namespace, subcommand: str) -> dict[str, Any]:
         blockers.extend(validation["blockers"])
         checks.extend(validation["checks"])
         facts.update(validation["facts"])
+        artifact_task = _text(artifact.get("task_id"))
+        if task and artifact_task != task:
+            blockers.append(f"Epingles artifact task_id does not match --task: {artifact_task or 'missing'}")
+            checks.append(_check("reprise_epingles_task", "blocked", artifact_task or "missing"))
+        elif not task:
+            task = artifact_task
+            checks.append(_check("reprise_epingles_task", "passed", task or "missing"))
 
     return {
         "repo": repo,
@@ -166,6 +568,8 @@ def _load_epingles_artifact(args: Namespace, subcommand: str) -> dict[str, Any]:
         "blockers": blockers,
         "checks": checks,
         "task": task,
+        "path": path,
+        "repo_head_sha": repo_head_sha,
         "artifact": artifact,
     }
 
@@ -542,6 +946,562 @@ def _build_verification(
     }
 
 
+def _exact_repo_head(repo: Path) -> str:
+    git_context, _ = discover_git_context(repo)
+    if git_context is None or git_context.root != repo.resolve():
+        return ""
+    result = run_git(
+        git_context,
+        "rev-parse",
+        "--verify",
+        "HEAD^{commit}",
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    return result.stdout.strip().lower() if result.returncode == 0 else ""
+
+
+def _reprise_runtime_evidence_requested(args: Namespace) -> bool:
+    optional_inputs = (
+        "run_evidence",
+        "expected_sha256",
+        "private_ref",
+        "compagnon",
+        "compagnonnage_config_file",
+        "fil_ariane_file",
+        "fil_ariane_entry_id",
+    )
+    return any(getattr(args, name, None) is not None for name in optional_inputs) or bool(
+        getattr(args, "confirm_fil_ariane", False)
+    )
+
+
+def _runtime_validation_sha256(
+    verification: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> str:
+    evidence = verification.get("evidence")
+    validations = evidence.get("validation") if isinstance(evidence, dict) else None
+    if not isinstance(validations, list) or len(validations) != 1:
+        blockers.append(
+            "reprise verify runtime evidence needs exactly one --validation per cockpit run"
+        )
+        checks.append(_check("reprise_runtime_validation_binding", "blocked", "ambiguous"))
+        return ""
+    validation = validations[0]
+    if not isinstance(validation, str):
+        blockers.append("reprise verify runtime validation must be one command string")
+        checks.append(_check("reprise_runtime_validation_binding", "blocked", "invalid"))
+        return ""
+    try:
+        argv = shlex.split(validation)
+    except ValueError:
+        argv = []
+    digest = command_argv_sha256(argv)
+    if not digest:
+        blockers.append("reprise verify runtime validation must parse to a non-empty argv")
+        checks.append(_check("reprise_runtime_validation_binding", "blocked", "invalid"))
+        return ""
+    checks.append(_check("reprise_runtime_validation_binding", "passed", digest))
+    return digest
+
+
+def _runtime_status_allowed(outcome: str, terminal_status: str) -> bool:
+    if outcome in {"resolved", "fixed-pending-verify"}:
+        return terminal_status == "succeeded"
+    if outcome == "still-failing":
+        return terminal_status == "failed"
+    if outcome == "accepted-risk":
+        return terminal_status in {"succeeded", "failed"}
+    return False
+
+
+def _safe_runtime_evidence_refs(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    sanitized: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            continue
+        candidate = item.strip()
+        ref_blockers: list[str] = []
+        _validate_evidence_ref(candidate, "runtime evidence reference", ref_blockers)
+        if not ref_blockers:
+            sanitized.append(candidate)
+    return sanitized
+
+
+def _sanitized_runtime_verification(
+    value: object,
+    *,
+    rejected_evidence_refs: set[str] | None = None,
+) -> dict[str, Any] | None:
+    """Redact private argv and rejected values from runtime-facing reports."""
+
+    if not isinstance(value, dict):
+        return None
+    evidence = value.get("evidence")
+    validations = evidence.get("validation") if isinstance(evidence, dict) else None
+    rejected = rejected_evidence_refs or set()
+    evidence_refs = [
+        reference
+        for reference in _safe_runtime_evidence_refs(
+            evidence.get("evidence_refs") if isinstance(evidence, dict) else None
+        )
+        if reference not in rejected
+    ]
+    target = value.get("target") if isinstance(value.get("target"), dict) else {}
+    target_branch = _text(target.get("branch"))
+    target_head_sha = _text(target.get("head_sha"))
+    requested_outcome = _text(value.get("requested_outcome"))
+    source = value.get("source_epingles") if isinstance(value.get("source_epingles"), dict) else {}
+    source_id = _text(source.get("id"))
+    source_task_id = _text(source.get("task_id"))
+
+    selected_findings: list[dict[str, Any]] = []
+    for finding in _items(value.get("selected_findings")):
+        finding_id = _text(finding.get("id"))
+        if not ID_RE.fullmatch(finding_id):
+            continue
+        selected_findings.append({"id": finding_id})
+
+    transitions: list[dict[str, Any]] = []
+    for transition in _items(value.get("proposed_transitions")):
+        finding_id = _text(transition.get("finding_id"))
+        transitions.append(
+            {
+                "finding_id": finding_id if ID_RE.fullmatch(finding_id) else None,
+                "from": _safe_runtime_token(transition.get("from")),
+                "to": requested_outcome if requested_outcome in VERIFY_OUTCOMES else None,
+                "evidence_refs": evidence_refs,
+            }
+        )
+
+    return {
+        "status": value.get("status") if value.get("status") in {"ready", "blocked"} else "blocked",
+        "source_epingles": {
+            "id": source_id if ID_RE.fullmatch(source_id) else None,
+            "task_id": source_task_id if ID_RE.fullmatch(source_task_id) else None,
+        },
+        "selected_findings": selected_findings,
+        "target": {
+            "base_branch": _text(target.get("base_branch")) or "dev",
+            "branch": target_branch if _safe_branch(target_branch) else None,
+            "head_sha": target_head_sha if HEX40_RE.fullmatch(target_head_sha) else None,
+        },
+        "evidence": {
+            "validation_count": len(validations) if isinstance(validations, list) else 0,
+            "evidence_refs": evidence_refs,
+        },
+        "requested_outcome": requested_outcome if requested_outcome in VERIFY_OUTCOMES else None,
+        "proposed_transitions": transitions,
+        "policy": value.get("policy") if isinstance(value.get("policy"), dict) else {},
+    }
+
+
+def _safe_runtime_alias(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return (
+        text
+        if text
+        and SAFE_ALIAS_RE.fullmatch(text)
+        and not any(character in text for character in "/\\:@")
+        else None
+    )
+
+
+def _safe_runtime_token(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}", text) else None
+
+
+def _sanitized_compagnonnage_verification(value: object) -> dict[str, Any]:
+    verification = value if isinstance(value, dict) else {}
+    run_id_value = verification.get("run_id")
+    run_id = (
+        run_id_value.strip()
+        if isinstance(run_id_value, str) and FIL_ARIANE_RUN_ID_RE.fullmatch(run_id_value.strip())
+        else None
+    )
+    resume_value = verification.get("resume_from_run")
+    resume_from_run = (
+        resume_value.strip()
+        if isinstance(resume_value, str) and FIL_ARIANE_RUN_ID_RE.fullmatch(resume_value.strip())
+        else None
+    )
+    digest_value = verification.get("sha256")
+    digest = (
+        digest_value.strip()
+        if isinstance(digest_value, str) and HEX64_RE.fullmatch(digest_value.strip())
+        else None
+    )
+    status_value = verification.get("terminal_status")
+    terminal_status = (
+        status_value.strip()
+        if isinstance(status_value, str) and status_value.strip() in SAFE_RUNTIME_STATUSES
+        else None
+    )
+    attempt_value = verification.get("attempt")
+    attempt = (
+        attempt_value
+        if isinstance(attempt_value, int) and not isinstance(attempt_value, bool) and attempt_value > 0
+        else None
+    )
+    resumable_value = verification.get("resumable")
+    resumable = resumable_value if isinstance(resumable_value, bool) else None
+    permission_value = verification.get("permission_tier")
+    permission_tier = (
+        permission_value.strip()
+        if isinstance(permission_value, str) and permission_value.strip() in SAFE_PERMISSION_TIERS
+        else None
+    )
+    policy_value = verification.get("evidence_policy")
+    policy = policy_value if isinstance(policy_value, dict) else {}
+
+    return {
+        "verified": verification.get("verified") is True,
+        "source_kind": (
+            "speculoos.cockpit-run"
+            if verification.get("source_kind") == "speculoos.cockpit-run"
+            else None
+        ),
+        "source_schema_version": "0.2" if verification.get("source_schema_version") == "0.2" else None,
+        "sha256": digest,
+        "command_sha256": (
+            verification.get("command_sha256")
+            if isinstance(verification.get("command_sha256"), str)
+            and HEX64_RE.fullmatch(verification["command_sha256"])
+            else None
+        ),
+        "run_id": run_id,
+        "attempt": attempt,
+        "terminal_status": terminal_status,
+        "resumable": resumable,
+        "resume_from_run": resume_from_run,
+        "executor": _safe_runtime_alias(verification.get("executor")),
+        "compagnon": _safe_runtime_alias(verification.get("compagnon")),
+        "mode": "validation" if verification.get("mode") == "validation" else None,
+        "permission_tier": permission_tier,
+        "evidence_policy": {
+            "required": policy.get("required") is True,
+            "structured_report": _safe_runtime_token(policy.get("structured_report")),
+            "changed_files": _safe_runtime_token(policy.get("changed_files")),
+        },
+        "worker_authority": {
+            "merge": False,
+            "publish": False,
+            "output_role": "evidence",
+        },
+        "execution": {"runs_executor": False, "writes": False},
+        "private_boundary": "argv, changed files, output, evidence path, and host details omitted",
+    }
+
+
+def _sanitized_compagnonnage_blockers(values: object) -> list[str]:
+    if not isinstance(values, list):
+        return ["Compagnonnage runtime evidence validation failed"]
+    sanitized: list[str] = []
+    for value in values:
+        text = value if isinstance(value, str) else ""
+        sanitized.append(
+            text
+            if text in SAFE_COMPAGNONNAGE_BLOCKERS
+            else "Compagnonnage runtime evidence validation failed"
+        )
+    deduplicated: list[str] = []
+    _extend_unique(deduplicated, sanitized)
+    return deduplicated
+
+
+def _sanitized_runtime_facts(value: object) -> dict[str, str]:
+    """Expose only bounded, non-host-specific runtime verification facts."""
+
+    facts = value if isinstance(value, dict) else {}
+    safe: dict[str, str] = {}
+    branch_keys = {"base_branch", "branch"}
+    enum_values = {
+        "worktree": {"clean", "dirty", "unknown"},
+        "base_branch_present": {"true", "false"},
+        "reprise_runtime_evidence": {"requested", "not_requested"},
+        "reprise_fil_ariane_applied": {"true", "false"},
+    }
+    count_keys = {
+        "ahead",
+        "behind",
+        "reprise_verify_selected_findings",
+        "reprise_verify_validation_commands",
+        "reprise_verify_evidence_refs",
+    }
+    for key in branch_keys:
+        text = _text(facts.get(key))
+        if _safe_branch(text):
+            safe[key] = text
+    head = _text(facts.get("head"))
+    if re.fullmatch(r"[0-9a-f]{7,40}", head):
+        safe["head"] = head
+    for key, allowed in enum_values.items():
+        text = _text(facts.get(key))
+        if text in allowed:
+            safe[key] = text
+    for key in count_keys:
+        text = _text(facts.get(key))
+        if text.isdigit():
+            safe[key] = text
+    artifact_file = _text(facts.get("epingles_file"))
+    artifact_file_blockers: list[str] = []
+    if artifact_file in {"external", "missing", "unsafe"}:
+        safe["epingles_file"] = artifact_file
+    elif artifact_file:
+        _validate_repo_path(artifact_file, "epingles_file", artifact_file_blockers)
+        if not artifact_file_blockers:
+            safe["epingles_file"] = artifact_file
+    outcome = _text(facts.get("reprise_verify_outcome"))
+    if outcome in VERIFY_OUTCOMES:
+        safe["reprise_verify_outcome"] = outcome
+    compagnon = _safe_runtime_alias(facts.get("reprise_runtime_compagnon"))
+    if compagnon:
+        safe["reprise_runtime_compagnon"] = compagnon
+    return safe
+
+
+def _sanitized_runtime_messages(value: object, *, warning: bool = False) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    sanitized: list[str] = []
+    safe_uri_contract_messages = {
+        "reprise verify runtime private reference must use a sanitized openclaw-private:// alias",
+        "reprise verify runtime evidence needs exactly one sanitized openclaw-private:// reference",
+    }
+    for item in value:
+        text = item.strip() if isinstance(item, str) else ""
+        if not text:
+            continue
+        if ": " in text:
+            text = text.split(": ", 1)[0]
+        if text not in safe_uri_contract_messages and (
+            any(character in text for character in "\r\n\t\\")
+            or "/" in text
+            or "openclaw-private" in text.lower()
+            or "http:" in text.lower()
+            or "https:" in text.lower()
+            or len(text) > 240
+        ):
+            text = (
+                "Reprise runtime verification emitted warnings"
+                if warning
+                else "Reprise runtime verification blocked"
+            )
+        if text not in sanitized:
+            sanitized.append(text)
+    return sanitized
+
+
+def _sanitized_runtime_checks(value: object) -> list[dict[str, str]]:
+    if not isinstance(value, list):
+        return []
+    sanitized: list[dict[str, str]] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        name = _text(item.get("name"))
+        status = _text(item.get("status"))
+        if not re.fullmatch(r"[a-z0-9_]+", name) or status not in {
+            "passed",
+            "blocked",
+            "warning",
+        }:
+            continue
+        sanitized.append(
+            {
+                "name": name,
+                "status": status,
+                "detail": "redacted" if _text(item.get("detail")) else "",
+            }
+        )
+    return sanitized
+
+
+def _collect_reprise_runtime_evidence(
+    args: Namespace,
+    repo: Path,
+    task: str,
+    verification: dict[str, Any],
+    repo_head_sha: str,
+    blockers: list[str],
+    warnings: list[str],
+    checks: list[dict[str, str]],
+) -> dict[str, Any]:
+    run_evidence = _text(getattr(args, "run_evidence", None))
+    expected_sha256 = _text(getattr(args, "expected_sha256", None))
+    private_ref = _text(getattr(args, "private_ref", None))
+    if not run_evidence:
+        blockers.append("reprise verify runtime evidence needs --run-evidence")
+    if not expected_sha256:
+        blockers.append("reprise verify runtime evidence needs --expected-sha256")
+    private_ref_is_valid = bool(private_ref and is_private_ref(private_ref))
+    if not private_ref:
+        blockers.append("reprise verify runtime evidence needs --private-ref")
+        checks.append(_check("reprise_runtime_private_ref", "blocked", "missing"))
+    elif not private_ref_is_valid:
+        blockers.append(
+            "reprise verify runtime private reference must use a sanitized openclaw-private:// alias"
+        )
+        checks.append(_check("reprise_runtime_private_ref", "blocked", "invalid"))
+    else:
+        checks.append(_check("reprise_runtime_private_ref", "passed", "opaque alias"))
+    target = verification.get("target")
+    target_head_sha = _text(target.get("head_sha")) if isinstance(target, dict) else ""
+    if not HEX40_RE.fullmatch(repo_head_sha):
+        blockers.append("reprise verify runtime evidence could not capture exact repository HEAD")
+        checks.append(_check("reprise_runtime_repo_head", "blocked", "missing"))
+    elif target_head_sha != repo_head_sha:
+        blockers.append("reprise verify runtime evidence target head does not match current repository HEAD")
+        checks.append(_check("reprise_runtime_repo_head", "blocked", repo_head_sha))
+    else:
+        checks.append(_check("reprise_runtime_repo_head", "passed", repo_head_sha))
+
+    evidence = verification.get("evidence")
+    evidence_refs = evidence.get("evidence_refs") if isinstance(evidence, dict) else None
+    private_evidence_refs = (
+        [
+            item.strip()
+            for item in evidence_refs
+            if isinstance(item, str) and is_private_ref(item.strip())
+        ]
+        if isinstance(evidence_refs, list)
+        else []
+    )
+    if private_ref_is_valid and (
+        len(private_evidence_refs) != 1 or private_evidence_refs[0] != private_ref
+    ):
+        blockers.append(
+            "reprise verify runtime private reference must match exactly one declared private --evidence-ref"
+        )
+        checks.append(_check("reprise_runtime_evidence_ref_binding", "blocked", "ambiguous"))
+    elif private_ref_is_valid:
+        checks.append(_check("reprise_runtime_evidence_ref_binding", "passed", "exact single match"))
+    validation_sha256 = _runtime_validation_sha256(verification, blockers, checks)
+
+    runtime_report: dict[str, Any] = {
+        "requested": True,
+        "status": "blocked",
+        "compagnonnage": None,
+        "fil_ariane": None,
+    }
+    if blockers:
+        checks.append(_check("reprise_runtime_prerequisites", "blocked", "Reprise verification is not ready"))
+        return runtime_report
+
+    compagnonnage_args = Namespace(
+        repo=getattr(args, "repo", "."),
+        base=getattr(args, "base", "dev"),
+        repo_slug=getattr(args, "repo_slug", None),
+        config_file=getattr(args, "compagnonnage_config_file", None),
+        task=task,
+        mode="validation",
+        run_evidence=run_evidence,
+        expected_sha256=expected_sha256,
+        expected_command_sha256=validation_sha256,
+        compagnon=getattr(args, "compagnon", None),
+    )
+    compagnonnage_report = collect_compagnonnage_verify_run(compagnonnage_args)
+    if compagnonnage_report["warnings"]:
+        _extend_unique(warnings, ["Compagnonnage emitted validation warnings"])
+    compagnonnage_blockers = _sanitized_compagnonnage_blockers(compagnonnage_report["blockers"])
+    _extend_unique(blockers, compagnonnage_blockers)
+    checks.append(
+        _check(
+            "reprise_runtime_compagnonnage",
+            "blocked" if compagnonnage_blockers else "passed",
+            "bounded validation evidence rejected" if compagnonnage_blockers else "bounded validation evidence accepted",
+        )
+    )
+    sanitized_compagnonnage = _sanitized_compagnonnage_verification(
+        compagnonnage_report["verification"]
+    )
+    runtime_report["compagnonnage"] = sanitized_compagnonnage
+    terminal_status = _text(sanitized_compagnonnage.get("terminal_status"))
+    requested_outcome = _text(verification.get("requested_outcome"))
+    if not blockers and not _runtime_status_allowed(requested_outcome, terminal_status):
+        blockers.append(
+            "reprise verify cockpit-run terminal status conflicts with requested outcome"
+        )
+        checks.append(_check("reprise_runtime_terminal_status", "blocked", terminal_status or "missing"))
+    elif not blockers:
+        checks.append(_check("reprise_runtime_terminal_status", "passed", terminal_status))
+    if blockers:
+        return runtime_report
+
+    finding_ids: list[str] = []
+    selected_findings = verification.get("selected_findings")
+    if isinstance(selected_findings, list):
+        finding_ids = [
+            _text(finding.get("id"))
+            for finding in selected_findings
+            if isinstance(finding, dict)
+        ]
+    if bool(getattr(args, "confirm_fil_ariane", False)) and _exact_repo_head(repo) != repo_head_sha:
+        blockers.append("reprise verify runtime evidence repository HEAD changed before Fil d'Ariane write")
+        checks.append(_check("reprise_runtime_repo_head_stable", "blocked", "HEAD changed"))
+        return runtime_report
+    if bool(getattr(args, "confirm_fil_ariane", False)):
+        checks.append(_check("reprise_runtime_repo_head_stable", "passed", repo_head_sha))
+
+    fil_ariane_args = Namespace(
+        repo=getattr(args, "repo", "."),
+        base=getattr(args, "base", "dev"),
+        repo_slug=getattr(args, "repo_slug", None),
+        task=task,
+        run_evidence=run_evidence,
+        private_ref=private_ref,
+        expected_sha256=expected_sha256,
+        entry_id=getattr(args, "fil_ariane_entry_id", None),
+        artifact_file=getattr(args, "fil_ariane_file", None),
+        confirm_record=bool(getattr(args, "confirm_fil_ariane", False)),
+        expected_repo_head_sha=repo_head_sha,
+    )
+    transition_context = {
+        "workflow_transition": "reprise-verify",
+        "finding_ids": finding_ids,
+        "requested_outcome": _text(verification.get("requested_outcome")),
+        "target_head_sha": _text(verification.get("target", {}).get("head_sha")),
+        "compagnon": _text(sanitized_compagnonnage.get("compagnon")),
+        "mode": "validation",
+        "validation_sha256": validation_sha256,
+        "evidence_ref": private_ref,
+    }
+    fil_ariane_report = collect_record_run(
+        fil_ariane_args,
+        transition_context=transition_context,
+    )
+    _extend_unique(warnings, list(fil_ariane_report["warnings"]))
+    _extend_unique(blockers, list(fil_ariane_report["blockers"]))
+    checks.extend(
+        check
+        for check in fil_ariane_report["checks"]
+        if check.get("name") not in {"write_boundary", "no_write_boundary"}
+    )
+    runtime_report["fil_ariane"] = {
+        "status": fil_ariane_report["status"],
+        "artifact_file": fil_ariane_report["facts"].get("artifact_file"),
+        "proposed_entry": fil_ariane_report["proposed_entry"],
+        "applied": fil_ariane_report["applied"],
+        "write_state": fil_ariane_report.get("write_state"),
+        "temporary_residue": fil_ariane_report["facts"].get("temporary_residue"),
+    }
+    runtime_report["status"] = (
+        "blocked" if blockers else "recorded" if fil_ariane_report["applied"] else "planned"
+    )
+    return runtime_report
+
+
 def collect_reprise_verify(args: Namespace) -> dict[str, Any]:
     loaded = _load_epingles_artifact(args, "verify")
     repo = loaded["repo"]
@@ -551,30 +1511,135 @@ def collect_reprise_verify(args: Namespace) -> dict[str, Any]:
     checks = loaded["checks"]
     artifact = loaded["artifact"]
     verification: dict[str, Any] | None = None
+    runtime_evidence: dict[str, Any] | None = None
+    runtime_requested = _reprise_runtime_evidence_requested(args)
+    repo_head_sha = loaded["repo_head_sha"] if runtime_requested else ""
 
     if artifact is not None:
         verification = _build_verification(artifact, args, blockers, checks)
+        if runtime_requested:
+            runtime_evidence = _collect_reprise_runtime_evidence(
+                args,
+                repo,
+                loaded["task"],
+                verification,
+                repo_head_sha,
+                blockers,
+                warnings,
+                checks,
+            )
         facts["reprise_verify_selected_findings"] = str(len(verification["selected_findings"]))
         facts["reprise_verify_validation_commands"] = str(len(verification["evidence"]["validation"]))
         facts["reprise_verify_evidence_refs"] = str(len(verification["evidence"]["evidence_refs"]))
         facts["reprise_verify_outcome"] = str(verification["requested_outcome"] or "")
+        facts["reprise_runtime_evidence"] = "requested" if runtime_evidence is not None else "not_requested"
+        if runtime_evidence is not None:
+            compagnon = runtime_evidence.get("compagnonnage")
+            fil_ariane = runtime_evidence.get("fil_ariane")
+            facts["reprise_runtime_compagnon"] = (
+                _text(compagnon.get("compagnon")) if isinstance(compagnon, dict) else "unresolved"
+            ) or "unresolved"
+            facts["reprise_fil_ariane_applied"] = (
+                "true" if isinstance(fil_ariane, dict) and fil_ariane.get("applied") is True else "false"
+            )
+
+    fil_ariane = (
+        runtime_evidence.get("fil_ariane")
+        if runtime_evidence and isinstance(runtime_evidence.get("fil_ariane"), dict)
+        else None
+    )
+    fil_ariane_applied = bool(
+        fil_ariane and fil_ariane.get("applied") is True
+    )
+    fil_ariane_write_state = _text(fil_ariane.get("write_state")) if fil_ariane else ""
+    temporary_residue = (
+        _text(fil_ariane.get("temporary_residue")) if fil_ariane else ""
+    )
+    boundary_check = (
+        _check(
+            "write_boundary",
+            "passed",
+            "explicit confirmation wrote only the sanitized Fil d'Ariane artifact",
+        )
+        if fil_ariane_applied
+        else _check(
+            "write_boundary",
+            "blocked",
+            (
+                "final artifact was not confirmed; invocation temporary "
+                f"residue is {temporary_residue} and requires inspection"
+            ),
+        )
+        if temporary_residue in {"preserved", "unknown"}
+        else _check(
+            "write_boundary",
+            "blocked",
+            "artifact write outcome is indeterminate; inspect before retry",
+        )
+        if fil_ariane_write_state == "indeterminate"
+        else _check("no_write_boundary", "passed", "no artifact write performed")
+    )
+
+    runtime_private_ref = _text(getattr(args, "private_ref", None))
+    rejected_runtime_refs = (
+        {runtime_private_ref}
+        if runtime_requested
+        and runtime_private_ref
+        and not is_private_ref(runtime_private_ref)
+        else set()
+    )
+    public_verification = (
+        _sanitized_runtime_verification(
+            verification,
+            rejected_evidence_refs=rejected_runtime_refs,
+        )
+        if runtime_requested
+        else verification
+    )
+    public_facts = _sanitized_runtime_facts(facts) if runtime_requested else facts
+    public_warnings = (
+        _sanitized_runtime_messages(warnings, warning=True)
+        if runtime_requested
+        else warnings
+    )
+    public_blockers = (
+        _sanitized_runtime_messages(blockers)
+        if runtime_requested
+        else blockers
+    )
+    public_checks = (
+        _sanitized_runtime_checks(checks + [boundary_check])
+        if runtime_requested
+        else checks + [boundary_check]
+    )
+    repo_slug = _text(getattr(args, "repo_slug", None))
+    public_repo_slug = (
+        repo_slug
+        if not runtime_requested
+        or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo_slug)
+        else None
+    )
+    public_task = loaded["task"] or None
+    if runtime_requested and (not isinstance(public_task, str) or not ID_RE.fullmatch(public_task)):
+        public_task = None
 
     return {
         "command": "reprise verify",
-        "repo": str(repo),
-        "repo_slug": getattr(args, "repo_slug", None),
-        "task": loaded["task"] or None,
-        "status": "blocked" if blockers else "ok",
-        "facts": facts,
-        "warnings": warnings,
-        "blockers": blockers,
-        "checks": checks + [_check("no_write_boundary", "passed", "verify command emitted Reprise verification only")],
+        "repo": "." if runtime_requested else str(repo),
+        "repo_slug": public_repo_slug,
+        "task": public_task,
+        "status": "blocked" if blockers else "recorded" if fil_ariane_applied else "ok",
+        "facts": public_facts,
+        "warnings": public_warnings,
+        "blockers": public_blockers,
+        "checks": public_checks,
         "planned_actions": [
-            "review reprise_verification before any future artifact update command exists",
+            "review reprise_verification and any runtime evidence before updating Epingles",
             "write Epingles state transitions only through a later explicit apply-capable command",
             "request fresh exact-head review after any future fix commit",
         ],
-        "reprise_verification": verification,
+        "reprise_verification": public_verification,
+        "runtime_evidence": runtime_evidence,
     }
 
 

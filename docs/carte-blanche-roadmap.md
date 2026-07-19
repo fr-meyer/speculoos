@@ -531,13 +531,14 @@ Current implemented slice:
 - `speculoos compagnonnage verify-run` shared `cockpit-run` `0.2` validation,
   mandatory digest verification, unambiguous adapter-to-profile resolution,
   mode compatibility, and sanitized no-execution readback
+- `reprise verify` reuse of the same validation-mode readback before proposing
+  or explicitly recording a sanitized Fil d'Ariane verification entry
 
 Remaining Compagnonnage work:
 
 - prepare/apply guards for future executor-profile changes
 - add a live Cursor Composer executor adapter; keep private host command
   material outside the repository
-- integration with Reprise evidence trails
 - broader adapters beyond the current local-command and handoff policy shapes
 - explicit worker-run selection once profile resolution and evidence storage are stable
 
@@ -559,10 +560,14 @@ Current implemented slice:
   private-reference, and expected-digest gates
 - grouped evidence-trail counts by kind/status, run terminal status, and private
   reference count
+- Reprise verification entries bound to selected finding ids, requested outcome,
+  a caller-declared target head that matches current repository HEAD,
+  successful Compagnonnage profile/mode readback, private evidence digest, and
+  explicit-confirmation-only writes
 
 Remaining Fil d'Ariane work:
 
-- integration with Loupe, Épingles, Reprise, Compagnonnage, and closeout
+- integration with Loupe, Épingles, plan/apply Reprise transitions, and closeout
   evidence
 - private evidence readback only through approved private-reference adapters
 
@@ -657,10 +662,26 @@ Safety policy:
 - Any fix commit invalidates previous review evidence until a fresh exact-head
   review is ready.
 
+Current evidence integration:
+
+- `reprise verify` can optionally require digest-pinned successful cockpit-run
+  evidence and an Épingles source that is a bounded, non-symlinked regular file
+  matching its exact-HEAD committed blob while ignoring Git replacement objects,
+  verify the run through Compagnonnage `validation` mode, and emit a deterministic
+  sanitized Fil d'Ariane entry proposal without echoing rejected private values
+- explicit `--confirm-fil-ariane` rechecks HEAD stability, then holds the
+  verified Git ref locked through replacement and writes only that validated
+  trail entry through a no-follow parent directory descriptor; success requires
+  the exact abort acknowledgement, zero lock-process exit, completed response
+  reader, exact protocol EOF, and confirmed directory durability, while any
+  unconfirmed post-replacement lifecycle is reported indeterminate and requires
+  inspection before retry; symlinked destination components are refused, while
+  transition-only verification remains backward compatible and no-write
+
 Remaining Reprise work:
 
 - live apply execution behind an explicit confirmation flag, if/when safe
-- Fil d'Ariane evidence capture for each plan/apply/verify transition
+- Fil d'Ariane evidence capture for plan/apply transitions
 
 ### Moulinette
 
@@ -956,9 +977,14 @@ Landed implementation order after reconciliation:
     validated fresh-rerun lineage. PR #283 added sanitized Fil d'Ariane
     ingestion, and PR #284 added read-only Compagnonnage verification against
     one compatible profile and workflow mode.
+15. **Reprise verification trail integration.** The post-reconciliation slice
+    reuses the existing current-adapter contract inside `reprise verify`, keeps
+    transition-only behavior backward compatible, and permits only an explicit
+    sanitized Fil d'Ariane append after all Reprise and Compagnonnage gates pass.
 
-The shared evidence contract is complete for the current adapter set. A
-further extension begins only after a specific next executor adapter is
+The shared evidence contract is complete for the current adapter set. This
+Reprise stitching does not add an adapter or executor authority. A further
+adapter extension begins only after a specific next executor adapter is
 selected; that is a product decision rather than unfinished contract work.
 
 Remaining implementation order:

@@ -586,6 +586,7 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
     mode = _text(getattr(args, "mode", None))
     evidence_value = _text(getattr(args, "run_evidence", None))
     expected_sha256 = _text(getattr(args, "expected_sha256", None))
+    expected_command_sha256 = _text(getattr(args, "expected_command_sha256", None))
 
     if not task or not ID_RE.fullmatch(task):
         loaded["blockers"].append("--task must be a slug-safe id")
@@ -597,6 +598,10 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
         loaded["blockers"].append("missing --run-evidence")
     if not expected_sha256 or not HEX64_RE.fullmatch(expected_sha256):
         loaded["blockers"].append("--expected-sha256 must be a 64-character lowercase hex digest")
+    if expected_command_sha256 and not HEX64_RE.fullmatch(expected_command_sha256):
+        loaded["blockers"].append(
+            "--expected-command-sha256 must be a 64-character lowercase hex digest"
+        )
 
     evidence_path = Path(evidence_value) if evidence_value else Path("missing")
     if evidence_value and not evidence_path.is_absolute():
@@ -622,6 +627,13 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
     digest = hashlib.sha256(raw).hexdigest() if raw else ""
     if expected_sha256 and digest and digest != expected_sha256:
         loaded["blockers"].append("cockpit-run evidence SHA-256 does not match --expected-sha256")
+    if (
+        expected_command_sha256
+        and run.get("command_sha256") != expected_command_sha256
+    ):
+        loaded["blockers"].append(
+            "cockpit-run evidence command does not match declared Reprise validation"
+        )
 
     profile: dict[str, Any] | None = None
     profile_name = ""
@@ -673,6 +685,7 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
             "cockpit_run_executor": _text(run["executor"]) or "missing",
             "cockpit_run_status": _text(run["run_status"]) or "missing",
             "cockpit_run_evidence_sha256": digest or "missing",
+            "cockpit_run_command_sha256": _text(run.get("command_sha256")) or "missing",
             "cockpit_run_source": "read-only private input",
             "cockpit_run_adapter_match_count": (
                 str(len(adapter_matches))
@@ -713,6 +726,7 @@ def collect_compagnonnage_verify_run(args: Namespace) -> dict[str, Any]:
         "source_kind": "speculoos.cockpit-run",
         "source_schema_version": "0.2",
         "sha256": digest or None,
+        "command_sha256": _text(run.get("command_sha256")) or None,
         "run_id": run["run_id"] or None,
         "attempt": run["attempt"],
         "terminal_status": run["run_status"] or None,

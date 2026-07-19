@@ -79,6 +79,7 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos cockpit-run --task pr-065-example --executor local-command --command "python3 -m unittest discover -s tests -q" --allowed-path src/ --evidence-dir tmp/speculoos/runs/pr-065-example --run-id validation-two --resume-from-run validation-one --timeout-seconds 1800 --json
 ./.venv/bin/speculoos compagnonnage verify-run --task pr-065-example --mode validation --run-evidence <private-run-evidence.json> --expected-sha256 <sha256> --json
 ./.venv/bin/speculoos fil-ariane record-run --task pr-065-example --run-evidence <private-run-evidence.json> --private-ref openclaw-private://runs/speculoos/pr-065-example/validation-two --expected-sha256 <sha256> --json
+./.venv/bin/speculoos reprise verify --file .speculoos/epingles/pr-065-example.yaml --select-finding missing-guard --target-branch speculoos/pr-065-example --target-head-sha <sha> --validation "python3 -m unittest discover -s tests -q" --evidence-ref openclaw-private://runs/speculoos/pr-065-example/validation-two --outcome resolved --run-evidence <private-run-evidence.json> --expected-sha256 <sha256> --private-ref openclaw-private://runs/speculoos/pr-065-example/validation-two --json
 ./.venv/bin/speculoos closeout-evidence --task pr-065-example --pr 65 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-065-example/merge.json --run-evidence tmp/speculoos/runs/pr-065-example/run.json --changed-path src/example.py --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ./.venv/bin/speculoos closeout-evidence --task pr-070-metadata-closeout --pr 70 --merge-commit <merge-sha> --merge-evidence tmp/speculoos/merges/pr-070/merge.json --metadata-only --changed-path .speculoos/manifest.yaml --validation "./.venv/bin/python -m unittest discover -s tests -q: passed" --project-item <project-item-id> --project-status Done --local-branch-deleted --remote-branch-deleted --json
 ```
@@ -333,9 +334,42 @@ push, request review, merge, release, or mutate external surfaces.
 `reprise verify` consumes selected Épingles plus validation evidence and emits
 no-write proposed finding-state transitions such as `resolved`,
 `accepted-risk`, or `still-failing`. It requires a safe target branch, exact
-head SHA, validation commands, sanitized evidence refs, and an explicit outcome;
-it does not update the finding ledger, apply fixes, request review, push, merge,
-release, or mutate external surfaces.
+head SHA, validation commands, sanitized evidence refs, and an explicit outcome.
+Optionally, the all-or-none `--run-evidence`, `--expected-sha256`, and
+`--private-ref` inputs first require the declared target head to equal the
+current exact repository HEAD. Runtime-bound verification also requires the
+Épingles source to be a bounded regular in-repository file, without symlink
+components, whose bytes and executable mode match its blob at that captured
+HEAD; Git replacement objects are ignored for HEAD, tree, blob, and cleanliness
+checks, while an absolute path to that same in-repository file remains valid.
+Private references use bounded path segments only; malformed private-scheme
+attempts are rejected and omitted from blocked runtime reports. Reprise
+then verifies one successful immutable `cockpit-run` through Compagnonnage in
+`validation` mode and emits a deterministic sanitized Fil d'Ariane proposal.
+Blocked runtime reports omit invalid private values and proposals.
+`--confirm-fil-ariane` rechecks HEAD stability and may append only that validated
+entry under `.speculoos/fil-ariane/`; the destination must have no symlink
+components, and the atomic replacement is relative to a verified no-follow
+parent directory descriptor while a prepared Git ref transaction verifies and
+holds exact HEAD through replacement. Success additionally requires the exact
+abort acknowledgement, zero process exit, bounded exact protocol EOF, and
+confirmed directory durability. Lock-protocol reads have monotonic deadlines;
+failed transactions receive a bounded graceful-termination window so Git can
+remove prepared ref locks, then their process group is force-cleaned if inherited
+stdout still prevents completion. New destinations use an atomic no-replace rename; existing destinations use an
+atomic exchange, followed by identity checks for both the installed replacement
+and displaced prior artifact. The displaced artifact remains under the
+invocation's randomized temporary name for inspection, and failed
+pre-replacement attempts likewise preserve their invocation temp because POSIX
+cannot conditionally unlink a name by inode without a swap race. No temp-name
+pattern is ever cleaned automatically, and platforms without the safe rename
+primitives fail closed. Mixed legacy/nested Reprise binding shapes are rejected. A lost,
+timed-out, malformed, or otherwise unconfirmed post-replacement lifecycle reports
+`write_state: indeterminate`, with no contradictory passed write/no-write
+boundary, and requires inspection before retry instead of claiming rollback or
+success. Without confirmation the whole integration is
+read-only. Reprise never updates the finding ledger, applies
+fixes, requests review, pushes, merges, releases, or mutates external surfaces.
 
 `reprise request-review` consumes selected Épingles plus validation evidence and
 emits a no-write exact-head Mergeguez review request plan. It binds the selected
@@ -372,9 +406,11 @@ provider or route write occurs.
 `.speculoos/compagnonnage.yaml` executor-profile metadata. They report
 available Compagnon profiles, resolve no-execution handoff policy for a task and
 mode, detect adapter availability with PATH lookup only, and verify immutable
-private `cockpit-run` evidence against one compatible profile. They do not run
-executors, change branches, publish, merge, or emit private adapter command or
-run material.
+private `cockpit-run` evidence against one compatible profile. The same
+sanitized verification is reused by optional `reprise verify` runtime evidence
+before any Fil d'Ariane proposal or confirmed append. They do not run executors,
+change branches, publish, merge, or emit private adapter command or run
+material.
 
 `runtime-gate check` combines those two contracts for one workflow step. It
 requires sanitized Boussole runtime evidence, checks the selected Compagnon mode
