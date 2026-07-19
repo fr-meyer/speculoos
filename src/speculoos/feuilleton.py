@@ -9,7 +9,15 @@ from typing import Any
 
 import yaml
 
-from .artifacts import validate_artifact
+from .artifacts import (
+    FEUILLETON_EPISODE_STATUSES,
+    FEUILLETON_EXECUTABLE_STATUSES,
+    FEUILLETON_FEATURE_STRATEGIES,
+    FEUILLETON_TERMINAL_STATUSES,
+    ID_RE,
+    is_safe_branch_alias,
+    validate_artifact,
+)
 from .reporting import emit_report
 from .status import collect_status
 
@@ -127,6 +135,8 @@ def _episode_from_input(raw: str, index: int, blockers: list[str]) -> dict[str, 
     evidence_refs = _split_many(_values(payload, "evidence_ref", "evidence_refs"))
     run_strategy = _first(payload, "run_location", "strategy") or "feature_branch"
     branch = _first(payload, "branch")
+    task_id = _first(payload, "task_id", "task")
+    base_branch = _first(payload, "base_branch", "base")
     status = _first(payload, "status") or "planned"
 
     episode: dict[str, Any] = {
@@ -141,6 +151,8 @@ def _episode_from_input(raw: str, index: int, blockers: list[str]) -> dict[str, 
             "strategy": run_strategy,
             "branch": branch or None,
         },
+        "task_id": task_id or None,
+        "base_branch": base_branch or None,
     }
     title = _first(payload, "title")
     if title:
@@ -163,6 +175,12 @@ def _episode_patch_from_input(raw: str, index: int, blockers: list[str]) -> dict
     status = _first(payload, "status")
     if status:
         patch["status"] = status
+    task_id = _first(payload, "task_id", "task")
+    if task_id:
+        patch["task_id"] = task_id
+    base_branch = _first(payload, "base_branch", "base")
+    if base_branch:
+        patch["base_branch"] = base_branch
     dependencies = _split_many(_values(payload, "depends", "dependency", "dependencies"))
     if dependencies:
         patch["dependencies"] = dependencies
@@ -218,7 +236,7 @@ def _merge_episode_patch(episodes: list[Any], patch: dict[str, Any]) -> None:
     episode_id = _text(patch.get("id"))
     for episode in episodes:
         if isinstance(episode, dict) and _text(episode.get("id")) == episode_id:
-            for key in ("objective", "status", "title"):
+            for key in ("objective", "status", "title", "task_id", "base_branch"):
                 if key in patch:
                     episode[key] = patch[key]
             for key in ("dependencies", "acceptance_criteria", "allowed_paths", "validation", "evidence_refs"):
@@ -242,6 +260,8 @@ def _merge_episode_patch(episodes: list[Any], patch: dict[str, Any]) -> None:
             "allowed_paths": _list(patch.get("allowed_paths")),
             "validation": _list(patch.get("validation")),
             "run_location": _merge_run_location({}, patch.get("run_location")),
+            "task_id": _text(patch.get("task_id")) or None,
+            "base_branch": _text(patch.get("base_branch")) or None,
         }
     )
 
@@ -251,7 +271,7 @@ def _episode_label(episode: dict[str, Any], index: int) -> str:
 
 
 def _episode_status(episode: dict[str, Any]) -> str:
-    return _text(episode.get("status")) or "planned"
+    return _text(episode.get("status"))
 
 
 def _episode_summary(episode: dict[str, Any], index: int) -> dict[str, Any]:
@@ -265,6 +285,9 @@ def _episode_summary(episode: dict[str, Any], index: int) -> dict[str, Any]:
         "allowed_paths": _list(episode.get("allowed_paths")),
         "validation": _list(episode.get("validation")),
         "run_location": run_location if isinstance(run_location, dict) else {},
+        "task_id": _text(episode.get("task_id")) or None,
+        "base_branch": _text(episode.get("base_branch")) or None,
+        "head_branch": _text(run_location.get("branch")) if isinstance(run_location, dict) else "",
         "evidence_refs": _list(episode.get("evidence_refs")),
     }
     title = _text(episode.get("title"))
@@ -295,6 +318,8 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
         return {"status": "blocked", "missing": missing}
 
     seen_ids: set[str] = set()
+    seen_task_ids: set[str] = set()
+    seen_head_branches: set[str] = set()
     for index, episode in enumerate(episodes, start=1):
         if not isinstance(episode, dict):
             missing.append(f"episode:{index}:mapping")
@@ -304,6 +329,10 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
         status = _text(episode.get("status"))
         if not episode_id:
             missing.append(f"episode:{label}:id")
+        elif episode_id in seen_ids:
+            missing.append(f"episode:{label}:duplicate_id")
+        if status not in FEUILLETON_EPISODE_STATUSES:
+            missing.append(f"episode:{label}:status")
         if status == "blocked":
             missing.append(f"episode:{label}:status")
         if status == "skipped":
@@ -313,6 +342,19 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
         for field in ("objective", "acceptance_criteria", "allowed_paths", "validation"):
             if not _has_content(episode.get(field)):
                 missing.append(f"episode:{label}:{field}")
+        if status == "completed" and not _has_content(episode.get("evidence_refs")):
+            missing.append(f"episode:{label}:evidence_refs")
+        if status in FEUILLETON_EXECUTABLE_STATUSES:
+            task_id = _text(episode.get("task_id"))
+            base_branch = _text(episode.get("base_branch"))
+            if not ID_RE.fullmatch(task_id):
+                missing.append(f"episode:{label}:task_id")
+            elif task_id in seen_task_ids:
+                missing.append(f"episode:{label}:duplicate_task_id")
+            if task_id:
+                seen_task_ids.add(task_id)
+            if not is_safe_branch_alias(base_branch):
+                missing.append(f"episode:{label}:base_branch")
         dependencies = episode.get("dependencies")
         if isinstance(dependencies, list):
             for dependency in dependencies:
@@ -323,9 +365,26 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
         run_location = episode.get("run_location")
         if not isinstance(run_location, dict) or not _text(run_location.get("strategy")):
             missing.append(f"episode:{label}:run_location")
+        elif status in FEUILLETON_EXECUTABLE_STATUSES:
+            strategy = _text(run_location.get("strategy"))
+            head_branch = _text(run_location.get("branch"))
+            if strategy not in FEUILLETON_FEATURE_STRATEGIES:
+                missing.append(f"episode:{label}:strategy")
+            if not is_safe_branch_alias(head_branch):
+                missing.append(f"episode:{label}:head_branch")
+            elif head_branch in seen_head_branches:
+                missing.append(f"episode:{label}:duplicate_head_branch")
+            if head_branch:
+                seen_head_branches.add(head_branch)
+            base_branch = _text(episode.get("base_branch"))
+            if base_branch != "dev":
+                missing.append(f"episode:{label}:base_branch")
+            if head_branch and head_branch == base_branch:
+                missing.append(f"episode:{label}:head_matches_base")
         if episode_id:
             seen_ids.add(episode_id)
 
+    missing = list(dict.fromkeys(missing))
     if missing:
         return {"status": "blocked", "missing": missing}
     return {"status": "ready"}
@@ -344,6 +403,15 @@ def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
         "validation": "Each active episode needs validation commands.",
         "dependencies": "Episode dependencies must only reference earlier episodes.",
         "run_location": "Each active episode needs a run strategy.",
+        "strategy": "Executable episodes use only feature_branch or new-worktree strategies.",
+        "task_id": "Each executable episode needs an explicit slug-safe task id."},{
+        "base_branch": "Each executable feature episode needs explicit base branch dev.",
+        "head_branch": "Each executable episode needs an explicit head branch.",
+        "head_matches_base": "Executable episode head and base branches must differ.",
+        "evidence_refs": "Each completed episode needs safe completion evidence.",
+        "duplicate_id": "Episode ids must be unique.",
+        "duplicate_task_id": "Executable episode task ids must be unique.",
+        "duplicate_head_branch": "Executable episode head branches must be unique.",
     }
     for field in readiness.get("missing", []):
         field_name = str(field).split(":")[-1]
@@ -418,15 +486,139 @@ def _following_pending_episode(
     current_index: int,
 ) -> tuple[int, dict[str, Any]] | None:
     for index, episode in enumerate(episodes[current_index + 1 :], start=current_index + 1):
-        if _episode_status(episode) not in {"completed", "skipped"}:
+        if _episode_status(episode) not in FEUILLETON_TERMINAL_STATUSES:
             return index, episode
     return None
+
+
+def _next_selection(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Select at most one dependency-satisfied planned episode without writing."""
+
+    episodes = _collect_episode_dicts(artifact)
+    readiness = _readiness(artifact)
+    declared_ready_state = artifact.get("ready_state")
+    declared_ready = (
+        isinstance(declared_ready_state, dict)
+        and _text(declared_ready_state.get("status")) == "ready"
+        and _text(artifact.get("status")) == "ready"
+    )
+    common: dict[str, Any] = {
+        "episode": None,
+        "blocked_episode_ids": [],
+        "unsatisfied_dependencies": [],
+    }
+    invalid_statuses = [
+        {
+            "episode_id": _episode_label(episode, index),
+            "status": _episode_status(episode) or "missing",
+        }
+        for index, episode in enumerate(episodes, start=1)
+        if _episode_status(episode) not in FEUILLETON_EPISODE_STATUSES
+    ]
+    if invalid_statuses:
+        return {
+            **common,
+            "status": "blocked",
+            "reason": "invalid_episode_status",
+            "details": invalid_statuses,
+        }
+    blocked_status_markers = {
+        f"episode:{_episode_label(episode, index)}:status"
+        for index, episode in enumerate(episodes, start=1)
+        if _episode_status(episode) == "blocked"
+    }
+    readiness_missing = [
+        item for item in readiness.get("missing", []) if item not in blocked_status_markers
+    ]
+    if readiness_missing:
+        return {
+            **common,
+            "status": "blocked",
+            "reason": "artifact_not_ready",
+            "details": readiness_missing,
+        }
+    if not declared_ready:
+        return {
+            **common,
+            "status": "blocked",
+            "reason": "artifact_not_marked_ready",
+            "details": ["set status and ready_state.status to ready after migration/readiness review"],
+        }
+
+    in_progress = [
+        (index, episode)
+        for index, episode in enumerate(episodes, start=1)
+        if _episode_status(episode) == "in_progress"
+    ]
+    if in_progress:
+        return {
+            **common,
+            "status": "blocked",
+            "reason": "episode_in_progress",
+            "details": [_episode_label(episode, index) for index, episode in in_progress],
+        }
+
+    blocked_ids = [
+        _episode_label(episode, index)
+        for index, episode in enumerate(episodes, start=1)
+        if _episode_status(episode) == "blocked"
+    ]
+    if blocked_ids:
+        return {
+            **common,
+            "status": "blocked",
+            "reason": "blocked_episode",
+            "blocked_episode_ids": blocked_ids,
+            "unsatisfied_dependencies": [],
+            "details": blocked_ids,
+        }
+
+    episode_by_id = {
+        _episode_label(episode, index): episode
+        for index, episode in enumerate(episodes, start=1)
+    }
+    unsatisfied: list[dict[str, Any]] = []
+    for index, episode in enumerate(episodes, start=1):
+        if _episode_status(episode) != "planned":
+            continue
+        dependencies = _list(episode.get("dependencies"))
+        pending_dependencies = [
+            dependency
+            for dependency in dependencies
+            if _episode_status(episode_by_id.get(dependency, {})) not in FEUILLETON_TERMINAL_STATUSES
+        ]
+        if pending_dependencies:
+            unsatisfied.append({"episode_id": _episode_label(episode, index), "dependencies": pending_dependencies})
+            continue
+        return {
+            **common,
+            "status": "selected",
+            "reason": "eligible_planned_episode",
+            "episode": _episode_summary(episode, index),
+            "details": [],
+        }
+
+    if unsatisfied:
+        return {
+            **common,
+            "status": "blocked",
+            "reason": "unsatisfied_dependencies",
+            "unsatisfied_dependencies": unsatisfied,
+            "details": unsatisfied,
+        }
+    return {
+        **common,
+        "status": "exhausted",
+        "reason": "all_episodes_terminal",
+        "details": [],
+    }
 
 
 def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
     readiness = _readiness(artifact)
     blockers: list[str] = []
     episodes = _collect_episode_dicts(artifact)
+    selection = _next_selection(artifact)
     episode_by_id = {
         _episode_label(episode, index): episode
         for index, episode in enumerate(episodes, start=1)
@@ -448,7 +640,7 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
             skipped_episode_ids.append(label)
             continue
         pending_episode_ids.append(label)
-        if current_index is None:
+        if status == "in_progress" and current_index is None:
             current_index = index
 
     if readiness["status"] != "ready":
@@ -456,6 +648,13 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
         for item in readiness.get("missing", []):
             blockers.append(f"feuilleton advance missing {item}")
 
+    if current_index is None and selection["status"] == "selected":
+        selected_episode = selection.get("episode")
+        selected_id = _text(selected_episode.get("id")) if isinstance(selected_episode, dict) else ""
+        current_index = next(
+            (index for index, episode in enumerate(episodes) if _text(episode.get("id")) == selected_id),
+            None,
+        )
     current_episode = episodes[current_index] if current_index is not None else None
     following = (
         _following_pending_episode(episodes, current_index)
@@ -463,7 +662,7 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
         else None
     )
     dependency_statuses: list[dict[str, str]] = []
-    action = "sequence_complete"
+    action = "sequence_complete" if selection["status"] == "exhausted" else "inspect_episode"
     required_before_next: list[str] = []
 
     if current_episode is not None:
@@ -474,9 +673,6 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
             "in_progress": "continue_episode",
             "blocked": "resolve_blocked_episode",
         }.get(current_status, "inspect_episode")
-        if current_status == "blocked":
-            blockers.append(f"feuilleton advance current episode is blocked:{current_label}")
-
         for dependency in _list(current_episode.get("dependencies")):
             dependency_episode = episode_by_id.get(dependency)
             dependency_status = _episode_status(dependency_episode) if dependency_episode else "missing"
@@ -491,6 +687,9 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
                 "record evidence_refs on the completed episode before advancing later",
             ]
 
+    if current_episode is None and selection["status"] == "blocked":
+        blockers.append(f"feuilleton advance blocked:{selection['reason']}")
+        action = "blocked"
     status = "blocked" if blockers else ("complete" if current_episode is None else "ready")
     return {
         "status": status,
@@ -511,13 +710,15 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
         "pending_episode_ids": pending_episode_ids,
         "dependency_statuses": dependency_statuses,
         "required_before_next": required_before_next,
+        "next_selection": selection,
         "blockers": blockers,
     }
 
 
-def _completion_requested(args: Namespace) -> bool:
+def _transition_requested(args: Namespace) -> bool:
     return any(
         (
+            _text(getattr(args, "claim_episode", None)),
             _text(getattr(args, "complete_episode", None)),
             _list(getattr(args, "evidence_refs", [])),
             _list(getattr(args, "carry_forward", [])),
@@ -527,38 +728,33 @@ def _completion_requested(args: Namespace) -> bool:
     )
 
 
-def _advance_completion_artifact(
+def _advance_transition_artifact(
     artifact: dict[str, Any],
     advancement: dict[str, Any],
     args: Namespace,
     blockers: list[str],
 ) -> dict[str, Any] | None:
-    if not _completion_requested(args):
+    if not _transition_requested(args):
         return None
 
+    claim_episode = _text(getattr(args, "claim_episode", None))
     complete_episode = _text(getattr(args, "complete_episode", None))
     evidence_refs = _list(getattr(args, "evidence_refs", []))
     apply = bool(getattr(args, "apply", False))
 
-    if not complete_episode:
-        if apply:
-            blockers.append("feuilleton advance --apply needs --complete-episode")
-        else:
-            blockers.append("feuilleton advance needs --complete-episode when adding episode completion evidence")
+    if claim_episode and complete_episode:
+        blockers.append("feuilleton advance accepts exactly one of --claim-episode or --complete-episode")
         return None
-    if not evidence_refs:
+    if not claim_episode and not complete_episode:
+        if apply:
+            blockers.append("feuilleton advance --apply needs --claim-episode or --complete-episode")
+        else:
+            blockers.append("feuilleton advance needs an episode transition when adding transition metadata")
+        return None
+    if complete_episode and not evidence_refs:
         blockers.append("feuilleton advance needs --evidence-ref when completing an episode")
         return None
     if advancement.get("blockers"):
-        return None
-
-    current_episode = advancement.get("current_episode")
-    if not isinstance(current_episode, dict):
-        blockers.append("feuilleton advance has no current episode to complete")
-        return None
-    current_id = _text(current_episode.get("id"))
-    if complete_episode != current_id:
-        blockers.append(f"feuilleton advance can only complete the current episode: {current_id}")
         return None
 
     revised = deepcopy(artifact)
@@ -567,30 +763,47 @@ def _advance_completion_artifact(
         blockers.append("feuilleton advance needs an episode list")
         return None
 
-    completed_episode: dict[str, Any] | None = None
+    requested_id = claim_episode or complete_episode
+    requested_episode: dict[str, Any] | None = None
     for episode in episodes:
-        if isinstance(episode, dict) and _text(episode.get("id")) == complete_episode:
-            completed_episode = episode
+        if isinstance(episode, dict) and _text(episode.get("id")) == requested_id:
+            requested_episode = episode
             break
-    if completed_episode is None:
-        blockers.append(f"feuilleton advance cannot find episode:{complete_episode}")
+    if requested_episode is None:
+        blockers.append(f"feuilleton advance cannot find episode:{requested_id}")
         return None
 
-    completed_episode["status"] = "completed"
-    current_refs = completed_episode.get("evidence_refs")
-    if not isinstance(current_refs, list):
-        current_refs = []
-        completed_episode["evidence_refs"] = current_refs
-    _extend_unique(current_refs, evidence_refs)
-
-    following_episode = advancement.get("following_episode")
-    following_id = _text(following_episode.get("id")) if isinstance(following_episode, dict) else ""
-    if following_id:
-        for episode in episodes:
-            if isinstance(episode, dict) and _text(episode.get("id")) == following_id:
-                if _episode_status(episode) == "planned":
-                    episode["status"] = "in_progress"
-                break
+    previous_status = _episode_status(requested_episode)
+    replayed = False
+    if claim_episode:
+        selection = advancement.get("next_selection")
+        selected_episode = selection.get("episode") if isinstance(selection, dict) else None
+        selected_id = _text(selected_episode.get("id")) if isinstance(selected_episode, dict) else ""
+        if previous_status == "in_progress":
+            replayed = True
+        elif previous_status != "planned":
+            blockers.append(f"feuilleton advance can only claim a planned episode:{claim_episode}")
+            return None
+        elif selected_id != claim_episode:
+            blockers.append(f"feuilleton advance can only claim the selected episode: {selected_id or 'none'}")
+            return None
+        requested_episode["status"] = "in_progress"
+        transition_kind = "claim"
+        next_status = "in_progress"
+    else:
+        if previous_status == "completed":
+            replayed = True
+        elif previous_status != "in_progress":
+            blockers.append(f"feuilleton advance can only complete an in_progress episode:{complete_episode}")
+            return None
+        requested_episode["status"] = "completed"
+        current_refs = requested_episode.get("evidence_refs")
+        if not isinstance(current_refs, list):
+            current_refs = []
+            requested_episode["evidence_refs"] = current_refs
+        _extend_unique(current_refs, evidence_refs)
+        transition_kind = "complete"
+        next_status = "completed"
 
     for key, argument_name in (
         ("carry_forward", "carry_forward"),
@@ -604,6 +817,14 @@ def _advance_completion_artifact(
 
     revised["ready_state"] = _readiness(revised)
     revised["status"] = "ready" if revised["ready_state"]["status"] == "ready" else "draft"
+    advancement["transition"] = {
+        "kind": transition_kind,
+        "episode_id": requested_id,
+        "from_status": previous_status,
+        "to_status": next_status,
+        "replayed": replayed,
+    }
+    advancement["post_transition_selection"] = _next_selection(revised)
     return revised
 
 
@@ -658,6 +879,7 @@ def _read_feuilleton_artifact(args: Namespace) -> dict[str, Any]:
     facts["artifact_file"] = str(path.relative_to(repo)) if path and path.is_relative_to(repo) else (str(path) if path else "missing")
 
     artifact: dict[str, Any] | None = None
+    selection: dict[str, Any] | None = None
     if path is None:
         blockers.append("feuilleton status needs --file or --task")
         checks.append(_check("feuilleton_artifact_file", "blocked", "missing"))
@@ -691,13 +913,13 @@ def _read_feuilleton_artifact(args: Namespace) -> dict[str, Any]:
         facts["feuilleton_episodes"] = str(len(episodes)) if isinstance(episodes, list) else "missing"
         ready_state = artifact.get("ready_state") if isinstance(artifact.get("ready_state"), dict) else {}
         facts["feuilleton_ready_state"] = _text(ready_state.get("status")) or "missing"
-        if isinstance(episodes, list):
-            for episode in episodes:
-                if isinstance(episode, dict) and _text(episode.get("status")) not in {"completed", "skipped"}:
-                    facts["feuilleton_next_episode"] = _text(episode.get("id")) or "missing"
-                    break
-            else:
-                facts["feuilleton_next_episode"] = "none"
+        selection = _next_selection(artifact)
+        selected_episode = selection.get("episode")
+        facts["feuilleton_next_episode"] = (
+            _text(selected_episode.get("id")) if isinstance(selected_episode, dict) else "none"
+        )
+        facts["feuilleton_next_status"] = selection["status"]
+        facts["feuilleton_next_reason"] = selection["reason"]
 
     return {
         "repo": repo,
@@ -708,6 +930,7 @@ def _read_feuilleton_artifact(args: Namespace) -> dict[str, Any]:
         "checks": checks,
         "task": task,
         "artifact": artifact,
+        "selection": selection,
     }
 
 
@@ -766,6 +989,33 @@ def collect_feuilleton_status(args: Namespace) -> dict[str, Any]:
             "use a later feuilleton advance slice before moving between episodes",
         ],
         "artifact": loaded["artifact"],
+        "selection": loaded["selection"],
+    }
+
+
+def collect_feuilleton_next(args: Namespace) -> dict[str, Any]:
+    loaded = _read_feuilleton_artifact(args)
+    selection = loaded["selection"]
+    blockers = loaded["blockers"]
+    if isinstance(selection, dict) and selection["status"] == "blocked":
+        blockers.append(f"feuilleton next blocked:{selection['reason']}")
+    return {
+        "command": "feuilleton next",
+        "repo": str(loaded["repo"]),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "task": loaded["task"] or None,
+        "status": "blocked" if blockers else (selection["status"] if selection else "blocked"),
+        "facts": loaded["facts"],
+        "warnings": loaded["warnings"],
+        "blockers": blockers,
+        "checks": loaded["checks"] + [_check("read_only_boundary", "passed", "next command performed no writes")],
+        "planned_actions": [
+            "claim selection.episode through feuilleton advance --claim-episode before execution"
+            if isinstance(selection, dict) and selection["status"] == "selected"
+            else "inspect selection.reason before changing the queue artifact"
+        ],
+        "artifact": loaded["artifact"],
+        "selection": selection,
     }
 
 
@@ -916,7 +1166,7 @@ def collect_feuilleton_advance(args: Namespace) -> dict[str, Any]:
                 advancement["action"],
             )
         )
-        revised = _advance_completion_artifact(artifact, advancement, args, blockers)
+        revised = _advance_transition_artifact(artifact, advancement, args, blockers)
         if revised is not None and not blockers:
             validation = validate_artifact(revised, "feuilleton")
             warnings.extend(validation["warnings"])
@@ -925,6 +1175,10 @@ def collect_feuilleton_advance(args: Namespace) -> dict[str, Any]:
             facts.update({f"advanced_{key}": value for key, value in validation["facts"].items()})
             facts["feuilleton_advanced_ready_state"] = revised["ready_state"]["status"]
             facts["feuilleton_advance_applied"] = "false"
+            transition = advancement.get("transition")
+            if isinstance(transition, dict):
+                facts["feuilleton_advance_transition"] = transition["kind"]
+                facts["feuilleton_advance_replayed"] = str(transition["replayed"]).lower()
             artifact_yaml = yaml.safe_dump(revised, sort_keys=False)
 
         if bool(getattr(args, "apply", False)) and revised is not None and not blockers:
@@ -993,6 +1247,8 @@ def feuilleton_command(args: Namespace) -> int:
         report = collect_feuilleton_ready(args)
     elif command == "advance":
         report = collect_feuilleton_advance(args)
+    elif command == "next":
+        report = collect_feuilleton_next(args)
     elif command == "status":
         report = collect_feuilleton_status(args)
     else:
@@ -1001,7 +1257,7 @@ def feuilleton_command(args: Namespace) -> int:
             "status": "blocked",
             "facts": {},
             "warnings": [],
-            "blockers": ["feuilleton needs a subcommand such as draft, critique, revise, ready, advance, or status"],
+            "blockers": ["feuilleton needs a subcommand such as draft, critique, revise, ready, next, advance, or status"],
             "checks": [],
         }
     emit_report(report, getattr(args, "json", False))

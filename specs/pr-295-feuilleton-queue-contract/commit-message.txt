@@ -1,0 +1,6 @@
+feat: normalize the Feuilleton queue contract
+
+Unify lifecycle states, bind episodes to safe task and base identities, and
+add deterministic replay-safe next-feature selection for autonomous runs.
+
+Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>

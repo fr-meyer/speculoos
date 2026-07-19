@@ -34,8 +34,8 @@ blocked_paths:
   - pyproject.toml
 acceptance_criteria:
   - 'Artifact validation and feuilleton advance share exactly one lifecycle vocabulary: planned, in_progress, blocked, completed, skipped.'
-  - Every executable episode requires task_id and base_branch; unsafe identifiers, forward dependencies, missing task bindings, and non-dev feature bases fail closed.
-  - Read-only next selection returns exactly one dependency-satisfied planned episode with task id, base branch, and head branch, or a machine-readable exhausted or blocked reason.
+  - Every executable episode requires unique safe task_id, a Git-valid isolated head branch, approved execution strategy, and dev base_branch; unsafe identifiers, duplicate bindings, head-equals-base, forward dependencies, missing task bindings, and non-dev bases fail closed.
+  - Read-only next selection returns exactly one dependency-satisfied planned episode with task id, base branch, and head branch, or a machine-readable exhausted or blocked reason; missing and legacy lifecycle values report invalid_episode_status.
   - Advance applies replay-safe planned-to-in_progress and in_progress-to-completed transitions without writing branches, PRs, surfaces, or unrelated files.
   - Existing Feuilleton artifacts remain readable through an explicit compatibility path or produce actionable migration errors.
 implementation_steps:

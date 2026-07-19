@@ -296,7 +296,7 @@ class ArtifactValidationTests(unittest.TestCase):
             "kind": "feuilleton",
             "id": "pr-192-feuilleton",
             "task_id": "pr-192-feuilleton-no-write-draft",
-            "status": "draft",
+            "status": "ready",
             "orchestration": {
                 "workflow_owner": "speculoos",
                 "conversation_owner": "openclaw",
@@ -317,6 +317,8 @@ class ArtifactValidationTests(unittest.TestCase):
                         "strategy": "feature_branch",
                         "branch": "speculoos/pr-192-feuilleton-no-write-draft",
                     },
+                    "task_id": "pr-192-feuilleton-no-write-draft",
+                    "base_branch": "dev",
                 },
                 {
                     "id": "draft-status",
@@ -326,13 +328,18 @@ class ArtifactValidationTests(unittest.TestCase):
                     "acceptance_criteria": ["Draft emits YAML and status reads it."],
                     "allowed_paths": ["src/speculoos/feuilleton.py", "src/speculoos/cli.py"],
                     "validation": ["python -m unittest tests.test_feuilleton tests.test_cli -q"],
-                    "run_location": {"strategy": "feature_branch", "branch": None},
+                    "run_location": {
+                        "strategy": "feature_branch",
+                        "branch": "speculoos/pr-193-feuilleton-ready",
+                    },
+                    "task_id": "pr-193-feuilleton-ready",
+                    "base_branch": "dev",
                 },
             ],
             "carry_forward": ["Do not execute episodes in the first slice."],
             "adaptation_history": [],
             "artifacts_to_create": [".speculoos/feuilletons/pr-192.yaml"],
-            "ready_state": {"status": "not_evaluated"},
+            "ready_state": {"status": "ready"},
         }
 
     def test_validates_fresque_artifact(self) -> None:
@@ -536,6 +543,99 @@ class ArtifactValidationTests(unittest.TestCase):
         exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
         self.assertEqual(exit_code, 1)
         self.assertIn("dependencies must reference earlier episode ids", " ".join(report["blockers"]))
+
+    def test_ready_feuilleton_requires_safe_episode_identity(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][0].pop("task_id")
+        payload["episodes"][1]["task_id"] = "unsafe task"
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("task_id must be an explicit slug-safe id", blockers)
+
+    def test_ready_feuilleton_blocks_duplicate_executable_identity(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][1]["task_id"] = payload["episodes"][0]["task_id"]
+        payload["episodes"][1]["run_location"]["branch"] = payload["episodes"][0]["run_location"]["branch"]
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("task_id must be unique across executable episodes", blockers)
+        self.assertIn("run_location.branch must be unique across executable episodes", blockers)
+
+    def test_ready_feuilleton_blocks_invalid_or_nonisolated_head_branch(self) -> None:
+        for head_branch in ("foo/.bar", "foo.lock", "foo/bar.lock", "dev"):
+            with self.subTest(head_branch=head_branch):
+                repo = self.make_repo()
+                payload = self.feuilleton_payload()
+                payload["episodes"][0]["run_location"]["branch"] = head_branch
+                path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+                exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+                self.assertEqual(exit_code, 1)
+                blockers = " ".join(report["blockers"])
+                if head_branch == "dev":
+                    self.assertIn("run_location.branch must differ from base_branch", blockers)
+                else:
+                    self.assertIn("run_location.branch must be a safe branch alias", blockers)
+
+    def test_ready_feuilleton_blocks_unknown_execution_strategy(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][0]["run_location"]["strategy"] = "serial"
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("run_location.strategy must be one of", " ".join(report["blockers"]))
+
+    def test_ready_feuilleton_blocks_non_dev_feature_base(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][0]["base_branch"] = "main"
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("base_branch must be dev for feature execution", " ".join(report["blockers"]))
+
+    def test_historical_feuilleton_draft_identity_boundary_is_warning_only(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["status"] = "draft"
+        payload["ready_state"] = {"status": "not_evaluated"}
+        for episode in payload["episodes"]:
+            episode.pop("task_id")
+            episode.pop("base_branch")
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn("historical draft compatibility boundary", " ".join(report["warnings"]))
+
+    def test_feuilleton_uses_only_normalized_lifecycle_statuses(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][0]["status"] = "pending"
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("planned", " ".join(report["blockers"]))
+        self.assertIn("in_progress", " ".join(report["blockers"]))
 
     def test_blocks_invalid_loupe_finding_category(self) -> None:
         repo = self.make_repo()

@@ -331,13 +331,16 @@ Proposed commands:
 - `speculoos feuilleton critique`
 - `speculoos feuilleton revise`
 - `speculoos feuilleton ready`
+- `speculoos feuilleton next`
 - `speculoos feuilleton advance`
 
 Outputs:
 
-- episode list with dependencies
-- per-episode objective, acceptance, allowed paths, validation, and run
-  location
+- episode list with dependencies and normalized `planned`, `in_progress`,
+  `blocked`, `completed`, or `skipped` lifecycle state
+- per-episode objective, task/base/head identity, acceptance, allowed paths,
+  validation, and run location
+- deterministic one-episode next selection or a blocked/exhausted reason
 - carry-forward decisions from completed episodes
 - adaptation history
 
@@ -349,7 +352,14 @@ Current implemented slices:
 - `speculoos feuilleton critique`
 - `speculoos feuilleton revise`
 - `speculoos feuilleton ready`
-- `speculoos feuilleton advance`
+- `speculoos feuilleton next`
+- `speculoos feuilleton advance` with replay-safe artifact-only claim and
+  completion transitions
+
+Historical schema `0.1` draft artifacts remain readable without episode task/base
+identity, but emit migration warnings and cannot become selectable or executable
+until explicit identity and ready state are recorded. Feature execution bases
+fail closed unless they are `dev`.
 
 Remaining Feuilleton work:
 

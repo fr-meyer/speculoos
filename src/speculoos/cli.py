@@ -475,7 +475,8 @@ def build_parser() -> argparse.ArgumentParser:
         dest="episodes",
         help=(
             "Episode in semicolon-separated key=value form. Supported keys include id, objective, "
-            "depends, acceptance, path, validation, strategy, branch, and evidence_ref. Repeatable."
+            "task_id, base_branch, depends, acceptance, path, validation, strategy, branch, and evidence_ref. "
+            "Repeatable."
         ),
     )
     feuilleton_draft_parser.add_argument(
@@ -526,7 +527,8 @@ def build_parser() -> argparse.ArgumentParser:
         dest="episodes",
         help=(
             "Episode patch in semicolon-separated key=value form. id is required; supported keys include "
-            "objective, status, depends, acceptance, path, validation, strategy, branch, and evidence_ref."
+            "objective, status, task_id, base_branch, depends, acceptance, path, validation, strategy, branch, "
+            "and evidence_ref."
         ),
     )
     feuilleton_revise_parser.add_argument(
@@ -555,6 +557,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     feuilleton_ready_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
     feuilleton_ready_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    feuilleton_next_parser = feuilleton_subparsers.add_parser(
+        "next",
+        help="Select one dependency-satisfied planned episode or report a blocked/exhausted reason without writing.",
+    )
+    add_common_repo_options(feuilleton_next_parser)
+    feuilleton_next_parser.add_argument(
+        "--task",
+        help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
+    )
+    feuilleton_next_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_next_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     feuilleton_advance_parser = feuilleton_subparsers.add_parser(
         "advance",
         help="Read a Feuilleton artifact and emit or apply a guarded artifact-only advancement.",
@@ -565,6 +578,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Task id. Defaults file to .speculoos/feuilletons/<task>.yaml.",
     )
     feuilleton_advance_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
+    feuilleton_advance_parser.add_argument(
+        "--claim-episode",
+        help="Selected planned episode id to mark in_progress in the emitted proposal.",
+    )
     feuilleton_advance_parser.add_argument(
         "--complete-episode",
         help="Current episode id to mark completed in the emitted proposal.",

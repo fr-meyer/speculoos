@@ -1,0 +1,29 @@
+{
+  "base": {
+    "branch": "dev",
+    "head_sha": "ec9a47a5a68e32560edb3a802625dfd433099897"
+  },
+  "budget_profile": "bounded-feature",
+  "conflict_policy": "stop-on-overlap",
+  "evidence_dir": ".speculoos/manege/implementation/evidence",
+  "executor_status": "not_started",
+  "kind": "manege_lane_manifest",
+  "lane": {
+    "branch": "speculoos/pr-295-feuilleton-queue-contract",
+    "id": "implementation",
+    "task": "pr-295-feuilleton-queue-contract"
+  },
+  "prepared_at": "2026-07-19T07:15:50+00:00",
+  "safety_boundary": {
+    "branch_pushed": false,
+    "executor_spawned": false,
+    "merge_performed": false,
+    "provider_call_performed": false,
+    "pull_request_opened": false,
+    "worktree_created": true
+  },
+  "schema_version": "0.1",
+  "status": "prepared",
+  "task": "pr-295-feuilleton-queue-contract",
+  "worktree_path": ".openclaw/tmp/worktrees/pr-295-feuilleton-queue-contract/implementation"
+}
