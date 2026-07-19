@@ -37,6 +37,17 @@ class MergeExecuteTests(unittest.TestCase):
                             "credential_location": "private_host_config",
                         }
                     },
+                    "branch_policies": [
+                        {
+                            "name": "feature_to_dev",
+                            "base_refs": ["dev"],
+                            "head_patterns": ["speculoos/pr-*"],
+                            "auto_merge": {
+                                "enabled": False,
+                                "delete_branch_after_merge": False,
+                            },
+                        }
+                    ],
                 }
             ),
             encoding="utf-8",

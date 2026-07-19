@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from .delivery_policy_repo import collect_repo_delivery_policy
 from .documentation_sync import classify_documentation_sync_paths, parse_documentation_impact
 from .reporting import emit_report
 from .status import collect_status
@@ -331,6 +332,13 @@ def collect_validate(args: Namespace) -> dict[str, Any]:
             f"{task_metadata.relative_path}"
         )
         checks.append(_check("task_metadata", "skipped", "task file not found"))
+
+    if task_payload:
+        delivery = collect_repo_delivery_policy(repo, task_payload)
+        blockers.extend(delivery["blockers"])
+        warnings.extend(delivery["warnings"])
+        checks.extend(delivery["checks"])
+        facts.update(delivery["facts"])
 
     github_surface = load_github_surface(repo)
     github_metadata = github_surface.get("metadata", {})

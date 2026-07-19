@@ -36,6 +36,12 @@ class ValidationTests(unittest.TestCase):
             + "\n",
             encoding="utf-8",
         )
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"feature_to_dev","base_refs":["dev"],"head_patterns":["feature"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
         (repo / "README.md").write_text("# Test\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "-m", "initial")
@@ -134,6 +140,36 @@ validation:
         statuses = {check["name"]: check["status"] for check in report["checks"]}
         self.assertEqual(statuses["task_metadata"], "passed")
         self.assertEqual(statuses["custom_validation_1"], "passed")
+
+    def test_validate_blocks_task_wording_that_conflicts_with_dev_auto_merge(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"feature_to_dev","base_refs":["dev"],"head_patterns":["feature"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/tasks").mkdir(parents=True, exist_ok=True)
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+branch: feature
+base_branch: dev
+branch_plan: publish and stop before merge
+validation:
+  - python3 --version
+documentation_impact:
+  status: none
+  rationale: Delivery-policy validation fixture only.
+""",
+            encoding="utf-8",
+        )
+
+        report = collect_validate(self.args(repo, []))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("ambiguous stop-before-merge", " ".join(report["blockers"]))
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["task_delivery_policy_alignment"], "blocked")
 
     def test_validate_explicit_commands_override_task_yaml(self) -> None:
         repo = self.make_repo()

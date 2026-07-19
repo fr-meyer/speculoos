@@ -37,6 +37,17 @@ class MergePlanTests(unittest.TestCase):
                         },
                         "pullfrog_optional": {"roles": ["review_actor"]},
                     },
+                    "branch_policies": [
+                        {
+                            "name": "feature_to_dev",
+                            "base_refs": ["dev"],
+                            "head_patterns": ["speculoos/pr-*"],
+                            "auto_merge": {
+                                "enabled": False,
+                                "delete_branch_after_merge": False,
+                            },
+                        }
+                    ],
                 }
             ),
             encoding="utf-8",
@@ -313,6 +324,55 @@ github:
         self.assertEqual(report["facts"]["post_merge_contract_task"], task)
         checks = {check["name"]: check for check in report["checks"]}
         self.assertEqual(checks["post_merge_contract_head_sha"]["status"], "passed")
+
+    def test_delivery_policy_stop_after_review_blocks_auto_merge(self) -> None:
+        repo = self.make_repo()
+        task = self.write_post_merge_contract(repo, merge_actor="mergeguez_dev_merge")
+        task_path = repo / f".speculoos/tasks/{task}.yaml"
+        task_path.write_text(
+            task_path.read_text(encoding="utf-8")
+            + "delivery_policy:\n  mode: stop_after_review\n  reason: deliberate human checkpoint\n",
+            encoding="utf-8",
+        )
+        actors_path = repo / ".speculoos/actors.json"
+        data = json.loads(actors_path.read_text(encoding="utf-8"))
+        data["profiles"]["mergeguez_dev_merge"] = {"roles": ["merge_actor"]}
+        data["branch_policies"] = [
+            {
+                "name": "feature_to_dev",
+                "base_refs": ["dev"],
+                "head_patterns": ["speculoos/pr-*"],
+                "merge_actor": "mergeguez_dev_merge",
+                "auto_merge": {"enabled": True, "delete_branch_after_merge": False},
+            }
+        ]
+        actors_path.write_text(json.dumps(data), encoding="utf-8")
+
+        exit_code, report = self.run_merge_plan(
+            self.args(repo, actor="mergeguez_dev_merge", task=task)
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["facts"]["delivery_effective_boundary"], "exact_head_review")
+        self.assertEqual(report["facts"]["auto_merge_eligible"], "false")
+        self.assertIn("merge execution is not authorized", " ".join(report["blockers"]))
+
+    def test_post_merge_contract_uses_canonical_task_identity_loader(self) -> None:
+        repo = self.make_repo()
+        task = self.write_post_merge_contract(repo)
+        task_path = repo / f".speculoos/tasks/{task}.yaml"
+        task_path.write_text(
+            task_path.read_text(encoding="utf-8").replace(f"id: {task}", "id: pr-999-other"),
+            encoding="utf-8",
+        )
+
+        exit_code, report = self.run_merge_plan(self.args(repo, task=task))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("task metadata id mismatch", " ".join(report["blockers"]))
+        checks = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(checks["post_merge_contract_task"], "blocked")
+        self.assertEqual(checks["task_delivery_policy_metadata"], "blocked")
 
     def test_post_merge_contract_blocks_missing_block_when_task_is_supplied(self) -> None:
         repo = self.make_repo()

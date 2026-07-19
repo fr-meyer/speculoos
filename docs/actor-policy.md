@@ -147,6 +147,40 @@ Stable, release, promotion, and `dev_to_stable` policies must keep
 `delete_branch_after_merge: false` unless Franck explicitly approves a separate
 stable-lane policy change.
 
+## Task Delivery Policy
+
+Bare or unstructured task prose does not override the selected branch policy.
+Tasks may record the normal behavior explicitly:
+
+```yaml
+delivery_policy:
+  mode: inherit_branch_policy
+```
+
+For an auto-merge-enabled feature policy, inheritance means continuing after
+exact-head review through the integration merge and configured branch cleanup.
+Stable promotion remains controlled by its separate policy and approval gate.
+A task that intentionally stops after review must use a structured override:
+
+```yaml
+delivery_policy:
+  mode: stop_after_review
+  reason: deliberate human comparison checkpoint
+```
+
+`speculoos validate`, `publish-check`, and `merge-plan` resolve this field
+against `.speculoos/actors.json`. With inherited enabled auto-merge, ambiguous
+bare wording such as “stop before merge”, “do not merge”, “do not auto-merge”,
+“hold the merge”, “review-only. No merge.”, or “merge remains excluded” is a
+blocker. Implicit
+inheritance always blocks when no matching branch policy can prove the effective
+boundary; neutral wording does not turn an unresolved policy into a manual pass.
+`auto_merge.enabled`, `delete_branch`, and
+`delete_branch_after_merge` must be booleans when present; malformed values fail
+closed instead of silently disabling the guard. Say “stop before stable
+promotion” when that is the intended boundary. The merge plan also blocks
+execution when `stop_after_review` is selected.
+
 ## Explicit Overrides
 
 - `human_web`: Franck merges in GitHub UI, then Speculoos verifies evidence.

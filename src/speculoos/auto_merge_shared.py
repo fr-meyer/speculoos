@@ -50,6 +50,9 @@ def auto_merge_config(policy: dict[str, Any] | None) -> tuple[dict[str, Any], li
             "actor": actor,
         }, ["branch policy auto_merge must be an object or boolean"]
     blockers: list[str] = []
+    for key in ("enabled", "delete_branch", "delete_branch_after_merge"):
+        if key in raw and not isinstance(raw.get(key), bool):
+            blockers.append(f"branch policy auto_merge.{key} must be a boolean")
     legacy_delete = raw.get("delete_branch")
     explicit_delete = raw.get("delete_branch_after_merge")
     if isinstance(legacy_delete, bool) and isinstance(explicit_delete, bool) and legacy_delete != explicit_delete:

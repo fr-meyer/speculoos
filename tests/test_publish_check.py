@@ -55,9 +55,17 @@ scrub_patterns:
 """,
             encoding="utf-8",
         )
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"feature_to_dev","base_refs":["dev"],"head_patterns":["feature"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
         (repo / ".speculoos/tasks/pr-149-publish-check-gate.yaml").write_text(
             """id: pr-149-publish-check-gate
 title: Add publish-check gate
+branch: feature
+base_branch: dev
 scope:
   - add publish-check
 """,
@@ -120,6 +128,30 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         self.assertEqual(statuses["release_flow_canonical"], "passed")
         self.assertEqual(statuses["publication_boundary"], "passed")
         self.assertEqual(statuses["scrub_patterns"], "passed")
+
+    def test_publish_check_blocks_ambiguous_delivery_wording(self) -> None:
+        repo = self.make_repo()
+        body_path, commit_path = self.write_packet(body=self.valid_body() + "\nStop before merge.\n")
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("ambiguous stop-before-merge", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["delivery_effective_boundary"], "integration_closeout")
+
+    def test_publish_check_uses_canonical_task_loader(self) -> None:
+        repo = self.make_repo()
+        outside = repo / "outside-task.yaml"
+        outside.write_text("id: pr-149-publish-check-gate\n", encoding="utf-8")
+        task_path = repo / ".speculoos/tasks/pr-149-publish-check-gate.yaml"
+        task_path.unlink()
+        task_path.symlink_to(outside)
+        body_path, commit_path = self.write_packet(body=self.valid_body())
+
+        report = collect_publish_check(self.args(repo, body_path, commit_path))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("task metadata file must not be a symlink", " ".join(report["blockers"]))
 
     def test_publish_check_blocks_changed_file_drift(self) -> None:
         repo = self.make_repo()
@@ -239,6 +271,8 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         (repo / ".speculoos/tasks/pr-149-publish-check-gate.yaml").write_text(
             """id: pr-149-publish-check-gate
 title: Add publish-check gate
+branch: feature
+base_branch: dev
 scope:
   - add publish-check
 documentation_impact:

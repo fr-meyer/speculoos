@@ -6,6 +6,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
+from .delivery_policy_repo import collect_repo_delivery_policy
 from .reporting import emit_report
 from .status import collect_status
 from .task_metadata import hydrate_preflight_inputs, load_task_metadata
@@ -61,6 +62,28 @@ def collect_preflight(args: Namespace) -> dict[str, Any]:
         publish_authority=args.publish_authority,
     )
     branch = hydrated["branch"] or (f"speculoos/{task}" if task != "unknown" else "unknown")
+    if not metadata.errors and (metadata.payload or args.task):
+        effective_task = dict(metadata.payload)
+        effective_task.update(
+            {
+                "branch": branch,
+                "base_branch": args.base,
+                "summary": hydrated["summary"],
+                "acceptance": hydrated["acceptance"],
+                "branch_plan": hydrated["branch_plan"],
+                "publish_authority": hydrated["publish_authority"],
+            }
+        )
+        delivery = collect_repo_delivery_policy(
+            repo_root,
+            effective_task,
+            base_ref=args.base,
+            head_ref=branch,
+        )
+        blockers.extend(delivery["blockers"])
+        warnings.extend(delivery["warnings"])
+        checks.extend(delivery["checks"])
+        facts.update(delivery["facts"])
     hydrated_fields = sorted(name for name, source in sources.items() if source == "task_metadata")
     facts.update(
         {
