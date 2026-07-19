@@ -1,0 +1,388 @@
+schema_version: '0.1'
+kind: feuilleton
+id: speculoos-autonomous-project-loop
+task_id: pr-294-autonomous-project-loop
+status: ready
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: implementation
+objective: Build the missing project-level controller that turns a committed Fresque
+  and Feuilleton into repeated bounded Speculoos feature runs without confusing one
+  PR closeout with project completion.
+episodes:
+- id: feuilleton-queue-contract
+  status: planned
+  objective: Normalize Feuilleton lifecycle states, add explicit per-episode task
+    identity and deterministic next-feature selection
+  dependencies: []
+  acceptance_criteria:
+  - validator and advancement use one status vocabulary
+  - every episode binds a safe task id and base branch
+  - next selection is deterministic and dependency checked
+  allowed_paths:
+  - src/speculoos/feuilleton.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - tests/test_feuilleton.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli
+    -q
+  - ruff check src/speculoos/feuilleton.py src/speculoos/artifacts.py src/speculoos/cli.py
+    tests/test_feuilleton.py tests/test_artifacts.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-295-feuilleton-queue-contract
+- id: ritournelle-project-init
+  status: planned
+  objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into deterministic
+    task contracts and an ignored project journal
+  dependencies:
+  - feuilleton-queue-contract
+  acceptance_criteria:
+  - project init is dry-run by default and explicit on apply
+  - source blob digests and task contracts are byte stable
+  - ambiguous, cyclic, unsafe, or overwrite-prone input is rejected
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/task_metadata.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_artifacts.py
+  - tests/test_task_metadata.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - .gitignore
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_artifacts tests.test_task_metadata
+    tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/artifacts.py src/speculoos/task_metadata.py
+    src/speculoos/cli.py tests/test_ritournelle.py tests/test_artifacts.py tests/test_task_metadata.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-296-ritournelle-project-init
+- id: ritournelle-reducer
+  status: planned
+  objective: Add a replay-safe single-transition reducer with event journal, immutable
+    bindings, lease ownership, pause, cancel, limits, and explicit next actions
+  dependencies:
+  - ritournelle-project-init
+  acceptance_criteria:
+  - one step performs at most one typed transition
+  - event replay reconstructs identical state
+  - stale base, active lease, exhaustion, timeout, pause, or manual gate stops safely
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py tests/test_ritournelle.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-297-ritournelle-reducer
+- id: ritournelle-prepare-lane
+  status: planned
+  objective: Hydrate exactly one eligible task and prepare its isolated Manège lane
+    through reusable planning collectors
+  dependencies:
+  - ritournelle-reducer
+  acceptance_criteria:
+  - task is PRêt-à-Coder before preparation
+  - episode paths and validation are carried exactly
+  - dirty, stale, missing, or overlapping worktrees block preparation
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/task_metadata.py
+  - src/speculoos/preflight.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_workflow_plans.py
+  - tests/test_task_metadata.py
+  - tests/test_preflight.py
+  - tests/test_cli.py
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_workflow_plans
+    tests.test_task_metadata tests.test_preflight tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/workflow_plans.py src/speculoos/task_metadata.py
+    src/speculoos/preflight.py src/speculoos/cli.py tests/test_ritournelle.py tests/test_workflow_plans.py
+    tests/test_task_metadata.py tests/test_preflight.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-298-ritournelle-prepare-lane
+- id: runtime-receipt-execute
+  status: planned
+  objective: Issue one-time runtime-gate receipts and compose one bounded Manège executor
+    attempt with post-run scope and validation checks
+  dependencies:
+  - ritournelle-prepare-lane
+  acceptance_criteria:
+  - receipt binds project, task, source head, lane, profile, scope, expiry, and attempt
+  - receipt reuse or drift is rejected
+  - worker output remains sanitized evidence without publish or merge authority
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/runtime_gate.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_runtime_gate.py
+  - tests/test_workflow_plans.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_runtime_gate
+    tests.test_workflow_plans tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/runtime_gate.py src/speculoos/workflow_plans.py
+    src/speculoos/cli.py tests/test_ritournelle.py tests/test_runtime_gate.py tests/test_workflow_plans.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-299-runtime-receipt-execute
+- id: moulinette-auto-commit
+  status: planned
+  objective: Add optional exact-scope Moulinette auto-commit only after every configured
+    validation succeeds
+  dependencies:
+  - runtime-receipt-execute
+  acceptance_criteria:
+  - auto-commit is opt-in and disabled by default
+  - only declared allowed paths can be committed
+  - failure, timeout, head drift, or scope drift leaves no commit
+  - auto-push and auto-merge remain impossible
+  allowed_paths:
+  - src/speculoos/moulinette.py
+  - src/speculoos/cli.py
+  - tests/test_moulinette.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
+  - ruff check src/speculoos/moulinette.py src/speculoos/cli.py tests/test_moulinette.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-300-moulinette-auto-commit
+- id: feature-publication-bridge
+  status: planned
+  objective: Add an idempotent approved-broker feature publication adapter for exact
+    committed branches and dev pull requests
+  dependencies:
+  - moulinette-auto-commit
+  acceptance_criteria:
+  - clean exact branch is pushed with a remote-head lease
+  - one dev PR is created or safely reused with exact readback
+  - unexpected remote head, stable target, release branch, fork route, or author-reviewer
+    collision blocks
+  - credentials remain broker held
+  allowed_paths:
+  - src/speculoos/publication.py
+  - src/speculoos/publish_check.py
+  - src/speculoos/cli.py
+  - tests/test_publication.py
+  - tests/test_publish_check.py
+  - tests/test_cli.py
+  - docs/actor-policy.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_publication tests.test_publish_check
+    tests.test_cli -q
+  - ruff check src/speculoos/publication.py src/speculoos/publish_check.py src/speculoos/cli.py
+    tests/test_publication.py tests/test_publish_check.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-301-feature-publication-bridge
+- id: exact-head-review-reconcile
+  status: planned
+  objective: Request exact-head Mergeguez review once, reconcile pending or completed
+    evidence across bounded ticks, and invalidate stale-head results
+  dependencies:
+  - feature-publication-bridge
+  acceptance_criteria:
+  - one immutable review command is requested per exact head
+  - pending evidence yields wait rather than failure
+  - new commits invalidate prior approval
+  - failed or blocking review selects Reprise or stops explicitly
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/request_review.py
+  - src/speculoos/review_evidence.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_request_review.py
+  - tests/test_review_evidence.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_request_review
+    tests.test_review_evidence tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/request_review.py src/speculoos/review_evidence.py
+    src/speculoos/cli.py tests/test_ritournelle.py tests/test_request_review.py tests/test_review_evidence.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-302-exact-head-review-reconcile
+- id: reprise-execute
+  status: planned
+  objective: Execute one bounded fixer attempt from exact-head selected Épingles,
+    then revalidate, commit, republish, and require fresh review
+  dependencies:
+  - exact-head-review-reconcile
+  acceptance_criteria:
+  - every selected finding is fixed, dispositioned, or explicitly out of scope
+  - fix scope is task scope intersect affected paths
+  - reviewer never writes and fixer never approves or merges
+  - attempt ceiling and fresh-review reset are enforced
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/reprise.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/fil_ariane.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_reprise.py
+  - tests/test_workflow_plans.py
+  - tests/test_fil_ariane.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_reprise tests.test_workflow_plans
+    tests.test_fil_ariane tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/reprise.py src/speculoos/workflow_plans.py
+    src/speculoos/fil_ariane.py src/speculoos/cli.py tests/test_ritournelle.py tests/test_reprise.py
+    tests/test_workflow_plans.py tests/test_fil_ariane.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-303-reprise-execute
+- id: integration-closeout-advance
+  status: planned
+  objective: Reuse eligible dev auto-merge and cleanup, apply exact live closeout
+    evidence atomically, advance the Feuilleton, and return to queue selection
+  dependencies:
+  - reprise-execute
+  acceptance_criteria:
+  - merge, cleanup, Project Done, and metadata evidence are exact bound
+  - closeout and episode advance are all-or-blocked
+  - one feature completion returns to next selection
+  - stable promotion and broad deletion remain denied
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/auto_merge_execute.py
+  - src/speculoos/branch_cleanup_execute.py
+  - src/speculoos/planners.py
+  - src/speculoos/closeout_contract.py
+  - src/speculoos/closeout_evidence.py
+  - src/speculoos/feuilleton.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_auto_merge_execute.py
+  - tests/test_branch_cleanup_execute.py
+  - tests/test_closeout_evidence.py
+  - tests/test_feuilleton.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_auto_merge_execute
+    tests.test_branch_cleanup_execute tests.test_closeout_evidence tests.test_feuilleton
+    tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/auto_merge_execute.py src/speculoos/branch_cleanup_execute.py
+    src/speculoos/planners.py src/speculoos/closeout_contract.py src/speculoos/closeout_evidence.py
+    src/speculoos/feuilleton.py src/speculoos/cli.py tests/test_ritournelle.py tests/test_auto_merge_execute.py
+    tests/test_branch_cleanup_execute.py tests/test_closeout_evidence.py tests/test_feuilleton.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-304-integration-closeout-advance
+- id: ritournelle-supervisor
+  status: planned
+  objective: Add a bounded supervisor that repeatedly performs one safe transition
+    and continues across features until queue exhaustion or a named gate
+  dependencies:
+  - integration-closeout-advance
+  acceptance_criteria:
+  - supervisor has max steps, attempts, external calls, wall time, lease renewal,
+    pause, cancel, and kill-switch controls
+  - completion of one feature returns to queue selection
+  - every stop reason and next safe action is durable and machine readable
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py tests/test_ritournelle.py
+    tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/pr-305-ritournelle-supervisor
+carry_forward:
+- OpenClaw owns authorization, cross-project supervision, pause, and kill switch;
+  Ritournelle owns one repository project state machine.
+- Normal feature branches target dev through existing exact-head Mergeguez policy
+  gates; no promotion to main is part of this Feuilleton.
+- Worker output is evidence, never merge authority; committed artifacts exclude raw
+  prompts, transcripts, provider payloads, host paths, credentials, and model-route
+  secrets.
+- After each merged feature, advance this Feuilleton and immediately select the next
+  eligible episode unless a real stop reason is recorded.
+adaptation_history: []
+artifacts_to_create:
+- .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+ready_state:
+  status: ready
+  missing: []

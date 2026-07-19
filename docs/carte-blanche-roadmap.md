@@ -989,17 +989,28 @@ selected; that is a product decision rather than unfinished contract work.
 
 Remaining implementation order:
 
-1. **Tourniquet live service.** Add durable queue, webhook ingress, policy
+1. **Ritournelle autonomous project loop.** A ready Fresque and Feuilleton now
+   define eleven dependency-ordered slices: a normalized Feuilleton queue,
+   deterministic project materialization and reduction, isolated lane
+   preparation, one-time runtime receipts, bounded executor attempts, optional
+   validated Moulinette auto-commit, an approved-broker publication bridge,
+   exact-head review reconciliation, executable Reprise, transactional dev
+   integration/closeout/advance, and the recurring supervisor. Each completed
+   feature must return to queue selection; a single PR closeout is not project
+   completion while an eligible episode remains.
+   Stable promotion, releases, deployment, credentials, rulesets, app
+   permissions, model routes, and destructive cleanup remain outside the loop.
+2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
    Starting this slice requires explicit durable-queue and host selection,
    allowlist and retention policy, budget and kill-switch ownership, plus the
    separately gated deployment and SecretRef work.
-2. **Le Commis App.** Create/install/configure only after explicit approval and
+3. **Le Commis App.** Create/install/configure only after explicit approval and
    host-held SecretRef setup.
-3. **GitHub rulesets.** Compare and apply only through an approved admin lane.
-4. **Plancha/Vibe cockpit depth.** Add artifact comments, assignments,
+4. **GitHub rulesets.** Compare and apply only through an approved admin lane.
+5. **Plancha/Vibe cockpit depth.** Add artifact comments, assignments,
    timelines, execution history, and collaboration views.
-5. **Optional release packaging.** Cut a later release once the merged slices
+6. **Optional release packaging.** Cut a later release once the merged slices
    are stable and dogfood evidence is complete.
 
 ## Release Policy

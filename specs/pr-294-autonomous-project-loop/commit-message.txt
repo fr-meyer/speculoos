@@ -1,0 +1,7 @@
+docs: specify autonomous Speculoos feature loop
+
+Specify pr-294-autonomous-project-loop with a ready Fresque and eleven-episode Feuilleton for the missing
+Ritournelle project supervisor, keeping every feature bounded by existing
+Speculoos validation, exact-head review, dev merge, and closeout gates.
+
+Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>
