@@ -1,6 +1,6 @@
 id: pr-293-pr-288-closeout-metadata
 title: Close PR 288 metadata
-status: self_finalizing_closeout
+status: merged
 branch: speculoos/pr-293-pr-288-closeout-metadata
 base_branch: dev
 github:
@@ -9,8 +9,9 @@ github:
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUYk4
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUYk4
-  project_status: In Progress
-  head_sha: merge-plan-exact-head
+  project_status: Done
+  head_sha: 01f07b1386cf24d5b80434ffe7206e38a8caf7fc
+  merge_commit: 13c1e109666667b6ee2b996c5c2019c24bc283d5
 post_merge_expected:
   pull_request: 293
   base_branch: dev
@@ -22,7 +23,7 @@ scope:
   - archive PR 288 merged, reviewed, Project Done, and branch-cleanup evidence
   - record the canonical Reprise regex follow-up that resolved review ambiguity
   - preserve the newer PR 292 manifest, GitHub, and Vibe task surfaces unchanged after dev advanced concurrently
-  - keep this closeout task in self_finalizing_closeout state without claiming the canonical active-task slot
+  - use self_finalizing_closeout during review, then finalize this task to merged through the guarded post-merge metadata push without claiming the canonical active-task slot
 non_goals:
   - changing product behavior or command implementations
   - changing the audited Mergeguez broker or listener deployment
@@ -34,6 +35,7 @@ documentation_impact:
 acceptance:
   - PR 288 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
   - canonical manifest, GitHub, and Vibe task surfaces continue to track newer PR 292 exactly as recorded on current dev
+  - PR 293 task metadata records approved exact head, merge commit, Project Done, and branch cleanup
   - closeout validation passes without product-code changes
 validation:
   - git diff --check
@@ -51,8 +53,12 @@ evidence:
   - PR #293 was recomposed on dev merge 6687bd529310ad62cd923cc07af2b6049c150fde so newer PR #292 task surfaces remain unchanged
   - 'PR #293 opened for pr-293-pr-288-closeout-metadata'
   - 'PR #293 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzUYk4'
-  - pre-rebase closeout full discovery passed 654 tests; compileall, metadata parse, validate, diff check, and private-data scan passed
+  - rebased closeout full discovery passed 682 tests on dev 6687bd529310ad62cd923cc07af2b6049c150fde; compileall, metadata parse, validate, publish-check, diff check, and private-data scan passed
   - local Vibe database/service was unavailable in the container; no Vibe runtime write was required and the committed mirror remains idle
   - PR #293 initial review identified the archived PR #288 exact-head placeholder and ambiguous idle-state wording; the subsequent review found one stale pre-merge evidence sentence, which was corrected before final re-review
+  - PR #293 Mergeguez review approved exact head 01f07b1386cf24d5b80434ffe7206e38a8caf7fc with zero findings and complete two-file coverage at https://github.com/fr-meyer/speculoos/pull/293#pullrequestreview-4730196506
+  - PR #293 check run passed at https://github.com/fr-meyer/speculoos/runs/88162030894
+  - PR #293 merged to dev with merge commit 13c1e109666667b6ee2b996c5c2019c24bc283d5 by mergeguez[bot]
+  - PR #293 Project item PVTI_lAHOAZY4Cs4BbaXvzgzUYk4 moved to Done and its remote/local branch was deleted
 notes:
-  - This is a metadata-only self-finalizing closeout for PR 288.
+  - This metadata-only closeout for PR 288 self-finalized to merged without changing the newer PR 292 canonical task surfaces.
