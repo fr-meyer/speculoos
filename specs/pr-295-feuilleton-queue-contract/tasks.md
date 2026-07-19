@@ -4,7 +4,7 @@
 - [x] Create an isolated Manège lane from exact `dev` head `ec9a47a5a68e32560edb3a802625dfd433099897`.
 - [x] Pass Croquis critique and PRêt-à-Coder gates.
 - [x] Centralize canonical lifecycle states.
-- [x] Require and validate unique task identity plus Git-valid isolated head and dev base branches at readiness/execution boundaries.
+- [x] Keep task/head identity unique for executable or completed episodes, release skipped tentative identities, and validate Git-valid isolated heads plus dev bases at readiness/execution boundaries.
 - [x] Add deterministic read-only next-feature selection with explicit invalid lifecycle reporting.
 - [x] Add idempotent claim and completion transitions.
 - [x] Preserve an explicit historical artifact compatibility/migration boundary.

@@ -1,6 +1,6 @@
 id: pr-295-feuilleton-queue-contract
 title: Normalize the Feuilleton project queue contract
-summary: Unify episode lifecycle states, bind every episode to a task and base branch, and expose deterministic read-only next-feature selection.
+summary: Unify episode lifecycle states, bind executable episodes safely, and expose deterministic read-only next-feature selection.
 status: in_review
 branch: speculoos/pr-295-feuilleton-queue-contract
 base_branch: dev
@@ -20,7 +20,7 @@ delivery_policy:
   mode: inherit_branch_policy
 scope:
   - normalize Feuilleton lifecycle states across artifact validation, status, and advancement
-  - require explicit safe task_id and base_branch identity for executable episodes
+  - require explicit safe task_id and base_branch identity for executable episodes, preserve completed bindings, and release skipped tentative bindings
   - expose deterministic dependency-checked next-feature selection
   - add replay-safe artifact-only claim and completion transitions
   - document compatibility or actionable migration behavior for historical artifacts
@@ -29,7 +29,7 @@ non_goals:
   - promoting main, tagging, releasing, deploying, or changing credentials, rulesets, app permissions, model routes, or schedulers
 acceptance:
   - validator and advancement share exactly one lifecycle vocabulary: planned, in_progress, blocked, completed, skipped
-  - every executable episode requires unique safe task_id and Git-valid isolated head-branch values plus safe dev base_branch; forward dependencies, unknown strategies, and head-equals-base fail closed
+  - every executable episode requires safe task_id, Git-valid isolated head branch, and safe dev base_branch; task/head bindings stay unique for executable or completed episodes, while skipped entries release tentative bindings; forward dependencies, unknown strategies, and head-equals-base fail closed
   - read-only next selection returns exactly one eligible episode or a machine-readable exhausted or blocked reason
   - claim and completion transitions are idempotent and modify only the requested Feuilleton artifact
   - existing artifacts remain readable through explicit compatibility behavior or actionable migration errors
@@ -81,3 +81,6 @@ evidence:
   - final task validation passed focused and full unittest suites, targeted Ruff, compileall, current Feuilleton artifact validation, Croquis readiness, publish-check, metadata parsing, and diff checks
   - PR 295 opened at https://github.com/fr-meyer/speculoos/pull/295 from implementation head 7e954d72190c49dcfceaf8d0ce07e8981e1856d0
   - PR 295 Project item PVTI_lAHOAZY4Cs4BbaXvzgzUqAs is In Progress
+  - Mergeguez review requested fixes for the broken critique weak-point path and terminal-episode task/head identity reuse; readiness, artifact validation, docs, and regression tests now enforce queue-wide identity uniqueness and surface duplicate weak points
+  - review-fix validation passed focused Feuilleton/artifact/CLI tests, full unittest discovery, targeted Ruff, compileall, task validation, Feuilleton artifact validation, Croquis readiness, publish-check, metadata parsing, and diff checks
+  - second review remediation distinguishes skipped tentative identities from completed execution history, rejects unsafe explicit draft bindings, and blocks all advance proposals until both readiness declarations are ready

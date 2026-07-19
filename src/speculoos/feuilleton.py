@@ -335,6 +335,10 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
             missing.append(f"episode:{label}:status")
         if status == "blocked":
             missing.append(f"episode:{label}:status")
+
+        # A skipped episode was never executed, so it remains a terminal
+        # dependency target but releases any tentative task/head binding for a
+        # later planned episode.
         if status == "skipped":
             if episode_id:
                 seen_ids.add(episode_id)
@@ -344,15 +348,15 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
                 missing.append(f"episode:{label}:{field}")
         if status == "completed" and not _has_content(episode.get("evidence_refs")):
             missing.append(f"episode:{label}:evidence_refs")
+        task_id = _text(episode.get("task_id"))
+        if task_id:
+            if task_id in seen_task_ids:
+                missing.append(f"episode:{label}:duplicate_task_id")
+            seen_task_ids.add(task_id)
         if status in FEUILLETON_EXECUTABLE_STATUSES:
-            task_id = _text(episode.get("task_id"))
             base_branch = _text(episode.get("base_branch"))
             if not ID_RE.fullmatch(task_id):
                 missing.append(f"episode:{label}:task_id")
-            elif task_id in seen_task_ids:
-                missing.append(f"episode:{label}:duplicate_task_id")
-            if task_id:
-                seen_task_ids.add(task_id)
             if not is_safe_branch_alias(base_branch):
                 missing.append(f"episode:{label}:base_branch")
         dependencies = episode.get("dependencies")
@@ -363,19 +367,19 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
                     missing.append(f"episode:{label}:dependencies")
                     break
         run_location = episode.get("run_location")
+        head_branch = _text(run_location.get("branch")) if isinstance(run_location, dict) else ""
+        if head_branch:
+            if head_branch in seen_head_branches:
+                missing.append(f"episode:{label}:duplicate_head_branch")
+            seen_head_branches.add(head_branch)
         if not isinstance(run_location, dict) or not _text(run_location.get("strategy")):
             missing.append(f"episode:{label}:run_location")
         elif status in FEUILLETON_EXECUTABLE_STATUSES:
             strategy = _text(run_location.get("strategy"))
-            head_branch = _text(run_location.get("branch"))
             if strategy not in FEUILLETON_FEATURE_STRATEGIES:
                 missing.append(f"episode:{label}:strategy")
             if not is_safe_branch_alias(head_branch):
                 missing.append(f"episode:{label}:head_branch")
-            elif head_branch in seen_head_branches:
-                missing.append(f"episode:{label}:duplicate_head_branch")
-            if head_branch:
-                seen_head_branches.add(head_branch)
             base_branch = _text(episode.get("base_branch"))
             if base_branch != "dev":
                 missing.append(f"episode:{label}:base_branch")
@@ -404,14 +408,14 @@ def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
         "dependencies": "Episode dependencies must only reference earlier episodes.",
         "run_location": "Each active episode needs a run strategy.",
         "strategy": "Executable episodes use only feature_branch or new-worktree strategies.",
-        "task_id": "Each executable episode needs an explicit slug-safe task id."},{
+        "task_id": "Each executable episode needs an explicit slug-safe task id.",
         "base_branch": "Each executable feature episode needs explicit base branch dev.",
         "head_branch": "Each executable episode needs an explicit head branch.",
         "head_matches_base": "Executable episode head and base branches must differ.",
         "evidence_refs": "Each completed episode needs safe completion evidence.",
         "duplicate_id": "Episode ids must be unique.",
-        "duplicate_task_id": "Executable episode task ids must be unique.",
-        "duplicate_head_branch": "Executable episode head branches must be unique.",
+        "duplicate_task_id": "Episode task ids, when present, must be unique across the queue.",
+        "duplicate_head_branch": "Episode head branches, when present, must be unique across the queue.",
     }
     for field in readiness.get("missing", []):
         field_name = str(field).split(":")[-1]
@@ -643,10 +647,20 @@ def _advance_plan(artifact: dict[str, Any]) -> dict[str, Any]:
         if status == "in_progress" and current_index is None:
             current_index = index
 
-    if readiness["status"] != "ready":
+    declared_ready_state = artifact.get("ready_state")
+    declared_ready = (
+        _text(artifact.get("status")) == "ready"
+        and isinstance(declared_ready_state, dict)
+        and _text(declared_ready_state.get("status")) == "ready"
+    )
+    if readiness["status"] != "ready" or not declared_ready:
         blockers.append("feuilleton advance requires a ready Feuilleton artifact")
         for item in readiness.get("missing", []):
             blockers.append(f"feuilleton advance missing {item}")
+        if not declared_ready:
+            blockers.append(
+                "feuilleton advance requires artifact status and ready_state.status to be ready"
+            )
 
     if current_index is None and selection["status"] == "selected":
         selected_episode = selection.get("episode")
@@ -754,7 +768,7 @@ def _advance_transition_artifact(
     if complete_episode and not evidence_refs:
         blockers.append("feuilleton advance needs --evidence-ref when completing an episode")
         return None
-    if advancement.get("blockers"):
+    if blockers or advancement.get("blockers"):
         return None
 
     revised = deepcopy(artifact)

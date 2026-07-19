@@ -1579,14 +1579,18 @@ an explicit slug-safe `task_id`, safe `base_branch`, and explicit
 must use `base_branch: dev`; its safe Git head branch must differ from that
 base and its strategy must be `feature_branch` or `new-worktree`. Branch
 validation rejects Git-invalid components such as dot-prefixed names and
-`.lock` suffixes. Executable episode `task_id` and `run_location.branch` values
-must each be unique across the queue. Dependencies must refer to earlier episode
-ids.
+`.lock` suffixes. `task_id` and `run_location.branch` values must be unique
+across executable or completed episodes, so executed terminal history cannot
+reuse identities needed by later execution. A `skipped` episode was never
+executed and releases its tentative identity for a later planned episode.
+Dependencies must refer to earlier episode ids.
 
 Compatibility boundary for schema `0.1`: historical `draft` / `not_evaluated`
 artifacts with `planned` episodes that omit `task_id` or `base_branch` remain
 readable by `artifact validate` and `feuilleton status`, with migration warnings.
-They are not ready, selectable, claimable, or completable. Add explicit episode
+They are not ready, selectable, claimable, or completable. The compatibility
+exception permits omission only: any supplied task/base binding must be safe,
+use `dev`, and keep its head branch distinct from the base. Add explicit episode
 identity/head fields, resolve readiness, and set both top-level `status` and
 `ready_state.status` to `ready` before `next` or `advance`. `in_progress`
 episodes fail closed immediately when identity is missing; this prevents the

@@ -197,6 +197,44 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertEqual(report["facts"]["pret_a_coder"], "ready")
         self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
 
+    def test_critique_reports_queue_contract_weak_points_without_writing(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["status"] = "completed"
+        payload["episodes"][0]["evidence_refs"] = ["https://example.test/pull/192"]
+        payload["episodes"][1]["task_id"] = payload["episodes"][0]["task_id"]
+        payload["episodes"][1]["run_location"]["branch"] = payload["episodes"][0]["run_location"]["branch"]
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "critique"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["command"], "feuilleton critique")
+        self.assertEqual(report["critique"]["status"], "needs_revision")
+        fields = {weak_point["field"] for weak_point in report["critique"]["weak_points"]}
+        self.assertIn("episode:draft-status:duplicate_task_id", fields)
+        self.assertIn("episode:draft-status:duplicate_head_branch", fields)
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_skipped_episode_releases_identity_for_later_planned_episode(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["status"] = "skipped"
+        payload["episodes"][1]["task_id"] = payload["episodes"][0]["task_id"]
+        payload["episodes"][1]["run_location"]["branch"] = payload["episodes"][0]["run_location"]["branch"]
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "next"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "selected")
+        self.assertEqual(report["selection"]["episode"]["id"], "draft-status")
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
     def test_ready_reports_ready_for_complete_artifact(self) -> None:
         repo = self.make_repo()
         self.write_feuilleton_artifact(repo)
@@ -328,6 +366,54 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertIn("Validators landed.", written["carry_forward"])
         self.assertIn("Advance apply applied.", written["adaptation_history"])
         self.assertIn("artifact_write_boundary", {check["name"] for check in report["checks"]})
+
+    def test_advance_never_proposes_transition_for_unmarked_legacy_draft(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["status"] = "draft"
+        payload["ready_state"] = {"status": "not_evaluated"}
+        payload["episodes"][0]["status"] = "in_progress"
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(
+            self.existing_artifact_args(
+                repo,
+                "advance",
+                complete_episode="validators",
+                evidence_refs=["https://example.test/pull/192"],
+                apply=True,
+            )
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn(
+            "feuilleton advance requires artifact status and ready_state.status to be ready",
+            report["blockers"],
+        )
+        self.assertIsNone(report["artifact_yaml"])
+        self.assertFalse(report["applied"])
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_advance_completion_replay_still_requires_evidence_argument(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["status"] = "completed"
+        payload["episodes"][0]["evidence_refs"] = ["https://example.test/pull/192"]
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(
+            self.existing_artifact_args(repo, "advance", complete_episode="validators", apply=True)
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("feuilleton advance needs --evidence-ref when completing an episode", report["blockers"])
+        self.assertIsNone(report["artifact_yaml"])
+        self.assertFalse(report["applied"])
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
 
     def test_advance_apply_requires_current_episode_and_evidence(self) -> None:
         repo = self.make_repo()

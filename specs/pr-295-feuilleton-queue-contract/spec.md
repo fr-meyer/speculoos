@@ -32,12 +32,16 @@ No command may emit an unvalidated state.
 
 Ready executable episodes carry:
 
-- a safe unique `task_id`;
+- a safe `task_id`, unique among executable or completed episodes when present;
 - `base_branch: dev` for the current feature queue;
-- a distinct Git-valid isolated branch under `run_location.branch`;
+- a Git-valid isolated branch under `run_location.branch`, unique among executable or completed episodes when present;
 - an approved `feature_branch` or `new-worktree` execution strategy.
 
-Invalid identifiers, duplicate task/head bindings, Git-invalid branch components, head-equals-base, unknown strategies, unsafe/non-feature bases, forward or missing dependencies, and ambiguous selection fail closed.
+A `skipped` episode never executed and therefore releases its tentative task/head
+binding for a later planned episode. Invalid identifiers, duplicate task/head
+bindings among executable or completed episodes, Git-invalid branch components,
+head-equals-base, unknown strategies, unsafe/non-feature bases, forward or
+missing dependencies, and ambiguous selection fail closed.
 
 ### Selection and transitions
 
@@ -51,7 +55,7 @@ Claim is `planned -> in_progress`; completion is `in_progress -> completed`. Rep
 
 ## Compatibility boundary
 
-Historical draft artifacts may omit the new identity fields and remain inspectable/critiqueable, but readiness and executable transitions must return actionable migration blockers. Missing or legacy `ready`/`pending` statuses return `invalid_episode_status` during selection and must be normalized only through an explicit migration path, never silently during unrelated writes.
+Historical draft artifacts may omit the new identity fields and remain inspectable/critiqueable, but readiness and executable transitions must return actionable migration blockers. Omission is the only compatibility allowance: any supplied task/base/head binding must be safe, use `dev`, and keep head distinct from base. Missing or legacy `ready`/`pending` statuses return `invalid_episode_status` during selection and must be normalized only through an explicit migration path, never silently during unrelated writes.
 
 ## Non-goals
 
