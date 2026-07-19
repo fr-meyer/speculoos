@@ -41,6 +41,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-295-feuilleton-queue-contract
+  task_id: pr-295-feuilleton-queue-contract
+  base_branch: dev
 - id: ritournelle-project-init
   status: planned
   objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into deterministic
@@ -75,6 +77,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-296-ritournelle-project-init
+  task_id: pr-296-ritournelle-project-init
+  base_branch: dev
 - id: ritournelle-reducer
   status: planned
   objective: Add a replay-safe single-transition reducer with event journal, immutable
@@ -102,6 +106,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-297-ritournelle-reducer
+  task_id: pr-297-ritournelle-reducer
+  base_branch: dev
 - id: ritournelle-prepare-lane
   status: planned
   objective: Hydrate exactly one eligible task and prepare its isolated Manège lane
@@ -136,6 +142,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-298-ritournelle-prepare-lane
+  task_id: pr-298-ritournelle-prepare-lane
+  base_branch: dev
 - id: runtime-receipt-execute
   status: planned
   objective: Issue one-time runtime-gate receipts and compose one bounded Manège executor
@@ -169,6 +177,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-299-runtime-receipt-execute
+  task_id: pr-299-runtime-receipt-execute
+  base_branch: dev
 - id: moulinette-auto-commit
   status: planned
   objective: Add optional exact-scope Moulinette auto-commit only after every configured
@@ -197,6 +207,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-300-moulinette-auto-commit
+  task_id: pr-300-moulinette-auto-commit
+  base_branch: dev
 - id: feature-publication-bridge
   status: planned
   objective: Add an idempotent approved-broker feature publication adapter for exact
@@ -229,6 +241,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-301-feature-publication-bridge
+  task_id: pr-301-feature-publication-bridge
+  base_branch: dev
 - id: exact-head-review-reconcile
   status: planned
   objective: Request exact-head Mergeguez review once, reconcile pending or completed
@@ -263,6 +277,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-302-exact-head-review-reconcile
+  task_id: pr-302-exact-head-review-reconcile
+  base_branch: dev
 - id: reprise-execute
   status: planned
   objective: Execute one bounded fixer attempt from exact-head selected Épingles,
@@ -299,6 +315,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-303-reprise-execute
+  task_id: pr-303-reprise-execute
+  base_branch: dev
 - id: integration-closeout-advance
   status: planned
   objective: Reuse eligible dev auto-merge and cleanup, apply exact live closeout
@@ -342,6 +360,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-304-integration-closeout-advance
+  task_id: pr-304-integration-closeout-advance
+  base_branch: dev
 - id: ritournelle-supervisor
   status: planned
   objective: Add a bounded supervisor that repeatedly performs one safe transition
@@ -370,6 +390,8 @@ episodes:
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-305-ritournelle-supervisor
+  task_id: pr-305-ritournelle-supervisor
+  base_branch: dev
 carry_forward:
 - OpenClaw owns authorization, cross-project supervision, pause, and kill switch;
   Ritournelle owns one repository project state machine.

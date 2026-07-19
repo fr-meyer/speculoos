@@ -70,3 +70,5 @@ evidence:
   - no open GitHub issues were returned by the approved broker before this planning branch was created
   - PR 294 opened at https://github.com/fr-meyer/speculoos/pull/294 from exact planning branch speculoos/pr-294-autonomous-project-loop
   - PR 294 was added to Speculoos Project 4 as item PVTI_lAHOAZY4Cs4BbaXvzgzUlhU with status In Progress
+  - first exact-head Mergeguez review at https://github.com/fr-meyer/speculoos/pull/294#pullrequestreview-4730293040 covered all 12 files and requested explicit per-episode task and base-branch bindings
+  - every queued episode now carries task_id plus base_branch dev in addition to its isolated branch strategy
