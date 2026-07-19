@@ -9,5 +9,5 @@
 - [x] Add idempotent claim and completion transitions.
 - [x] Preserve an explicit historical artifact compatibility/migration boundary.
 - [x] Add focused tests and documentation.
-- [ ] Pass focused/full validation and publication gates.
+- [x] Pass focused/full validation and publication gates.
 - [ ] Publish, exact-head review, eligible `dev` merge, cleanup, closeout, Feuilleton advance, and immediate next-episode launch.

@@ -12,6 +12,8 @@ Implements `pr-295-feuilleton-queue-contract`, the first feature in the autonomo
 
 - `.speculoos/croquis/pr-295-feuilleton-queue-contract.yaml`
 - `.speculoos/manege/implementation/evidence/lane-manifest.json`
+- `.speculoos/manifest.yaml`
+- `.speculoos/surfaces/github.yaml`
 - `.speculoos/tasks/pr-295-feuilleton-queue-contract.yaml`
 - `docs/artifact-schemas.md`
 - `docs/carte-blanche-roadmap.md`

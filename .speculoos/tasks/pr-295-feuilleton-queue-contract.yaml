@@ -1,13 +1,13 @@
 id: pr-295-feuilleton-queue-contract
 title: Normalize the Feuilleton project queue contract
 summary: Unify episode lifecycle states, bind every episode to a task and base branch, and expose deterministic read-only next-feature selection.
-status: validation
+status: in_review
 branch: speculoos/pr-295-feuilleton-queue-contract
 base_branch: dev
 github:
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 295
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
   project_status: In Progress
 post_merge_expected:
   pull_request: 295
@@ -78,3 +78,6 @@ evidence:
   - parent validation independently reproduced 93 focused plus 690 full tests, targeted Ruff, compileall, artifact validation, and diff checks
   - parent duplicate-identity probe found ambiguous repeated task and head-branch bindings; implementation and regression tests now fail those duplicates closed
   - independent audit found invalid Git-ref components and head-equals-base were accepted plus missing or legacy statuses could still be selected; complete Git branch checks, strategy isolation, explicit invalid_episode_status reporting, and regression tests now fail those cases closed
+  - final task validation passed focused and full unittest suites, targeted Ruff, compileall, current Feuilleton artifact validation, Croquis readiness, publish-check, metadata parsing, and diff checks
+  - PR 295 opened at https://github.com/fr-meyer/speculoos/pull/295 from implementation head 7e954d72190c49dcfceaf8d0ce07e8981e1856d0
+  - PR 295 Project item PVTI_lAHOAZY4Cs4BbaXvzgzUqAs is In Progress
