@@ -1,0 +1,74 @@
+id: pr-294-autonomous-project-loop
+title: Specify the autonomous project feature loop
+summary: Commit a ready Fresque and Feuilleton that keep Speculoos self-building across multiple bounded feature PRs.
+status: implementation
+branch: speculoos/pr-294-autonomous-project-loop
+base_branch: dev
+github:
+  pull_request: 294
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
+  project_status: In Progress
+post_merge_expected:
+  pull_request: 294
+  base_branch: dev
+  head_branch: speculoos/pr-294-autonomous-project-loop
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+delivery_policy:
+  mode: inherit_branch_policy
+scope:
+  - use Speculoos Fresque and Feuilleton commands to specify an eleven-feature autonomous self-building queue
+  - preserve one project-level objective across repeated PR-sized implementation, publication, review, Reprise, dev integration, closeout, and continuation cycles
+  - make Ritournelle the missing recurring supervisor surface backed by a deterministic repository reducer
+  - add the missing approved-broker feature publication bridge before exact-head review and integration
+  - include the existing optional Moulinette auto-commit gap as one bounded episode
+  - update canonical repo-local task surfaces for the planning PR
+non_goals:
+  - implementing Ritournelle or changing product behavior in this planning PR
+  - promoting main, tagging, publishing a release, or package-index publication
+  - changing credentials, model routes, billing, rulesets, branch protection, public exposure, GitHub App permissions, or deployments
+  - launching executors, creating durable queues, changing schedulers, or deleting unrelated worktrees
+acceptance:
+  - Fresque critique and ready gates pass with no blockers
+  - Fresque split emits eleven bounded candidate feature PRs with carried constraints
+  - Feuilleton critique and ready gates pass with eleven dependency-ordered PRêt-à-Coder episodes
+  - each episode declares exact allowed paths, validation, isolated worktree strategy, and a feature branch targeting dev
+  - completion of one episode explicitly returns to queue selection instead of ending the project objective
+  - stable promotion and all excluded administrative or secret-bearing surfaces remain outside the queue
+write_paths:
+  - .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+  - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - .speculoos/tasks/pr-294-autonomous-project-loop.yaml
+  - docs/carte-blanche-roadmap.md
+  - specs/pr-294-autonomous-project-loop/spec.md
+  - specs/pr-294-autonomous-project-loop/plan.md
+  - specs/pr-294-autonomous-project-loop/tasks.md
+  - specs/pr-294-autonomous-project-loop/commit-message.txt
+  - specs/pr-294-autonomous-project-loop/pr-body.md
+validation:
+  - ./.venv/bin/speculoos artifact validate --kind fresque --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml --json
+  - ./.venv/bin/speculoos fresque ready --task pr-294-autonomous-project-loop --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml --json
+  - ./.venv/bin/speculoos fresque split --task pr-294-autonomous-project-loop --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml --max-tasks 12 --json
+  - ./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml --json
+  - ./.venv/bin/speculoos feuilleton ready --task pr-294-autonomous-project-loop --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml --json
+  - ./.venv/bin/speculoos validate --task pr-294-autonomous-project-loop --validation "git diff --check" --json
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - git diff --check
+executor: codex-only
+branch_plan: isolated worktree from exact dev 7b43731bebe0da7aaaabae6836cc92ae72df8931; continue through exact-head feature-to-dev review, policy-gated merge, configured cleanup, metadata closeout, and immediate launch of the first Feuilleton episode; stop before stable promotion or excluded administrative work
+private_data_scan: required before publication
+publish_authority: approved autonomous Speculoos self-building campaign through routine dev feature review, eligible policy-gated merge, cleanup, closeout, and next-episode continuation; stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, and destructive cleanup remain excluded
+evidence:
+  - Franck explicitly corrected the stop-after-one-PR behavior and requested a multi-feature Speculoos self-building queue
+  - Speculoos v0.7.0 currently provides Fresque, Feuilleton, Moulinette, Manège, exact-head review, dev auto-merge, cleanup, and closeout primitives but lacks the recurring Ritournelle project supervisor
+  - no open GitHub issues were returned by the approved broker before this planning branch was created
+  - PR 294 opened at https://github.com/fr-meyer/speculoos/pull/294 from exact planning branch speculoos/pr-294-autonomous-project-loop
+  - PR 294 was added to Speculoos Project 4 as item PVTI_lAHOAZY4Cs4BbaXvzgzUlhU with status In Progress
+  - first exact-head Mergeguez review at https://github.com/fr-meyer/speculoos/pull/294#pullrequestreview-4730293040 covered all 12 files and requested explicit per-episode task and base-branch bindings
+  - every queued episode now carries task_id plus base_branch dev in addition to its isolated branch strategy

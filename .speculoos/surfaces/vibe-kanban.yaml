@@ -8,9 +8,9 @@ project:
   status: local-apply-supported
 task:
   status: planned
-  id: pr-292-task-delivery-policy-guard
-  speculoos_task: pr-292-task-delivery-policy-guard
-  command: speculoos plancha-apply --task pr-292-task-delivery-policy-guard --title "Align task delivery intent with branch policy" --branch speculoos/pr-292-task-delivery-policy-guard --status inprogress
+  id: pr-294-autonomous-project-loop
+  speculoos_task: pr-294-autonomous-project-loop
+  command: speculoos plancha-apply --task pr-294-autonomous-project-loop --title "Specify the autonomous project feature loop" --branch speculoos/pr-294-autonomous-project-loop --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
