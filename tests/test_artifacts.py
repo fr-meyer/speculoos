@@ -593,6 +593,25 @@ class ArtifactValidationTests(unittest.TestCase):
             blockers,
         )
 
+    def test_active_or_completed_episode_requires_terminal_dependencies(self) -> None:
+        for status in ("in_progress", "completed"):
+            with self.subTest(status=status):
+                repo = self.make_repo()
+                payload = self.feuilleton_payload()
+                payload["episodes"][0]["status"] = "planned"
+                payload["episodes"][1]["status"] = status
+                if status == "completed":
+                    payload["episodes"][1]["evidence_refs"] = ["https://example.test/pull/192"]
+                path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+                exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+                self.assertEqual(exit_code, 1)
+                self.assertIn(
+                    f"dependencies must be terminal before status {status}: validators",
+                    " ".join(report["blockers"]),
+                )
+
     def test_skipped_feuilleton_episode_cannot_retain_execution_evidence(self) -> None:
         repo = self.make_repo()
         payload = self.feuilleton_payload()

@@ -412,6 +412,28 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertFalse(report["applied"])
         self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
 
+    def test_advance_replay_rejects_nonterminal_persisted_dependencies(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        payload = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        payload["episodes"][0]["status"] = "planned"
+        payload["episodes"][1]["status"] = "in_progress"
+        artifact_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(
+            self.existing_artifact_args(repo, "advance", claim_episode="draft-status", apply=True)
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn(
+            "dependencies must be terminal before status in_progress: validators",
+            " ".join(report["blockers"]),
+        )
+        self.assertIsNone(report["artifact_yaml"])
+        self.assertFalse(report["applied"])
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
     def test_completion_transition_rejects_unfinished_dependencies_directly(self) -> None:
         repo = self.make_repo()
         artifact_path = self.write_feuilleton_artifact(repo)

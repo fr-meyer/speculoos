@@ -1586,7 +1586,9 @@ safe task, `dev` base, and isolated head bindings, so executed terminal history
 cannot reuse identities needed by later execution. A `skipped` episode was
 never executed and releases its tentative identity for a later planned episode;
 it must not carry `evidence_refs`, which would establish execution. Dependencies
-must refer to earlier episode ids.
+must refer to earlier episode ids. An `in_progress` or `completed` episode may
+only depend on terminal (`completed` or `skipped`) episodes; persisted replay
+states that violate this fail validation and cannot be advanced.
 
 Compatibility boundary for schema `0.1`: historical `draft` / `not_evaluated`
 artifacts with `planned` episodes that omit `task_id` or `base_branch` remain

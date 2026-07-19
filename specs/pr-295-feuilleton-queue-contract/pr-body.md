@@ -5,7 +5,7 @@ Implements `pr-295-feuilleton-queue-contract`, the first feature in the autonomo
 - normalizes episode lifecycle states across validation, status, and advancement
 - keeps task/head bindings unique for executable or completed episodes; only skipped entries without execution evidence release unused bindings, while executable episodes must declare approved strategies, Git-valid isolated head branches, and `dev` base branches
 - exposes deterministic read-only next-feature selection with explicit invalid-lifecycle plus named blocked/exhausted outcomes
-- adds replay-safe artifact-only claim and completion transitions, including direct dependency-terminal checks before completion
+- adds replay-safe artifact-only claim and completion transitions, while validation rejects persisted in-progress/completed episodes with nonterminal dependencies
 - preserves historical inspection through an explicit compatibility/migration boundary
 
 ## Changed Files

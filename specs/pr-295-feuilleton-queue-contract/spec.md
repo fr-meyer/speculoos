@@ -42,7 +42,7 @@ A completed episode retains its safe task/base/head execution binding. A
 binding for a later planned episode; it cannot carry `evidence_refs`. Invalid identifiers, duplicate task/head
 bindings among executable or completed episodes, Git-invalid branch components,
 head-equals-base, unknown strategies, unsafe/non-feature bases, forward or
-missing dependencies, and ambiguous selection fail closed.
+missing dependencies, nonterminal dependencies of `in_progress` or `completed` episodes, and ambiguous selection fail closed.
 
 ### Selection and transitions
 

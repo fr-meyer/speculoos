@@ -320,6 +320,8 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
     seen_ids: set[str] = set()
     seen_task_ids: set[str] = set()
     seen_head_branches: set[str] = set()
+    statuses_by_id: dict[str, str] = {}
+    terminal_dependency_records: list[tuple[str, str, list[str]]] = []
     for index, episode in enumerate(episodes, start=1):
         if not isinstance(episode, dict):
             missing.append(f"episode:{index}:mapping")
@@ -335,6 +337,8 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
             missing.append(f"episode:{label}:status")
         if status == "blocked":
             missing.append(f"episode:{label}:status")
+        if episode_id:
+            statuses_by_id.setdefault(episode_id, status)
 
         # A skipped episode was never executed, so it remains a terminal
         # dependency target but releases any tentative task/head binding for a
@@ -365,11 +369,13 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
                 missing.append(f"episode:{label}:base_branch")
         dependencies = episode.get("dependencies")
         if isinstance(dependencies, list):
-            for dependency in dependencies:
-                dependency_id = _text(dependency)
-                if dependency_id and dependency_id not in seen_ids:
+            dependency_ids = [_text(dependency) for dependency in dependencies if _text(dependency)]
+            for dependency_id in dependency_ids:
+                if dependency_id not in seen_ids:
                     missing.append(f"episode:{label}:dependencies")
                     break
+            if status in {"in_progress", "completed"}:
+                terminal_dependency_records.append((label, status, dependency_ids))
         run_location = episode.get("run_location")
         head_branch = _text(run_location.get("branch")) if isinstance(run_location, dict) else ""
         if head_branch and identity_binding_status:
@@ -392,6 +398,15 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
         if episode_id:
             seen_ids.add(episode_id)
 
+    for label, status, dependency_ids in terminal_dependency_records:
+        unfinished = [
+            dependency_id
+            for dependency_id in dependency_ids
+            if statuses_by_id.get(dependency_id) not in FEUILLETON_TERMINAL_STATUSES
+        ]
+        if unfinished:
+            missing.append(f"episode:{label}:terminal_dependencies")
+
     missing = list(dict.fromkeys(missing))
     if missing:
         return {"status": "blocked", "missing": missing}
@@ -410,6 +425,7 @@ def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
         "allowed_paths": "Each active episode needs allowed paths to bound future changes.",
         "validation": "Each active episode needs validation commands.",
         "dependencies": "Episode dependencies must only reference earlier episodes.",
+        "terminal_dependencies": "In-progress and completed episodes require terminal dependencies.",
         "run_location": "Each active episode needs a run strategy.",
         "strategy": "Executable episodes use only feature_branch or new-worktree strategies.",
         "task_id": "Each executable episode needs an explicit slug-safe task id.",

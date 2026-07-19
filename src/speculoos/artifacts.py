@@ -1369,6 +1369,8 @@ def _validate_feuilleton_episodes(
     seen_task_ids: set[str] = set()
     seen_head_branches: set[str] = set()
     in_progress_ids: list[str] = []
+    statuses_by_id: dict[str, str] = {}
+    terminal_dependency_records: list[tuple[str, str, list[str]]] = []
     for index, episode in enumerate(episodes, start=1):
         label = f"feuilleton.episodes[{index}]"
         if not isinstance(episode, dict):
@@ -1400,6 +1402,10 @@ def _validate_feuilleton_episodes(
                     blockers.append(f"{label}.dependencies contains a non slug-safe id")
                 elif dependency_id not in seen_ids:
                     blockers.append(f"{label}.dependencies must reference earlier episode ids: {dependency_id}")
+            if status in {"in_progress", "completed"}:
+                terminal_dependency_records.append(
+                    (label, status, [_text(dependency) for dependency in dependencies if _text(dependency)])
+                )
 
         for key in ("acceptance_criteria", "allowed_paths", "validation"):
             value = episode.get(key)
@@ -1478,6 +1484,19 @@ def _validate_feuilleton_episodes(
 
         if ID_RE.fullmatch(episode_id):
             seen_ids.add(episode_id)
+            statuses_by_id.setdefault(episode_id, status)
+
+    for label, status, dependency_ids in terminal_dependency_records:
+        unfinished = [
+            dependency_id
+            for dependency_id in dependency_ids
+            if statuses_by_id.get(dependency_id) not in FEUILLETON_TERMINAL_STATUSES
+        ]
+        if unfinished:
+            blockers.append(
+                f"{label}.dependencies must be terminal before status {status}: "
+                + ", ".join(unfinished)
+            )
 
     if len(in_progress_ids) > 1:
         blockers.append(
