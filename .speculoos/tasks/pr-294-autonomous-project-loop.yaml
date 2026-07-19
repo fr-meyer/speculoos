@@ -5,9 +5,9 @@ status: implementation
 branch: speculoos/pr-294-autonomous-project-loop
 base_branch: dev
 github:
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 294
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUlhU
   project_status: In Progress
 post_merge_expected:
   pull_request: 294
@@ -68,3 +68,5 @@ evidence:
   - Franck explicitly corrected the stop-after-one-PR behavior and requested a multi-feature Speculoos self-building queue
   - Speculoos v0.7.0 currently provides Fresque, Feuilleton, Moulinette, Manège, exact-head review, dev auto-merge, cleanup, and closeout primitives but lacks the recurring Ritournelle project supervisor
   - no open GitHub issues were returned by the approved broker before this planning branch was created
+  - PR 294 opened at https://github.com/fr-meyer/speculoos/pull/294 from exact planning branch speculoos/pr-294-autonomous-project-loop
+  - PR 294 was added to Speculoos Project 4 as item PVTI_lAHOAZY4Cs4BbaXvzgzUlhU with status In Progress
