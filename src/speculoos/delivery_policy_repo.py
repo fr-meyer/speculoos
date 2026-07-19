@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 from typing import Any
 
 from .actors import load_actor_profiles, select_branch_policy
@@ -11,6 +12,17 @@ from .delivery_policy import collect_delivery_policy
 
 def _text(value: object) -> str:
     return str(value).strip() if value is not None else ""
+
+
+def _current_branch(repo: Path) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def collect_repo_delivery_policy(
@@ -30,7 +42,12 @@ def collect_repo_delivery_policy(
         branch_policy = select_branch_policy(
             actors,
             base_ref=_text(base_ref) or _text(task.get("base_branch")) or _text(task.get("base")) or "dev",
-            head_ref=_text(head_ref) or _text(task.get("branch")) or _text(task.get("working_branch")),
+            head_ref=(
+                _text(head_ref)
+                or _text(task.get("branch"))
+                or _text(task.get("working_branch"))
+                or _current_branch(repo)
+            ),
         )
     report = collect_delivery_policy(task=task, branch_policy=branch_policy, extra_text=extra_text)
     report["warnings"] = warnings + list(report["warnings"])

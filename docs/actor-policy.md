@@ -170,9 +170,16 @@ delivery_policy:
 
 `speculoos validate`, `publish-check`, and `merge-plan` resolve this field
 against `.speculoos/actors.json`. With inherited enabled auto-merge, ambiguous
-bare wording such as “stop before merge” or “merge remains excluded” is a
-blocker. Say “stop before stable promotion” when that is the intended boundary.
-The merge plan also blocks execution when `stop_after_review` is selected.
+bare wording such as “stop before merge”, “do not merge”, “do not auto-merge”,
+“hold the merge”, “review-only. No merge.”, or “merge remains excluded” is a
+blocker. Implicit
+inheritance always blocks when no matching branch policy can prove the effective
+boundary; neutral wording does not turn an unresolved policy into a manual pass.
+`auto_merge.enabled`, `delete_branch`, and
+`delete_branch_after_merge` must be booleans when present; malformed values fail
+closed instead of silently disabling the guard. Say “stop before stable
+promotion” when that is the intended boundary. The merge plan also blocks
+execution when `stop_after_review` is selected.
 
 ## Explicit Overrides
 

@@ -36,6 +36,13 @@ class PlannerTests(unittest.TestCase):
         (repo / ".speculoos/surfaces").mkdir(parents=True)
         (repo / ".speculoos/goal.md").write_text("# Goal\n", encoding="utf-8")
         (repo / ".speculoos/manifest.yaml").write_text("project: Test\n", encoding="utf-8")
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"feature_to_dev","base_refs":["dev"],'
+            '"head_patterns":["speculoos/pr-*"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
         (repo / ".speculoos/surfaces/github.yaml").write_text("surface: github\n", encoding="utf-8")
         (repo / ".speculoos/surfaces/vibe-kanban.yaml").write_text("surface: vibe\n", encoding="utf-8")
         (repo / "README.md").write_text("# Test\n", encoding="utf-8")

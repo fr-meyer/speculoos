@@ -4,7 +4,8 @@ Implements `pr-292-task-delivery-policy-guard` so structured task intent and the
 
 - adds `delivery_policy.mode: inherit_branch_policy`
 - allows `stop_after_review` only with an explicit reason
-- blocks ambiguous inherited early-stop wording when feature-to-dev auto-merge is enabled
+- blocks ambiguous inherited early-stop wording, including equivalent merge-halt phrases
+- fails closed on malformed auto-merge booleans and every unresolved implicit inheritance
 - reports the effective delivery boundary and continuation decision
 - makes merge-plan continuation actions follow the resolved policy
 
@@ -25,6 +26,7 @@ Implements `pr-292-task-delivery-policy-guard` so structured task intent and the
 - `src/speculoos/delivery_policy_repo.py`
 - `src/speculoos/delivery_policy_schema.py`
 - `src/speculoos/delivery_wording.py`
+- `src/speculoos/auto_merge_shared.py`
 - `src/speculoos/closeout_contract.py`
 - `src/speculoos/merge_plan.py`
 - `src/speculoos/preflight.py`
@@ -32,7 +34,9 @@ Implements `pr-292-task-delivery-policy-guard` so structured task intent and the
 - `src/speculoos/validation.py`
 - `tests/test_delivery_policy.py`
 - `tests/test_delivery_policy_validation.py`
+- `tests/test_merge_execute.py`
 - `tests/test_merge_plan.py`
+- `tests/test_planners.py`
 - `tests/test_preflight.py`
 - `tests/test_publish_check.py`
 - `tests/test_validation.py`

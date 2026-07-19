@@ -21,6 +21,14 @@ class PreflightTests(unittest.TestCase):
         subprocess.run(["git", "init", "-b", "dev", str(repo)], check=True, stdout=subprocess.PIPE)
         git(repo, "config", "user.name", "Franck MEYER")
         git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")
+        (repo / ".speculoos").mkdir()
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"feature_to_dev","base_refs":["dev"],'
+            '"head_patterns":["speculoos/pr-*"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
         (repo / "README.md").write_text("# Test\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "-m", "initial")
@@ -131,6 +139,31 @@ delivery_policy:
         self.assertEqual(report["status"], "blocked")
         self.assertIn("requires a matching valid branch policy", " ".join(report["blockers"]))
 
+    def test_preflight_blocks_implicit_policy_without_matching_branch_policy(self) -> None:
+        repo = self.make_repo()
+        (repo / ".speculoos/tasks").mkdir(parents=True)
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"other","base_refs":["dev"],"head_patterns":["other/*"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
+        (repo / ".speculoos/tasks/pr-004-example.yaml").write_text(
+            """id: pr-004-example
+branch: speculoos/pr-004-example
+base_branch: dev
+branch_plan: implement the requested change
+""",
+            encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos")
+        git(repo, "commit", "-m", "add implicit delivery fixture")
+
+        report = collect_preflight(self.args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("implicit task delivery_policy", " ".join(report["blockers"]))
+
     def test_preflight_blocks_ambiguous_inherited_merge_stop(self) -> None:
         repo = self.make_repo()
         (repo / ".speculoos/tasks").mkdir(parents=True)
@@ -183,6 +216,21 @@ base_branch: dev
 
         self.assertEqual(report["status"], "blocked")
         self.assertEqual(report["facts"]["delivery_branch_policy"], "auto")
+        self.assertIn("ambiguous stop-before-merge", " ".join(report["blockers"]))
+
+    def test_preflight_checks_cli_intent_when_task_file_does_not_exist(self) -> None:
+        repo = self.make_repo()
+
+        report = collect_preflight(
+            self.args(
+                repo,
+                branch="speculoos/pr-004-example",
+                summary="do not merge yet",
+            )
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["facts"]["delivery_branch_policy"], "feature_to_dev")
         self.assertIn("ambiguous stop-before-merge", " ".join(report["blockers"]))
 
     def test_preflight_explicit_cli_values_override_task_yaml(self) -> None:

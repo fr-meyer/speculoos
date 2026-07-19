@@ -34,6 +34,7 @@ def collect_delivery_policy(
     blockers.extend(parsed["blockers"])
     checks.append(_check("task_delivery_policy_schema", "blocked" if blockers else "passed", mode))
 
+    ambiguous = ambiguous_delivery_phrases(task, extra_text)
     policy_name = _text((branch_policy or {}).get("name")) or "none"
     auto, auto_blockers = auto_merge_config(branch_policy)
     blockers.extend(auto_blockers)
@@ -43,6 +44,14 @@ def collect_delivery_policy(
         warnings.append("no branch policy matched task base_branch and branch")
         if explicit:
             blockers.append("explicit task delivery_policy requires a matching valid branch policy")
+        elif mode == INHERIT_MODE and ambiguous:
+            blockers.append(
+                "ambiguous inherited delivery wording requires a matching valid branch policy"
+            )
+        elif mode == INHERIT_MODE:
+            blockers.append(
+                "implicit task delivery_policy requires a matching valid branch policy"
+            )
         boundary = "manual_policy_resolution"
     elif mode == STOP_AFTER_REVIEW_MODE:
         boundary = "exact_head_review"
@@ -53,7 +62,6 @@ def collect_delivery_policy(
     else:
         boundary = "manual_merge_gate"
 
-    ambiguous = ambiguous_delivery_phrases(task, extra_text)
     if mode == INHERIT_MODE and auto_enabled and ambiguous:
         blockers.append(
             "ambiguous stop-before-merge wording conflicts with enabled branch-policy auto-merge; "

@@ -54,6 +54,40 @@ class DeliveryPolicyTests(unittest.TestCase):
                 report = collect_delivery_policy(task=self.task(**case), branch_policy=FEATURE_POLICY)
                 self.assertEqual(report["status"], "blocked")
 
+    def test_equivalent_merge_halt_wording_is_checked(self) -> None:
+        phrases = (
+            "do not merge yet",
+            "do not auto-merge",
+            "do not automatically merge",
+            "disable auto-merge",
+            "auto-merge is disabled",
+            "review-only. No merge.",
+            "review-only\nNo automatic merge.",
+            "hold the merge pending approval",
+            "pause merge execution",
+            "merge is paused",
+            "review-only delivery, no merge",
+            "no auto-merge",
+            "stop_before_dev_merge",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                report = collect_delivery_policy(
+                    task=self.task(summary=phrase),
+                    branch_policy=FEATURE_POLICY,
+                )
+                self.assertEqual(report["status"], "blocked")
+
+    def test_stable_merge_target_is_not_treated_as_integration_stop(self) -> None:
+        for wording in ("do not merge dev to main", "review-only. No merge to main"):
+            with self.subTest(wording=wording):
+                report = collect_delivery_policy(
+                    task=self.task(non_goals=[wording]),
+                    branch_policy=FEATURE_POLICY,
+                )
+
+                self.assertEqual(report["status"], "ok")
+
     def test_publish_artifact_wording_is_checked_too(self) -> None:
         report = collect_delivery_policy(
             task=self.task(),
@@ -62,6 +96,38 @@ class DeliveryPolicyTests(unittest.TestCase):
         )
 
         self.assertEqual(report["status"], "blocked")
+
+    def test_implicit_inherit_ambiguous_wording_requires_matching_branch_policy(self) -> None:
+        report = collect_delivery_policy(
+            task=self.task(branch_plan="stop before merge"),
+            branch_policy=None,
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("ambiguous inherited delivery wording", " ".join(report["blockers"]))
+
+    def test_implicit_inherit_neutral_wording_requires_matching_branch_policy(self) -> None:
+        report = collect_delivery_policy(
+            task=self.task(
+                branch_plan="implement the requested change",
+                publish_authority="routine development work approved",
+            ),
+            branch_policy=None,
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("implicit task delivery_policy", " ".join(report["blockers"]))
+
+    def test_stable_word_does_not_hide_integration_merge_stop(self) -> None:
+        report = collect_delivery_policy(
+            task=self.task(
+                branch_plan="stop before merge while stable promotion remains excluded"
+            ),
+            branch_policy=FEATURE_POLICY,
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("ambiguous stop-before-merge", " ".join(report["blockers"]))
 
     def test_explicit_inherit_requires_matching_branch_policy(self) -> None:
         report = collect_delivery_policy(

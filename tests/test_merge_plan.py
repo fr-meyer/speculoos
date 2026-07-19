@@ -37,6 +37,17 @@ class MergePlanTests(unittest.TestCase):
                         },
                         "pullfrog_optional": {"roles": ["review_actor"]},
                     },
+                    "branch_policies": [
+                        {
+                            "name": "feature_to_dev",
+                            "base_refs": ["dev"],
+                            "head_patterns": ["speculoos/pr-*"],
+                            "auto_merge": {
+                                "enabled": False,
+                                "delete_branch_after_merge": False,
+                            },
+                        }
+                    ],
                 }
             ),
             encoding="utf-8",

@@ -36,6 +36,12 @@ class ValidationTests(unittest.TestCase):
             + "\n",
             encoding="utf-8",
         )
+        (repo / ".speculoos/actors.json").write_text(
+            '{"defaults":{},"profiles":{},"branch_policies":['
+            '{"name":"feature_to_dev","base_refs":["dev"],"head_patterns":["feature"],'
+            '"auto_merge":{"enabled":true,"delete_branch_after_merge":true}}]}',
+            encoding="utf-8",
+        )
         (repo / "README.md").write_text("# Test\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "-m", "initial")

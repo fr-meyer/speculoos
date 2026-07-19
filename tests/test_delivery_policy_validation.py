@@ -51,10 +51,19 @@ class DeliveryPolicyValidationTests(unittest.TestCase):
         self.assertEqual(report["facts"]["delivery_effective_boundary"], "integration_merge")
 
     def test_malformed_auto_merge_fails_closed(self) -> None:
-        report = collect_delivery_policy(
-            task={"branch_plan": "stop before stable promotion"},
-            branch_policy={"name": "bad", "auto_merge": "yes"},
+        policies = (
+            {"name": "bad", "auto_merge": "yes"},
+            {"name": "bad", "auto_merge": {"enabled": "yes"}},
+            {
+                "name": "bad",
+                "auto_merge": {"enabled": True, "delete_branch_after_merge": "yes"},
+            },
         )
-
-        self.assertEqual(report["status"], "blocked")
-        self.assertIn("auto_merge must be an object or boolean", " ".join(report["blockers"]))
+        for policy in policies:
+            with self.subTest(policy=policy):
+                report = collect_delivery_policy(
+                    task={"branch_plan": "stop before stable promotion"},
+                    branch_policy=policy,
+                )
+                self.assertEqual(report["status"], "blocked")
+                self.assertIn("auto_merge", " ".join(report["blockers"]))

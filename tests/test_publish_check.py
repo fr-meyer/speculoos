@@ -271,6 +271,8 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         (repo / ".speculoos/tasks/pr-149-publish-check-gate.yaml").write_text(
             """id: pr-149-publish-check-gate
 title: Add publish-check gate
+branch: feature
+base_branch: dev
 scope:
   - add publish-check
 documentation_impact:

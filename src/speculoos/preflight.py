@@ -62,7 +62,7 @@ def collect_preflight(args: Namespace) -> dict[str, Any]:
         publish_authority=args.publish_authority,
     )
     branch = hydrated["branch"] or (f"speculoos/{task}" if task != "unknown" else "unknown")
-    if metadata.payload and not metadata.errors:
+    if not metadata.errors and (metadata.payload or args.task):
         effective_task = dict(metadata.payload)
         effective_task.update(
             {

@@ -30,6 +30,7 @@ acceptance:
   - ambiguous inherited wording blocks validation and publication
   - reasoned stop_after_review validates but blocks merge execution
   - auto-merge-disabled policies remain manual gates
+  - unresolved implicit policy and malformed auto-merge fields fail closed
   - focused and full gates pass; review-critical patches remain bounded
 write_paths:
   - .speculoos/README.md
@@ -47,6 +48,7 @@ write_paths:
   - src/speculoos/delivery_policy_repo.py
   - src/speculoos/delivery_policy_schema.py
   - src/speculoos/delivery_wording.py
+  - src/speculoos/auto_merge_shared.py
   - src/speculoos/closeout_contract.py
   - src/speculoos/merge_plan.py
   - src/speculoos/preflight.py
@@ -54,15 +56,17 @@ write_paths:
   - src/speculoos/validation.py
   - tests/test_delivery_policy.py
   - tests/test_delivery_policy_validation.py
+  - tests/test_merge_execute.py
   - tests/test_merge_plan.py
+  - tests/test_planners.py
   - tests/test_preflight.py
   - tests/test_publish_check.py
   - tests/test_validation.py
 validation:
-  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_delivery_policy tests.test_delivery_policy_validation tests.test_preflight tests.test_validation tests.test_publish_check tests.test_merge_plan -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_delivery_policy tests.test_delivery_policy_validation tests.test_preflight tests.test_validation tests.test_publish_check tests.test_merge_plan tests.test_merge_execute tests.test_planners -q
   - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
   - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
-  - ./.venv/bin/ruff check src/speculoos/closeout_contract.py src/speculoos/delivery_*.py src/speculoos/merge_plan.py src/speculoos/preflight.py src/speculoos/publish_check.py src/speculoos/validation.py tests/test_delivery_policy.py tests/test_delivery_policy_validation.py tests/test_merge_plan.py tests/test_preflight.py tests/test_publish_check.py tests/test_validation.py
+  - ./.venv/bin/ruff check src/speculoos/closeout_contract.py src/speculoos/delivery_*.py src/speculoos/merge_plan.py src/speculoos/preflight.py src/speculoos/publish_check.py src/speculoos/validation.py tests/test_delivery_policy.py tests/test_delivery_policy_validation.py tests/test_merge_execute.py tests/test_merge_plan.py tests/test_planners.py tests/test_preflight.py tests/test_publish_check.py tests/test_validation.py
   - git diff --check
 executor: codex-only
 branch_plan: created from exact dev 46d0a00 and continues through exact-head feature-to-dev merge, configured cleanup, and closeout; stop before stable promotion
