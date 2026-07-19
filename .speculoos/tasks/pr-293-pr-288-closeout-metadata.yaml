@@ -53,6 +53,6 @@ evidence:
   - 'PR #293 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzUYk4'
   - pre-rebase closeout full discovery passed 654 tests; compileall, metadata parse, validate, diff check, and private-data scan passed
   - local Vibe database/service was unavailable in the container; no Vibe runtime write was required and the committed mirror remains idle
-  - PR #293 review identified the archived PR #288 exact-head placeholder and ambiguous idle-state wording; both were corrected before re-review
+  - PR #293 initial review identified the archived PR #288 exact-head placeholder and ambiguous idle-state wording; the subsequent review found one stale pre-merge evidence sentence, which was corrected before final re-review
 notes:
   - This is a metadata-only self-finalizing closeout for PR 288.

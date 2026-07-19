@@ -140,10 +140,10 @@ evidence:
   - clean PR 288 replacement tree was reconstructed on dev 46d0a00d679083c5d2a19762968030f4ee357b6e while retaining the canonical dev git_safety foundation
   - re-landed focused validation passed 174 Git-safety, Reprise, Fil d'Ariane, Compagnonnage, artifact, and CLI tests
   - re-landed full discovery passed 654 tests; compileall, all Speculoos YAML and JSON parses, and git diff --check passed
-  - github.head_sha uses merge-plan-exact-head to avoid a self-referential committed SHA while requiring live exact-head evidence at review and merge time
+  - github.head_sha now records exact reviewed head 512b627f41d686b99bb7dc2903ad187576159505; merge-plan-exact-head remains only in post_merge_expected as the pre-merge self-reference policy marker
   - 'PR #288 merged with merge commit 811b6c5af7339f9cbd8edd1c3caf90f63c993108'
   - Project item PVTI_lAHOAZY4Cs4BbaXvzgzITYg moved to Done
-  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - PR #288 closeout evidence is archived independently while newer PR #292 canonical task surfaces remain unchanged
 notes:
   - Reprise verify first validates its own transition and Compagnonnage evidence before Fil d'Ariane can write.
   - The private evidence path is input-only and must never appear in committed metadata or reports.
