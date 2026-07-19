@@ -367,6 +367,22 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertIn("Advance apply applied.", written["adaptation_history"])
         self.assertIn("artifact_write_boundary", {check["name"] for check in report["checks"]})
 
+    def test_advance_apply_without_transition_fails_closed(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        before = artifact_path.read_text(encoding="utf-8")
+
+        exit_code, report = self.run_feuilleton(self.existing_artifact_args(repo, "advance", apply=True))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn(
+            "feuilleton advance --apply needs --claim-episode or --complete-episode",
+            report["blockers"],
+        )
+        self.assertIsNone(report["artifact_yaml"])
+        self.assertFalse(report["applied"])
+        self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
     def test_advance_never_proposes_transition_for_unmarked_legacy_draft(self) -> None:
         repo = self.make_repo()
         artifact_path = self.write_feuilleton_artifact(repo)

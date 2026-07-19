@@ -86,3 +86,4 @@ evidence:
   - second review remediation distinguishes skipped tentative identities from completed execution history, rejects unsafe explicit draft bindings, and blocks all advance proposals until both readiness declarations are ready
   - exact-head review remediation requires completed episodes to retain safe execution identity and independently rejects completion while any dependency remains nonterminal
   - final review remediation prevents skipped episodes carrying execution evidence from releasing a previously executed task/head identity
+  - final exact-head remediation fails `advance --apply` before any no-transition return unless it names a claim or completion transition

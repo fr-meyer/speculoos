@@ -753,22 +753,24 @@ def _advance_transition_artifact(
     args: Namespace,
     blockers: list[str],
 ) -> dict[str, Any] | None:
-    if not _transition_requested(args):
-        return None
-
     claim_episode = _text(getattr(args, "claim_episode", None))
     complete_episode = _text(getattr(args, "complete_episode", None))
     evidence_refs = _list(getattr(args, "evidence_refs", []))
     apply = bool(getattr(args, "apply", False))
 
+    # Apply is never a no-op success: reject it before the no-transition
+    # read-only return so callers cannot mistake validation for a durable claim.
+    if apply and not claim_episode and not complete_episode:
+        blockers.append("feuilleton advance --apply needs --claim-episode or --complete-episode")
+        return None
+    if not _transition_requested(args):
+        return None
+
     if claim_episode and complete_episode:
         blockers.append("feuilleton advance accepts exactly one of --claim-episode or --complete-episode")
         return None
     if not claim_episode and not complete_episode:
-        if apply:
-            blockers.append("feuilleton advance --apply needs --claim-episode or --complete-episode")
-        else:
-            blockers.append("feuilleton advance needs an episode transition when adding transition metadata")
+        blockers.append("feuilleton advance needs an episode transition when adding transition metadata")
         return None
     if complete_episode and not evidence_refs:
         blockers.append("feuilleton advance needs --evidence-ref when completing an episode")

@@ -1555,8 +1555,9 @@ and required evidence. `--claim-episode` applies only `planned -> in_progress`;
 `in_progress -> completed`. Completion does not implicitly claim the following
 episode; callers return to `feuilleton next` and claim it separately. Replaying
 the same claim or completion is successful and byte-stable: evidence,
-carry-forward entries, and adaptation entries are de-duplicated. With
-`--apply`, only the loaded Feuilleton YAML is written. It never creates branches,
+carry-forward entries, and adaptation entries are de-duplicated. `--apply`
+requires exactly one claim or completion transition and otherwise fails without
+writing. With `--apply`, only the loaded Feuilleton YAML is written. It never creates branches,
 opens PRs, changes GitHub/Project/Vibe surfaces, or runs episode validation.
 
 `feuilleton` artifacts require:
