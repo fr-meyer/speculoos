@@ -1473,6 +1473,8 @@ def _validate_feuilleton_episodes(
             not isinstance(evidence_refs, list) or not any(_text(ref) for ref in evidence_refs)
         ):
             blockers.append(f"{label}.evidence_refs must be non-empty when status is completed")
+        if status == "skipped" and isinstance(evidence_refs, list) and any(_text(ref) for ref in evidence_refs):
+            blockers.append(f"{label}.evidence_refs must be empty when status is skipped")
 
         if ID_RE.fullmatch(episode_id):
             seen_ids.add(episode_id)

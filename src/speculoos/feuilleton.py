@@ -338,8 +338,11 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
 
         # A skipped episode was never executed, so it remains a terminal
         # dependency target but releases any tentative task/head binding for a
-        # later planned episode.
+        # later planned episode. Evidence would instead establish that it ran,
+        # and must be rejected before releasing that identity.
         if status == "skipped":
+            if _has_content(episode.get("evidence_refs")):
+                missing.append(f"episode:{label}:skipped_evidence_refs")
             if episode_id:
                 seen_ids.add(episode_id)
             continue
@@ -414,6 +417,7 @@ def _critique(artifact: dict[str, Any]) -> dict[str, Any]:
         "head_branch": "Each executable episode needs an explicit head branch.",
         "head_matches_base": "Executable episode head and base branches must differ.",
         "evidence_refs": "Each completed episode needs safe completion evidence.",
+        "skipped_evidence_refs": "Skipped episodes cannot contain execution evidence before releasing their tentative identity.",
         "duplicate_id": "Episode ids must be unique.",
         "duplicate_task_id": "Episode task ids, when present, must be unique across the queue.",
         "duplicate_head_branch": "Episode head branches, when present, must be unique across the queue.",

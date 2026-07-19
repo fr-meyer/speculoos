@@ -1583,8 +1583,9 @@ validation rejects Git-invalid components such as dot-prefixed names and
 across executable or completed episodes. Completed episodes must retain their
 safe task, `dev` base, and isolated head bindings, so executed terminal history
 cannot reuse identities needed by later execution. A `skipped` episode was
-never executed and releases its tentative identity for a later planned episode.
-Dependencies must refer to earlier episode ids.
+never executed and releases its tentative identity for a later planned episode;
+it must not carry `evidence_refs`, which would establish execution. Dependencies
+must refer to earlier episode ids.
 
 Compatibility boundary for schema `0.1`: historical `draft` / `not_evaluated`
 artifacts with `planned` episodes that omit `task_id` or `base_branch` remain
