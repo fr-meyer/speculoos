@@ -1,13 +1,13 @@
 id: pr-295-feuilleton-queue-contract
 title: Normalize the Feuilleton project queue contract
-summary: Unify episode lifecycle states, bind every episode to a task and base branch, and expose deterministic read-only next-feature selection.
-status: implementation
+summary: Unify episode lifecycle states, bind executable episodes safely, and expose deterministic read-only next-feature selection.
+status: in_review
 branch: speculoos/pr-295-feuilleton-queue-contract
 base_branch: dev
 github:
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 295
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
   project_status: In Progress
 post_merge_expected:
   pull_request: 295
@@ -20,7 +20,7 @@ delivery_policy:
   mode: inherit_branch_policy
 scope:
   - normalize Feuilleton lifecycle states across artifact validation, status, and advancement
-  - require explicit safe task_id and base_branch identity for executable episodes
+  - require explicit safe task_id and base_branch identity for executable episodes, retain completed execution identity, and release skipped tentative bindings
   - expose deterministic dependency-checked next-feature selection
   - add replay-safe artifact-only claim and completion transitions
   - document compatibility or actionable migration behavior for historical artifacts
@@ -29,7 +29,7 @@ non_goals:
   - promoting main, tagging, releasing, deploying, or changing credentials, rulesets, app permissions, model routes, or schedulers
 acceptance:
   - validator and advancement share exactly one lifecycle vocabulary: planned, in_progress, blocked, completed, skipped
-  - every executable episode requires safe task_id and base_branch values; forward dependencies and non-dev feature bases fail closed
+  - every executable episode requires safe task_id, Git-valid isolated head branch, and safe dev base_branch; completed episodes retain that execution identity; task/head bindings stay unique for executable or completed episodes, while skipped entries release tentative bindings; forward dependencies, unknown strategies, and head-equals-base fail closed
   - read-only next selection returns exactly one eligible episode or a machine-readable exhausted or blocked reason
   - claim and completion transitions are idempotent and modify only the requested Feuilleton artifact
   - existing artifacts remain readable through explicit compatibility behavior or actionable migration errors
@@ -38,6 +38,7 @@ write_paths:
   - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
   - .speculoos/fresques/speculoos-autonomous-project-loop.yaml
   - .speculoos/manifest.yaml
+  - .speculoos/manege/implementation/evidence/lane-manifest.json
   - .speculoos/surfaces/github.yaml
   - .speculoos/surfaces/vibe-kanban.yaml
   - .speculoos/tasks/pr-294-autonomous-project-loop.yaml
@@ -72,3 +73,18 @@ evidence:
   - PR 294 merged the ready eleven-episode autonomous project queue to dev at 26bdc85aaea966dfc810e370c5d31ef23615f925
   - PR 294 exact-head review required explicit task_id and base_branch fields; those are now carried by every episode
   - Speculoos Croquis draft, critique, and ready gates passed for this episode before launch
+  - Speculoos Manège prepared one isolated implementation lane from exact dev ec9a47a5a68e32560edb3a802625dfd433099897 without external lifecycle writes
+  - implementation worker changed only the nine allowed source, test, and documentation files and reported 93 focused plus 690 full tests passing
+  - parent validation independently reproduced 93 focused plus 690 full tests, targeted Ruff, compileall, artifact validation, and diff checks
+  - parent duplicate-identity probe found ambiguous repeated task and head-branch bindings; implementation and regression tests now fail those duplicates closed
+  - independent audit found invalid Git-ref components and head-equals-base were accepted plus missing or legacy statuses could still be selected; complete Git branch checks, strategy isolation, explicit invalid_episode_status reporting, and regression tests now fail those cases closed
+  - final task validation passed focused and full unittest suites, targeted Ruff, compileall, current Feuilleton artifact validation, Croquis readiness, publish-check, metadata parsing, and diff checks
+  - PR 295 opened at https://github.com/fr-meyer/speculoos/pull/295 from implementation head 7e954d72190c49dcfceaf8d0ce07e8981e1856d0
+  - PR 295 Project item PVTI_lAHOAZY4Cs4BbaXvzgzUqAs is In Progress
+  - Mergeguez review requested fixes for the broken critique weak-point path and terminal-episode task/head identity reuse; readiness, artifact validation, docs, and regression tests now enforce queue-wide identity uniqueness and surface duplicate weak points
+  - review-fix validation passed focused Feuilleton/artifact/CLI tests, full unittest discovery, targeted Ruff, compileall, task validation, Feuilleton artifact validation, Croquis readiness, publish-check, metadata parsing, and diff checks
+  - second review remediation distinguishes skipped tentative identities from completed execution history, rejects unsafe explicit draft bindings, and blocks all advance proposals until both readiness declarations are ready
+  - exact-head review remediation requires completed episodes to retain safe execution identity and independently rejects completion while any dependency remains nonterminal
+  - final review remediation prevents skipped episodes carrying execution evidence from releasing a previously executed task/head identity
+  - final exact-head remediation fails `advance --apply` before any no-transition return unless it names a claim or completion transition
+  - replay-state remediation requires all in-progress and completed dependencies to be terminal in both artifact validation and readiness, so persisted invalid replays cannot advance

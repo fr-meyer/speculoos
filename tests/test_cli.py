@@ -826,7 +826,7 @@ class CliTests(unittest.TestCase):
                 "--objective",
                 "Plan ordered multi-PR episodes.",
                 "--episode",
-                "id=validators;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q",
+                "id=validators;task_id=pr-192-validators;base_branch=dev;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q",
                 "--carry-forward",
                 "Keep advancement out of scope.",
                 "--adaptation",
@@ -837,7 +837,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(draft.command, "feuilleton")
         self.assertEqual(draft.feuilleton_command, "draft")
         self.assertEqual(draft.task, "pr-192-feuilleton-no-write-draft")
-        self.assertEqual(draft.episodes[0], "id=validators;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q")
+        self.assertEqual(
+            draft.episodes[0],
+            "id=validators;task_id=pr-192-validators;base_branch=dev;objective=Add validators;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q",
+        )
         self.assertEqual(draft.carry_forward, ["Keep advancement out of scope."])
         self.assertEqual(draft.adaptation_history, ["Initial no-write draft only."])
         self.assertTrue(draft.json)
@@ -904,6 +907,35 @@ class CliTests(unittest.TestCase):
         self.assertEqual(ready.feuilleton_command, "ready")
         self.assertEqual(ready.task, "pr-192-feuilleton-no-write-draft")
         self.assertTrue(ready.json)
+
+        next_episode = parser.parse_args(
+            [
+                "feuilleton",
+                "next",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--json",
+            ]
+        )
+        self.assertEqual(next_episode.feuilleton_command, "next")
+        self.assertEqual(next_episode.task, "pr-192-feuilleton-no-write-draft")
+        self.assertTrue(next_episode.json)
+
+        claim = parser.parse_args(
+            [
+                "feuilleton",
+                "advance",
+                "--task",
+                "pr-192-feuilleton-no-write-draft",
+                "--claim-episode",
+                "validators",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(claim.claim_episode, "validators")
+        self.assertIsNone(claim.complete_episode)
+        self.assertTrue(claim.apply)
 
         advance = parser.parse_args(
             [

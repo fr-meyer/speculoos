@@ -206,6 +206,30 @@ RUNTIME_GATE_MODES = {
     "fallback",
 }
 FEUILLETON_EPISODE_STATUSES = {"planned", "in_progress", "blocked", "completed", "skipped"}
+FEUILLETON_EXECUTABLE_STATUSES = {"planned", "in_progress"}
+FEUILLETON_TERMINAL_STATUSES = {"completed", "skipped"}
+FEUILLETON_FEATURE_STRATEGIES = {"feature_branch", "new-worktree"}
+
+
+def is_safe_branch_alias(value: object) -> bool:
+    """Return whether a branch name satisfies bounded Git branch-ref rules."""
+
+    text = _text(value)
+    components = text.split("/") if text else []
+    return bool(
+        text
+        and SAFE_ALIAS_RE.fullmatch(text)
+        and text != "@"
+        and not text.startswith(("-", ".", "/"))
+        and not text.endswith((".", "/"))
+        and not any(token in text for token in ("..", "@{", "//", ":"))
+        and all(
+            component
+            and not component.startswith(".")
+            and not component.endswith(".lock")
+            for component in components
+        )
+    )
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -1308,10 +1332,13 @@ def _validate_feuilleton_run_location(
         checks.append(_check("feuilleton_run_location", "blocked", "not object"))
         return
     strategy = _text(value.get("strategy"))
-    if not strategy or not SAFE_ALIAS_RE.fullmatch(strategy):
-        blockers.append(f"{label}.run_location.strategy must be a safe alias")
+    if strategy not in FEUILLETON_FEATURE_STRATEGIES:
+        blockers.append(
+            f"{label}.run_location.strategy must be one of: "
+            f"{', '.join(sorted(FEUILLETON_FEATURE_STRATEGIES))}"
+        )
     branch = _text(value.get("branch"))
-    if branch and not SAFE_ALIAS_RE.fullmatch(branch):
+    if branch and not is_safe_branch_alias(branch):
         blockers.append(f"{label}.run_location.branch must be a safe branch alias")
     if "worktree_path" in value:
         _validate_repo_path(value.get("worktree_path"), f"{label}.run_location.worktree_path", blockers)
@@ -1323,6 +1350,8 @@ def _validate_feuilleton_run_location(
 
 def _validate_feuilleton_episodes(
     episodes: object,
+    require_identity: bool,
+    warnings: list[str],
     blockers: list[str],
     checks: list[dict[str, str]],
 ) -> None:
@@ -1337,6 +1366,11 @@ def _validate_feuilleton_episodes(
         return
 
     seen_ids: set[str] = set()
+    seen_task_ids: set[str] = set()
+    seen_head_branches: set[str] = set()
+    in_progress_ids: list[str] = []
+    statuses_by_id: dict[str, str] = {}
+    terminal_dependency_records: list[tuple[str, str, list[str]]] = []
     for index, episode in enumerate(episodes, start=1):
         label = f"feuilleton.episodes[{index}]"
         if not isinstance(episode, dict):
@@ -1352,6 +1386,8 @@ def _validate_feuilleton_episodes(
         status = _text(episode.get("status"))
         if status not in FEUILLETON_EPISODE_STATUSES:
             blockers.append(f"{label}.status must be one of {sorted(FEUILLETON_EPISODE_STATUSES)}")
+        elif status == "in_progress":
+            in_progress_ids.append(episode_id or str(index))
 
         if not _text(episode.get("objective")):
             blockers.append(f"{label}.objective must not be empty")
@@ -1366,6 +1402,10 @@ def _validate_feuilleton_episodes(
                     blockers.append(f"{label}.dependencies contains a non slug-safe id")
                 elif dependency_id not in seen_ids:
                     blockers.append(f"{label}.dependencies must reference earlier episode ids: {dependency_id}")
+            if status in {"in_progress", "completed"}:
+                terminal_dependency_records.append(
+                    (label, status, [_text(dependency) for dependency in dependencies if _text(dependency)])
+                )
 
         for key in ("acceptance_criteria", "allowed_paths", "validation"):
             value = episode.get(key)
@@ -1376,6 +1416,57 @@ def _validate_feuilleton_episodes(
 
         _validate_path_value(episode.get("allowed_paths"), f"{label}.allowed_paths", blockers)
         _validate_feuilleton_run_location(episode.get("run_location"), label, blockers, checks)
+        identity_binding_status = status in FEUILLETON_EXECUTABLE_STATUSES or status == "completed"
+        # A completed episode retains the binding it used for execution even in
+        # a historical draft.  Only planned draft episodes may use the narrow
+        # omission compatibility boundary.
+        identity_required = identity_binding_status and (
+            require_identity or status in {"in_progress", "completed"}
+        )
+        task_id = _text(episode.get("task_id"))
+        base_branch = _text(episode.get("base_branch"))
+        if identity_required:
+            if not ID_RE.fullmatch(task_id):
+                blockers.append(f"{label}.task_id must be an explicit slug-safe id for an executable or completed episode")
+            if not is_safe_branch_alias(base_branch):
+                blockers.append(f"{label}.base_branch must be an explicit safe branch alias for an executable or completed episode")
+        elif identity_binding_status:
+            if not task_id or not base_branch:
+                warnings.append(
+                    f"{label} uses the historical draft compatibility boundary; add explicit task_id and base_branch before ready or execution"
+                )
+                checks.append(_check("feuilleton_episode_identity", "warning", episode_id or str(index)))
+            # Compatibility permits an omitted binding only.  Never let it mask
+            # an explicitly supplied malformed task or base identifier.
+            if task_id and not ID_RE.fullmatch(task_id):
+                blockers.append(f"{label}.task_id must be a slug-safe id")
+            if base_branch and not is_safe_branch_alias(base_branch):
+                blockers.append(f"{label}.base_branch must be a safe branch alias")
+        else:
+            if task_id and not ID_RE.fullmatch(task_id):
+                blockers.append(f"{label}.task_id must be a slug-safe id")
+            if base_branch and not is_safe_branch_alias(base_branch):
+                blockers.append(f"{label}.base_branch must be a safe branch alias")
+
+        if task_id and identity_binding_status:
+            if task_id in seen_task_ids:
+                blockers.append(f"{label}.task_id must be unique across executable or completed Feuilleton episodes")
+            seen_task_ids.add(task_id)
+
+        run_location = episode.get("run_location")
+        head_branch = _text(run_location.get("branch")) if isinstance(run_location, dict) else ""
+        if identity_required and not head_branch:
+            blockers.append(f"{label}.run_location.branch must be explicit for an executable or completed episode")
+        if identity_binding_status and base_branch and base_branch != "dev":
+            blockers.append(f"{label}.base_branch must be dev for feature execution")
+        if identity_binding_status and head_branch and head_branch == base_branch:
+            blockers.append(f"{label}.run_location.branch must differ from base_branch")
+        if head_branch and identity_binding_status:
+            if head_branch in seen_head_branches:
+                blockers.append(
+                    f"{label}.run_location.branch must be unique across executable or completed Feuilleton episodes"
+                )
+            seen_head_branches.add(head_branch)
         if "evidence_refs" in episode:
             evidence_refs = episode.get("evidence_refs")
             if not isinstance(evidence_refs, list):
@@ -1383,9 +1474,35 @@ def _validate_feuilleton_episodes(
             else:
                 for ref_index, evidence_ref in enumerate(evidence_refs, start=1):
                     _validate_ref_string(evidence_ref, f"{label}.evidence_refs[{ref_index}]", blockers)
+        evidence_refs = episode.get("evidence_refs")
+        if status == "completed" and (
+            not isinstance(evidence_refs, list) or not any(_text(ref) for ref in evidence_refs)
+        ):
+            blockers.append(f"{label}.evidence_refs must be non-empty when status is completed")
+        if status == "skipped" and isinstance(evidence_refs, list) and any(_text(ref) for ref in evidence_refs):
+            blockers.append(f"{label}.evidence_refs must be empty when status is skipped")
 
         if ID_RE.fullmatch(episode_id):
             seen_ids.add(episode_id)
+            statuses_by_id.setdefault(episode_id, status)
+
+    for label, status, dependency_ids in terminal_dependency_records:
+        unfinished = [
+            dependency_id
+            for dependency_id in dependency_ids
+            if statuses_by_id.get(dependency_id) not in FEUILLETON_TERMINAL_STATUSES
+        ]
+        if unfinished:
+            blockers.append(
+                f"{label}.dependencies must be terminal before status {status}: "
+                + ", ".join(unfinished)
+            )
+
+    if len(in_progress_ids) > 1:
+        blockers.append(
+            "feuilleton.episodes must contain at most one in_progress episode: "
+            + ", ".join(in_progress_ids)
+        )
 
     status = "passed" if len(blockers) == starting_blockers else "blocked"
     checks.append(_check("feuilleton_episodes", status, str(len(episodes))))
@@ -1420,13 +1537,18 @@ def _validate_feuilleton_history(
 
 def _validate_feuilleton(
     data: dict[str, Any],
+    warnings: list[str],
     blockers: list[str],
     checks: list[dict[str, str]],
 ) -> None:
     _validate_required_fields(data, FEUILLETON_FIELDS, "feuilleton", blockers, checks)
     if not _text(data.get("objective")):
         blockers.append("feuilleton.objective must not be empty")
-    _validate_feuilleton_episodes(data.get("episodes"), blockers, checks)
+    ready_state = data.get("ready_state")
+    require_identity = _text(data.get("status")) == "ready" or (
+        isinstance(ready_state, dict) and _text(ready_state.get("status")) == "ready"
+    )
+    _validate_feuilleton_episodes(data.get("episodes"), require_identity, warnings, blockers, checks)
     _validate_feuilleton_history(data.get("carry_forward"), "carry_forward", blockers, checks)
     _validate_feuilleton_history(data.get("adaptation_history"), "adaptation_history", blockers, checks)
     _validate_path_value(data.get("artifacts_to_create"), "artifacts_to_create", blockers)
@@ -1479,7 +1601,7 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
     elif requested_kind == "embranchements":
         _validate_embranchements(data, blockers, checks)
     elif requested_kind == "feuilleton":
-        _validate_feuilleton(data, blockers, checks)
+        _validate_feuilleton(data, warnings, blockers, checks)
     elif requested_kind == "loupe":
         _validate_loupe(data, blockers, checks)
     elif requested_kind == "epingles":

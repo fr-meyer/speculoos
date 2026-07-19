@@ -29,8 +29,9 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | multi-PR episode critique | `speculoos feuilleton critique` | reads a Feuilleton artifact and reports ordered-episode weak points without writing |
 | multi-PR episode revision | `speculoos feuilleton revise` | emits a revised Feuilleton artifact proposal from sanitized episode patches without writing |
 | multi-PR episode readiness | `speculoos feuilleton ready` | reads a Feuilleton artifact and reports multi-episode ready/blocked state |
-| multi-PR episode advancement | `speculoos feuilleton advance` | reads a Feuilleton artifact, emits a transition proposal by default, and can write only that artifact with explicit `--apply` guards |
-| multi-PR episode status | `speculoos feuilleton status` | reads and validates an existing Feuilleton artifact without writing |
+| deterministic next-feature selection | `speculoos feuilleton next` | returns one dependency-satisfied planned episode with task/base/head identity, or a machine-readable blocked/exhausted reason, without writing |
+| multi-PR episode advancement | `speculoos feuilleton advance` | proposes replay-safe claim (`planned -> in_progress`) or completion (`in_progress -> completed`) transitions and can write only the loaded artifact with explicit `--apply` guards |
+| multi-PR episode status | `speculoos feuilleton status` | reads and validates an existing Feuilleton artifact, including normalized lifecycle and next-selection projection, without writing |
 | review-task draft | `speculoos loupe draft` | emits a proposed Loupe review-task artifact without writing it |
 | review-task run | `speculoos loupe run` | reads a Loupe artifact and emits a categorized no-write review report |
 | review-task handoff | `speculoos loupe handoff` | selects explicit findings for a no-write future Reprise handoff |

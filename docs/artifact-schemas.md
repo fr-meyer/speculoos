@@ -1492,8 +1492,8 @@ writing it:
 speculoos feuilleton draft \
   --task pr-192-example \
   --objective "Split a larger implementation into verified episodes" \
-  --episode "id=validators;objective=Add artifact validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q" \
-  --episode "id=draft-status;depends=validators;objective=Add draft and status commands;acceptance=draft emits YAML|status reads it;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" \
+  --episode "id=validators;task_id=pr-192-validators;base_branch=dev;objective=Add artifact validators;acceptance=valid artifact passes;path=src/speculoos/artifacts.py;validation=python -m unittest tests.test_artifacts -q;strategy=feature_branch;branch=speculoos/pr-192-validators" \
+  --episode "id=draft-status;task_id=pr-193-draft-status;base_branch=dev;depends=validators;objective=Add draft and status commands;acceptance=draft emits YAML|status reads it;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q;strategy=feature_branch;branch=speculoos/pr-193-draft-status" \
   --carry-forward "Advance episodes only after explicit later commands." \
   --json
 ```
@@ -1511,11 +1511,17 @@ no-write readiness loop for ordered episodes:
 speculoos feuilleton critique --task pr-192-example --json
 speculoos feuilleton revise \
   --task pr-192-example \
-  --episode "id=ready-loop;depends=draft-status;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q" \
+  --episode "id=ready-loop;task_id=pr-194-ready-loop;base_branch=dev;depends=draft-status;objective=Add readiness commands;acceptance=ready reports ready state;path=src/speculoos/feuilleton.py;validation=python -m unittest tests.test_feuilleton -q;strategy=feature_branch;branch=speculoos/pr-194-ready-loop" \
   --carry-forward "Advance remains a later explicit slice." \
   --json
 speculoos feuilleton ready --task pr-192-example --json
+speculoos feuilleton next --task pr-192-example --json
 speculoos feuilleton advance --task pr-192-example --json
+speculoos feuilleton advance \
+  --task pr-192-example \
+  --claim-episode validators \
+  --apply \
+  --json
 speculoos feuilleton advance \
   --task pr-192-example \
   --complete-episode validators \
@@ -1529,20 +1535,30 @@ speculoos feuilleton advance \
   --json
 ```
 
-`critique` reports missing objective, episode fields, dependency order, and run
-location weak points. `revise` patches existing episodes by `id` or appends new
+`critique` reports missing objective, episode fields, dependency order, task/base/head
+identity, and run-location weak points. `revise` patches existing episodes by `id` or appends new
 episodes from sanitized `--episode id=...;...` inputs, then emits revised
 artifact/YAML without writing it. `ready` reports multi-episode readiness and
 exits blocked when objective, active episode objective, acceptance criteria,
-allowed paths, validation, dependency order, or run location is missing.
+allowed paths, validation, dependency order, or executable identity is missing.
+`next` is read-only and list-order deterministic. It returns one
+dependency-satisfied `planned` episode with `task_id`, `base_branch`, and
+`head_branch`, or a machine-readable `blocked`/`exhausted` status and reason.
+Missing, `pending`, legacy `ready`, or any other unknown episode state reports
+`invalid_episode_status` and is never silently treated as `planned`. An
+existing `in_progress` episode blocks selection rather than selecting a second
+feature.
+
 `advance` emits the current episode, following episode, dependency statuses,
-and required evidence. With `--complete-episode` and `--evidence-ref`, it emits
-revised artifact YAML marking only the current episode completed and the
-following planned episode `in_progress`. With `--apply`, it writes only the
-loaded Feuilleton artifact after the same guards pass. It blocks if the
-artifact is not ready, if the requested completed episode is not the current
-episode, or if completion evidence is missing. It never creates branches, opens
-PRs, changes GitHub/Project/Vibe surfaces, or runs episode validation commands.
+and required evidence. `--claim-episode` applies only `planned -> in_progress`;
+`--complete-episode` plus `--evidence-ref` applies only
+`in_progress -> completed`. Completion does not implicitly claim the following
+episode; callers return to `feuilleton next` and claim it separately. Replaying
+the same claim or completion is successful and byte-stable: evidence,
+carry-forward entries, and adaptation entries are de-duplicated. `--apply`
+requires exactly one claim or completion transition and otherwise fails without
+writing. With `--apply`, only the loaded Feuilleton YAML is written. It never creates branches,
+opens PRs, changes GitHub/Project/Vibe surfaces, or runs episode validation.
 
 `feuilleton` artifacts require:
 
@@ -1555,9 +1571,35 @@ PRs, changes GitHub/Project/Vibe surfaces, or runs episode validation commands.
 
 Episodes are ordered by their list position. Each episode has an `id`,
 `status`, `objective`, `dependencies`, `acceptance_criteria`, `allowed_paths`,
-`validation`, and `run_location`. Dependencies must refer to earlier episode
-ids, which keeps the first Feuilleton shape a true ordered sequence rather than
-an unconstrained phase bucket.
+`validation`, and `run_location`. The only lifecycle values are `planned`,
+`in_progress`, `blocked`, `completed`, and `skipped`; at most one episode may be
+`in_progress`, and `completed` requires `evidence_refs`. Every `planned` episode
+in a ready artifact, and every `in_progress` episode in any artifact, requires
+an explicit slug-safe `task_id`, safe `base_branch`, and explicit
+`run_location.branch`. Feature strategies (`feature_branch` and `new-worktree`)
+must use `base_branch: dev`; its safe Git head branch must differ from that
+base and its strategy must be `feature_branch` or `new-worktree`. Branch
+validation rejects Git-invalid components such as dot-prefixed names and
+`.lock` suffixes. `task_id` and `run_location.branch` values must be unique
+across executable or completed episodes. Completed episodes must retain their
+safe task, `dev` base, and isolated head bindings, so executed terminal history
+cannot reuse identities needed by later execution. A `skipped` episode was
+never executed and releases its tentative identity for a later planned episode;
+it must not carry `evidence_refs`, which would establish execution. Dependencies
+must refer to earlier episode ids. An `in_progress` or `completed` episode may
+only depend on terminal (`completed` or `skipped`) episodes; persisted replay
+states that violate this fail validation and cannot be advanced.
+
+Compatibility boundary for schema `0.1`: historical `draft` / `not_evaluated`
+artifacts with `planned` episodes that omit `task_id` or `base_branch` remain
+readable by `artifact validate` and `feuilleton status`, with migration warnings.
+They are not ready, selectable, claimable, or completable. The compatibility
+exception permits omission only: any supplied task/base binding must be safe,
+use `dev`, and keep its head branch distinct from the base. Add explicit episode
+identity/head fields, resolve readiness, and set both top-level `status` and
+`ready_state.status` to `ready` before `next` or `advance`. `in_progress`
+episodes fail closed immediately when identity is missing; this prevents the
+compatibility path from becoming an execution bypass.
 
 The Feuilleton readiness and advancement loop remains artifact-bounded and
 no-execution. It does not create branches, open follow-up PRs, call models,
