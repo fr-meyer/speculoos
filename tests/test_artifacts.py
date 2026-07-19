@@ -593,6 +593,24 @@ class ArtifactValidationTests(unittest.TestCase):
             blockers,
         )
 
+    def test_completed_feuilleton_episode_must_retain_execution_identity(self) -> None:
+        repo = self.make_repo()
+        payload = self.feuilleton_payload()
+        payload["episodes"][0]["status"] = "completed"
+        payload["episodes"][0]["evidence_refs"] = ["https://example.test/pull/192"]
+        payload["episodes"][0].pop("task_id")
+        payload["episodes"][0].pop("base_branch")
+        payload["episodes"][0]["run_location"].pop("branch")
+        path = self.write_artifact(repo, ".speculoos/feuilletons/pr-192.yaml", payload)
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "feuilleton"))
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("task_id must be an explicit slug-safe id for an executable or completed episode", blockers)
+        self.assertIn("base_branch must be an explicit safe branch alias for an executable or completed episode", blockers)
+        self.assertIn("run_location.branch must be explicit for an executable or completed episode", blockers)
+
     def test_ready_feuilleton_blocks_invalid_or_nonisolated_head_branch(self) -> None:
         for head_branch in ("foo/.bar", "foo.lock", "foo/bar.lock", "dev"):
             with self.subTest(head_branch=head_branch):

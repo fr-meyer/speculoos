@@ -1580,9 +1580,10 @@ must use `base_branch: dev`; its safe Git head branch must differ from that
 base and its strategy must be `feature_branch` or `new-worktree`. Branch
 validation rejects Git-invalid components such as dot-prefixed names and
 `.lock` suffixes. `task_id` and `run_location.branch` values must be unique
-across executable or completed episodes, so executed terminal history cannot
-reuse identities needed by later execution. A `skipped` episode was never
-executed and releases its tentative identity for a later planned episode.
+across executable or completed episodes. Completed episodes must retain their
+safe task, `dev` base, and isolated head bindings, so executed terminal history
+cannot reuse identities needed by later execution. A `skipped` episode was
+never executed and releases its tentative identity for a later planned episode.
 Dependencies must refer to earlier episode ids.
 
 Compatibility boundary for schema `0.1`: historical `draft` / `not_evaluated`

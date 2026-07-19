@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from speculoos.feuilleton import feuilleton_command
+from speculoos.feuilleton import _advance_transition_artifact, feuilleton_command
 
 
 def git(repo: Path, *args: str) -> None:
@@ -395,6 +395,35 @@ class FeuilletonCommandTests(unittest.TestCase):
         self.assertIsNone(report["artifact_yaml"])
         self.assertFalse(report["applied"])
         self.assertEqual(artifact_path.read_text(encoding="utf-8"), before)
+
+    def test_completion_transition_rejects_unfinished_dependencies_directly(self) -> None:
+        repo = self.make_repo()
+        artifact_path = self.write_feuilleton_artifact(repo)
+        artifact = yaml.safe_load(artifact_path.read_text(encoding="utf-8"))
+        artifact["episodes"][0]["status"] = "planned"
+        artifact["episodes"][1]["status"] = "in_progress"
+        blockers: list[str] = []
+        args = argparse.Namespace(
+            claim_episode=None,
+            complete_episode="draft-status",
+            evidence_refs=["https://example.test/pull/192"],
+            carry_forward=[],
+            adaptation_history=[],
+            apply=False,
+        )
+
+        revised = _advance_transition_artifact(
+            artifact,
+            {"blockers": [], "next_selection": {}},
+            args,
+            blockers,
+        )
+
+        self.assertIsNone(revised)
+        self.assertIn(
+            "feuilleton advance can only complete an episode after terminal dependencies: validators",
+            blockers,
+        )
 
     def test_advance_completion_replay_still_requires_evidence_argument(self) -> None:
         repo = self.make_repo()

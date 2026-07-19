@@ -37,7 +37,8 @@ Ready executable episodes carry:
 - a Git-valid isolated branch under `run_location.branch`, unique among executable or completed episodes when present;
 - an approved `feature_branch` or `new-worktree` execution strategy.
 
-A `skipped` episode never executed and therefore releases its tentative task/head
+A completed episode retains its safe task/base/head execution binding. A
+`skipped` episode never executed and therefore releases its tentative task/head
 binding for a later planned episode. Invalid identifiers, duplicate task/head
 bindings among executable or completed episodes, Git-invalid branch components,
 head-equals-base, unknown strategies, unsafe/non-feature bases, forward or

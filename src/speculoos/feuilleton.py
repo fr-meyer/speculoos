@@ -349,11 +349,12 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
         if status == "completed" and not _has_content(episode.get("evidence_refs")):
             missing.append(f"episode:{label}:evidence_refs")
         task_id = _text(episode.get("task_id"))
-        if task_id:
+        identity_binding_status = status in FEUILLETON_EXECUTABLE_STATUSES or status == "completed"
+        if task_id and identity_binding_status:
             if task_id in seen_task_ids:
                 missing.append(f"episode:{label}:duplicate_task_id")
             seen_task_ids.add(task_id)
-        if status in FEUILLETON_EXECUTABLE_STATUSES:
+        if identity_binding_status:
             base_branch = _text(episode.get("base_branch"))
             if not ID_RE.fullmatch(task_id):
                 missing.append(f"episode:{label}:task_id")
@@ -368,13 +369,13 @@ def _readiness(artifact: dict[str, Any]) -> dict[str, Any]:
                     break
         run_location = episode.get("run_location")
         head_branch = _text(run_location.get("branch")) if isinstance(run_location, dict) else ""
-        if head_branch:
+        if head_branch and identity_binding_status:
             if head_branch in seen_head_branches:
                 missing.append(f"episode:{label}:duplicate_head_branch")
             seen_head_branches.add(head_branch)
         if not isinstance(run_location, dict) or not _text(run_location.get("strategy")):
             missing.append(f"episode:{label}:run_location")
-        elif status in FEUILLETON_EXECUTABLE_STATUSES:
+        elif identity_binding_status:
             strategy = _text(run_location.get("strategy"))
             if strategy not in FEUILLETON_FEATURE_STRATEGIES:
                 missing.append(f"episode:{label}:strategy")
@@ -768,7 +769,7 @@ def _advance_transition_artifact(
     if complete_episode and not evidence_refs:
         blockers.append("feuilleton advance needs --evidence-ref when completing an episode")
         return None
-    if blockers or advancement.get("blockers"):
+    if advancement.get("blockers"):
         return None
 
     revised = deepcopy(artifact)
@@ -785,6 +786,11 @@ def _advance_transition_artifact(
             break
     if requested_episode is None:
         blockers.append(f"feuilleton advance cannot find episode:{requested_id}")
+        return None
+
+    # Validation failures from the loaded artifact must never yield an
+    # artifact proposal or write, even if the requested episode is present.
+    if blockers:
         return None
 
     previous_status = _episode_status(requested_episode)
@@ -809,6 +815,23 @@ def _advance_transition_artifact(
             replayed = True
         elif previous_status != "in_progress":
             blockers.append(f"feuilleton advance can only complete an in_progress episode:{complete_episode}")
+            return None
+        episodes_by_id = {
+            _text(episode.get("id")): episode
+            for episode in episodes
+            if isinstance(episode, dict) and _text(episode.get("id"))
+        }
+        unfinished_dependencies = [
+            dependency_id
+            for dependency_id in _list(requested_episode.get("dependencies"))
+            if _episode_status(episodes_by_id.get(dependency_id, {}))
+            not in FEUILLETON_TERMINAL_STATUSES
+        ]
+        if unfinished_dependencies:
+            blockers.append(
+                "feuilleton advance can only complete an episode after terminal dependencies: "
+                + ", ".join(unfinished_dependencies)
+            )
             return None
         requested_episode["status"] = "completed"
         current_refs = requested_episode.get("evidence_refs")

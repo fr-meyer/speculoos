@@ -1410,17 +1410,21 @@ def _validate_feuilleton_episodes(
 
         _validate_path_value(episode.get("allowed_paths"), f"{label}.allowed_paths", blockers)
         _validate_feuilleton_run_location(episode.get("run_location"), label, blockers, checks)
-        identity_required = status in FEUILLETON_EXECUTABLE_STATUSES and (
-            require_identity or status == "in_progress"
+        identity_binding_status = status in FEUILLETON_EXECUTABLE_STATUSES or status == "completed"
+        # A completed episode retains the binding it used for execution even in
+        # a historical draft.  Only planned draft episodes may use the narrow
+        # omission compatibility boundary.
+        identity_required = identity_binding_status and (
+            require_identity or status in {"in_progress", "completed"}
         )
         task_id = _text(episode.get("task_id"))
         base_branch = _text(episode.get("base_branch"))
         if identity_required:
             if not ID_RE.fullmatch(task_id):
-                blockers.append(f"{label}.task_id must be an explicit slug-safe id for an executable artifact")
+                blockers.append(f"{label}.task_id must be an explicit slug-safe id for an executable or completed episode")
             if not is_safe_branch_alias(base_branch):
-                blockers.append(f"{label}.base_branch must be an explicit safe branch alias for an executable artifact")
-        elif status in FEUILLETON_EXECUTABLE_STATUSES:
+                blockers.append(f"{label}.base_branch must be an explicit safe branch alias for an executable or completed episode")
+        elif identity_binding_status:
             if not task_id or not base_branch:
                 warnings.append(
                     f"{label} uses the historical draft compatibility boundary; add explicit task_id and base_branch before ready or execution"
@@ -1438,20 +1442,20 @@ def _validate_feuilleton_episodes(
             if base_branch and not is_safe_branch_alias(base_branch):
                 blockers.append(f"{label}.base_branch must be a safe branch alias")
 
-        if task_id and status != "skipped":
+        if task_id and identity_binding_status:
             if task_id in seen_task_ids:
                 blockers.append(f"{label}.task_id must be unique across executable or completed Feuilleton episodes")
             seen_task_ids.add(task_id)
 
         run_location = episode.get("run_location")
         head_branch = _text(run_location.get("branch")) if isinstance(run_location, dict) else ""
-        if identity_required and status in FEUILLETON_EXECUTABLE_STATUSES and not head_branch:
-            blockers.append(f"{label}.run_location.branch must be explicit for an executable episode")
-        if status in FEUILLETON_EXECUTABLE_STATUSES and base_branch and base_branch != "dev":
+        if identity_required and not head_branch:
+            blockers.append(f"{label}.run_location.branch must be explicit for an executable or completed episode")
+        if identity_binding_status and base_branch and base_branch != "dev":
             blockers.append(f"{label}.base_branch must be dev for feature execution")
-        if status in FEUILLETON_EXECUTABLE_STATUSES and head_branch and head_branch == base_branch:
+        if identity_binding_status and head_branch and head_branch == base_branch:
             blockers.append(f"{label}.run_location.branch must differ from base_branch")
-        if head_branch and status != "skipped":
+        if head_branch and identity_binding_status:
             if head_branch in seen_head_branches:
                 blockers.append(
                     f"{label}.run_location.branch must be unique across executable or completed Feuilleton episodes"
