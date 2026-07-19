@@ -15,8 +15,10 @@ import yaml
 
 from .artifacts import (
     FIL_ARIANE_RUN_ID_RE,
+    HEX40_RE,
     HEX64_RE,
     ID_RE,
+    SAFE_ALIAS_RE,
     is_private_ref,
     validate_artifact,
 )
@@ -27,8 +29,6 @@ from .git_safety import discover_git_context, run_git
 from .reporting import emit_report
 from .status import collect_status
 
-HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
-SAFE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]*$")
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 SAFE_EVIDENCE_SCHEMES = {"http", "https", "openclaw-private"}
 VERIFY_OUTCOMES = {"fixed-pending-verify", "resolved", "accepted-risk", "still-failing"}
