@@ -1703,6 +1703,8 @@ class CliTests(unittest.TestCase):
                 "12000",
                 "--max-changed-files",
                 "10",
+                "--cursor-stream-json",
+                "/tmp/private-cursor-stream.jsonl",
                 "--confirm-invoke",
                 "--json",
             ]
@@ -1722,6 +1724,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_runtime_invoke.timeout_seconds, "30")
         self.assertEqual(manege_runtime_invoke.max_output_bytes, "12000")
         self.assertEqual(manege_runtime_invoke.max_changed_files, "10")
+        self.assertEqual(
+            manege_runtime_invoke.cursor_stream_json,
+            "/tmp/private-cursor-stream.jsonl",
+        )
         self.assertTrue(manege_runtime_invoke.confirm_invoke)
 
         manege_runtime_profile = parser.parse_args(

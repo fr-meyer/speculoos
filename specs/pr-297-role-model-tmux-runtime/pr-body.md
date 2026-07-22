@@ -11,7 +11,7 @@
 - missing, stale, generic, arbitrary, malformed, digest-mismatched, Fast, or undeclared model evidence fails closed
 - tmux launch requires explicit confirmation and rejects duplicate sessions and unsafe argv
 - raw commands, host paths, prompts, credentials, provider payloads, transcripts, model output, and Cursor session IDs remain outside committed artifacts
-- role-bound model attestation must correlate the init event with the confirmed runtime invocation evidence and private correlation token inherited from the launched tmux runtime, while retaining private session-id equality; an atomic create-exclusive digest claim makes each invocation token single-use under sequential or concurrent attempts
+- role-bound invocation captures exactly one init event from the launched tmux stream and commits only its Cursor session-id SHA-256; later model attestation must match that digest, retain private session-id equality, and prove the inherited private correlation token, while an atomic create-exclusive digest claim makes each invocation token single-use under sequential or concurrent attempts
 - the worker receives no Git/SSH credential mount by default and cannot publish or merge repository changes
 - Mergeguez remains the sole review executor
 

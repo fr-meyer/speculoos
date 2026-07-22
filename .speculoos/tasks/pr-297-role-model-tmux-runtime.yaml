@@ -29,6 +29,7 @@ acceptance:
   - code and fix runtime bindings carry model, session backend, and digest evidence
   - role-bound worker output proves inheritance from the launched tmux runtime through a one-shot private correlation token whose digest is committed
   - each runtime correlation token is consumed through one fixed create-exclusive artifact so sequential and concurrent replay fail closed
+  - confirmed runtime invocation captures exactly one launched Cursor init event and commits only its session-id SHA-256 for later worker matching
   - request-review validates review_model against manifest.review_policy.mergeguez_review with no second reviewer route
   - tmux launch is plan-only by default and starts only after explicit confirmation
   - tmux receives one safely quoted non-NUL argv while Python subprocess remains shell false
@@ -67,7 +68,7 @@ completed_gates:
   - verified selector forwarding through the private runtime-profile boundary
   - verified plan-first tmux launch and strict actual-model attestation
   - validated bounded completion, unchanged repository state, and complete cleanup outside committed evidence
-  - passed 210 focused tests and 735 full tests after atomic replay hardening, plus artifact and public-data gates
+  - passed 211 focused tests and 736 full tests after launched-session binding hardening, plus artifact and public-data gates
   - published the dedicated branch and opened PR 297 to dev as fr-meyer
   - linked PR 297 to Speculoos Project 4 with status In Progress
   - pushed the bounded-timeout and atomic-session fix and completed the second exact-head Mergeguez review
@@ -76,20 +77,22 @@ completed_gates:
   - resolved its stronger runtime-to-worker-output binding finding locally with a one-shot private token and sanitized digest evidence
   - pushed the runtime-correlation fix and inspected its exact-head Mergeguez review
   - resolved the token-replay finding locally with atomic create-exclusive consumption evidence
+  - pushed the atomic replay fix and inspected its exact-head Mergeguez review
+  - resolved the launched Cursor-session substitution finding locally with digest-only init capture
 manual_gates:
-  - push the atomic replay fix and request a fresh exact-head Mergeguez review
+  - push the launched-session binding fix and request a fresh exact-head Mergeguez review
   - merge only after separate authorization
 continuation:
-  checkpoint: runtime-correlation-replay-finding-resolved-locally
+  checkpoint: launched-cursor-session-binding-finding-resolved-locally
   base_head: daf34ac
-  focused_tests: 210
-  full_tests: 735
+  focused_tests: 211
+  full_tests: 736
   execution_shape: host-tmux-wrapping-one-shot-worker
   catalog_evidence_entries: 1
   catalog_selector: composer-2.5
   catalog_variant: standard
   catalog_fast: false
-  next_gate: push-atomic-replay-fix-and-request-exact-head-mergeguez-rereview
+  next_gate: push-launched-session-binding-fix-and-request-exact-head-mergeguez-rereview
   ordered_gates:
     - completed-role-model-contract
     - completed-tmux-runtime-integration
@@ -105,7 +108,9 @@ continuation:
     - completed-resolve-runtime-correlation-finding-locally
     - completed-push-runtime-correlation-fix-and-inspect-exact-head-review
     - completed-resolve-runtime-correlation-replay-finding-locally
-    - push-atomic-replay-fix-and-request-exact-head-mergeguez-rereview
+    - completed-push-atomic-replay-fix-and-inspect-exact-head-review
+    - completed-resolve-launched-cursor-session-binding-finding-locally
+    - push-launched-session-binding-fix-and-request-exact-head-mergeguez-rereview
     - separately-authorized-merge
   fail_closed_on:
     - missing-exact-composer-2-5-standard-non-fast-selector
@@ -115,6 +120,7 @@ continuation:
     - cursor-attestation-session-does-not-match-launched-runtime
     - worker-output-does-not-prove-launched-runtime-token-inheritance
     - runtime-correlation-token-already-consumed-or-concurrently-claimed
+    - supplied-cursor-session-does-not-match-confirmed-invocation-digest
     - broad-host-state-or-gateway-docker-socket-required
     - unapproved-publication-or-merge
 executor: openclaw-supervised

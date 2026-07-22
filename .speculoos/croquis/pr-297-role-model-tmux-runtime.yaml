@@ -49,6 +49,7 @@ acceptance_criteria:
   - Tmux launch plans by default, requires explicit confirmation, rejects duplicate sessions and NUL argv, and commits only command/workdir digests.
   - Role-bound worker output requires a one-shot private correlation token inherited from the launched tmux runtime and commits only its SHA-256 digest.
   - A create-exclusive consumption artifact atomically rejects sequential and concurrent reuse of the same invocation token.
+  - Confirmed runtime invocation captures one launched Cursor init event and commits only its session-id digest; worker output must match it.
   - Reprise emits fix_model binding intent without claiming live apply exists.
   - Request-review proves review_model is the existing primary Mergeguez route.
 implementation_steps:
@@ -57,6 +58,7 @@ implementation_steps:
   - Add a bounded tmux launcher and CLI surface.
   - Bind confirmed runtime invocation evidence to downstream worker output with a one-shot private token.
   - Consume each runtime token exactly once through a fixed atomic claim path.
+  - Bind worker-supplied Cursor session identity to the digest captured from the confirmed tmux invocation.
   - Add Reprise and request-review role projections.
   - Add regression tests and user-facing documentation.
 validation:
@@ -69,6 +71,7 @@ risk_notes:
   - Cursor does not publish a stable documented Composer 2.5 standard selector; execution must remain blocked until current CLI catalog evidence exists.
   - A detached tmux session proves launch, not task completion; downstream worker-output evidence remains required.
   - The runtime correlation token remains private to the launched process environment; only its digest may enter committed evidence.
+  - The private Cursor session id and stream path remain operator-local; only the launched session-id SHA-256 enters invocation evidence.
   - Production continuation uses host-level tmux on a trusted Linux operator host to wrap a separate one-shot Cursor worker; tmux inside the ephemeral worker or Docker-socket access from Gateway is out of scope.
 ready_state:
   status: ready

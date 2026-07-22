@@ -30,6 +30,7 @@ def launch_tmux(
     timeout_seconds: int = 120,
     confirm: bool = False,
     environment: dict[str, str] | None = None,
+    output_path: str | Path | None = None,
 ) -> dict[str, object]:
     """Plan or start one detached tmux session without Python shell expansion."""
     if not SESSION_RE.fullmatch(session):
@@ -80,6 +81,14 @@ def launch_tmux(
             return {**evidence, "status": "blocked", "error": "environment names must be safe"}
         if any(not isinstance(v, str) or "\x00" in v or "\n" in v or "\r" in v for v in environment.values()):
             return {**evidence, "status": "blocked", "error": "environment values must be non-NUL strings"}
+    capture_path = Path(output_path).expanduser() if output_path is not None else None
+    if capture_path is not None:
+        if not capture_path.is_absolute() or capture_path.exists() or not capture_path.parent.is_dir():
+            return {
+                **evidence,
+                "status": "blocked",
+                "error": "output path must be a new absolute file in an existing directory",
+            }
     bounded_argv = [
         timeout_executable,
         "--foreground",
@@ -92,6 +101,8 @@ def launch_tmux(
     if environment:
         env_prefix = "env " + shlex.join([f"{key}={value}" for key, value in environment.items()]) + " "
     shell_command = "exec " + env_prefix + shlex.join(bounded_argv)
+    if capture_path is not None:
+        shell_command += " > " + shlex.quote(str(capture_path)) + " 2>&1"
     try:
         completed = subprocess.run(
             [executable, "new-session", "-d", "-s", session, "-c", str(path.resolve()), shell_command],

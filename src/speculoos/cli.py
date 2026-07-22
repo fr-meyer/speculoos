@@ -1932,6 +1932,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--model-evidence",
         help="Repo-contained relative JSON path proving the exact current non-Fast Cursor CLI catalog selector.",
     )
+    manege_runtime_invoke_parser.add_argument(
+        "--cursor-stream-json",
+        help="New absolute operator-local private path that receives launched Cursor stream-json; never committed.",
+    )
     manege_runtime_invoke_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     manege_session_ref_parser = manege_subparsers.add_parser(

@@ -1107,8 +1107,10 @@ events, missing or unrelated session identity, and an actual model other than
 one operator-local private runtime only after `--confirm-invoke`. The command
 can be supplied explicitly with `--operator-command` or generated from a
 backend-scoped `--command-profile` such as `cursor-composer` or
-`codex-openclaw`. A role-bound Cursor invocation also records its sanitized
-role, model-evidence digest, and tmux session boundary. The committed
+`codex-openclaw`. A confirmed role-bound Cursor invocation requires a new
+absolute operator-local `--cursor-stream-json` output path, captures exactly one
+valid launched `system/init` event, and records its sanitized role,
+model-evidence digest, tmux session boundary, and Cursor session-id digest. The committed
 `invoke-<id>.json` artifact records the invocation boundary, not the generated
 argv, private command, runner path, or transcript:
 
@@ -1148,7 +1150,9 @@ argv, private command, runner path, or transcript:
     "id": "pr-297-code",
     "status": "started",
     "argv_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-    "workdir_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    "workdir_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "cursor_session_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "cursor_init_attested": true
   },
   "command_profile": {
     "key": "cursor-composer",
@@ -1203,6 +1207,7 @@ argv, private command, runner path, or transcript:
   "safety_boundary": {
     "runtime_invocation_evidence_written": true,
     "session_start_confirmed": true,
+    "cursor_init_attested": true,
     "speculoos_operator_command_executed": true,
     "speculoos_provider_call_performed": false,
     "operator_runtime_may_call_provider": true,
@@ -1226,9 +1231,13 @@ supported runtime backend, adapter contract, private refs, and current lane
 cleanliness before invocation. For role-bound Cursor work it also verifies the
 committed role contract, exact catalog evidence, Cursor backend, tmux backend,
 and safe session id. Confirmed tmux execution creates the named session atomically,
-injects a one-shot private correlation token, wraps the private command in a
-foreground wall-clock timeout, and records only the token digest and environment
-name without claiming worker-output completion. After invocation, it records
+injects a one-shot private correlation token, redirects stream-json to the
+caller-selected private path, wraps the private command in a foreground
+wall-clock timeout, and waits up to 30 seconds for one valid launched init event.
+It records only the token digest, environment name, and launched Cursor session-id
+SHA-256 without claiming worker-output completion. A later role-bound worker
+must hash its privately supplied expected session id and match that invocation
+digest before its stream can count. After invocation, it records
 payload changed files and enforces launch `request.allowed_paths`. Raw command
 material, stdout, stderr,
 prompts, transcripts, host-local paths, credentials, provider payloads, and

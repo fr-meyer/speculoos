@@ -661,6 +661,7 @@ class WorkflowPlanTests(unittest.TestCase):
         launch_id: str = "cursor",
         role: str = "code_model",
         session_id: str = "pr-297-code",
+        cursor_session_id: str = "private-session-id",
     ) -> str:
         lane_id = lane_root.name
         head_sha = subprocess.check_output(
@@ -684,11 +685,20 @@ class WorkflowPlanTests(unittest.TestCase):
             "backend": {"key": "cursor-composer"},
             "role_binding": {"role": role},
             "runtime_correlation": {"sha256": hashlib.sha256(token.encode()).hexdigest()},
-            "session": {"backend": "tmux", "id": session_id, "status": "started"},
+            "session": {
+                "backend": "tmux",
+                "id": session_id,
+                "status": "started",
+                "cursor_session_sha256": hashlib.sha256(
+                    cursor_session_id.encode()
+                ).hexdigest(),
+                "cursor_init_attested": True,
+            },
             "private_output": {"ref": private_output_ref},
             "safety_boundary": {
                 "runtime_invocation_evidence_written": True,
                 "session_start_confirmed": True,
+                "cursor_init_attested": True,
             },
         }
         path = (
@@ -1472,6 +1482,49 @@ class WorkflowPlanTests(unittest.TestCase):
         with mock.patch.dict(
             "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
         ):
+            mismatch_exit, mismatch_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-unrelated-session",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="c" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="unrelated-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
+        self.assertEqual(mismatch_exit, 1)
+        self.assertIn(
+            "does not match confirmed runtime invocation",
+            " ".join(mismatch_report["blockers"]),
+        )
+        self.assertFalse(
+            (
+                lane_root
+                / ".speculoos"
+                / "manege"
+                / "docs"
+                / "evidence"
+                / "correlation-cursor-runtime.json"
+            ).exists()
+        )
+
+        with mock.patch.dict(
+            "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
+        ):
             exit_code, report = self.run_command(
                 manege_command,
                 self.args(
@@ -1995,7 +2048,24 @@ class WorkflowPlanTests(unittest.TestCase):
             "timeout_seconds": 30,
         }
 
-        with mock.patch("speculoos.workflow_plans.launch_tmux", return_value=tmux_evidence) as launcher:
+        def launch_with_stream(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            Path(kwargs["output_path"]).write_text(
+                json.dumps(
+                    {
+                        "type": "system",
+                        "subtype": "init",
+                        "model": "Composer 2.5",
+                        "session_id": "private-session-id",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            return tmux_evidence
+
+        with mock.patch(
+            "speculoos.workflow_plans.launch_tmux", side_effect=launch_with_stream
+        ) as launcher:
             exit_code, report = self.run_command(
                 manege_command,
                 self.args(
@@ -2012,6 +2082,7 @@ class WorkflowPlanTests(unittest.TestCase):
                     operator_command="cursor-agent --model composer-2.5-standard",
                     operator_command_ref="openclaw-private://runtime/speculoos/pr-297/code-command",
                     private_output_ref="openclaw-private://sessions/speculoos/pr-297/code",
+                    cursor_stream_json=str((repo / "private-runtime-stream.jsonl").resolve()),
                     expected_launch_head_sha=head_sha,
                     expected_current_head_sha=head_sha,
                     timeout_seconds="30",
@@ -2032,6 +2103,7 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(launch_args[2], ["cursor-agent", "--model", "composer-2.5-standard"])
         self.assertEqual(launch_kwargs["timeout_seconds"], 30)
         self.assertTrue(launch_kwargs["confirm"])
+        self.assertTrue(Path(launch_kwargs["output_path"]).is_absolute())
         correlation_token = launch_kwargs["environment"]["SPECULOOS_RUNTIME_CORRELATION_TOKEN"]
         self.assertGreaterEqual(len(correlation_token), 32)
         invocation_path = (
@@ -2048,6 +2120,11 @@ class WorkflowPlanTests(unittest.TestCase):
             invocation["runtime_correlation"]["sha256"],
             hashlib.sha256(correlation_token.encode()).hexdigest(),
         )
+        self.assertEqual(
+            invocation["session"]["cursor_session_sha256"],
+            hashlib.sha256("private-session-id".encode()).hexdigest(),
+        )
+        self.assertTrue(invocation["session"]["cursor_init_attested"])
         serialized = json.dumps({"report": report, "invocation": invocation})
         self.assertNotIn(correlation_token, serialized)
 

@@ -10,6 +10,7 @@ import shlex
 import shutil
 import secrets
 import subprocess
+import time
 from argparse import Namespace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -25,6 +26,7 @@ from .role_models import (
     attest_cursor_stream_model,
     binding_sha256,
     canonical_role_bindings,
+    capture_cursor_stream_invocation_session,
     load_cursor_catalog_evidence,
     sanitize_binding,
     validate_committed_role_contract,
@@ -3837,6 +3839,11 @@ def _collect_manege_worker_output(
                     blockers.append("runtime invocation evidence is not a confirmed tmux session")
                 if session.get("status") != "started":
                     blockers.append("runtime invocation evidence session was not started")
+                if (
+                    session.get("cursor_init_attested") is not True
+                    or safety.get("cursor_init_attested") is not True
+                ):
+                    blockers.append("runtime invocation evidence lacks confirmed Cursor init attestation")
                 if session.get("id") != _text(getattr(args, "session_id", None)) and getattr(args, "session_id", None):
                     blockers.append("runtime invocation evidence session id does not match requested session")
                 if backend.get("key") != "cursor-composer":
@@ -3886,6 +3893,19 @@ def _collect_manege_worker_output(
         blockers,
         max_length=200,
     )
+    if role and isinstance(invocation, dict):
+        invocation_session = (
+            invocation.get("session") if isinstance(invocation.get("session"), dict) else {}
+        )
+        launched_session_sha256 = _text(invocation_session.get("cursor_session_sha256"))
+        if not re.fullmatch(r"[0-9a-f]{64}", launched_session_sha256):
+            blockers.append("runtime invocation evidence lacks launched Cursor session binding")
+        elif not expected_cursor_session_id or hashlib.sha256(
+            expected_cursor_session_id.encode()
+        ).hexdigest() != launched_session_sha256:
+            blockers.append(
+                "expected Cursor session id does not match confirmed runtime invocation"
+            )
     role_binding_record: dict[str, Any] | None = None
     model_evidence_summary: dict[str, Any] | None = None
     model_attestation_record: dict[str, Any] | None = None
@@ -4347,6 +4367,21 @@ def _manege_runtime_invoke(args: Namespace) -> int:
         blockers.append("use either --operator-command or --command-profile, not both")
     if confirm_invoke and not (operator_command or command_profile):
         blockers.append("manege runtime-invoke needs --operator-command or --command-profile when --confirm-invoke is used")
+    raw_invocation_cursor_stream = _text(getattr(args, "cursor_stream_json", None))
+    private_stream_path: Path | None = None
+    if role and confirm_invoke and not dry_run:
+        if not raw_invocation_cursor_stream:
+            blockers.append("role-bound runtime invocation needs --cursor-stream-json")
+        else:
+            private_stream_path = Path(raw_invocation_cursor_stream).expanduser()
+            if not private_stream_path.is_absolute():
+                blockers.append("--cursor-stream-json must be an absolute operator-local private path")
+            elif private_stream_path.exists():
+                blockers.append("--cursor-stream-json must identify a new private output file")
+            elif not private_stream_path.parent.is_dir():
+                blockers.append("--cursor-stream-json parent directory must already exist")
+    elif raw_invocation_cursor_stream and not role:
+        blockers.append("--cursor-stream-json requires a role-bound runtime invocation")
 
     lane: dict[str, str] = {"id": "unknown", "task": "", "branch": ""}
     launch_id = ""
@@ -4584,6 +4619,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     tmux_result: dict[str, Any] | None = None
     runtime_correlation_token = secrets.token_urlsafe(32) if role_binding and session_backend == "tmux" and not dry_run else ""
     runtime_correlation_sha256 = hashlib.sha256(runtime_correlation_token.encode()).hexdigest() if runtime_correlation_token else None
+    launched_cursor_session: dict[str, Any] | None = None
     if not blockers and not dry_run and worktree_root:
         if role_binding and session_backend == "tmux":
             try:
@@ -4592,6 +4628,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
                 blockers.append(f"generated operator command must parse as argv: {exc}")
                 runtime_argv = []
             if runtime_argv:
+                assert private_stream_path is not None
                 tmux_result = launch_tmux(
                     session_id,
                     worktree_root,
@@ -4599,7 +4636,28 @@ def _manege_runtime_invoke(args: Namespace) -> int:
                     timeout_seconds=timeout_seconds,
                     confirm=True,
                     environment={"SPECULOOS_RUNTIME_CORRELATION_TOKEN": runtime_correlation_token},
+                    output_path=private_stream_path,
                 )
+                if tmux_result.get("status") == "started":
+                    capture_errors: list[str] = []
+                    deadline = time.monotonic() + min(timeout_seconds, 30)
+                    while time.monotonic() < deadline:
+                        launched_cursor_session, capture_errors = (
+                            capture_cursor_stream_invocation_session(
+                                private_stream_path,
+                                model_evidence_record,
+                            )
+                        )
+                        if launched_cursor_session is not None:
+                            break
+                        time.sleep(0.05)
+                    if launched_cursor_session is None:
+                        blockers.extend(
+                            capture_errors
+                            or [
+                                "launched Cursor runtime did not emit a verifiable system/init event"
+                            ]
+                        )
                 command_result = {
                     "argv_count": len(runtime_argv),
                     "status": "passed" if tmux_result.get("status") == "started" else "failed",
@@ -4666,6 +4724,12 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "argv_sha256": tmux_result.get("argv_sha256") if tmux_result else None,
             "workdir_sha256": tmux_result.get("workdir_sha256") if tmux_result else None,
             "timeout_seconds": tmux_result.get("timeout_seconds") if tmux_result else None,
+            "cursor_session_sha256": (
+                launched_cursor_session.get("cursor_session_sha256")
+                if launched_cursor_session
+                else None
+            ),
+            "cursor_init_attested": bool(launched_cursor_session),
         },
         "command_profile": command_profile_record,
         "profile_runner_check": profile_runner_status,
@@ -4719,6 +4783,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
         "safety_boundary": {
             "runtime_invocation_evidence_written": False,
             "session_start_confirmed": bool(tmux_result and tmux_result.get("status") == "started"),
+            "cursor_init_attested": bool(launched_cursor_session),
             "speculoos_operator_command_executed": bool(command_result),
             "speculoos_provider_call_performed": False,
             "operator_runtime_may_call_provider": bool(command_result),

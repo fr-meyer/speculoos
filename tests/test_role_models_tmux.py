@@ -15,6 +15,7 @@ from speculoos.role_models import (
     attest_cursor_stream_model,
     binding_sha256,
     canonical_role_bindings,
+    capture_cursor_stream_invocation_session,
     load_cursor_catalog_evidence,
     reject_mismatch,
     validate_committed_role_contract,
@@ -175,6 +176,37 @@ class RoleModelsTmuxTests(unittest.TestCase):
         self.assertNotIn("init_event_sha256", record)
         self.assertNotIn("session_sha256", record)
 
+    def test_cursor_stream_invocation_capture_commits_only_launched_session_digest(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            stream = Path(directory) / "cursor.jsonl"
+            stream.write_text(
+                json.dumps(
+                    {
+                        "type": "system",
+                        "subtype": "init",
+                        "model": "Composer 2.5",
+                        "session_id": "private-session-id",
+                        "cwd": "/private/worktree",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            record, errors = capture_cursor_stream_invocation_session(
+                stream, self.valid_catalog_evidence()
+            )
+        self.assertEqual(errors, [])
+        self.assertIsNotNone(record)
+        assert record is not None
+        self.assertEqual(
+            record["cursor_session_sha256"],
+            hashlib.sha256("private-session-id".encode()).hexdigest(),
+        )
+        self.assertTrue(record["session_captured_from_launched_stream"])
+        serialized = json.dumps(record)
+        self.assertNotIn("private-session-id", serialized)
+        self.assertNotIn("/private/worktree", serialized)
+
     def test_cursor_stream_attestation_rejects_invalid_evidence_and_ambiguous_streams(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             stream = Path(directory) / "cursor.jsonl"
@@ -263,6 +295,7 @@ class RoleModelsTmuxTests(unittest.TestCase):
     def test_fake_tmux_receives_one_safely_quoted_shell_command(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "args"
+            output = Path(directory) / "private-stream.jsonl"
             fake = Path(directory) / "tmux"
             fake_timeout = Path(directory) / "timeout"
             fake.write_text(
@@ -282,12 +315,13 @@ class RoleModelsTmuxTests(unittest.TestCase):
                     timeout_command=str(fake_timeout),
                     timeout_seconds=30,
                     confirm=True,
+                    output_path=output,
                 )
             self.assertEqual(result["status"], "started")
             lines = log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(
                 lines[-1],
-                f"exec {fake_timeout} --foreground --signal=TERM --kill-after=5s 30s echo 'hello world'",
+                f"exec {fake_timeout} --foreground --signal=TERM --kill-after=5s 30s echo 'hello world' > {output} 2>&1",
             )
             self.assertEqual(result["timeout_seconds"], 30)
             self.assertNotIn(str(Path(directory).resolve()), json.dumps(result))

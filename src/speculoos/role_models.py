@@ -339,6 +339,49 @@ def attest_cursor_stream_model(
     return record, []
 
 
+def capture_cursor_stream_invocation_session(
+    stream_path: Path,
+    evidence: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """Capture a digest-only Cursor session binding from launched stream output."""
+    if not stream_path.is_file():
+        return None, ["launched private Cursor stream-json output is missing"]
+    try:
+        raw_stream = stream_path.read_bytes()
+    except OSError:
+        return None, ["launched private Cursor stream-json output is unreadable"]
+    if not raw_stream or len(raw_stream) > MAX_CURSOR_STREAM_BYTES:
+        return None, ["launched private Cursor stream-json output must be between 1 byte and 4 MiB"]
+    session_ids: list[str] = []
+    for raw_line in raw_stream.splitlines():
+        if not raw_line.strip() or len(raw_line) > MAX_CURSOR_STREAM_LINE_BYTES:
+            continue
+        try:
+            event = json.loads(raw_line)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if (
+            isinstance(event, dict)
+            and event.get("type") == "system"
+            and event.get("subtype") == "init"
+        ):
+            session_ids.append(str(event.get("session_id", "")).strip())
+    if len(session_ids) != 1:
+        return None, ["launched Cursor stream-json must contain exactly one system/init event"]
+    session_id = session_ids[0]
+    record, errors = attest_cursor_stream_model(
+        stream_path,
+        evidence,
+        expected_session_id=session_id,
+    )
+    if errors or record is None:
+        return None, errors
+    record = dict(record)
+    record["cursor_session_sha256"] = hashlib.sha256(session_id.encode()).hexdigest()
+    record["session_captured_from_launched_stream"] = True
+    return record, []
+
+
 def validate_committed_role_contract(repo_root: Path) -> tuple[dict[str, Any] | None, list[str]]:
     """Validate the committed contract against canonical fail-closed intent."""
     path = repo_root / ".speculoos" / "role-models.yaml"

@@ -484,10 +484,12 @@ can run one explicit argv-style operator-local command only with
 a backend-scoped `--command-profile` such as `cursor-composer` or
 `codex-openclaw`, which builds a generic local launcher argv from launch
 evidence and private refs. Cursor invocations may add `--role code_model` or
-`--role fix_model`, `--session-backend tmux`, a safe `--session-id`, and
-`--model-evidence`; these role-bound runs reject missing, generic, arbitrary, or
-Fast selectors and atomically launch the private runner in one detached tmux
-session under the requested foreground wall-clock timeout. A session-name
+`--role fix_model`, `--session-backend tmux`, a safe `--session-id`,
+`--model-evidence`, and a new absolute operator-local `--cursor-stream-json`
+output path; these role-bound runs reject missing, generic, arbitrary, or Fast
+selectors and atomically launch the private runner in one detached tmux session
+under the requested foreground wall-clock timeout. The launched stream must emit
+exactly one valid `system/init` event before invocation evidence can be confirmed. A session-name
 collision fails closed; there is no separate check-then-create acceptance path.
 Without `--confirm-invoke`, the command remains plan-only. The standalone
 `tmux-launch` command provides the same explicit plan/`--confirm-start` boundary
@@ -502,11 +504,13 @@ releases, or worker admission. Subsequent role-bound `worker-output` or
 `runtime-adapter` evidence must receive the confirmed `invoke-<id>.json`,
 inherit the one-shot private runtime correlation token injected into the
 launched tmux process, and receive the private expected Cursor session id
-captured from that runtime. The token digest, invocation bindings, and init
-session id must all match, and an atomic exclusive-create consumption artifact
-makes the invocation token single-use even under concurrent attempts. Only the
-digest, consumption proof, and `session_correlated: true` cross into committed
-evidence.
+captured directly from that invocation's stream. The invocation commits only
+the launched session-id SHA-256; worker attestation hashes the supplied private
+session id and requires an exact digest match before accepting its init event.
+The token digest, invocation bindings, and launched-session digest must all
+match, and an atomic exclusive-create consumption artifact makes the invocation
+token single-use even under concurrent attempts. Only digests, consumption
+proof, and `session_correlated: true` cross into committed evidence.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn
