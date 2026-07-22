@@ -293,9 +293,9 @@ class RoleModelsTmuxTests(unittest.TestCase):
         self.assertNotIn("argv", result)
 
     def test_fake_tmux_receives_one_safely_quoted_shell_command(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as private_directory:
             log = Path(directory) / "args"
-            output = Path(directory) / "private-stream.jsonl"
+            output = Path(private_directory) / "private-stream.jsonl"
             fake = Path(directory) / "tmux"
             fake_timeout = Path(directory) / "timeout"
             fake.write_text(
@@ -325,6 +325,18 @@ class RoleModelsTmuxTests(unittest.TestCase):
             )
             self.assertEqual(result["timeout_seconds"], 30)
             self.assertNotIn(str(Path(directory).resolve()), json.dumps(result))
+
+    def test_tmux_rejects_private_output_inside_runtime_workdir(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = launch_tmux(
+                "speculoos-test",
+                directory,
+                ["echo", "ok"],
+                confirm=True,
+                output_path=Path(directory) / "private-stream.jsonl",
+            )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("outside the runtime workdir", str(result["error"]))
 
     def test_tmux_duplicate_rejection_is_atomic_with_session_creation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

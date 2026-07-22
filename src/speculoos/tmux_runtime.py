@@ -83,11 +83,23 @@ def launch_tmux(
             return {**evidence, "status": "blocked", "error": "environment values must be non-NUL strings"}
     capture_path = Path(output_path).expanduser() if output_path is not None else None
     if capture_path is not None:
+        workdir_resolved = path.resolve()
+        try:
+            capture_parent_resolved = capture_path.parent.resolve()
+            inside_workdir = os.path.commonpath((workdir_resolved, capture_parent_resolved)) == str(workdir_resolved)
+        except ValueError:
+            inside_workdir = False
         if not capture_path.is_absolute() or capture_path.exists() or not capture_path.parent.is_dir():
             return {
                 **evidence,
                 "status": "blocked",
                 "error": "output path must be a new absolute file in an existing directory",
+            }
+        if inside_workdir:
+            return {
+                **evidence,
+                "status": "blocked",
+                "error": "private output path must be outside the runtime workdir",
             }
     bounded_argv = [
         timeout_executable,
