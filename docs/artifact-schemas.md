@@ -1210,8 +1210,11 @@ The command verifies launch kind/status, task, lane manifest, launch head,
 supported runtime backend, adapter contract, private refs, and current lane
 cleanliness before invocation. For role-bound Cursor work it also verifies the
 committed role contract, exact catalog evidence, Cursor backend, tmux backend,
-and safe session id. After invocation, it records payload changed files and
-enforces launch `request.allowed_paths`. Raw command material, stdout, stderr,
+and safe session id. Confirmed tmux execution creates the named session atomically,
+wraps the private command in a foreground wall-clock timeout, and records that
+bound without claiming worker-output completion. After invocation, it records
+payload changed files and enforces launch `request.allowed_paths`. Raw command
+material, stdout, stderr,
 prompts, transcripts, host-local paths, credentials, provider payloads, and
 model output must stay out of committed evidence. Invocation evidence is still
 not worker output admission; the lane needs later `worker-output`/

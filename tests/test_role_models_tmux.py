@@ -234,38 +234,100 @@ class RoleModelsTmuxTests(unittest.TestCase):
             result = launch_tmux("speculoos-test", directory, ["echo", "ok"])
         self.assertEqual(result["status"], "planned")
         self.assertEqual(len(str(result["argv_sha256"])), 64)
+        self.assertEqual(result["timeout_seconds"], 120)
         self.assertNotIn("argv", result)
 
     def test_fake_tmux_receives_one_safely_quoted_shell_command(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "args"
             fake = Path(directory) / "tmux"
+            fake_timeout = Path(directory) / "timeout"
             fake.write_text(
                 "#!/bin/sh\n"
-                "if [ \"$1\" = has-session ]; then exit 1; fi\n"
                 "printf \"%s\\n\" \"$@\" > \"$TMUX_ARGS_LOG\"\n",
                 encoding="utf-8",
             )
             fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            fake_timeout.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake_timeout.chmod(fake_timeout.stat().st_mode | stat.S_IEXEC)
             with patch.dict(os.environ, {"TMUX_ARGS_LOG": str(log)}):
                 result = launch_tmux(
                     "speculoos-test",
                     directory,
                     ["echo", "hello world"],
                     tmux=str(fake),
+                    timeout_command=str(fake_timeout),
+                    timeout_seconds=30,
                     confirm=True,
                 )
             self.assertEqual(result["status"], "started")
             lines = log.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(lines[-1], "exec echo 'hello world'")
+            self.assertEqual(
+                lines[-1],
+                f"exec {fake_timeout} --foreground --signal=TERM --kill-after=5s 30s echo 'hello world'",
+            )
+            self.assertEqual(result["timeout_seconds"], 30)
             self.assertNotIn(str(Path(directory).resolve()), json.dumps(result))
+
+    def test_tmux_duplicate_rejection_is_atomic_with_session_creation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "args"
+            fake = Path(directory) / "tmux"
+            fake_timeout = Path(directory) / "timeout"
+            fake.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$1\" >> \"$TMUX_ARGS_LOG\"\n"
+                "if [ \"$1\" = new-session ]; then exit 1; fi\n"
+                "if [ \"$1\" = has-session ]; then exit 0; fi\n"
+                "exit 2\n",
+                encoding="utf-8",
+            )
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            fake_timeout.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake_timeout.chmod(fake_timeout.stat().st_mode | stat.S_IEXEC)
+            with patch.dict(os.environ, {"TMUX_ARGS_LOG": str(log)}):
+                result = launch_tmux(
+                    "speculoos-test",
+                    directory,
+                    ["echo", "ok"],
+                    tmux=str(fake),
+                    timeout_command=str(fake_timeout),
+                    confirm=True,
+                )
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn("already exists", str(result["error"]))
+            self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ["new-session", "has-session"])
 
     def test_tmux_cli_parser_preserves_top_level_command(self) -> None:
         args = build_parser().parse_args(
-            ["tmux-launch", "--session", "work-one", "--workdir", ".", "--", "echo", "ok"]
+            [
+                "tmux-launch",
+                "--session",
+                "work-one",
+                "--workdir",
+                ".",
+                "--timeout-seconds",
+                "30",
+                "--",
+                "echo",
+                "ok",
+            ]
         )
         self.assertEqual(args.command, "tmux-launch")
+        self.assertEqual(args.timeout_seconds, 30)
         self.assertEqual(args.tmux_argv, ["--", "echo", "ok"])
+
+    def test_tmux_rejects_non_positive_timeout_without_spawning(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = launch_tmux(
+                "speculoos-test",
+                directory,
+                ["echo", "ok"],
+                timeout_seconds=0,
+                confirm=True,
+            )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("positive integer", str(result["error"]))
 
     def test_tmux_rejects_nul_argv_without_spawning(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

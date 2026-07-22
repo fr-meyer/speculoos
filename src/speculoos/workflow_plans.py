@@ -4443,7 +4443,13 @@ def _manege_runtime_invoke(args: Namespace) -> int:
                 blockers.append(f"generated operator command must parse as argv: {exc}")
                 runtime_argv = []
             if runtime_argv:
-                tmux_result = launch_tmux(session_id, worktree_root, runtime_argv, confirm=True)
+                tmux_result = launch_tmux(
+                    session_id,
+                    worktree_root,
+                    runtime_argv,
+                    timeout_seconds=timeout_seconds,
+                    confirm=True,
+                )
                 command_result = {
                     "argv_count": len(runtime_argv),
                     "status": "passed" if tmux_result.get("status") == "started" else "failed",
@@ -4505,6 +4511,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "status": tmux_result.get("status") if tmux_result else "not_started",
             "argv_sha256": tmux_result.get("argv_sha256") if tmux_result else None,
             "workdir_sha256": tmux_result.get("workdir_sha256") if tmux_result else None,
+            "timeout_seconds": tmux_result.get("timeout_seconds") if tmux_result else None,
         },
         "command_profile": command_profile_record,
         "profile_runner_check": profile_runner_status,

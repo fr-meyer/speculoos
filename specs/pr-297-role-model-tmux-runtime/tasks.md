@@ -10,8 +10,9 @@
 - [x] Add fail-closed actual-model attestation from exactly one sanitized initialization event.
 - [x] Keep raw commands, paths, prompts, credentials, output, and provider payloads outside committed artifacts.
 - [x] Validate the one-shot runtime boundary, unchanged repository state, and complete cleanup in private operator evidence.
-- [x] Pass 206 focused tests and 731 full tests.
+- [x] Pass 209 focused tests and 734 full tests after resolving the first Mergeguez review findings.
 - [x] Pass changed-file Ruff, compileall, Croquis, YAML/JSON parsing, diff hygiene, and public-data scans.
 - [ ] Publish the dedicated feature branch, open a pull request to `dev`, and link it to the Speculoos GitHub Project.
-- [ ] Request exact-head Mergeguez review and resolve required findings.
+- [x] Run the first exact-head Mergeguez review and resolve its bounded-runtime and atomic-session findings locally.
+- [ ] Push the review-fix head and request a fresh exact-head Mergeguez review.
 - [ ] Merge only after separate authorization.

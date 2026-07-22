@@ -16,11 +16,11 @@
 
 ## Validation
 
-- focused unittest suite: 206 passed
-- full unittest discovery: 731 passed
+- focused unittest suite after review fixes: 209 passed
+- full unittest discovery after review fixes: 734 passed
 - changed Python files: Ruff passed
 - compileall: passed
 - Croquis artifact validation: passed
-- tmux plan-only CLI and cleanup checks: passed
+- bounded tmux CLI, atomic session creation, duplicate rejection, and cleanup checks: passed
 - `git diff --check`: passed
 - public-data and credential-like-value scans: passed

@@ -1265,6 +1265,7 @@ def build_parser() -> argparse.ArgumentParser:
     tmux_parser = subparsers.add_parser("tmux-launch", help="Plan or start an explicit tmux-per-work runtime session.")
     tmux_parser.add_argument("--session", required=True)
     tmux_parser.add_argument("--workdir", required=True)
+    tmux_parser.add_argument("--timeout-seconds", type=int, default=120)
     tmux_parser.add_argument("tmux_argv", nargs=argparse.REMAINDER, help="Command argv after --")
     tmux_parser.add_argument("--confirm-start", action="store_true", help="Confirm live tmux session start.")
     tmux_parser.add_argument("--json", action="store_true")
@@ -2814,7 +2815,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "runtime-gate":
         return runtime_gate_command(args)
     if args.command == "tmux-launch":
-        report = launch_tmux(args.session, args.workdir, args.tmux_argv, confirm=args.confirm_start)
+        report = launch_tmux(
+            args.session,
+            args.workdir,
+            args.tmux_argv,
+            timeout_seconds=args.timeout_seconds,
+            confirm=args.confirm_start,
+        )
         if args.json:
             import json
             print(json.dumps(report, sort_keys=True))

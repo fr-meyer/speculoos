@@ -65,30 +65,32 @@ completed_gates:
   - verified selector forwarding through the private runtime-profile boundary
   - verified plan-first tmux launch and strict actual-model attestation
   - validated bounded completion, unchanged repository state, and complete cleanup outside committed evidence
-  - passed 206 focused tests and 731 full tests plus artifact and public-data gates
+  - passed 209 focused tests and 734 full tests after the first review fixes, plus artifact and public-data gates
   - published the dedicated branch and opened PR 297 to dev as fr-meyer
   - linked PR 297 to Speculoos Project 4 with status In Progress
 manual_gates:
-  - request exact-head Mergeguez review and resolve required findings
+  - push the review-fix head and request a fresh exact-head Mergeguez review
   - merge only after separate authorization
 continuation:
   checkpoint: published-awaiting-review
   base_head: daf34ac
-  focused_tests: 206
-  full_tests: 731
+  focused_tests: 209
+  full_tests: 734
   execution_shape: host-tmux-wrapping-one-shot-worker
   catalog_evidence_entries: 1
   catalog_selector: composer-2.5
   catalog_variant: standard
   catalog_fast: false
-  next_gate: request-exact-head-mergeguez-review
+  next_gate: push-review-fix-and-request-exact-head-mergeguez-rereview
   ordered_gates:
     - completed-role-model-contract
     - completed-tmux-runtime-integration
     - completed-actual-model-attestation
     - completed-runtime-validation
     - completed-publish-open-pr-link-project
-    - request-exact-head-mergeguez-review
+    - completed-first-exact-head-mergeguez-review
+    - completed-resolve-first-review-findings-locally
+    - push-review-fix-and-request-exact-head-mergeguez-rereview
     - separately-authorized-merge
   fail_closed_on:
     - missing-exact-composer-2-5-standard-non-fast-selector

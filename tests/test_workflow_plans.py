@@ -1714,6 +1714,71 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(report["session"]["status"], "not_started")
         self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
 
+    def test_manege_runtime_invoke_role_bound_tmux_enforces_runtime_timeout(self) -> None:
+        repo = self.make_repo()
+        shutil.copy(
+            Path(__file__).resolve().parents[1] / ".speculoos" / "role-models.yaml",
+            repo / ".speculoos" / "role-models.yaml",
+        )
+        (repo / ".speculoos" / "cursor-model-catalog.json").write_text(
+            json.dumps(cursor_catalog_evidence()),
+            encoding="utf-8",
+        )
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+        tmux_evidence = {
+            "status": "started",
+            "argv_sha256": "a" * 64,
+            "workdir_sha256": "b" * 64,
+            "timeout_seconds": 30,
+        }
+
+        with mock.patch("speculoos.workflow_plans.launch_tmux", return_value=tmux_evidence) as launcher:
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-invoke",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    invoke_id="cursor-role-live",
+                    backend="cursor-composer",
+                    role="code_model",
+                    session_backend="tmux",
+                    session_id="pr-297-code",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    operator_command="cursor-agent --model composer-2.5-standard",
+                    operator_command_ref="openclaw-private://runtime/speculoos/pr-297/code-command",
+                    private_output_ref="openclaw-private://sessions/speculoos/pr-297/code",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    timeout_seconds="30",
+                    max_output_bytes="12000",
+                    max_changed_files="10",
+                    confirm_invoke=True,
+                    dry_run=False,
+                ),
+            )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "runtime_invoked")
+        self.assertEqual(report["session"]["timeout_seconds"], 30)
+        launcher.assert_called_once()
+        launch_args, launch_kwargs = launcher.call_args
+        self.assertEqual(launch_args[0], "pr-297-code")
+        self.assertEqual(Path(launch_args[1]).resolve(), lane_root.resolve())
+        self.assertEqual(launch_args[2], ["cursor-agent", "--model", "composer-2.5-standard"])
+        self.assertEqual(launch_kwargs, {"timeout_seconds": 30, "confirm": True})
+
     def test_manege_runtime_invoke_role_bound_plan_rejects_generic_selector(self) -> None:
         repo = self.make_repo()
         shutil.copy(

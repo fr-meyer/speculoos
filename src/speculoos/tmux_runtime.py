@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Sequence
 
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+TMUX_CONTROL_TIMEOUT_SECONDS = 10
 
 
 def _digest_argv(argv: Sequence[str]) -> str:
@@ -24,6 +25,8 @@ def launch_tmux(
     argv: Sequence[str],
     *,
     tmux: str = "tmux",
+    timeout_command: str = "timeout",
+    timeout_seconds: int = 120,
     confirm: bool = False,
 ) -> dict[str, object]:
     """Plan or start one detached tmux session without Python shell expansion."""
@@ -39,6 +42,8 @@ def launch_tmux(
     path = Path(workdir)
     if not path.is_dir():
         return {"status": "blocked", "error": "explicit workdir does not exist or is not a directory"}
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or timeout_seconds <= 0:
+        return {"status": "blocked", "error": "timeout_seconds must be a positive integer"}
 
     evidence: dict[str, object] = {
         "status": "planned",
@@ -46,6 +51,7 @@ def launch_tmux(
         "session": session,
         "workdir_sha256": hashlib.sha256(str(path.resolve()).encode()).hexdigest(),
         "argv_sha256": _digest_argv(normalized),
+        "timeout_seconds": timeout_seconds,
         "live_start_confirmed": confirm,
     }
     if not confirm:
@@ -59,24 +65,45 @@ def launch_tmux(
             "status": "blocked",
             "error": "tmux is not installed; install it manually before selecting the tmux backend",
         }
-    probe = subprocess.run(
-        [executable, "has-session", "-t", session],
-        check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if probe.returncode == 0:
-        return {**evidence, "status": "blocked", "error": "tmux session already exists"}
-    if probe.returncode != 1:
-        return {**evidence, "status": "blocked", "error": "tmux session availability probe failed"}
+    timeout_executable = shutil.which(timeout_command)
+    if not timeout_executable:
+        return {
+            **evidence,
+            "status": "blocked",
+            "error": "timeout command is not installed; bounded tmux execution is required",
+        }
 
-    shell_command = "exec " + shlex.join(normalized)
-    completed = subprocess.run(
-        [executable, "new-session", "-d", "-s", session, "-c", str(path.resolve()), shell_command],
-        check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    bounded_argv = [
+        timeout_executable,
+        "--foreground",
+        "--signal=TERM",
+        "--kill-after=5s",
+        f"{timeout_seconds}s",
+        *normalized,
+    ]
+    shell_command = "exec " + shlex.join(bounded_argv)
+    try:
+        completed = subprocess.run(
+            [executable, "new-session", "-d", "-s", session, "-c", str(path.resolve()), shell_command],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=TMUX_CONTROL_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return {**evidence, "status": "blocked", "error": "tmux session start timed out"}
     if completed.returncode != 0:
+        try:
+            duplicate_probe = subprocess.run(
+                [executable, "has-session", "-t", session],
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=TMUX_CONTROL_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired:
+            return {**evidence, "status": "blocked", "error": "tmux session state probe timed out"}
+        if duplicate_probe.returncode == 0:
+            return {**evidence, "status": "blocked", "error": "tmux session already exists"}
         return {**evidence, "status": "blocked", "error": "tmux failed to start session"}
     return {**evidence, "status": "started"}

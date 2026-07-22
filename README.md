@@ -486,7 +486,9 @@ a backend-scoped `--command-profile` such as `cursor-composer` or
 evidence and private refs. Cursor invocations may add `--role code_model` or
 `--role fix_model`, `--session-backend tmux`, a safe `--session-id`, and
 `--model-evidence`; these role-bound runs reject missing, generic, arbitrary, or
-Fast selectors and launch the private runner in one detached tmux session.
+Fast selectors and atomically launch the private runner in one detached tmux
+session under the requested foreground wall-clock timeout. A session-name
+collision fails closed; there is no separate check-then-create acceptance path.
 Without `--confirm-invoke`, the command remains plan-only. The standalone
 `tmux-launch` command provides the same explicit plan/`--confirm-start` boundary
 for an argv after `--`. `--check-profile-runner` can preflight the local runner
