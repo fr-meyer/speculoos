@@ -51,7 +51,7 @@ evidence:
   - surface-sync --close-merged-task cleared the original PR 297 manifest and GitHub active-task surfaces while the unrelated PR 295 Vibe mirror was restored unchanged
   - PR 298 was opened by mergeguez[bot], so native Mergeguez review correctly failed closed on same-actor review
   - PR 299 supersedes PR 298 through the required user-authored PR lane
-  - PR 299 opened at https://github.com/fr-meyer/speculoos/pull/299 with author fr-meyer and exact head 146f356b20dc94e47f459dcd580d169920f4f895
+  - PR 299 opened at https://github.com/fr-meyer/speculoos/pull/299 with author fr-meyer; opening head was 146f356b20dc94e47f459dcd580d169920f4f895
   - PR 299 linked to Speculoos Project 4 item PVTI_lAHOAZY4Cs4BbaXvzgzrKiE with status In Progress
 notes:
   - This is a metadata-only self-finalizing closeout for PR 297.
