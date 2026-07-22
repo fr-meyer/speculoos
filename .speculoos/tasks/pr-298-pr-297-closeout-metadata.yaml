@@ -1,0 +1,52 @@
+id: pr-298-pr-297-closeout-metadata
+title: Close PR 297 metadata
+status: self_finalizing_closeout
+branch: speculoos/pr-298-pr-297-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: null
+  project_item: null
+  issue_project_item: null
+  pull_request_project_item: null
+  project_status: Todo
+  head_sha: merge-plan-exact-head
+post_merge_expected:
+  pull_request: null
+  base_branch: dev
+  head_branch: speculoos/pr-298-pr-297-closeout-metadata
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - archive PR 297 merged, exact-head reviewed, Project Done, and branch-cleanup evidence
+  - return manifest and GitHub task surfaces to idle after this metadata-only closeout lands
+  - keep this closeout task self-finalizing rather than treating it as product implementation
+non_goals:
+  - changing product behavior, runtime contracts, or command implementations
+  - promoting main, tagging, publishing a release, or package-index publication
+  - changing credentials, model routes, billing, branch protection, public exposure, or GitHub App permissions
+documentation_impact:
+  status: none
+  rationale: Metadata-only closeout after PR 297 landed the reviewed role-model tmux runtime.
+acceptance:
+  - PR 297 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
+  - repo-local active task surfaces self-finalize and return to idle after this closeout lands
+  - closeout validation passes without product-code changes
+validation:
+  - git diff --check
+  - python -m compileall -q src tests
+  - python -m unittest discover -s tests -q
+  - speculoos validate --repo . --task pr-298-pr-297-closeout-metadata --validation "git diff --check" --json
+  - speculoos plancha-status --repo . --json
+  - speculoos publish-check
+evidence:
+  - PR 297 exact-head Mergeguez review approved 800f89b947b3f0782ebfd57659cb78e7bc6e8b5c with zero findings
+  - PR 297 review URL https://github.com/fr-meyer/speculoos/pull/297#pullrequestreview-4751942786
+  - PR 297 check run passed at https://github.com/fr-meyer/speculoos/runs/88857401758
+  - PR 297 merged to dev with merge commit 1f4d692262021eeb86e6e8ada38ea531817d8058
+  - PR 297 Project item PVTI_lAHOAZY4Cs4BbaXvzgzpvK8 moved to Done
+  - PR 297 remote branch speculoos/pr-297-role-model-tmux-runtime was deleted after exact-SHA verification
+  - surface-sync --close-merged-task cleared the original active task surfaces
+notes:
+  - This is a metadata-only self-finalizing closeout for PR 297.

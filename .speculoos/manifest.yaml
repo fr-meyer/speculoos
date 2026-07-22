@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-297-role-model-tmux-runtime
+canonical_task: pr-298-pr-297-closeout-metadata
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-297-role-model-tmux-runtime
+  working_branch: speculoos/pr-298-pr-297-closeout-metadata
   default_branch: main
 status:
-  phase: implementation
-  pret_a_coder: ready
+  phase: in_review
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -91,9 +91,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: opened
+    status: planned
     base_branch: dev
-    head_branch: speculoos/pr-297-role-model-tmux-runtime
+    head_branch: speculoos/pr-298-pr-297-closeout-metadata
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -118,8 +118,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: pr-297-role-model-tmux-runtime
-next_task: pr-297-role-model-tmux-runtime
-current_task_metadata: .speculoos/tasks/pr-297-role-model-tmux-runtime.yaml
+current_task: pr-298-pr-297-closeout-metadata
+next_task: pr-298-pr-297-closeout-metadata
+current_task_metadata: .speculoos/tasks/pr-298-pr-297-closeout-metadata.yaml
 role_model_contract: .speculoos/role-models.yaml
 surfaces_local_only: false
