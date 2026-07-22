@@ -1,0 +1,26 @@
+## Summary
+
+- bind code and fix roles to verified non-Fast Cursor Composer 2.5
+- keep review exclusively on the existing Mergeguez policy
+- add an explicit, plan-first tmux-per-work runtime backend
+- attest the actual runtime model from strictly sanitized initialization evidence
+- record only sanitized role, session, model, and digest evidence
+
+## Safety
+
+- missing, stale, generic, arbitrary, malformed, digest-mismatched, Fast, or undeclared model evidence fails closed
+- tmux launch requires explicit confirmation and rejects duplicate sessions and unsafe argv
+- raw commands, host paths, prompts, credentials, provider payloads, transcripts, and model output remain outside committed artifacts
+- the worker receives no Git/SSH credential mount by default and cannot publish or merge repository changes
+- Mergeguez remains the sole review executor
+
+## Validation
+
+- focused unittest suite: 206 passed
+- full unittest discovery: 731 passed
+- changed Python files: Ruff passed
+- compileall: passed
+- Croquis artifact validation: passed
+- tmux plan-only CLI and cleanup checks: passed
+- `git diff --check`: passed
+- public-data and credential-like-value scans: passed

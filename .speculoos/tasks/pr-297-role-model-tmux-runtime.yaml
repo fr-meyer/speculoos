@@ -1,0 +1,99 @@
+id: pr-297-role-model-tmux-runtime
+title: Bind explicit role models to a tmux-per-work runtime
+summary: Fail closed on unverified Cursor selectors, keep review Mergeguez-owned, and make tmux an explicit confirmed runtime backend.
+priority: P0
+status: implementation
+branch: speculoos/pr-297-role-model-tmux-runtime
+base_branch: dev
+github:
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  project_status: Not Created
+delivery_policy:
+  mode: local-only-until-publish
+scope:
+  - bind code_model and fix_model to Cursor Composer 2.5 standard with fast false
+  - require repo-contained sanitized current Cursor CLI catalog evidence before role-bound execution
+  - bind review_model to the existing primary Mergeguez manifest policy
+  - add plan-first explicitly confirmed tmux-per-work session launch with digest-only evidence
+  - project fix_model into Reprise plans and guards while live Reprise apply remains unimplemented
+non_goals:
+  - guessing a Cursor selector before current CLI catalog verification
+  - storing raw catalog output, host paths, commands, prompts, credentials, provider payloads, or model output
+  - installing runtime dependencies or exposing a host Docker socket to the Gateway
+  - enabling a persistent Cursor daemon or queue worker
+  - merging without separate authorization
+acceptance:
+  - stale, generic, default, arbitrary, Fast, missing, malformed, digest-mismatched, or undeclared-field model evidence fails closed
+  - code and fix runtime bindings carry model, session backend, and digest evidence
+  - request-review validates review_model against manifest.review_policy.mergeguez_review with no second reviewer route
+  - tmux launch is plan-only by default and starts only after explicit confirmation
+  - tmux receives one safely quoted non-NUL argv while Python subprocess remains shell false
+  - actual-model evidence requires exactly one matching sanitized initialization event
+  - Reprise plan and apply guard record fix_model binding and state that live apply is not implemented
+write_paths:
+  - .speculoos/croquis/pr-297-role-model-tmux-runtime.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/role-models.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/tasks/pr-297-role-model-tmux-runtime.yaml
+  - README.md
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - specs/pr-297-role-model-tmux-runtime
+  - src/speculoos/cli.py
+  - src/speculoos/request_review.py
+  - src/speculoos/reprise.py
+  - src/speculoos/role_models.py
+  - src/speculoos/tmux_runtime.py
+  - src/speculoos/workflow_plans.py
+  - tests/test_cli.py
+  - tests/test_request_review.py
+  - tests/test_reprise.py
+  - tests/test_role_models_tmux.py
+  - tests/test_workflow_plans.py
+validation:
+  - ./.venv/bin/python -m unittest tests.test_role_models_tmux tests.test_reprise tests.test_request_review tests.test_workflow_plans tests.test_cli -q
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ruff check changed Python files --ignore F841
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos artifact validate --kind croquis --file .speculoos/croquis/pr-297-role-model-tmux-runtime.yaml --json
+  - git diff --check
+completed_gates:
+  - validated the exact Composer 2.5 standard selector from sanitized catalog evidence
+  - verified selector forwarding through the private runtime-profile boundary
+  - verified plan-first tmux launch and strict actual-model attestation
+  - validated bounded completion, unchanged repository state, and complete cleanup outside committed evidence
+  - passed 206 focused tests and 731 full tests plus artifact and public-data gates
+manual_gates:
+  - publish the branch, create and link the pull request, and request Mergeguez review
+  - merge only after separate authorization
+continuation:
+  checkpoint: publication-ready
+  base_head: daf34ac
+  focused_tests: 206
+  full_tests: 731
+  execution_shape: host-tmux-wrapping-one-shot-worker
+  catalog_evidence_entries: 1
+  catalog_selector: composer-2.5
+  catalog_variant: standard
+  catalog_fast: false
+  next_gate: publish-open-pr-link-project-request-review
+  ordered_gates:
+    - completed-role-model-contract
+    - completed-tmux-runtime-integration
+    - completed-actual-model-attestation
+    - completed-runtime-validation
+    - publish-open-pr-link-project-request-review
+    - separately-authorized-merge
+  fail_closed_on:
+    - missing-exact-composer-2-5-standard-non-fast-selector
+    - missing-or-stale-catalog-evidence
+    - selector-forwarding-mismatch
+    - missing-actual-model-attestation
+    - broad-host-state-or-gateway-docker-socket-required
+    - unapproved-publication-or-merge
+executor: openclaw-supervised
+private_data_scan: required before publication
+publish_authority: approved

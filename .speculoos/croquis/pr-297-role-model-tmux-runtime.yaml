@@ -1,0 +1,78 @@
+schema_version: '0.1'
+kind: croquis
+id: pr-297-role-model-tmux-runtime
+task_id: pr-297-role-model-tmux-runtime
+status: ready
+objective: Bind coding and fixing to verified non-Fast Cursor Composer 2.5, preserve Mergeguez review ownership, and add explicit tmux-per-work runtime sessions.
+target_paths:
+  - src/speculoos/role_models.py
+  - src/speculoos/tmux_runtime.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/reprise.py
+  - src/speculoos/request_review.py
+  - src/speculoos/cli.py
+  - tests/test_role_models_tmux.py
+  - tests/test_workflow_plans.py
+  - tests/test_reprise.py
+  - tests/test_request_review.py
+  - tests/test_cli.py
+  - README.md
+  - docs/command-map.md
+  - docs/artifact-schemas.md
+read_paths:
+  - .speculoos/manifest.yaml
+  - .speculoos/compagnonnage.yaml
+  - .speculoos/boussole.yaml
+allowed_paths:
+  - src/speculoos/role_models.py
+  - src/speculoos/tmux_runtime.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/reprise.py
+  - src/speculoos/request_review.py
+  - src/speculoos/cli.py
+  - tests/test_role_models_tmux.py
+  - tests/test_workflow_plans.py
+  - tests/test_reprise.py
+  - tests/test_request_review.py
+  - tests/test_cli.py
+  - README.md
+  - docs/command-map.md
+  - docs/artifact-schemas.md
+  - .speculoos
+  - specs/pr-297-role-model-tmux-runtime
+blocked_paths:
+  - .github/workflows
+  - pyproject.toml
+acceptance_criteria:
+  - Role-bound cursor-composer invocation requires exact sanitized catalog evidence for Composer 2.5 standard with fast false.
+  - Stale, default, generic, arbitrary, missing, mismatched, Fast, and undeclared-field evidence is rejected.
+  - Tmux launch plans by default, requires explicit confirmation, rejects duplicate sessions and NUL argv, and commits only command/workdir digests.
+  - Reprise emits fix_model binding intent without claiming live apply exists.
+  - Request-review proves review_model is the existing primary Mergeguez route.
+implementation_steps:
+  - Add committed role contract and validation helpers.
+  - Integrate role/model/session evidence with Manège runtime invocation.
+  - Add a bounded tmux launcher and CLI surface.
+  - Add Reprise and request-review role projections.
+  - Add regression tests and user-facing documentation.
+validation:
+  - ./.venv/bin/python -m unittest tests.test_role_models_tmux tests.test_reprise tests.test_request_review tests.test_workflow_plans tests.test_cli -q
+  - ruff check changed Python files --ignore F841
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+risk_notes:
+  - Cursor does not publish a stable documented Composer 2.5 standard selector; execution must remain blocked until current CLI catalog evidence exists.
+  - A detached tmux session proves launch, not task completion; downstream worker-output evidence remains required.
+  - Production continuation uses host-level tmux on a trusted Linux operator host to wrap a separate one-shot Cursor worker; tmux inside the ephemeral worker or Docker-socket access from Gateway is out of scope.
+ready_state:
+  status: ready
+  missing: []
+run_location:
+  conversation_owner: openclaw
+  agent_adapter: cursor-composer
+  model_profile: code_model
+  strategy: existing-worktree
+  branch: speculoos/pr-297-role-model-tmux-runtime
+  base_branch: dev
+  artifact_path: .speculoos/croquis/pr-297-role-model-tmux-runtime.yaml
