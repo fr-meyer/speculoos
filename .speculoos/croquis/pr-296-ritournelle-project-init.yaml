@@ -1,0 +1,99 @@
+schema_version: '0.1'
+kind: croquis
+id: pr-296-ritournelle-project-init
+task_id: pr-296-ritournelle-project-init
+status: ready
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: implementation
+objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into deterministic
+  task contracts and an ignored private Ritournelle project journal.
+target_paths:
+- src/speculoos/ritournelle.py
+- src/speculoos/artifacts.py
+- src/speculoos/task_metadata.py
+- src/speculoos/cli.py
+- tests/test_ritournelle.py
+- tests/test_artifacts.py
+- tests/test_task_metadata.py
+- tests/test_cli.py
+- docs/artifact-schemas.md
+- docs/command-map.md
+- docs/carte-blanche-roadmap.md
+- .gitignore
+read_paths:
+- .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+- .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+allowed_paths:
+- src/speculoos/ritournelle.py
+- src/speculoos/artifacts.py
+- src/speculoos/task_metadata.py
+- src/speculoos/cli.py
+- tests/test_ritournelle.py
+- tests/test_artifacts.py
+- tests/test_task_metadata.py
+- tests/test_cli.py
+- docs/artifact-schemas.md
+- docs/command-map.md
+- docs/carte-blanche-roadmap.md
+- .gitignore
+- .speculoos
+- specs/pr-296-ritournelle-project-init
+blocked_paths:
+- .github/workflows
+- pyproject.toml
+acceptance_criteria:
+- Project init rejects raw source parent segments and consumes regular stage-0
+  Fresque/Feuilleton files through held no-follow descriptors whose parent/leaf
+  identity, index blob, and exact-HEAD bytes agree.
+- Every episode materializes one deterministic byte-stable task contract with task,
+  base, unique isolated head plus run strategy, scope, validation, explicit
+  episode/task dependency bindings, and one canonical digest over the complete
+  non-identity payload in a namespace separate from conventional PR metadata.
+- Dry-run destination preflight reads existing leaves through held parent
+  descriptors with `O_NOFOLLOW|O_NONBLOCK`; apply requires explicit confirmation,
+  stages through those descriptors, enforces mode `0600` on existing or raced
+  private journal inodes, creates without overwrite, and rechecks leaf identity,
+  mode, live parents, final bytes, exact source HEAD/index/descriptor identity,
+  and the exact-HEAD repository-owned private-journal root/leaf ignore policy
+  before commit, then rechecks the complete output set and makes apply-state
+  verification terminal before reporting success.
+- Ambiguous bindings, dependency cycles, raw dot/empty path components, normalized
+  path-policy conflicts, unsafe overwrite, stale source digest, or non-dev delivery
+  fail closed.
+- No worker, git branch, push, PR, review, merge, release, or external write occurs.
+implementation_steps:
+- Define the Ritournelle project artifact and private journal schemas.
+- Add descriptor-safe exact-source identity and deterministic episode-to-task
+  materialization with complete payload identity, explicit dependency identity,
+  strict parent/dot/empty-component path rejection, normalized policy comparison,
+  and non-conflicting contract paths.
+- Expose project-init dry-run and transactional confirmed repo-local apply commands.
+- Ignore private runtime journal data while committing only sanitized task contracts.
+- Add determinism, stale-source, source and destination-preflight
+  symlink/FIFO-race, unsafe-overwrite, dependency, run-strategy, raw/contract
+  component-path, post-read and final-gate leaf-replacement, source-HEAD and
+  journal-ignore commit interleaving, local/leaf-only/tracked-root ignore-policy, terminal
+  ignore-removal, and CLI tests plus docs.
+validation:
+- ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_artifacts tests.test_task_metadata
+  tests.test_cli -q
+- ruff check src/speculoos/ritournelle.py src/speculoos/artifacts.py src/speculoos/task_metadata.py
+  src/speculoos/cli.py tests/test_ritournelle.py tests/test_artifacts.py tests/test_task_metadata.py
+  tests/test_cli.py
+- ./.venv/bin/python -m compileall -q src tests
+- git diff --check
+risk_notes:
+- A non-byte-stable materializer would create noisy task drift and unsafe replay.
+- Destination preflight and output creation must not overwrite concurrent files,
+  follow a replaced parent/leaf symlink, block on a raced FIFO, accept a replaced
+  leaf after descriptor reads, or leave a partial initialized project after an
+  I/O failure.
+- Private journal state must remain mode `0600` and never leak prompts, host paths,
+  credentials, or provider payloads.
+artifacts_to_create:
+- .speculoos/croquis/pr-296-ritournelle-project-init.yaml
+ready_state:
+  status: ready

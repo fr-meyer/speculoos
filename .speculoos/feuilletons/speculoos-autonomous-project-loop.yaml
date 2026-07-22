@@ -13,7 +13,7 @@ objective: Build the missing project-level controller that turns a committed Fre
   PR closeout with project completion.
 episodes:
 - id: feuilleton-queue-contract
-  status: in_progress
+  status: completed
   objective: Normalize Feuilleton lifecycle states, add explicit per-episode task
     identity and deterministic next-feature selection
   dependencies: []
@@ -43,8 +43,12 @@ episodes:
     branch: speculoos/pr-295-feuilleton-queue-contract
   task_id: pr-295-feuilleton-queue-contract
   base_branch: dev
+  evidence_refs:
+  - https://github.com/fr-meyer/speculoos/pull/295
+  - https://github.com/fr-meyer/speculoos/pull/295#pullrequestreview-4730574014
+  - https://github.com/fr-meyer/speculoos/commit/daf34ac1ba01a011d85adf553e9858391d2874d7
 - id: ritournelle-project-init
-  status: planned
+  status: in_progress
   objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into deterministic
     task contracts and an ignored project journal
   dependencies:
@@ -110,12 +114,12 @@ episodes:
   base_branch: dev
 - id: ritournelle-prepare-lane
   status: planned
-  objective: Hydrate exactly one eligible task and prepare its isolated Manège lane
-    through reusable planning collectors
+  objective: "Hydrate exactly one eligible task and prepare its isolated Man\xE8ge\
+    \ lane through reusable planning collectors"
   dependencies:
   - ritournelle-reducer
   acceptance_criteria:
-  - task is PRêt-à-Coder before preparation
+  - "task is PR\xEAt-\xE0-Coder before preparation"
   - episode paths and validation are carried exactly
   - dirty, stale, missing, or overlapping worktrees block preparation
   allowed_paths:
@@ -146,8 +150,8 @@ episodes:
   base_branch: dev
 - id: runtime-receipt-execute
   status: planned
-  objective: Issue one-time runtime-gate receipts and compose one bounded Manège executor
-    attempt with post-run scope and validation checks
+  objective: "Issue one-time runtime-gate receipts and compose one bounded Man\xE8\
+    ge executor attempt with post-run scope and validation checks"
   dependencies:
   - ritournelle-prepare-lane
   acceptance_criteria:
@@ -281,8 +285,8 @@ episodes:
   base_branch: dev
 - id: reprise-execute
   status: planned
-  objective: Execute one bounded fixer attempt from exact-head selected Épingles,
-    then revalidate, commit, republish, and require fresh review
+  objective: "Execute one bounded fixer attempt from exact-head selected \xC9pingles,\
+    \ then revalidate, commit, republish, and require fresh review"
   dependencies:
   - exact-head-review-reconcile
   acceptance_criteria:
@@ -407,4 +411,3 @@ artifacts_to_create:
 - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
 ready_state:
   status: ready
-  missing: []

@@ -97,6 +97,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(feuilleton.artifact_file, ".speculoos/feuilletons/pr-192.yaml")
         self.assertTrue(feuilleton.json)
 
+        ritournelle = parser.parse_args(
+            [
+                "artifact",
+                "validate",
+                "--kind",
+                "ritournelle",
+                "--file",
+                ".speculoos/ritournelle/project/journal.json",
+                "--json",
+            ]
+        )
+        self.assertEqual(ritournelle.kind, "ritournelle")
+        self.assertEqual(
+            ritournelle.artifact_file,
+            ".speculoos/ritournelle/project/journal.json",
+        )
+
         epingles = parser.parse_args(
             [
                 "artifact",
@@ -964,6 +981,47 @@ class CliTests(unittest.TestCase):
         self.assertEqual(advance.adaptation_history, ["Advance apply proposed."])
         self.assertTrue(advance.apply)
         self.assertTrue(advance.json)
+
+    def test_ritournelle_project_init_is_dry_run_by_default_and_confirmable(self) -> None:
+        parser = build_parser()
+
+        dry_run = parser.parse_args(
+            [
+                "ritournelle",
+                "project-init",
+                "--fresque-file",
+                ".speculoos/fresques/project.yaml",
+                "--feuilleton-file",
+                ".speculoos/feuilletons/project.yaml",
+                "--expected-head",
+                "a" * 40,
+                "--expected-fresque-blob",
+                "b" * 40,
+                "--expected-feuilleton-blob",
+                "c" * 40,
+                "--json",
+            ]
+        )
+        self.assertEqual(dry_run.command, "ritournelle")
+        self.assertEqual(dry_run.ritournelle_command, "project-init")
+        self.assertFalse(dry_run.apply)
+        self.assertIsNone(dry_run.confirmation)
+
+        apply = parser.parse_args(
+            [
+                "ritournelle",
+                "project-init",
+                "--fresque",
+                ".speculoos/fresques/project.yaml",
+                "--feuilleton",
+                ".speculoos/feuilletons/project.yaml",
+                "--apply",
+                "--confirm-plan",
+                "d" * 64,
+            ]
+        )
+        self.assertTrue(apply.apply)
+        self.assertEqual(apply.confirmation, "d" * 64)
 
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()

@@ -1,0 +1,106 @@
+id: pr-296-ritournelle-project-init
+title: Add deterministic Ritournelle project initialization
+summary: Materialize exact ready project plans into byte-stable feature task contracts and private replay journal state.
+status: in_review
+branch: speculoos/pr-296-ritournelle-project-init
+base_branch: dev
+github:
+  pull_request: 296
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzYDNI
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzYDNI
+  project_status: In Progress
+post_merge_expected:
+  pull_request: 296
+  base_branch: dev
+  head_branch: speculoos/pr-296-ritournelle-project-init
+  head_sha: merge-plan-exact-head
+  merge_actor: user_api
+  delete_branch_after_merge: true
+delivery_policy:
+  mode: inherit_branch_policy
+scope:
+  - define the committed Ritournelle project artifact contract and Git-private journal schema
+  - reject raw parent segments and bind descriptor-read Fresque and Feuilleton sources to stable regular stage-0 index entries and exact committed blob digests
+  - deterministically materialize one byte-stable self-contained task contract per Feuilleton episode, including its isolated run strategy, in a namespace separate from conventional PR metadata
+  - carry task, dev base, unique isolated head, allowed scope, validation, explicit episode/task dependency bindings, delivery policy, source, objective, and acceptance into one complete contract-payload identity
+  - expose dry-run project initialization and explicit confirmed staged no-overwrite repo-local apply with held no-follow parent descriptors across the worktree and Git-private roots, descriptor-safe destination preflight, strict private-journal mode checks, exact source-state revalidation after complete cross-root output verification, and rollback
+  - fail closed on ambiguous or incomplete identity, parent/dot/empty path components, dependency cycles, normalized path-policy conflicts, unsafe overwrite, stale source digests, unavailable Git-private journal storage, non-dev delivery, or output failure without leaving transaction-created partial state
+non_goals:
+  - executing workers, creating branches or worktrees, pushing, opening PRs, requesting review, merging, releasing, or writing external surfaces
+  - implementing the Ritournelle transition reducer, publication bridge, Reprise execution, integration loop, or recurring supervisor
+  - changing main, tags, releases, deployments, credentials, rulesets, app permissions, model routes, schedulers, or unrelated worktrees
+documentation_impact:
+  status: updated
+  rationale: Artifact schemas, command map, and roadmap document Git-private Ritournelle journal storage, cross-root transaction semantics, and the no-worker initialization boundary.
+acceptance:
+  - project init rejects source arguments containing parent segments and consumes regular stage-0 ready Fresque and Feuilleton artifacts through held no-follow descriptors whose parent/leaf identity, index blob, and exact-HEAD bytes agree
+  - every episode produces one deterministic byte-stable task contract whose complete non-identity payload, including objective, acceptance, source, run-location strategy, dependencies, scope, validation, and delivery policy, is bound by one canonical digest under .speculoos/task-contracts/<project-id>/
+  - dry-run is the default, destination preflight uses held parent descriptors and nonblocking no-follow leaf reads, and apply requires explicit confirmation while staging across the worktree and Git-private roots, enforcing mode 0600 on existing or raced private journal inodes, creating without overwrite, and rechecking leaf identity, mode, live parents, exact source HEAD/index/descriptor identity, and the complete cross-root output set before a terminal apply-state gate
+  - ambiguous bindings, duplicate isolated heads, dependency cycles, raw or normalized path-policy conflicts, unsafe overwrite, stale source digest, unavailable Git-private journal storage, non-dev delivery, concurrent parent/leaf replacement, concurrent source changes, concurrent creation, and I/O failure cannot leave a successful partial initialization when competing project-init writers use the repository transaction lock
+  - project initialization performs no worker, branch, push, PR, review, merge, release, deployment, credential, or other external write
+write_paths:
+  - .speculoos/croquis/pr-296-ritournelle-project-init.yaml
+  - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/surfaces/vibe-kanban.yaml
+  - .speculoos/tasks/pr-295-feuilleton-queue-contract.yaml
+  - .speculoos/tasks/pr-296-ritournelle-project-init.yaml
+  - docs/artifact-schemas.md
+  - docs/carte-blanche-roadmap.md
+  - docs/command-map.md
+  - specs/pr-296-ritournelle-project-init/commit-message.txt
+  - specs/pr-296-ritournelle-project-init/plan.md
+  - specs/pr-296-ritournelle-project-init/pr-body.md
+  - specs/pr-296-ritournelle-project-init/spec.md
+  - specs/pr-296-ritournelle-project-init/tasks.md
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - src/speculoos/ritournelle.py
+  - src/speculoos/task_metadata.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - tests/test_ritournelle.py
+  - tests/test_task_metadata.py
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_artifacts tests.test_task_metadata tests.test_cli -q
+  - PYTHONPATH=src ./.venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - PYTHONPATH=src ./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml --json
+  - PYTHONPATH=src ./.venv/bin/speculoos croquis ready --task pr-296-ritournelle-project-init --file .speculoos/croquis/pr-296-ritournelle-project-init.yaml --json
+  - git diff --check
+executor: codex-only
+branch_plan: create one isolated implementation worktree from exact dev daf34ac1ba01a011d85adf553e9858391d2874d7; continue through validation, exact-head Mergeguez review, eligible dev merge, cleanup, closeout, Feuilleton advance, and immediate next-episode selection
+private_data_scan: required before publication
+publish_authority: approved autonomous Speculoos self-building campaign through routine dev review, eligible merge, cleanup, closeout, and next-episode continuation; stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, and destructive cleanup remain excluded
+evidence:
+  - PR #295 merged to dev as daf34ac1ba01a011d85adf553e9858391d2874d7 after exact-head Mergeguez approval
+  - remote and local PR #295 feature branches were deleted after guarded cleanup
+  - Feuilleton recorded feuilleton-queue-contract completed with PR, review, and merge evidence
+  - Feuilleton deterministically selected and claimed ritournelle-project-init
+  - Croquis critique and PRêt-à-Coder gates passed before implementation
+  - 'PR #296 opened for pr-296-ritournelle-project-init'
+  - 'PR #296 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzYDNI'
+  - 'first exact-head Mergeguez review requested changes for task-record collision, omitted dependency identity, and non-transactional output writes'
+  - 'review findings remediated with dedicated task-contract paths, dependency digests, atomic create-if-absent staging, final verification, and rollback tests'
+  - 'second exact-head Mergeguez review requested changes for duplicate isolated-head acceptance and parent-directory symlink races'
+  - 'second review findings remediated with binding-level branch uniqueness plus descriptor-relative no-follow staging, creation, verification, rollback, and parent-swap regression coverage'
+  - 'third exact-head Mergeguez review requested changes because byte-identical replay accepted an insecure mode-0644 private journal'
+  - 'third review finding remediated with path and descriptor-relative mode-0600 checks covering preflight, raced replay, and final verification'
+  - 'fourth exact-head Mergeguez review requested changes for trailing parent path segments and objective/acceptance/source fields missing from immutable contract identity'
+  - 'fourth review findings remediated with PurePosixPath parent-component rejection plus one canonical digest over every top-level non-identity field'
+  - 'fifth exact-head Mergeguez review requested changes because source arguments normalized parent segments and a symlink swap could redirect path.read_bytes after preliminary checks'
+  - 'fifth review findings remediated with raw parent-component rejection plus descriptor-relative source reads bound to stable regular stage-0 index and exact-HEAD blob identity'
+  - 'sixth exact-head Mergeguez review requested changes because dot/empty scope components bypassed blocked-path overlap checks and final output verification did not recheck the leaf after descriptor reads'
+  - 'sixth review findings remediated with strict normalized policy paths plus post-read leaf identity, size, and private-journal mode verification'
+  - 'seventh exact-head Mergeguez review requested changes because pathname-based destination preflight could follow a raced symlink or block on a FIFO before the descriptor-safe transaction'
+  - 'seventh review finding remediated with held-parent descriptor-relative nonblocking no-follow preflight reads and symlink/FIFO race coverage'
+  - 'eighth exact-head Mergeguez review requested changes because source HEAD/index/bytes and the Git-private journal storage could drift after their last checks while output commit still succeeded'
+  - 'eighth review findings remediated with exact-source gates immediately before output linking and after final output verification, transaction rollback, and commit-interleaving regressions'
+  - 'ninth exact-head Mergeguez review requested changes because a destination leaf could be replaced during the final apply-state gate after the complete output set had already been verified'
+  - 'ninth review finding remediated by re-verifying every destination and retained stage inode after the terminal apply-state gate, with a direct divergent-leaf rollback regression'
+  - 'tenth exact-head Mergeguez review requested changes because local, leaf-only, or tracked-root state could satisfy private-journal policy and ignore removal during the final output pass could escape the last gate, while task contracts omitted the run-location strategy'
+  - 'tenth review findings remediated with Git-private journal relocation plus terminal cross-root output and source-state verification, and a required digest-bound run_location strategy'
+  - 'eleventh exact-head Mergeguez review requested changes because the terminal apply-state gate could report success after a private journal or contract leaf replacement, and SHA-256 Git repositories were rejected despite the schema accepting 64-hex object ids'
+  - 'eleventh review findings remediated with terminal destination/stage re-verification after the final apply-state gate plus 40/64-hex Git object id acceptance and SHA-256 repository regression coverage'
+  - 'Ruff was unavailable in the repository venv during final validation; no Ruff result is claimed'

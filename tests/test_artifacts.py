@@ -342,6 +342,54 @@ class ArtifactValidationTests(unittest.TestCase):
             "ready_state": {"status": "ready"},
         }
 
+    def ritournelle_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": "0.1",
+            "kind": "ritournelle",
+            "id": "project-loop",
+            "task_id": "pr-294-project-loop",
+            "status": "initialized",
+            "orchestration": {
+                "workflow_owner": "speculoos",
+                "conversation_owner": "openclaw",
+                "agent_adapter": "codex",
+                "model_profile": "implementation",
+            },
+            "source": {
+                "head_sha": "a" * 40,
+                "fresque": {
+                    "path": ".speculoos/fresques/project-loop.yaml",
+                    "blob_sha": "b" * 40,
+                    "sha256": "c" * 64,
+                },
+                "feuilleton": {
+                    "path": ".speculoos/feuilletons/project-loop.yaml",
+                    "blob_sha": "d" * 40,
+                    "sha256": "e" * 64,
+                },
+            },
+            "task_contracts": [
+                {
+                    "task_id": "pr-295-first",
+                    "episode_id": "first",
+                    "path": ".speculoos/task-contracts/project-loop/pr-295-first.yaml",
+                    "sha256": "f" * 64,
+                }
+            ],
+            "journal": {
+                "schema_version": "0.1",
+                "kind": "ritournelle_private_journal",
+                "events": [
+                    {
+                        "sequence": 1,
+                        "event": "project_initialized",
+                        "plan_sha256": "1" * 64,
+                    }
+                ],
+            },
+            "ready_state": {"status": "ready"},
+        }
+
     def test_validates_fresque_artifact(self) -> None:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/fresques/pr-151.yaml", self.fresque_payload())
@@ -352,6 +400,56 @@ class ArtifactValidationTests(unittest.TestCase):
         self.assertEqual(report["facts"]["artifact_declared_kind"], "fresque")
         self.assertEqual(report["facts"]["artifact_schema_version"], "0.1")
         self.assertEqual(report["facts"]["artifact_task_id"], "pr-151-artifact-schemas")
+
+    def test_validates_ritournelle_project_journal_artifact(self) -> None:
+        repo = self.make_repo()
+        path = self.write_artifact(
+            repo,
+            ".speculoos/ritournelle/project-loop/journal.json",
+            self.ritournelle_payload(),
+        )
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "ritournelle"))
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["artifact_declared_kind"], "ritournelle")
+
+    def test_blocks_ritournelle_journal_with_unsafe_contract_path_or_digest(self) -> None:
+        repo = self.make_repo()
+        payload = self.ritournelle_payload()
+        payload["task_contracts"][0]["path"] = "../private/task.yaml"
+        payload["source"]["feuilleton"]["blob_sha"] = "stale"
+        path = self.write_artifact(
+            repo,
+            ".speculoos/ritournelle/project-loop/journal.json",
+            payload,
+        )
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "ritournelle"))
+
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("must stay inside the repository", blockers)
+        self.assertIn("blob_sha must be a full Git blob object id", blockers)
+
+    def test_blocks_ritournelle_contract_path_in_conventional_task_namespace(self) -> None:
+        repo = self.make_repo()
+        payload = self.ritournelle_payload()
+        payload["task_contracts"][0]["path"] = ".speculoos/tasks/pr-295-first.yaml"
+        path = self.write_artifact(
+            repo,
+            ".speculoos/ritournelle/project-loop/journal.json",
+            payload,
+        )
+
+        exit_code, report = self.run_artifact(self.args(repo, path, "ritournelle"))
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn(
+            ".speculoos/task-contracts/project-loop/pr-295-first.yaml",
+            " ".join(report["blockers"]),
+        )
 
     def test_blocks_raw_transcript_content(self) -> None:
         repo = self.make_repo()

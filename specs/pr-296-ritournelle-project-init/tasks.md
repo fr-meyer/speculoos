@@ -1,0 +1,23 @@
+# Tasks — Deterministic Ritournelle project initialization
+
+- [x] Merge and close PR #295 through the configured `dev` policy lane.
+- [x] Complete `feuilleton-queue-contract` and claim `ritournelle-project-init`.
+- [x] Create the isolated PR #296 worktree from exact `dev` merge commit `daf34ac1ba01a011d85adf553e9858391d2874d7`.
+- [x] Pass Croquis critique and PRêt-à-Coder gates.
+- [x] Define exact-source Ritournelle project and private journal schemas.
+- [x] Implement deterministic episode-to-task materialization.
+- [x] Implement dry-run project-init and explicit confirmed atomic apply.
+- [x] Fail closed on stale source, ambiguity, cycles, unsafe paths, non-dev delivery, and overwrite drift.
+- [x] Add focused regression tests and documentation.
+- [x] Pass focused/full validation and publication gates.
+- [x] Remediate first exact-head review findings with a non-conflicting contract namespace, explicit dependency identity, and rollback-safe no-overwrite output transactions.
+- [x] Remediate second exact-head review findings with binding-level unique-head enforcement and held no-follow parent descriptors that defeat symlink replacement races.
+- [x] Remediate the third exact-head review finding by rejecting byte-identical private-journal replay unless both preflight and descriptor-relative rechecks prove mode `0600`.
+- [x] Remediate fourth exact-head review findings with strict `..` component rejection and one canonical digest over every top-level non-identity contract field.
+- [x] Remediate fifth exact-head review findings by rejecting raw source parent segments and replacing path reads with no-follow descriptor reads bound to stable regular stage-0 index and exact-HEAD blob identity.
+- [x] Remediate sixth exact-head review findings by rejecting parent/dot/empty policy-path components before normalized overlap checks and rechecking destination leaf identity, mode, and size after descriptor reads.
+- [x] Remediate the seventh exact-head review finding by replacing pathname destination preflight with held-parent descriptor-relative nonblocking no-follow reads.
+- [x] Remediate eighth exact-head review findings by revalidating exact source state immediately before output commit and after final verification, with rollback on drift.
+- [x] Remediate the ninth exact-head review finding by re-verifying every destination and retained stage inode after the terminal apply-state gate, with a divergent-leaf rollback regression.
+- [x] Remediate tenth exact-head review findings by relocating journal state into Git-private storage with terminal cross-root verification, and by making run-location strategy mandatory in every digest-bound task contract.
+- [ ] Publish the next fix head, obtain one fresh exact-head review, auto-merge to `dev` if approved, clean up, close out, advance Feuilleton, and immediately launch PR #297.

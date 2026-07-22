@@ -17,6 +17,7 @@ SUPPORTED_KINDS = (
     "croquis",
     "embranchements",
     "feuilleton",
+    "ritournelle",
     "loupe",
     "epingles",
     "fil_ariane",
@@ -156,6 +157,12 @@ FEUILLETON_FIELDS = (
     "artifacts_to_create",
     "ready_state",
 )
+RITOURNELLE_FIELDS = (
+    "source",
+    "task_contracts",
+    "journal",
+    "ready_state",
+)
 LOUPE_TARGET_KINDS = {"diff", "branch", "pull_request", "commit_range", "paths"}
 LOUPE_FINDING_CATEGORIES = {"bug", "performance", "security", "clarity", "maintainability"}
 LOUPE_FINDING_SEVERITIES = {"blocker", "high", "medium", "low", "info"}
@@ -209,6 +216,8 @@ FEUILLETON_EPISODE_STATUSES = {"planned", "in_progress", "blocked", "completed",
 FEUILLETON_EXECUTABLE_STATUSES = {"planned", "in_progress"}
 FEUILLETON_TERMINAL_STATUSES = {"completed", "skipped"}
 FEUILLETON_FEATURE_STRATEGIES = {"feature_branch", "new-worktree"}
+RITOURNELLE_STATUSES = {"initialized"}
+RITOURNELLE_JOURNAL_KIND = "ritournelle_private_journal"
 
 
 def is_safe_branch_alias(value: object) -> bool:
@@ -1555,6 +1564,140 @@ def _validate_feuilleton(
     _validate_ready_state(data.get("ready_state"), blockers, checks)
 
 
+def _is_git_oid(value: object) -> bool:
+    text = _text(value)
+    return bool(HEX40_RE.fullmatch(text) or HEX64_RE.fullmatch(text))
+
+
+def _validate_ritournelle_source(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, dict):
+        blockers.append("ritournelle.source must be an object")
+        checks.append(_check("ritournelle_source", "blocked", "not object"))
+        return
+    if not _is_git_oid(value.get("head_sha")):
+        blockers.append("ritournelle.source.head_sha must be a full Git object id")
+    for kind in ("fresque", "feuilleton"):
+        binding = value.get(kind)
+        label = f"ritournelle.source.{kind}"
+        if not isinstance(binding, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+        path = _text(binding.get("path"))
+        _validate_repo_path(path, f"{label}.path", blockers)
+        expected_prefix = f".speculoos/{kind}s/"
+        if not path.startswith(expected_prefix) or not path.endswith((".yaml", ".yml")):
+            blockers.append(f"{label}.path must name a committed {kind} artifact")
+        if not _is_git_oid(binding.get("blob_sha")):
+            blockers.append(f"{label}.blob_sha must be a full Git blob object id")
+        if not HEX64_RE.fullmatch(_text(binding.get("sha256"))):
+            blockers.append(f"{label}.sha256 must be a lowercase SHA-256 digest")
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("ritournelle_source", status, _text(value.get("head_sha")) or "missing"))
+
+
+def _validate_ritournelle_task_contracts(
+    value: object,
+    project_id: str,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, list) or not value:
+        blockers.append("ritournelle.task_contracts must be a non-empty list")
+        checks.append(_check("ritournelle_task_contracts", "blocked", "missing"))
+        return
+    task_ids: set[str] = set()
+    episode_ids: set[str] = set()
+    paths: set[str] = set()
+    for index, contract in enumerate(value, start=1):
+        label = f"ritournelle.task_contracts[{index}]"
+        if not isinstance(contract, dict):
+            blockers.append(f"{label} must be an object")
+            continue
+        task_id = _text(contract.get("task_id"))
+        episode_id = _text(contract.get("episode_id"))
+        path = _text(contract.get("path"))
+        if not ID_RE.fullmatch(task_id):
+            blockers.append(f"{label}.task_id must be a slug-safe id")
+        elif task_id in task_ids:
+            blockers.append(f"{label}.task_id duplicates {task_id}")
+        if not ID_RE.fullmatch(episode_id):
+            blockers.append(f"{label}.episode_id must be a slug-safe id")
+        elif episode_id in episode_ids:
+            blockers.append(f"{label}.episode_id duplicates {episode_id}")
+        _validate_repo_path(path, f"{label}.path", blockers)
+        expected_path = f".speculoos/task-contracts/{project_id}/{task_id}.yaml"
+        if project_id and task_id and path != expected_path:
+            blockers.append(f"{label}.path must be {expected_path}")
+        if path in paths:
+            blockers.append(f"{label}.path duplicates {path}")
+        if not HEX64_RE.fullmatch(_text(contract.get("sha256"))):
+            blockers.append(f"{label}.sha256 must be a lowercase SHA-256 digest")
+        task_ids.add(task_id)
+        episode_ids.add(episode_id)
+        paths.add(path)
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("ritournelle_task_contracts", status, str(len(value))))
+
+
+def _validate_ritournelle_journal(
+    value: object,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    starting_blockers = len(blockers)
+    if not isinstance(value, dict):
+        blockers.append("ritournelle.journal must be an object")
+        checks.append(_check("ritournelle_journal", "blocked", "not object"))
+        return
+    if _text(value.get("schema_version")) != "0.1":
+        blockers.append("ritournelle.journal.schema_version must be 0.1")
+    if _text(value.get("kind")) != RITOURNELLE_JOURNAL_KIND:
+        blockers.append(f"ritournelle.journal.kind must be {RITOURNELLE_JOURNAL_KIND}")
+    events = value.get("events")
+    if not isinstance(events, list) or not events:
+        blockers.append("ritournelle.journal.events must be a non-empty list")
+    else:
+        for index, event in enumerate(events, start=1):
+            label = f"ritournelle.journal.events[{index}]"
+            if not isinstance(event, dict):
+                blockers.append(f"{label} must be an object")
+                continue
+            if event.get("sequence") != index:
+                blockers.append(f"{label}.sequence must be {index}")
+            if _text(event.get("event")) != "project_initialized":
+                blockers.append(f"{label}.event must be project_initialized")
+            if not HEX64_RE.fullmatch(_text(event.get("plan_sha256"))):
+                blockers.append(f"{label}.plan_sha256 must be a lowercase SHA-256 digest")
+    status = "passed" if len(blockers) == starting_blockers else "blocked"
+    checks.append(_check("ritournelle_journal", status, str(len(events) if isinstance(events, list) else 0)))
+
+
+def _validate_ritournelle(
+    data: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    _validate_required_fields(data, RITOURNELLE_FIELDS, "ritournelle", blockers, checks)
+    status = _text(data.get("status"))
+    if status not in RITOURNELLE_STATUSES:
+        blockers.append(f"ritournelle.status must be one of {sorted(RITOURNELLE_STATUSES)}")
+    _validate_ritournelle_source(data.get("source"), blockers, checks)
+    _validate_ritournelle_task_contracts(
+        data.get("task_contracts"),
+        _text(data.get("id")),
+        blockers,
+        checks,
+    )
+    _validate_ritournelle_journal(data.get("journal"), blockers, checks)
+    _validate_ready_state(data.get("ready_state"), blockers, checks)
+
+
 def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, Any]:
     warnings: list[str] = []
     blockers: list[str] = []
@@ -1602,6 +1745,8 @@ def validate_artifact(data: dict[str, Any], requested_kind: str) -> dict[str, An
         _validate_embranchements(data, blockers, checks)
     elif requested_kind == "feuilleton":
         _validate_feuilleton(data, warnings, blockers, checks)
+    elif requested_kind == "ritournelle":
+        _validate_ritournelle(data, blockers, checks)
     elif requested_kind == "loupe":
         _validate_loupe(data, blockers, checks)
     elif requested_kind == "epingles":

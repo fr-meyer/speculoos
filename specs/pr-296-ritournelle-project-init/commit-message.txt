@@ -1,0 +1,7 @@
+feat: add deterministic Ritournelle project initialization
+
+Materialize exact ready Fresque/Feuilleton plans into byte-stable task contracts
+and Git-private journal state with cross-root transactional apply, linked-worktree
+safe resolution, and a strict no-worker initialization boundary.
+
+Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>
