@@ -1607,6 +1607,8 @@ class CliTests(unittest.TestCase):
                 "1111111111111111111111111111111111111111",
                 "--expected-current-head-sha",
                 "2222222222222222222222222222222222222222",
+                "--runtime-invocation-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-cursor.json",
                 "--confirm-worker-output",
                 "--json",
             ]
@@ -1620,6 +1622,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_worker_output.output_sha256, "a" * 64)
         self.assertEqual(manege_worker_output.result, "completed")
         self.assertEqual(manege_worker_output.summary, "Worker completed and left one docs change.")
+        self.assertEqual(
+            manege_worker_output.runtime_invocation_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-cursor.json",
+        )
         self.assertTrue(manege_worker_output.confirm_worker_output)
 
         manege_runtime_adapter = parser.parse_args(
@@ -1646,6 +1652,8 @@ class CliTests(unittest.TestCase):
                 "1111111111111111111111111111111111111111",
                 "--expected-current-head-sha",
                 "2222222222222222222222222222222222222222",
+                "--runtime-invocation-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-codex.json",
                 "--confirm-runtime-adapter",
                 "--json",
             ]
@@ -1659,6 +1667,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(manege_runtime_adapter.output_sha256, "b" * 64)
         self.assertEqual(manege_runtime_adapter.result, "completed")
         self.assertEqual(manege_runtime_adapter.summary, "Adapter recorded private Codex worker evidence.")
+        self.assertEqual(
+            manege_runtime_adapter.runtime_invocation_evidence,
+            "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-codex.json",
+        )
         self.assertTrue(manege_runtime_adapter.confirm_runtime_adapter)
 
         manege_runtime_invoke = parser.parse_args(

@@ -1082,10 +1082,14 @@ arbitrary, malformed, digest-mismatched, or Fast evidence blocks execution.
 Speculoos does not guess a selector when the current CLI catalog has not proved
 one.
 
-Role-bound worker output also requires actual-model attestation from exactly one
-Cursor `stream-json` `system/init` event plus the private expected Cursor session
-id captured from the launched runtime. The init session id must match that
-expected value. The private stream, prompt, session id, host paths, API-key
+Role-bound worker output also requires the confirmed repo-safe
+`invoke-<id>.json`, the one-shot private correlation token inherited from the
+launched tmux runtime, actual-model attestation from exactly one Cursor
+`stream-json` `system/init` event, and the private expected Cursor session id
+captured from that runtime. The token digest, task, launch, lane, manifest,
+head, backend, role, tmux session, and private-output reference must match
+before the init session id is compared. The private stream, prompt, token,
+session id, host paths, API-key
 source, assistant output, raw-event digest, stream digest, and session digest
 remain private. Committed evidence retains only the verified requested selector,
 expected and actual display names, `session_correlated: true`, the selected
@@ -1131,6 +1135,10 @@ argv, private command, runner path, or transcript:
     "ref": ".speculoos/cursor-model-catalog.json",
     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "catalog_verified": true
+  },
+  "runtime_correlation": {
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "environment": "SPECULOOS_RUNTIME_CORRELATION_TOKEN"
   },
   "session": {
     "backend": "tmux",
@@ -1191,6 +1199,7 @@ argv, private command, runner path, or transcript:
   },
   "safety_boundary": {
     "runtime_invocation_evidence_written": true,
+    "session_start_confirmed": true,
     "speculoos_operator_command_executed": true,
     "speculoos_provider_call_performed": false,
     "operator_runtime_may_call_provider": true,
@@ -1214,8 +1223,9 @@ supported runtime backend, adapter contract, private refs, and current lane
 cleanliness before invocation. For role-bound Cursor work it also verifies the
 committed role contract, exact catalog evidence, Cursor backend, tmux backend,
 and safe session id. Confirmed tmux execution creates the named session atomically,
-wraps the private command in a foreground wall-clock timeout, and records that
-bound without claiming worker-output completion. After invocation, it records
+injects a one-shot private correlation token, wraps the private command in a
+foreground wall-clock timeout, and records only the token digest and environment
+name without claiming worker-output completion. After invocation, it records
 payload changed files and enforces launch `request.allowed_paths`. Raw command
 material, stdout, stderr,
 prompts, transcripts, host-local paths, credentials, provider payloads, and
@@ -1322,6 +1332,11 @@ separate sanitized worker-output artifact only after
     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "role": "evidence"
   },
+  "runtime_correlation": {
+    "invocation_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-cursor.json",
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "verified": true
+  },
   "changed_files": ["docs/example.md"],
   "worker_authority": {
     "worker_output_role": "evidence",
@@ -1345,7 +1360,11 @@ separate sanitized worker-output artifact only after
 
 The command verifies the launch kind/status, task, lane manifest, launch head,
 authorized runtime backend, private-ref output contract, optional output digest,
-and current lane changed files. It splits Manège evidence-file changes from
+and current lane changed files. Role-bound output additionally requires
+`--runtime-invocation-evidence`; it verifies the inherited private token against
+the invocation digest and binds the confirmed invocation to the same task,
+launch, lane, manifest, head, backend, role, tmux session, and private-output
+reference. It splits Manège evidence-file changes from
 worker payload changes and enforces launch `request.allowed_paths` against the
 payload set.
 

@@ -47,12 +47,14 @@ acceptance_criteria:
   - Role-bound cursor-composer invocation requires exact sanitized catalog evidence for Composer 2.5 standard with fast false.
   - Stale, default, generic, arbitrary, missing, mismatched, Fast, and undeclared-field evidence is rejected.
   - Tmux launch plans by default, requires explicit confirmation, rejects duplicate sessions and NUL argv, and commits only command/workdir digests.
+  - Role-bound worker output requires a one-shot private correlation token inherited from the launched tmux runtime and commits only its SHA-256 digest.
   - Reprise emits fix_model binding intent without claiming live apply exists.
   - Request-review proves review_model is the existing primary Mergeguez route.
 implementation_steps:
   - Add committed role contract and validation helpers.
   - Integrate role/model/session evidence with Manège runtime invocation.
   - Add a bounded tmux launcher and CLI surface.
+  - Bind confirmed runtime invocation evidence to downstream worker output with a one-shot private token.
   - Add Reprise and request-review role projections.
   - Add regression tests and user-facing documentation.
 validation:
@@ -64,6 +66,7 @@ validation:
 risk_notes:
   - Cursor does not publish a stable documented Composer 2.5 standard selector; execution must remain blocked until current CLI catalog evidence exists.
   - A detached tmux session proves launch, not task completion; downstream worker-output evidence remains required.
+  - The runtime correlation token remains private to the launched process environment; only its digest may enter committed evidence.
   - Production continuation uses host-level tmux on a trusted Linux operator host to wrap a separate one-shot Cursor worker; tmux inside the ephemeral worker or Docker-socket access from Gateway is out of scope.
 ready_state:
   status: ready

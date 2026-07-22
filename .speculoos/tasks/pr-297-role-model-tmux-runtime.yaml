@@ -27,6 +27,7 @@ non_goals:
 acceptance:
   - stale, generic, default, arbitrary, Fast, missing, malformed, digest-mismatched, or undeclared-field model evidence fails closed
   - code and fix runtime bindings carry model, session backend, and digest evidence
+  - role-bound worker output proves inheritance from the launched tmux runtime through a one-shot private correlation token whose digest is committed
   - request-review validates review_model against manifest.review_policy.mergeguez_review with no second reviewer route
   - tmux launch is plan-only by default and starts only after explicit confirmation
   - tmux receives one safely quoted non-NUL argv while Python subprocess remains shell false
@@ -65,25 +66,27 @@ completed_gates:
   - verified selector forwarding through the private runtime-profile boundary
   - verified plan-first tmux launch and strict actual-model attestation
   - validated bounded completion, unchanged repository state, and complete cleanup outside committed evidence
-  - passed 209 focused tests and 734 full tests after the first review fixes, plus artifact and public-data gates
+  - passed 149 focused tests and 735 full tests after runtime-correlation hardening, plus artifact and public-data gates
   - published the dedicated branch and opened PR 297 to dev as fr-meyer
   - linked PR 297 to Speculoos Project 4 with status In Progress
   - pushed the bounded-timeout and atomic-session fix and completed the second exact-head Mergeguez review
   - resolved the second review's runtime-session correlation finding locally without committing the private session id
+  - pushed the session-correlation fix and inspected the fresh exact-head review
+  - resolved its stronger runtime-to-worker-output binding finding locally with a one-shot private token and sanitized digest evidence
 manual_gates:
-  - push the session-correlation fix and request a fresh exact-head Mergeguez review
+  - push the runtime-correlation fix and request a fresh exact-head Mergeguez review
   - merge only after separate authorization
 continuation:
-  checkpoint: second-review-finding-resolved-locally
+  checkpoint: runtime-correlation-finding-resolved-locally
   base_head: daf34ac
-  focused_tests: 209
-  full_tests: 734
+  focused_tests: 149
+  full_tests: 735
   execution_shape: host-tmux-wrapping-one-shot-worker
   catalog_evidence_entries: 1
   catalog_selector: composer-2.5
   catalog_variant: standard
   catalog_fast: false
-  next_gate: push-session-correlation-fix-and-request-exact-head-mergeguez-rereview
+  next_gate: push-runtime-correlation-fix-and-request-exact-head-mergeguez-rereview
   ordered_gates:
     - completed-role-model-contract
     - completed-tmux-runtime-integration
@@ -95,7 +98,9 @@ continuation:
     - completed-push-first-review-fix-and-request-rereview
     - completed-second-exact-head-mergeguez-review
     - completed-resolve-runtime-session-correlation-finding-locally
-    - push-session-correlation-fix-and-request-exact-head-mergeguez-rereview
+    - completed-push-session-correlation-fix-and-inspect-exact-head-review
+    - completed-resolve-runtime-correlation-finding-locally
+    - push-runtime-correlation-fix-and-request-exact-head-mergeguez-rereview
     - separately-authorized-merge
   fail_closed_on:
     - missing-exact-composer-2-5-standard-non-fast-selector
@@ -103,6 +108,7 @@ continuation:
     - selector-forwarding-mismatch
     - missing-actual-model-attestation
     - cursor-attestation-session-does-not-match-launched-runtime
+    - worker-output-does-not-prove-launched-runtime-token-inheritance
     - broad-host-state-or-gateway-docker-socket-required
     - unapproved-publication-or-merge
 executor: openclaw-supervised

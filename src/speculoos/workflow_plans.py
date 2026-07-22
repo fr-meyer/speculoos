@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import shutil
+import secrets
 import subprocess
 from argparse import Namespace
 from datetime import UTC, datetime
@@ -565,6 +566,26 @@ def _lane_launch_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -
         or not path.name.startswith("launch-")
     ):
         blockers.append("--launch-evidence must point to a Manège launch-<id>.json file")
+        return None
+    return path
+
+
+def _lane_runtime_invoke_evidence_path(repo_root: Path, raw: str, blockers: list[str]) -> Path | None:
+    """Resolve only repository-local Manège invoke evidence (never operator paths)."""
+    blocker_count = len(blockers)
+    _validate_relative_path(raw, "--runtime-invocation-evidence", blockers, allow_repo_parent=True)
+    if len(blockers) != blocker_count:
+        return None
+    path = repo_root / raw
+    parts = path.parts
+    speculoos_index = parts.index(".speculoos") if ".speculoos" in parts else -1
+    if (
+        speculoos_index < 0 or len(parts) <= speculoos_index + 4
+        or parts[speculoos_index + 1] != "manege"
+        or parts[speculoos_index + 3] != "evidence"
+        or path.suffix != ".json" or not re.fullmatch(r"invoke-[A-Za-z0-9][A-Za-z0-9_.-]*\.json", path.name)
+    ):
+        blockers.append("--runtime-invocation-evidence must point to a repo-safe Manège invoke-<id>.json file")
         return None
     return path
 
@@ -3760,6 +3781,74 @@ def _collect_manege_worker_output(
         blockers.append(f"{command} needs --launch-evidence")
     launch_path = _lane_launch_evidence_path(repo_root, raw_launch, blockers) if raw_launch else None
     launch = _load_json_mapping(launch_path, "launch evidence", blockers) if launch_path else None
+    expected_launch_head_sha = _text(getattr(args, "expected_launch_head_sha", None))
+    if expected_launch_head_sha and not SHA_RE.fullmatch(expected_launch_head_sha):
+        blockers.append("--expected-launch-head-sha must be a 40-character SHA")
+    invocation_arg = _text(getattr(args, "runtime_invocation_evidence", None))
+    invocation: dict[str, Any] | None = None
+    runtime_correlation_record: dict[str, Any] | None = None
+    if role := _text(getattr(args, "role", None)):
+        if not invocation_arg:
+            blockers.append("role-bound worker output needs --runtime-invocation-evidence")
+        else:
+            invocation_path = _lane_runtime_invoke_evidence_path(repo_root, invocation_arg, blockers)
+            if invocation_path is None:
+                invocation = None
+            else:
+                invocation = _load_json_mapping(invocation_path, "runtime invocation evidence", blockers)
+            token = os.environ.get("SPECULOOS_RUNTIME_CORRELATION_TOKEN", "")
+            correlation = invocation.get("runtime_correlation") if isinstance(invocation, dict) else None
+            expected_hash = correlation.get("sha256") if isinstance(correlation, dict) else None
+            if not token or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+                blockers.append("role-bound runtime correlation token is missing")
+            elif hashlib.sha256(token.encode()).hexdigest() != expected_hash:
+                blockers.append("role-bound runtime correlation token does not match invocation evidence")
+            if isinstance(invocation, dict):
+                invoke_id = _text(invocation.get("invoke_id"))
+                if not invoke_id or Path(invocation_arg).name != f"invoke-{invoke_id}.json":
+                    blockers.append("runtime invocation evidence path does not match invoke_id")
+                if invocation.get("kind") != "manege_runtime_invocation_evidence" or invocation.get("status") != "runtime_invoked":
+                    blockers.append("runtime invocation evidence kind/status is not a confirmed invocation")
+                safety = invocation.get("safety_boundary") if isinstance(invocation.get("safety_boundary"), dict) else {}
+                if safety.get("runtime_invocation_evidence_written") is not True or safety.get("session_start_confirmed") is not True:
+                    blockers.append("runtime invocation evidence lacks confirmed safety/session start")
+                if invocation.get("task") != report["task"] or invocation.get("launch_id") != (launch.get("launch_id") if isinstance(launch, dict) else None):
+                    blockers.append("runtime invocation evidence is unrelated to launch/task")
+                if invocation.get("launch_evidence") != raw_launch:
+                    blockers.append("runtime invocation evidence launch reference does not match")
+                if not isinstance(invocation.get("role_binding"), dict) or invocation["role_binding"].get("role") != role:
+                    blockers.append("runtime invocation evidence role does not match worker role")
+                session = invocation.get("session") if isinstance(invocation.get("session"), dict) else {}
+                backend = invocation.get("backend") if isinstance(invocation.get("backend"), dict) else {}
+                private_output = invocation.get("private_output") if isinstance(invocation.get("private_output"), dict) else {}
+                if session.get("backend") != "tmux" or not session.get("id"):
+                    blockers.append("runtime invocation evidence is not a confirmed tmux session")
+                if session.get("status") != "started":
+                    blockers.append("runtime invocation evidence session was not started")
+                if session.get("id") != _text(getattr(args, "session_id", None)) and getattr(args, "session_id", None):
+                    blockers.append("runtime invocation evidence session id does not match requested session")
+                if backend.get("key") != "cursor-composer":
+                    blockers.append("runtime invocation evidence backend does not match role-bound Cursor runtime")
+                if not private_output.get("ref"):
+                    blockers.append("runtime invocation evidence lacks private output binding")
+                if private_output.get("ref") != _text(getattr(args, "private_output_ref", None)):
+                    blockers.append("runtime invocation evidence private output ref does not match")
+                launch_head_sha = launch.get("head_sha") if isinstance(launch, dict) else None
+                if invocation.get("launch_head_sha") != launch_head_sha:
+                    blockers.append("runtime invocation evidence head does not match launch")
+                if invocation.get("lane") != (launch.get("lane") if isinstance(launch, dict) else None):
+                    blockers.append("runtime invocation evidence lane does not match launch")
+                if invocation.get("manifest") != (launch.get("manifest") if isinstance(launch, dict) else None):
+                    blockers.append("runtime invocation evidence manifest does not match launch")
+                runtime_correlation_record = {
+                    "invocation_evidence": invocation_arg,
+                    "sha256": expected_hash,
+                    "verified": bool(
+                        token
+                        and isinstance(expected_hash, str)
+                        and hashlib.sha256(token.encode()).hexdigest() == expected_hash
+                    ),
+                }
 
     worker_id = _text(getattr(args, "worker_id", None)) or "lane-worker"
     if not _safe_id(worker_id):
@@ -3772,14 +3861,10 @@ def _collect_manege_worker_output(
         blockers.append("--result must be a supported worker result")
     summary = _bounded_text(getattr(args, "summary", None), "--summary", blockers, max_length=240)
     max_changed_files = _positive_int(getattr(args, "max_changed_files", None)) or 100
-    expected_launch_head_sha = _text(getattr(args, "expected_launch_head_sha", None))
-    if expected_launch_head_sha and not SHA_RE.fullmatch(expected_launch_head_sha):
-        blockers.append("--expected-launch-head-sha must be a 40-character SHA")
     expected_current_head_sha = _text(getattr(args, "expected_current_head_sha", None))
     if expected_current_head_sha and not SHA_RE.fullmatch(expected_current_head_sha):
         blockers.append("--expected-current-head-sha must be a 40-character SHA")
 
-    role = _text(getattr(args, "role", None))
     raw_model_evidence = _text(getattr(args, "model_evidence", None))
     raw_cursor_stream = _text(getattr(args, "cursor_stream_json", None))
     expected_cursor_session_id = _bounded_text(
@@ -4044,6 +4129,7 @@ def _collect_manege_worker_output(
         worker_record["role_binding"] = role_binding_record
         worker_record["model_evidence"] = model_evidence_summary
         worker_record["model_attestation"] = model_attestation_record
+        worker_record["runtime_correlation"] = runtime_correlation_record
     if not blockers and not dry_run:
         assert worker_path is not None
         worker_record["safety_boundary"]["worker_output_evidence_written"] = True
@@ -4447,6 +4533,8 @@ def _manege_runtime_invoke(args: Namespace) -> int:
     invoke_display = _lane_runtime_invoke_evidence_display(raw_launch, invoke_id) if raw_launch else None
     command_result: dict[str, Any] | None = None
     tmux_result: dict[str, Any] | None = None
+    runtime_correlation_token = secrets.token_urlsafe(32) if role_binding and session_backend == "tmux" and not dry_run else ""
+    runtime_correlation_sha256 = hashlib.sha256(runtime_correlation_token.encode()).hexdigest() if runtime_correlation_token else None
     if not blockers and not dry_run and worktree_root:
         if role_binding and session_backend == "tmux":
             try:
@@ -4461,6 +4549,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
                     runtime_argv,
                     timeout_seconds=timeout_seconds,
                     confirm=True,
+                    environment={"SPECULOOS_RUNTIME_CORRELATION_TOKEN": runtime_correlation_token},
                 )
                 command_result = {
                     "argv_count": len(runtime_argv),
@@ -4516,6 +4605,10 @@ def _manege_runtime_invoke(args: Namespace) -> int:
             "ref": raw_model_evidence or None,
             "sha256": model_evidence_digest,
             "catalog_verified": bool(model_evidence_record and model_evidence_record.get("catalog_verified") is True),
+        },
+        "runtime_correlation": {
+            "sha256": runtime_correlation_sha256,
+            "environment": "SPECULOOS_RUNTIME_CORRELATION_TOKEN" if runtime_correlation_sha256 else None,
         },
         "session": {
             "backend": session_backend if role_binding else None,
@@ -4576,6 +4669,7 @@ def _manege_runtime_invoke(args: Namespace) -> int:
         },
         "safety_boundary": {
             "runtime_invocation_evidence_written": False,
+            "session_start_confirmed": bool(tmux_result and tmux_result.get("status") == "started"),
             "speculoos_operator_command_executed": bool(command_result),
             "speculoos_provider_call_performed": False,
             "operator_runtime_may_call_provider": bool(command_result),

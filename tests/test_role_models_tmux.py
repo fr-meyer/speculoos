@@ -363,6 +363,15 @@ class RoleModelsTmuxTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertIn("non-NUL", str(result["error"]))
 
+    def test_tmux_rejects_unsafe_environment_names_and_newlines(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            for environment in ({"BAD-NAME": "x"}, {"SAFE": "x\nmalicious"}):
+                result = launch_tmux(
+                    "speculoos-test", directory, ["echo", "ok"],
+                    environment=environment, confirm=True,
+                )
+                self.assertEqual(result["status"], "blocked")
+
 
 if __name__ == "__main__":
     unittest.main()

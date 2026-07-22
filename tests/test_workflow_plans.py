@@ -648,6 +648,60 @@ class WorkflowPlanTests(unittest.TestCase):
         path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/launch-{launch_id}.json"
 
+    def write_runtime_invocation_evidence(
+        self,
+        lane_root: Path,
+        launch_ref: str,
+        manifest_ref: str,
+        *,
+        task: str,
+        token: str,
+        private_output_ref: str,
+        invoke_id: str = "cursor-runtime",
+        launch_id: str = "cursor",
+        role: str = "code_model",
+        session_id: str = "pr-297-code",
+    ) -> str:
+        lane_id = lane_root.name
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        payload = {
+            "schema_version": "0.1",
+            "kind": "manege_runtime_invocation_evidence",
+            "invoke_id": invoke_id,
+            "status": "runtime_invoked",
+            "task": task,
+            "launch_evidence": launch_ref,
+            "launch_id": launch_id,
+            "lane": {
+                "id": lane_id,
+                "task": task,
+                "branch": f"speculoos/pr-238-{lane_id}",
+            },
+            "manifest": manifest_ref,
+            "launch_head_sha": head_sha,
+            "backend": {"key": "cursor-composer"},
+            "role_binding": {"role": role},
+            "runtime_correlation": {"sha256": hashlib.sha256(token.encode()).hexdigest()},
+            "session": {"backend": "tmux", "id": session_id, "status": "started"},
+            "private_output": {"ref": private_output_ref},
+            "safety_boundary": {
+                "runtime_invocation_evidence_written": True,
+                "session_start_confirmed": True,
+            },
+        }
+        path = (
+            lane_root
+            / ".speculoos"
+            / "manege"
+            / lane_id
+            / "evidence"
+            / f"invoke-{invoke_id}.json"
+        )
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return f"../{lane_root.parent.name}/{lane_id}/.speculoos/manege/{lane_id}/evidence/invoke-{invoke_id}.json"
+
     def write_run_evidence(
         self,
         lane_root: Path,
@@ -1404,30 +1458,44 @@ class WorkflowPlanTests(unittest.TestCase):
             ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
             text=True,
         ).strip()
-
-        exit_code, report = self.run_command(
-            manege_command,
-            self.args(
-                repo,
-                manege_command="runtime-adapter",
-                task="pr-297-role-model-tmux-runtime",
-                launch_evidence=launch_evidence,
-                worker_id="cursor-attested",
-                backend="cursor-composer",
-                private_output_ref="openclaw-private://sessions/speculoos/pr-297/cursor",
-                output_sha256="d" * 64,
-                result="completed",
-                expected_launch_head_sha=head_sha,
-                expected_current_head_sha=head_sha,
-                max_changed_files="10",
-                role="code_model",
-                model_evidence=".speculoos/cursor-model-catalog.json",
-                cursor_stream_json=str(private_stream.resolve()),
-                expected_cursor_session_id="private-session-id",
-                confirm_runtime_adapter=True,
-                dry_run=False,
-            ),
+        correlation_token = "private-runtime-correlation-token"
+        private_output_ref = "openclaw-private://sessions/speculoos/pr-297/cursor"
+        invocation_evidence = self.write_runtime_invocation_evidence(
+            lane_root,
+            launch_evidence,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            token=correlation_token,
+            private_output_ref=private_output_ref,
         )
+
+        with mock.patch.dict(
+            "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
+        ):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-attested",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="d" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="private-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
 
         evidence_path = (
             lane_root
@@ -1446,11 +1514,81 @@ class WorkflowPlanTests(unittest.TestCase):
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
         serialized = json.dumps(evidence)
         self.assertEqual(evidence["model_attestation"]["status"], "verified")
+        self.assertTrue(evidence["runtime_correlation"]["verified"])
+        self.assertEqual(
+            evidence["runtime_correlation"]["sha256"],
+            hashlib.sha256(correlation_token.encode()).hexdigest(),
+        )
+        self.assertNotIn(correlation_token, serialized)
         self.assertNotIn(str(private_stream), serialized)
         self.assertNotIn("private-session-id", serialized)
         self.assertNotIn("/private/worktree", serialized)
         self.assertNotIn("private answer", serialized)
         self.assertNotIn("apiKeySource", serialized)
+
+        with mock.patch.dict(
+            "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": "unrelated-token"}
+        ):
+            mismatch_code, mismatch_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-token-mismatch",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="d" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="private-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
+        self.assertEqual(mismatch_code, 1)
+        self.assertIn("does not match invocation evidence", " ".join(mismatch_report["blockers"]))
+
+        invocation_path = repo / invocation_evidence
+        unrelated = json.loads(invocation_path.read_text(encoding="utf-8"))
+        unrelated["task"] = "unrelated-task"
+        invocation_path.write_text(json.dumps(unrelated), encoding="utf-8")
+        with mock.patch.dict(
+            "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
+        ):
+            unrelated_code, unrelated_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-unrelated-invocation",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="d" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="private-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
+        self.assertEqual(unrelated_code, 1)
+        self.assertIn("unrelated to launch/task", " ".join(unrelated_report["blockers"]))
 
     def test_manege_runtime_adapter_blocks_cursor_actual_model_mismatch(self) -> None:
         repo = self.make_repo()
@@ -1486,30 +1624,44 @@ class WorkflowPlanTests(unittest.TestCase):
             ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
             text=True,
         ).strip()
-
-        exit_code, report = self.run_command(
-            manege_command,
-            self.args(
-                repo,
-                manege_command="runtime-adapter",
-                task="pr-297-role-model-tmux-runtime",
-                launch_evidence=launch_evidence,
-                worker_id="cursor-mismatch",
-                backend="cursor-composer",
-                private_output_ref="openclaw-private://sessions/speculoos/pr-297/cursor",
-                output_sha256="e" * 64,
-                result="completed",
-                expected_launch_head_sha=head_sha,
-                expected_current_head_sha=head_sha,
-                max_changed_files="10",
-                role="code_model",
-                model_evidence=".speculoos/cursor-model-catalog.json",
-                cursor_stream_json=str(private_stream.resolve()),
-                expected_cursor_session_id="private-session-id",
-                confirm_runtime_adapter=True,
-                dry_run=False,
-            ),
+        correlation_token = "private-runtime-correlation-token"
+        private_output_ref = "openclaw-private://sessions/speculoos/pr-297/cursor"
+        invocation_evidence = self.write_runtime_invocation_evidence(
+            lane_root,
+            launch_evidence,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            token=correlation_token,
+            private_output_ref=private_output_ref,
         )
+
+        with mock.patch.dict(
+            "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
+        ):
+            exit_code, report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-mismatch",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="e" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="private-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
 
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["status"], "blocked")
@@ -1780,7 +1932,26 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(launch_args[0], "pr-297-code")
         self.assertEqual(Path(launch_args[1]).resolve(), lane_root.resolve())
         self.assertEqual(launch_args[2], ["cursor-agent", "--model", "composer-2.5-standard"])
-        self.assertEqual(launch_kwargs, {"timeout_seconds": 30, "confirm": True})
+        self.assertEqual(launch_kwargs["timeout_seconds"], 30)
+        self.assertTrue(launch_kwargs["confirm"])
+        correlation_token = launch_kwargs["environment"]["SPECULOOS_RUNTIME_CORRELATION_TOKEN"]
+        self.assertGreaterEqual(len(correlation_token), 32)
+        invocation_path = (
+            lane_root
+            / ".speculoos"
+            / "manege"
+            / "docs"
+            / "evidence"
+            / "invoke-cursor-role-live.json"
+        )
+        invocation = json.loads(invocation_path.read_text(encoding="utf-8"))
+        self.assertTrue(invocation["safety_boundary"]["session_start_confirmed"])
+        self.assertEqual(
+            invocation["runtime_correlation"]["sha256"],
+            hashlib.sha256(correlation_token.encode()).hexdigest(),
+        )
+        serialized = json.dumps({"report": report, "invocation": invocation})
+        self.assertNotIn(correlation_token, serialized)
 
     def test_manege_runtime_invoke_role_bound_plan_rejects_generic_selector(self) -> None:
         repo = self.make_repo()

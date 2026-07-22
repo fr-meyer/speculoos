@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Sequence
 
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 TMUX_CONTROL_TIMEOUT_SECONDS = 10
 
 
@@ -28,6 +29,7 @@ def launch_tmux(
     timeout_command: str = "timeout",
     timeout_seconds: int = 120,
     confirm: bool = False,
+    environment: dict[str, str] | None = None,
 ) -> dict[str, object]:
     """Plan or start one detached tmux session without Python shell expansion."""
     if not SESSION_RE.fullmatch(session):
@@ -73,6 +75,11 @@ def launch_tmux(
             "error": "timeout command is not installed; bounded tmux execution is required",
         }
 
+    if environment is not None:
+        if any(not isinstance(k, str) or not ENV_NAME_RE.fullmatch(k) for k in environment):
+            return {**evidence, "status": "blocked", "error": "environment names must be safe"}
+        if any(not isinstance(v, str) or "\x00" in v or "\n" in v or "\r" in v for v in environment.values()):
+            return {**evidence, "status": "blocked", "error": "environment values must be non-NUL strings"}
     bounded_argv = [
         timeout_executable,
         "--foreground",
@@ -81,7 +88,10 @@ def launch_tmux(
         f"{timeout_seconds}s",
         *normalized,
     ]
-    shell_command = "exec " + shlex.join(bounded_argv)
+    env_prefix = ""
+    if environment:
+        env_prefix = "env " + shlex.join([f"{key}={value}" for key, value in environment.items()]) + " "
+    shell_command = "exec " + env_prefix + shlex.join(bounded_argv)
     try:
         completed = subprocess.run(
             [executable, "new-session", "-d", "-s", session, "-c", str(path.resolve()), shell_command],
