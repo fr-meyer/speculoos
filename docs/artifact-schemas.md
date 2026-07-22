@@ -1704,6 +1704,167 @@ The Feuilleton readiness and advancement loop remains artifact-bounded and
 no-execution. It does not create branches, open follow-up PRs, call models,
 push changes, or touch external surfaces.
 
+## Ritournelle Project Initialization
+
+`ritournelle project-init` turns one explicitly ready Fresque and one explicitly
+ready Feuilleton into immutable episode task contracts. Raw input arguments may
+not contain any `..` component. Both paths must resolve through held no-follow
+directory descriptors to regular stage-0 index entries whose blob ids and
+descriptor-read bytes exactly match `HEAD`; parent and leaf identities are
+rechecked after every read so a symlink swap cannot redirect the source. The
+project binding records the full source commit, each Git blob object id, and each
+source-byte SHA-256. Fresque task ids and Feuilleton `task_id` values form a one-to-one
+binding. Scope, acceptance, validation, dependencies, orchestration, project id,
+and project task id must agree. Duplicate bindings, unknown/cyclic dependencies,
+unsafe parent, dot, or empty path components, normalized scope or blocked-path
+conflicts, non-`dev` delivery, unsafe branches, and a head branch reused by more
+than one episode fail before any write.
+
+Each episode produces deterministic UTF-8 YAML at
+`.speculoos/task-contracts/<project-id>/<task-id>.yaml`. This dedicated
+namespace cannot collide with conventional PR records under `.speculoos/tasks/`.
+The contract has this shape:
+
+```yaml
+schema_version: '0.1'
+kind: ritournelle_task
+id: pr-296-example
+project_id: project-loop
+episode_id: example
+status: planned
+objective: Build the bounded example.
+run_location:
+  strategy: new-worktree
+  branch: speculoos/pr-296-example
+base_branch: dev
+branch: speculoos/pr-296-example
+acceptance_criteria:
+- The example passes.
+dependencies:
+- episode_id: prerequisite
+  task_id: pr-295-prerequisite
+scope:
+  allowed_paths:
+  - src/speculoos/example.py
+validation:
+- python -m unittest tests.test_example -q
+delivery_policy:
+  mode: inherit_branch_policy
+  policy: feature_to_dev
+  target_branch: dev
+source:
+  head_sha: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  fresque:
+    path: .speculoos/fresques/project-loop.yaml
+    blob_sha: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    sha256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  feuilleton:
+    path: .speculoos/feuilletons/project-loop.yaml
+    blob_sha: dddddddddddddddddddddddddddddddddddddddd
+    sha256: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  fresque_task_id: pr-296-example
+  feuilleton_episode_id: example
+identity:
+  contract_payload_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  task_id: pr-296-example
+  base_branch: dev
+  head_branch: speculoos/pr-296-example
+  source_head_sha: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  dependencies_sha256: 3333333333333333333333333333333333333333333333333333333333333333
+  scope_sha256: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  validation_sha256: 1111111111111111111111111111111111111111111111111111111111111111
+  delivery_policy_sha256: 2222222222222222222222222222222222222222222222222222222222222222
+```
+
+The five identity digests are canonical JSON SHA-256 values. The
+`contract_payload_sha256` value binds every top-level field except the
+self-describing `identity` object, including objective, acceptance criteria,
+status, run-location strategy/branch, source paths/digests, dependencies,
+scope, validation, and delivery policy. The required `run_location.strategy` is
+`feature_branch` or `new-worktree`, and `run_location.branch` must equal the
+contract's isolated `branch`. The four focused digests cover the exact `dependencies`, `scope`,
+`validation`, and `delivery_policy` values. Dependency entries bind both
+Feuilleton episode id and the corresponding task id, so a standalone contract
+preserves executable ordering identity. The contract-file digest is
+the SHA-256 of the exact deterministic YAML bytes and appears in the project
+journal, whose path entries make each namespaced contract discoverable.
+`validate_task_contract` revalidates the full immutable identity before a
+contract is consumed.
+
+The private project artifact is deterministic JSON at the stable logical path
+`git-private:speculoos/ritournelle/<project-id>/journal.json`. Its physical path
+is resolved through `git rev-parse --path-format=absolute --git-path`, including
+for linked worktrees. It lives outside the worktree in Git-private repository
+storage and therefore does not depend on `.gitignore`. Its outer
+`kind: ritournelle` envelope carries
+the common artifact fields,
+the exact source bindings, ordered task-contract paths/digests, and
+`ready_state.status: ready`. Its private journal sub-schema is:
+
+```json
+{
+  "schema_version": "0.1",
+  "kind": "ritournelle_private_journal",
+  "events": [
+    {
+      "sequence": 1,
+      "event": "project_initialized",
+      "plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}
+```
+
+Initialization is dry-run by default. The report's `project_plan_sha256` is the
+confirmation token for the exact source and ordered task-contract digest set:
+
+```bash
+speculoos ritournelle project-init \
+  --fresque-file .speculoos/fresques/project-loop.yaml \
+  --feuilleton-file .speculoos/feuilletons/project-loop.yaml \
+  --json
+
+speculoos ritournelle project-init \
+  --fresque-file .speculoos/fresques/project-loop.yaml \
+  --feuilleton-file .speculoos/feuilletons/project-loop.yaml \
+  --apply \
+  --confirm <project_plan_sha256> \
+  --json
+```
+
+Apply resolves the Git-private journal root and rechecks `HEAD` plus both
+source index/descriptor/blob bindings before staging. It repeats the complete gate after staging immediately before output
+commit, verifies every output, repeats the apply-state gate, re-verifies every
+destination and retained stage inode, and makes one final apply-state check;
+drift at any transaction gate rolls back every output created by that apply.
+Existing byte-identical outputs are an idempotent replay only when an existing
+Git-private journal remains mode `0600`;
+any different file, insecure journal mode, symlinked path, stale confirmation,
+or stale source blocks the entire preflight. Preflight traverses through held
+`O_DIRECTORY|O_NOFOLLOW` parent descriptors and reads each existing leaf with
+`O_NOFOLLOW|O_NONBLOCK`, so a raced symlink or FIFO cannot redirect or stall it.
+Every output is then staged on its destination filesystem. Staging, atomic
+create-if-absent links, final verification, and rollback all resolve names
+relative to the same descriptor discipline. The live parent path
+must still identify the held directory immediately before creation and final
+verification, so replacing a parent with a symlink cannot redirect writes. After
+each descriptor read, final verification rechecks that the destination name still
+identifies the same regular inode, expected size, and required mode. The
+descriptor-relative checks also enforce mode `0600` on every existing or raced
+journal inode during preflight, before accepting replay, and again after its final
+read. Final apply-state verification also rejects a concurrent source HEAD, index,
+or descriptor-byte change after output creation. A
+complete destination recheck after that gate rejects a leaf replacement that
+interleaves with those final reads instead of reporting modified outputs as
+success. The terminal cross-root output check verifies the Git-private journal and every
+task contract after the final exact-source pass.
+Apply fails closed on platforms without the required directory-descriptor and
+no-follow primitives. It rolls back every file whose staged inode was created by
+the transaction if any creation or verification fails. This slice writes only the dedicated
+`.speculoos/task-contracts/` YAML files and Git-private journal JSON. It does not run
+a worker, create a branch, push, open a PR, request review, merge, release, or
+perform any external write.
+
 ### Croquis Verification Report Format
 
 `croquis verify` is a future command. Its first implementation should emit a

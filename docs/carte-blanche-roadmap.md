@@ -60,6 +60,11 @@ Carte Blanche MVP surfaces that now exist:
 - Croquis draft, critique, revise, ready, verify-output documentation, and
   status
 - Feuilleton draft, critique, revise, ready, advance, and status
+- Ritournelle exact-HEAD project initialization with byte-stable task
+  contracts in a dedicated non-conflicting namespace, unique isolated heads,
+  complete payload and dependency identity, strict parent/dot/empty-component
+  path rejection with normalized policy checks, a Git-private journal, and
+  descriptor-safe rollback-capable confirmed apply
 - Loupe draft, run, and selected-Épingle handoff
 - Embranchements branch/worktree planning
 - Boussole per-step model-profile metadata resolution
@@ -87,6 +92,9 @@ is richer live execution, evidence writing, and admin-gated rollout:
 - evidence support for more executor adapters after Compagnonnage and
   Fil d'Ariane proved the shared `cockpit-run` contract with `local-command`
 - optional Moulinette auto-commit only after validation passes
+- Ritournelle reduction, lane preparation, execution, publication, review,
+  integration/closeout continuation, and bounded recurring supervision after
+  deterministic project initialization
 - future release packaging for the merged closeout, review, Moulinette, and
   planner slices
 
@@ -991,6 +999,27 @@ Landed implementation order after reconciliation:
     reuses the existing current-adapter contract inside `reprise verify`, keeps
     transition-only behavior backward compatible, and permits only an explicit
     sanitized Fil d'Ariane append after all Reprise and Compagnonnage gates pass.
+16. **Feuilleton queue contract and Ritournelle initialization.** The project
+    queue now uses one lifecycle vocabulary with deterministic dependency-checked
+    selection. `ritournelle project-init` consumes only ready Fresque/Feuilleton
+    bytes read through no-follow descriptors from stable regular stage-0 index
+    entries identical to exact `HEAD`, rejects raw parent-segment source paths
+    plus parent/dot/empty policy-path components, and materializes one byte-stable task contract
+    per episode in a namespace separate from PR metadata, preserves each
+    isolated branch plus `feature_branch`/`new-worktree` strategy, and binds each
+    dependency's episode and task identity. Destination preflight and confirmed
+    apply hold no-follow parent descriptors and use nonblocking no-follow leaf
+    reads; apply stages contracts plus a mode-`0600` private journal resolved into Git-private repository storage,
+    outside the worktree and independent of ignore policy; replay rejects an
+    existing or raced journal inode that loses mode `0600`,
+    creates destinations without overwrite, rechecks leaf identity, size, and mode
+    after descriptor reads, and revalidates exact source HEAD/index/descriptor
+    identity immediately before output commit and
+    after initial complete-set verification, then re-verifies every destination
+    and retained stage inode and repeats apply-state validation as the terminal
+    gate. It rolls back its files on
+    any drift or output failure. It adds no worker, branch,
+    push, PR, review, merge, release, or external authority.
 
 The shared evidence contract is complete for the current adapter set. This
 Reprise stitching does not add an adapter or executor authority. A further
@@ -1008,6 +1037,9 @@ Remaining implementation order:
    integration/closeout/advance, and the recurring supervisor. Each completed
    feature must return to queue selection; a single PR closeout is not project
    completion while an eligible episode remains.
+   Queue normalization and deterministic project materialization are the landed
+   foundation; the replay-safe reducer and all later execution/publication
+   transitions remain separate bounded slices.
    Stable promotion, releases, deployment, credentials, rulesets, app
    permissions, model routes, and destructive cleanup remain outside the loop.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy

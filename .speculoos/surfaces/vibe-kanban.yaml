@@ -8,9 +8,9 @@ project:
   status: local-apply-supported
 task:
   status: planned
-  id: pr-295-feuilleton-queue-contract
-  speculoos_task: pr-295-feuilleton-queue-contract
-  command: speculoos plancha-apply --task pr-295-feuilleton-queue-contract --title "Normalize the Feuilleton project queue contract" --branch speculoos/pr-295-feuilleton-queue-contract --status inprogress
+  id: pr-296-ritournelle-project-init
+  speculoos_task: pr-296-ritournelle-project-init
+  command: speculoos plancha-apply --task pr-296-ritournelle-project-init --title "Add deterministic Ritournelle project initialization" --branch speculoos/pr-296-ritournelle-project-init --status inprogress
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.

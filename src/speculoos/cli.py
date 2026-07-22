@@ -59,6 +59,7 @@ from .request_review import request_review_command
 from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
+from .ritournelle import ritournelle_command
 from .runtime_gate import runtime_gate_command
 from .tmux_runtime import launch_tmux
 from .self_review import self_review_evidence_command
@@ -625,6 +626,55 @@ def build_parser() -> argparse.ArgumentParser:
     )
     feuilleton_status_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
     feuilleton_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    ritournelle_parser = subparsers.add_parser(
+        "ritournelle",
+        help="Materialize and later supervise one bounded repository project.",
+    )
+    ritournelle_subparsers = ritournelle_parser.add_subparsers(dest="ritournelle_command")
+    ritournelle_init_parser = ritournelle_subparsers.add_parser(
+        "project-init",
+        help="Materialize exact-HEAD Fresque and Feuilleton inputs; dry-run by default.",
+    )
+    add_common_repo_options(ritournelle_init_parser)
+    ritournelle_init_parser.add_argument(
+        "--fresque-file",
+        "--fresque",
+        dest="fresque_file",
+        required=True,
+        help="Ready Fresque YAML committed at exact HEAD.",
+    )
+    ritournelle_init_parser.add_argument(
+        "--feuilleton-file",
+        "--feuilleton",
+        dest="feuilleton_file",
+        required=True,
+        help="Ready Feuilleton YAML committed at exact HEAD.",
+    )
+    ritournelle_init_parser.add_argument(
+        "--expected-head",
+        help="Optional full source HEAD pin. A mismatch fails before materialization.",
+    )
+    ritournelle_init_parser.add_argument(
+        "--expected-fresque-blob",
+        help="Optional exact Git blob digest pin for the Fresque source.",
+    )
+    ritournelle_init_parser.add_argument(
+        "--expected-feuilleton-blob",
+        help="Optional exact Git blob digest pin for the Feuilleton source.",
+    )
+    ritournelle_init_parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Write only deterministic task contracts and the ignored private journal.",
+    )
+    ritournelle_init_parser.add_argument(
+        "--confirm",
+        "--confirm-plan",
+        dest="confirmation",
+        help="Exact project_plan_sha256 emitted by a matching dry run; required with --apply.",
+    )
+    ritournelle_init_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     loupe_parser = subparsers.add_parser(
         "loupe",
@@ -2812,6 +2862,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return croquis_command(args)
     if args.command == "feuilleton":
         return feuilleton_command(args)
+    if args.command == "ritournelle":
+        return ritournelle_command(args)
     if args.command == "loupe":
         return loupe_command(args)
     if args.command == "epingles":

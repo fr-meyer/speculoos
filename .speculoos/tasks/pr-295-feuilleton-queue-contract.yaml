@@ -1,19 +1,21 @@
 id: pr-295-feuilleton-queue-contract
 title: Normalize the Feuilleton project queue contract
 summary: Unify episode lifecycle states, bind executable episodes safely, and expose deterministic read-only next-feature selection.
-status: in_review
+status: merged
 branch: speculoos/pr-295-feuilleton-queue-contract
 base_branch: dev
 github:
   pull_request: 295
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
-  project_status: In Progress
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUvK0
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUvK0
+  project_status: Done
+  head_sha: 557e07ce1702764f1330e74c9c84b8191df08de9
+  merge_commit: daf34ac1ba01a011d85adf553e9858391d2874d7
 post_merge_expected:
   pull_request: 295
   base_branch: dev
   head_branch: speculoos/pr-295-feuilleton-queue-contract
-  head_sha: merge-plan-exact-head
+  head_sha: 557e07ce1702764f1330e74c9c84b8191df08de9
   merge_actor: mergeguez_dev_merge
   delete_branch_after_merge: true
 delivery_policy:
@@ -88,3 +90,9 @@ evidence:
   - final review remediation prevents skipped episodes carrying execution evidence from releasing a previously executed task/head identity
   - final exact-head remediation fails `advance --apply` before any no-transition return unless it names a claim or completion transition
   - replay-state remediation requires all in-progress and completed dependencies to be terminal in both artifact validation and readiness, so persisted invalid replays cannot advance
+  - 'PR #295 opened for pr-295-feuilleton-queue-contract'
+  - 'PR #295 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzUvK0'
+  - PR #295 exact-head Mergeguez review approved 557e07ce1702764f1330e74c9c84b8191df08de9 with zero blocking findings at https://github.com/fr-meyer/speculoos/pull/295#pullrequestreview-4730574014
+  - PR #295 merged to dev as daf34ac1ba01a011d85adf553e9858391d2874d7 by mergeguez[bot]
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzUvK0 moved to Done; remote and local feature branches were deleted
+  - Feuilleton recorded feuilleton-queue-contract completed and immediately claimed ritournelle-project-init

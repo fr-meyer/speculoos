@@ -1,0 +1,12 @@
+# Plan — Deterministic Ritournelle project initialization
+
+1. Define committed Ritournelle project artifact and Git-private journal schemas.
+2. Reject raw parent segments and resolve Fresque/Feuilleton inputs through held no-follow descriptors tied to regular stage-0 index entries and exact-`HEAD` Git blobs.
+3. Validate ready project identity, lifecycle, dependencies, task/head uniqueness, dev delivery, and normalized path policy with parent, dot, and empty components rejected.
+4. Materialize deterministic byte-stable, self-contained task contracts with isolated run-location branch/strategy, explicit episode/task dependency bindings, strict component-level path rejection, and one digest over the complete non-identity payload in a namespace separate from conventional PR metadata.
+5. Expose read-only project-init planning and explicit confirmed apply through the CLI.
+6. Resolve the journal into Git-private repository storage, then preflight, stage, create, and verify it together with worktree task contracts through held no-follow directory descriptors; use nonblocking no-follow leaf reads, enforce mode `0600` on every existing or raced journal inode, create without overwrite, recheck leaf identity/mode/size after reads, and revalidate exact source HEAD/index/descriptor identity immediately before linking and after complete-set verification; re-verify every cross-root destination and retained stage inode, repeat apply-state validation as the terminal gate, and roll back transaction-created files on any failure or drift.
+7. Add positive, replay, journal-mode replay/race, complete-payload and run-location identity, raw and contract parent/dot/empty paths, source and destination-preflight symlink/FIFO isolation, determinism, stale-source, cycle, duplicate-head, collision, path-policy, non-dev, overwrite, I/O rollback, parent-symlink, post-read and final-gate leaf-replacement, source-HEAD commit interleaving, Git-private journal resolution and linked-worktree storage, and CLI regression tests.
+8. Document schemas, commands, write boundaries, and the autonomous roadmap.
+9. Run focused/full tests, Ruff, compileall, artifact/Croquis/task/publish gates, private-data scan, and diff checks.
+10. Publish through the approved broker, obtain exact-head Mergeguez review, apply bounded Reprise fixes if needed, auto-merge eligible work to `dev`, clean up, advance Feuilleton, and immediately begin PR #297.
