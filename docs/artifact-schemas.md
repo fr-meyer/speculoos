@@ -1063,15 +1063,56 @@ begin work; it is not worker output and must not include raw prompts,
 transcripts, private host paths, private command strings, credentials, provider
 payloads, or model output.
 
+## Role Model Contract and Cursor Catalog Evidence
+
+`.speculoos/role-models.yaml` is the committed role intent: `code_model` and
+`fix_model` require Cursor Composer 2.5 standard/non-Fast with `tmux`, while
+`review_model` points to `manifest.review_policy.mergeguez_review`. It contains
+no provider selector, prompt, credential, or host command.
+
+A role-bound Cursor invocation additionally requires a repo-contained sanitized
+JSON evidence file captured with `agent --list-models`. The evidence identifies
+an exact dated Cursor CLI build, must be no more than seven days old, includes
+the sanitized catalog entries, selects exactly one Composer 2.5 standard entry,
+records `fast: false`, and binds both the catalog and selected entry to canonical
+SHA-256 digests. Top-level evidence and every catalog entry use strict field
+allowlists so prompts, credentials, host paths, raw commands, and provider
+payloads cannot be smuggled into committed evidence. Missing, stale, generic,
+arbitrary, malformed, digest-mismatched, or Fast evidence blocks execution.
+Speculoos does not guess a selector when the current CLI catalog has not proved
+one.
+
+Role-bound worker output also requires the confirmed repo-safe
+`invoke-<id>.json`, the one-shot private correlation token inherited from the
+launched tmux runtime, actual-model attestation from exactly one Cursor
+`stream-json` `system/init` event, and the private expected Cursor session id
+captured from that runtime. The token digest, task, launch, lane, manifest,
+head, backend, role, tmux session, and private-output reference must match
+before the init session id is compared. A fixed
+`correlation-<invoke-id>.json` artifact is then created with atomic
+exclusive-create semantics; its prior existence or a concurrent winner blocks
+all replay attempts. The private stream, prompt, token,
+session id, host paths, API-key
+source, assistant output, raw-event digest, stream digest, and session digest
+remain private. Committed evidence retains only the verified requested selector,
+expected and actual display names, `session_correlated: true`, the selected
+catalog-entry digest, and a digest of the minimal sanitized init projection.
+Invalid catalog evidence, malformed stream lines, duplicate or missing init
+events, missing or unrelated session identity, and an actual model other than
+`Composer 2.5` fail closed.
+
 ## Manège Runtime Invocation Evidence
 
 `manege runtime-invoke` consumes one `launch-<id>.json` artifact and can invoke
 one operator-local private runtime only after `--confirm-invoke`. The command
 can be supplied explicitly with `--operator-command` or generated from a
 backend-scoped `--command-profile` such as `cursor-composer` or
-`codex-openclaw`. The committed `invoke-<id>.json` artifact records the
-invocation boundary, not the generated argv, private command, runner path, or
-transcript:
+`codex-openclaw`. A confirmed role-bound Cursor invocation requires a new
+absolute operator-local `--cursor-stream-json` output path outside the runtime workdir, captures exactly one
+valid launched `system/init` event, and records its sanitized role,
+model-evidence digest, tmux session boundary, and Cursor session-id digest. The committed
+`invoke-<id>.json` artifact records the invocation boundary, not the generated
+argv, private command, runner path, or transcript:
 
 ```json
 {
@@ -1084,6 +1125,34 @@ transcript:
     "key": "cursor-composer",
     "source": "runtime_invocation_contract",
     "runtime_policy": "operator_local_private_runtime"
+  },
+  "role_binding": {
+    "role": "code_model",
+    "model": {
+      "family": "composer-2.5",
+      "variant": "standard",
+      "fast": false
+    },
+    "session_backend": "tmux",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "model_evidence": {
+    "ref": ".speculoos/cursor-model-catalog.json",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "catalog_verified": true
+  },
+  "runtime_correlation": {
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "environment": "SPECULOOS_RUNTIME_CORRELATION_TOKEN"
+  },
+  "session": {
+    "backend": "tmux",
+    "id": "pr-297-code",
+    "status": "started",
+    "argv_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "workdir_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "cursor_session_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "cursor_init_attested": true
   },
   "command_profile": {
     "key": "cursor-composer",
@@ -1137,6 +1206,8 @@ transcript:
   },
   "safety_boundary": {
     "runtime_invocation_evidence_written": true,
+    "session_start_confirmed": true,
+    "cursor_init_attested": true,
     "speculoos_operator_command_executed": true,
     "speculoos_provider_call_performed": false,
     "operator_runtime_may_call_provider": true,
@@ -1157,12 +1228,22 @@ routes.
 
 The command verifies launch kind/status, task, lane manifest, launch head,
 supported runtime backend, adapter contract, private refs, and current lane
-cleanliness before invocation. After invocation, it records payload changed
-files and enforces launch `request.allowed_paths`. Raw command material, stdout,
-stderr, prompts, transcripts, host-local paths, credentials, provider payloads,
-model routes, and model output must stay out of committed evidence. Invocation
-evidence is still not worker output admission; the lane needs later
-`worker-output`/`runtime-adapter` evidence and `admit-worker` before integration.
+cleanliness before invocation. For role-bound Cursor work it also verifies the
+committed role contract, exact catalog evidence, Cursor backend, tmux backend,
+and safe session id. Confirmed tmux execution creates the named session atomically,
+injects a one-shot private correlation token, redirects stream-json to the
+caller-selected private path outside the runtime workdir, wraps the private command in a foreground
+wall-clock timeout, and waits up to 30 seconds for one valid launched init event.
+It records only the token digest, environment name, and launched Cursor session-id
+SHA-256 without claiming worker-output completion. A later role-bound worker
+must hash its privately supplied expected session id and match that invocation
+digest before its stream can count. After invocation, it records
+payload changed files and enforces launch `request.allowed_paths`. Raw command
+material, stdout, stderr,
+prompts, transcripts, host-local paths, credentials, provider payloads, and
+model output must stay out of committed evidence. Invocation evidence is still
+not worker output admission; the lane needs later `worker-output`/
+`runtime-adapter` evidence and `admit-worker` before integration.
 
 ## Manège Private Session Reference Evidence
 
@@ -1263,6 +1344,13 @@ separate sanitized worker-output artifact only after
     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "role": "evidence"
   },
+  "runtime_correlation": {
+    "invocation_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-cursor.json",
+    "consumption_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/correlation-cursor.json",
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "verified": true,
+    "consumed": true
+  },
   "changed_files": ["docs/example.md"],
   "worker_authority": {
     "worker_output_role": "evidence",
@@ -1286,9 +1374,20 @@ separate sanitized worker-output artifact only after
 
 The command verifies the launch kind/status, task, lane manifest, launch head,
 authorized runtime backend, private-ref output contract, optional output digest,
-and current lane changed files. It splits Manège evidence-file changes from
+and current lane changed files. Role-bound output additionally requires
+`--runtime-invocation-evidence`; it verifies the inherited private token against
+the invocation digest and binds the confirmed invocation to the same task,
+launch, lane, manifest, head, backend, role, tmux session, and private-output
+reference. It splits Manège evidence-file changes from
 worker payload changes and enforces launch `request.allowed_paths` against the
 payload set.
+
+The accompanying `correlation-<invoke-id>.json` stores only the invocation
+reference, worker evidence reference, worker id, token digest, timestamp, and
+`atomic_single_use_claim: true`. It is opened with create-exclusive semantics
+before worker evidence is written. Existing claims and concurrent races fail
+closed; the raw token is never stored. If a later worker write fails, the claim
+remains consumed rather than reopening a replay window.
 
 `manege runtime-adapter` uses the same worker-output evidence shape but records
 an explicit evidence-only private runtime contract before writing:

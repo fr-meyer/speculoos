@@ -1,0 +1,28 @@
+# Tasks
+
+- [x] Define strict code, fix, and review role contracts.
+- [x] Add fail-closed Cursor catalog evidence validation.
+- [x] Reject stale, generic, default, arbitrary, Fast, malformed, mismatched, and undeclared-field evidence.
+- [x] Add explicit plan-first tmux launch with safe non-NUL argv handling and duplicate-session protection.
+- [x] Integrate role, selector, session, one-shot correlation token, and digest evidence with Manège runtime invocation.
+- [x] Project `fix_model` into Reprise no-write output and apply guards.
+- [x] Validate `review_model` against the existing primary Mergeguez policy.
+- [x] Add fail-closed actual-model attestation from exactly one sanitized initialization event.
+- [x] Keep raw commands, paths, prompts, credentials, output, and provider payloads outside committed artifacts.
+- [x] Validate the one-shot runtime boundary, unchanged repository state, and complete cleanup in private operator evidence.
+- [x] Pass 212 focused tests and 737 full tests after private stream-path containment hardening.
+- [x] Pass changed-file Ruff, compileall, Croquis, YAML/JSON parsing, diff hygiene, and public-data scans.
+- [x] Publish the dedicated feature branch, open pull request 297 to `dev`, and link it to the Speculoos GitHub Project.
+- [x] Run the first exact-head Mergeguez review and resolve its bounded-runtime and atomic-session findings locally.
+- [x] Push the first review-fix head and run the second exact-head Mergeguez review.
+- [x] Resolve the second review's runtime-session correlation finding locally without committing the private Cursor session ID.
+- [x] Push the session-correlation fix and inspect its fresh exact-head Mergeguez review.
+- [x] Resolve the review's stronger launched-runtime-to-worker-output binding finding with a one-shot private token and sanitized digest evidence.
+- [x] Push the runtime-correlation fix and inspect its fresh exact-head Mergeguez review.
+- [x] Resolve the review's token-replay finding with a fixed create-exclusive consumption artifact and sequential/concurrent replay tests.
+- [x] Push the atomic replay fix and inspect its fresh exact-head Mergeguez review.
+- [x] Resolve the launched Cursor-session substitution finding by capturing the launched init event and committing only its session-id digest.
+- [x] Push the launched-session binding fix and inspect its fresh exact-head Mergeguez review.
+- [x] Resolve the review's repository-targeted private stream finding by requiring a new output path outside the runtime workdir.
+- [ ] Push the private stream-path containment fix and request a fresh exact-head Mergeguez review.
+- [ ] Merge only after separate authorization.

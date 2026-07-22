@@ -1,0 +1,134 @@
+id: pr-297-role-model-tmux-runtime
+title: Bind explicit role models to a tmux-per-work runtime
+summary: Fail closed on unverified Cursor selectors, keep review Mergeguez-owned, and make tmux an explicit confirmed runtime backend.
+priority: P0
+status: in_review
+branch: speculoos/pr-297-role-model-tmux-runtime
+base_branch: dev
+github:
+  pull_request: 297
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  project_status: In Progress
+delivery_policy:
+  mode: published-for-review
+scope:
+  - bind code_model and fix_model to Cursor Composer 2.5 standard with fast false
+  - require repo-contained sanitized current Cursor CLI catalog evidence before role-bound execution
+  - bind review_model to the existing primary Mergeguez manifest policy
+  - add plan-first explicitly confirmed tmux-per-work session launch with digest-only evidence
+  - project fix_model into Reprise plans and guards while live Reprise apply remains unimplemented
+non_goals:
+  - guessing a Cursor selector before current CLI catalog verification
+  - storing raw catalog output, host paths, commands, prompts, credentials, provider payloads, or model output
+  - installing runtime dependencies or exposing a host Docker socket to the Gateway
+  - enabling a persistent Cursor daemon or queue worker
+  - merging without separate authorization
+acceptance:
+  - stale, generic, default, arbitrary, Fast, missing, malformed, digest-mismatched, or undeclared-field model evidence fails closed
+  - code and fix runtime bindings carry model, session backend, and digest evidence
+  - role-bound worker output proves inheritance from the launched tmux runtime through a one-shot private correlation token whose digest is committed
+  - each runtime correlation token is consumed through one fixed create-exclusive artifact so sequential and concurrent replay fail closed
+  - confirmed runtime invocation captures exactly one launched Cursor init event and commits only its session-id SHA-256 for later worker matching
+  - confirmed stream capture requires a new absolute private output path outside the runtime workdir
+  - request-review validates review_model against manifest.review_policy.mergeguez_review with no second reviewer route
+  - tmux launch is plan-only by default and starts only after explicit confirmation
+  - tmux receives one safely quoted non-NUL argv while Python subprocess remains shell false
+  - actual-model evidence requires exactly one matching sanitized initialization event
+  - Reprise plan and apply guard record fix_model binding and state that live apply is not implemented
+write_paths:
+  - .speculoos/croquis/pr-297-role-model-tmux-runtime.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/role-models.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/tasks/pr-297-role-model-tmux-runtime.yaml
+  - README.md
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - specs/pr-297-role-model-tmux-runtime
+  - src/speculoos/cli.py
+  - src/speculoos/request_review.py
+  - src/speculoos/reprise.py
+  - src/speculoos/role_models.py
+  - src/speculoos/tmux_runtime.py
+  - src/speculoos/workflow_plans.py
+  - tests/test_cli.py
+  - tests/test_request_review.py
+  - tests/test_reprise.py
+  - tests/test_role_models_tmux.py
+  - tests/test_workflow_plans.py
+validation:
+  - ./.venv/bin/python -m unittest tests.test_role_models_tmux tests.test_reprise tests.test_request_review tests.test_workflow_plans tests.test_cli -q
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ruff check changed Python files --ignore F841
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos artifact validate --kind croquis --file .speculoos/croquis/pr-297-role-model-tmux-runtime.yaml --json
+  - git diff --check
+completed_gates:
+  - validated the exact Composer 2.5 standard selector from sanitized catalog evidence
+  - verified selector forwarding through the private runtime-profile boundary
+  - verified plan-first tmux launch and strict actual-model attestation
+  - validated bounded completion, unchanged repository state, and complete cleanup outside committed evidence
+  - passed 212 focused tests and 737 full tests after private stream-path containment hardening, plus artifact and public-data gates
+  - published the dedicated branch and opened PR 297 to dev as fr-meyer
+  - linked PR 297 to Speculoos Project 4 with status In Progress
+  - pushed the bounded-timeout and atomic-session fix and completed the second exact-head Mergeguez review
+  - resolved the second review's runtime-session correlation finding locally without committing the private session id
+  - pushed the session-correlation fix and inspected the fresh exact-head review
+  - resolved its stronger runtime-to-worker-output binding finding locally with a one-shot private token and sanitized digest evidence
+  - pushed the runtime-correlation fix and inspected its exact-head Mergeguez review
+  - resolved the token-replay finding locally with atomic create-exclusive consumption evidence
+  - pushed the atomic replay fix and inspected its exact-head Mergeguez review
+  - resolved the launched Cursor-session substitution finding locally with digest-only init capture
+  - pushed the launched-session binding fix and inspected its exact-head Mergeguez review
+  - resolved its repository-targeted private stream finding locally with output-path containment
+manual_gates:
+  - push the private stream-path containment fix and request a fresh exact-head Mergeguez review
+  - merge only after separate authorization
+continuation:
+  checkpoint: private-stream-path-containment-finding-resolved-locally
+  base_head: daf34ac
+  focused_tests: 212
+  full_tests: 737
+  execution_shape: host-tmux-wrapping-one-shot-worker
+  catalog_evidence_entries: 1
+  catalog_selector: composer-2.5
+  catalog_variant: standard
+  catalog_fast: false
+  next_gate: push-private-stream-path-containment-fix-and-request-exact-head-mergeguez-rereview
+  ordered_gates:
+    - completed-role-model-contract
+    - completed-tmux-runtime-integration
+    - completed-actual-model-attestation
+    - completed-runtime-validation
+    - completed-publish-open-pr-link-project
+    - completed-first-exact-head-mergeguez-review
+    - completed-resolve-first-review-findings-locally
+    - completed-push-first-review-fix-and-request-rereview
+    - completed-second-exact-head-mergeguez-review
+    - completed-resolve-runtime-session-correlation-finding-locally
+    - completed-push-session-correlation-fix-and-inspect-exact-head-review
+    - completed-resolve-runtime-correlation-finding-locally
+    - completed-push-runtime-correlation-fix-and-inspect-exact-head-review
+    - completed-resolve-runtime-correlation-replay-finding-locally
+    - completed-push-atomic-replay-fix-and-inspect-exact-head-review
+    - completed-resolve-launched-cursor-session-binding-finding-locally
+    - completed-push-launched-session-binding-fix-and-inspect-exact-head-review
+    - completed-resolve-private-stream-path-containment-finding-locally
+    - push-private-stream-path-containment-fix-and-request-exact-head-mergeguez-rereview
+    - separately-authorized-merge
+  fail_closed_on:
+    - missing-exact-composer-2-5-standard-non-fast-selector
+    - missing-or-stale-catalog-evidence
+    - selector-forwarding-mismatch
+    - missing-actual-model-attestation
+    - cursor-attestation-session-does-not-match-launched-runtime
+    - worker-output-does-not-prove-launched-runtime-token-inheritance
+    - runtime-correlation-token-already-consumed-or-concurrently-claimed
+    - supplied-cursor-session-does-not-match-confirmed-invocation-digest
+    - private-stream-output-targets-runtime-workdir
+    - broad-host-state-or-gateway-docker-socket-required
+    - unapproved-publication-or-merge
+executor: openclaw-supervised
+private_data_scan: required before publication
+publish_authority: consumed

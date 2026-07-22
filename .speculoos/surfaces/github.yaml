@@ -18,14 +18,14 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-295-feuilleton-queue-contract
-  pull_request: 295
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzUqAs
-  branch: speculoos/pr-295-feuilleton-queue-contract
+  id: pr-297-role-model-tmux-runtime
+  pull_request: 297
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  branch: speculoos/pr-297-role-model-tmux-runtime
   status: In Progress
   project_status: In Progress
-pull_request: 295
+pull_request: 297
 last_closeout_task:
   id: pr-294-autonomous-project-loop
   issue: null

@@ -1,0 +1,28 @@
+schema_version: '0.1'
+kind: speculoos_role_model_contract
+status: active
+roles:
+  code_model:
+    model:
+      family: composer-2.5
+      variant: standard
+      fast: false
+    session_backend: tmux
+  fix_model:
+    model:
+      family: composer-2.5
+      variant: standard
+      fast: false
+    session_backend: tmux
+  review_model:
+    model:
+      route: mergeguez_review
+    session_backend: mergeguez
+    policy_ref: manifest.review_policy.mergeguez_review
+execution:
+  cursor_catalog_verification: required
+  exact_selector_required: true
+  generic_or_fast_selector_allowed: false
+  live_provider_execution_requires_model_evidence: true
+  tmux_confirmation: required
+  committed_evidence: sanitized-digests-only

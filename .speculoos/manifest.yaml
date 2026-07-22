@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: pr-295-feuilleton-queue-contract
+canonical_task: pr-297-role-model-tmux-runtime
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-295-feuilleton-queue-contract
+  working_branch: speculoos/pr-297-role-model-tmux-runtime
   default_branch: main
 status:
   phase: implementation
@@ -93,7 +93,7 @@ surfaces:
     enabled: true
     status: opened
     base_branch: dev
-    head_branch: speculoos/pr-295-feuilleton-queue-contract
+    head_branch: speculoos/pr-297-role-model-tmux-runtime
     default_branch: main
   vibe_kanban:
     enabled: planned
@@ -118,4 +118,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: pr-295-feuilleton-queue-contract
+current_task: pr-297-role-model-tmux-runtime
+next_task: pr-297-role-model-tmux-runtime
+current_task_metadata: .speculoos/tasks/pr-297-role-model-tmux-runtime.yaml
+role_model_contract: .speculoos/role-models.yaml
+surfaces_local_only: false

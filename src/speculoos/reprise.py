@@ -27,6 +27,7 @@ from .compagnonnage import collect_compagnonnage_verify_run
 from .fil_ariane import collect_record_run
 from .git_safety import discover_git_context, run_git
 from .reporting import emit_report
+from .role_models import binding_sha256, canonical_role_bindings, sanitize_binding
 from .status import collect_status
 
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
@@ -647,6 +648,9 @@ def _build_plan(
     ]
     checks.append(_check("reprise_selected_findings", "passed" if selected else "blocked", str(len(selected))))
 
+    fix_binding = canonical_role_bindings("tmux")["fix_model"]
+    fix_binding_record = sanitize_binding(fix_binding)
+    fix_binding_record["sha256"] = binding_sha256(fix_binding)
     return {
         "status": "blocked" if blockers else "ready",
         "source_epingles": {
@@ -667,6 +671,8 @@ def _build_plan(
         "policy": {
             "boussole_profile": boussole_profile,
             "compagnon": compagnon,
+            "fix_role_binding": fix_binding_record,
+            "live_model_catalog_evidence_required": True,
             "no_write": True,
             "apply_requires_future_explicit_command": True,
             "fresh_exact_head_review_required_after_fix": True,
@@ -746,6 +752,9 @@ def _build_apply_guard(
     checks.append(_check("reprise_apply_selected_findings", "passed" if selected else "blocked", str(len(selected))))
     checks.append(_check("reprise_apply_execution", "passed", "no write performed; live apply is not implemented"))
 
+    fix_binding = canonical_role_bindings("tmux")["fix_model"]
+    fix_binding_record = sanitize_binding(fix_binding)
+    fix_binding_record["sha256"] = binding_sha256(fix_binding)
     return {
         "status": "blocked" if blockers else "ready",
         "source_epingles": {
@@ -773,6 +782,8 @@ def _build_apply_guard(
         "policy": {
             "boussole_profile": boussole_profile,
             "compagnon": compagnon,
+            "fix_role_binding": fix_binding_record,
+            "live_model_catalog_evidence_required": True,
             "no_write": True,
             "live_apply_not_implemented": True,
             "future_live_apply_requires_confirm_apply": True,
