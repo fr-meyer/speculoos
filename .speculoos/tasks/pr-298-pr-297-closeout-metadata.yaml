@@ -5,14 +5,14 @@ branch: speculoos/pr-298-pr-297-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: null
-  project_item: null
+  pull_request: 298
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrDsI
   issue_project_item: null
-  pull_request_project_item: null
-  project_status: Todo
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrDsI
+  project_status: In Progress
   head_sha: merge-plan-exact-head
 post_merge_expected:
-  pull_request: null
+  pull_request: 298
   base_branch: dev
   head_branch: speculoos/pr-298-pr-297-closeout-metadata
   head_sha: merge-plan-exact-head

@@ -19,13 +19,13 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-298-pr-297-closeout-metadata
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 298
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrDsI
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrDsI
   branch: speculoos/pr-298-pr-297-closeout-metadata
   status: In Progress
-  project_status: Todo
-pull_request: null
+  project_status: In Progress
+pull_request: 298
 last_closeout_task:
   id: pr-294-autonomous-project-loop
   issue: null
