@@ -10,7 +10,7 @@
 - [x] Add fail-closed actual-model attestation from exactly one sanitized initialization event.
 - [x] Keep raw commands, paths, prompts, credentials, output, and provider payloads outside committed artifacts.
 - [x] Validate the one-shot runtime boundary, unchanged repository state, and complete cleanup in private operator evidence.
-- [x] Pass 149 focused tests and 735 full tests after runtime-correlation hardening.
+- [x] Pass 210 focused tests and 735 full tests after atomic replay hardening.
 - [x] Pass changed-file Ruff, compileall, Croquis, YAML/JSON parsing, diff hygiene, and public-data scans.
 - [x] Publish the dedicated feature branch, open pull request 297 to `dev`, and link it to the Speculoos GitHub Project.
 - [x] Run the first exact-head Mergeguez review and resolve its bounded-runtime and atomic-session findings locally.
@@ -18,5 +18,7 @@
 - [x] Resolve the second review's runtime-session correlation finding locally without committing the private Cursor session ID.
 - [x] Push the session-correlation fix and inspect its fresh exact-head Mergeguez review.
 - [x] Resolve the review's stronger launched-runtime-to-worker-output binding finding with a one-shot private token and sanitized digest evidence.
-- [ ] Push the runtime-correlation fix and request a fresh exact-head Mergeguez review.
+- [x] Push the runtime-correlation fix and inspect its fresh exact-head Mergeguez review.
+- [x] Resolve the review's token-replay finding with a fixed create-exclusive consumption artifact and sequential/concurrent replay tests.
+- [ ] Push the atomic replay fix and request a fresh exact-head Mergeguez review.
 - [ ] Merge only after separate authorization.

@@ -48,6 +48,7 @@ acceptance_criteria:
   - Stale, default, generic, arbitrary, missing, mismatched, Fast, and undeclared-field evidence is rejected.
   - Tmux launch plans by default, requires explicit confirmation, rejects duplicate sessions and NUL argv, and commits only command/workdir digests.
   - Role-bound worker output requires a one-shot private correlation token inherited from the launched tmux runtime and commits only its SHA-256 digest.
+  - A create-exclusive consumption artifact atomically rejects sequential and concurrent reuse of the same invocation token.
   - Reprise emits fix_model binding intent without claiming live apply exists.
   - Request-review proves review_model is the existing primary Mergeguez route.
 implementation_steps:
@@ -55,6 +56,7 @@ implementation_steps:
   - Integrate role/model/session evidence with Manège runtime invocation.
   - Add a bounded tmux launcher and CLI surface.
   - Bind confirmed runtime invocation evidence to downstream worker output with a one-shot private token.
+  - Consume each runtime token exactly once through a fixed atomic claim path.
   - Add Reprise and request-review role projections.
   - Add regression tests and user-facing documentation.
 validation:

@@ -1519,12 +1519,110 @@ class WorkflowPlanTests(unittest.TestCase):
             evidence["runtime_correlation"]["sha256"],
             hashlib.sha256(correlation_token.encode()).hexdigest(),
         )
+        self.assertTrue(evidence["runtime_correlation"]["consumed"])
+        claim_path = (
+            lane_root
+            / ".speculoos"
+            / "manege"
+            / "docs"
+            / "evidence"
+            / "correlation-cursor-runtime.json"
+        )
+        claim = json.loads(claim_path.read_text(encoding="utf-8"))
+        self.assertEqual(claim["kind"], "manege_runtime_correlation_consumption_evidence")
+        self.assertEqual(claim["status"], "consumed")
+        self.assertTrue(claim["safety_boundary"]["atomic_single_use_claim"])
+        self.assertNotIn(correlation_token, json.dumps(claim))
         self.assertNotIn(correlation_token, serialized)
         self.assertNotIn(str(private_stream), serialized)
         self.assertNotIn("private-session-id", serialized)
         self.assertNotIn("/private/worktree", serialized)
         self.assertNotIn("private answer", serialized)
         self.assertNotIn("apiKeySource", serialized)
+
+        with mock.patch.dict(
+            "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
+        ):
+            replay_code, replay_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-token-replay",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="d" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="private-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
+        self.assertEqual(replay_code, 1)
+        self.assertIn("already been consumed", " ".join(replay_report["blockers"]))
+        self.assertFalse(
+            (
+                lane_root
+                / ".speculoos"
+                / "manege"
+                / "docs"
+                / "evidence"
+                / "worker-cursor-token-replay.json"
+            ).exists()
+        )
+
+        claim_path.unlink()
+        with (
+            mock.patch.dict(
+                "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": correlation_token}
+            ),
+            mock.patch("speculoos.workflow_plans.os.open", side_effect=FileExistsError),
+        ):
+            race_code, race_report = self.run_command(
+                manege_command,
+                self.args(
+                    repo,
+                    manege_command="runtime-adapter",
+                    task="pr-297-role-model-tmux-runtime",
+                    launch_evidence=launch_evidence,
+                    runtime_invocation_evidence=invocation_evidence,
+                    worker_id="cursor-token-race",
+                    backend="cursor-composer",
+                    private_output_ref=private_output_ref,
+                    output_sha256="d" * 64,
+                    result="completed",
+                    expected_launch_head_sha=head_sha,
+                    expected_current_head_sha=head_sha,
+                    max_changed_files="10",
+                    role="code_model",
+                    model_evidence=".speculoos/cursor-model-catalog.json",
+                    cursor_stream_json=str(private_stream.resolve()),
+                    expected_cursor_session_id="private-session-id",
+                    confirm_runtime_adapter=True,
+                    dry_run=False,
+                ),
+            )
+        self.assertEqual(race_code, 1)
+        self.assertIn("already been consumed", " ".join(race_report["blockers"]))
+        self.assertFalse(
+            (
+                lane_root
+                / ".speculoos"
+                / "manege"
+                / "docs"
+                / "evidence"
+                / "worker-cursor-token-race.json"
+            ).exists()
+        )
 
         with mock.patch.dict(
             "os.environ", {"SPECULOOS_RUNTIME_CORRELATION_TOKEN": "unrelated-token"}

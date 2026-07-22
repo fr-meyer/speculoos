@@ -1088,7 +1088,10 @@ launched tmux runtime, actual-model attestation from exactly one Cursor
 `stream-json` `system/init` event, and the private expected Cursor session id
 captured from that runtime. The token digest, task, launch, lane, manifest,
 head, backend, role, tmux session, and private-output reference must match
-before the init session id is compared. The private stream, prompt, token,
+before the init session id is compared. A fixed
+`correlation-<invoke-id>.json` artifact is then created with atomic
+exclusive-create semantics; its prior existence or a concurrent winner blocks
+all replay attempts. The private stream, prompt, token,
 session id, host paths, API-key
 source, assistant output, raw-event digest, stream digest, and session digest
 remain private. Committed evidence retains only the verified requested selector,
@@ -1334,8 +1337,10 @@ separate sanitized worker-output artifact only after
   },
   "runtime_correlation": {
     "invocation_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/invoke-cursor.json",
+    "consumption_evidence": "../worktrees/docs/.speculoos/manege/docs/evidence/correlation-cursor.json",
     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "verified": true
+    "verified": true,
+    "consumed": true
   },
   "changed_files": ["docs/example.md"],
   "worker_authority": {
@@ -1367,6 +1372,13 @@ launch, lane, manifest, head, backend, role, tmux session, and private-output
 reference. It splits Manège evidence-file changes from
 worker payload changes and enforces launch `request.allowed_paths` against the
 payload set.
+
+The accompanying `correlation-<invoke-id>.json` stores only the invocation
+reference, worker evidence reference, worker id, token digest, timestamp, and
+`atomic_single_use_claim: true`. It is opened with create-exclusive semantics
+before worker evidence is written. Existing claims and concurrent races fail
+closed; the raw token is never stored. If a later worker write fails, the claim
+remains consumed rather than reopening a replay window.
 
 `manege runtime-adapter` uses the same worker-output evidence shape but records
 an explicit evidence-only private runtime contract before writing:

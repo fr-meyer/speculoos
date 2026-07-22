@@ -3786,6 +3786,9 @@ def _collect_manege_worker_output(
         blockers.append("--expected-launch-head-sha must be a 40-character SHA")
     invocation_arg = _text(getattr(args, "runtime_invocation_evidence", None))
     invocation: dict[str, Any] | None = None
+    invocation_path: Path | None = None
+    runtime_correlation_claim_path: Path | None = None
+    runtime_correlation_claim_display: str | None = None
     runtime_correlation_record: dict[str, Any] | None = None
     if role := _text(getattr(args, "role", None)):
         if not invocation_arg:
@@ -3807,6 +3810,15 @@ def _collect_manege_worker_output(
                 invoke_id = _text(invocation.get("invoke_id"))
                 if not invoke_id or Path(invocation_arg).name != f"invoke-{invoke_id}.json":
                     blockers.append("runtime invocation evidence path does not match invoke_id")
+                elif invocation_path is not None:
+                    runtime_correlation_claim_path = invocation_path.with_name(
+                        f"correlation-{invoke_id}.json"
+                    )
+                    runtime_correlation_claim_display = str(
+                        Path(invocation_arg).with_name(f"correlation-{invoke_id}.json")
+                    )
+                    if runtime_correlation_claim_path.exists():
+                        blockers.append("runtime correlation token has already been consumed")
                 if invocation.get("kind") != "manege_runtime_invocation_evidence" or invocation.get("status") != "runtime_invoked":
                     blockers.append("runtime invocation evidence kind/status is not a confirmed invocation")
                 safety = invocation.get("safety_boundary") if isinstance(invocation.get("safety_boundary"), dict) else {}
@@ -3842,6 +3854,7 @@ def _collect_manege_worker_output(
                     blockers.append("runtime invocation evidence manifest does not match launch")
                 runtime_correlation_record = {
                     "invocation_evidence": invocation_arg,
+                    "consumption_evidence": runtime_correlation_claim_display,
                     "sha256": expected_hash,
                     "verified": bool(
                         token
@@ -4132,11 +4145,47 @@ def _collect_manege_worker_output(
         worker_record["runtime_correlation"] = runtime_correlation_record
     if not blockers and not dry_run:
         assert worker_path is not None
-        worker_record["safety_boundary"]["worker_output_evidence_written"] = True
-        if runtime_adapter:
-            worker_record["safety_boundary"]["runtime_adapter_evidence_written"] = True
-        worker_path.parent.mkdir(parents=True, exist_ok=True)
-        worker_path.write_text(json.dumps(worker_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if role:
+            assert runtime_correlation_claim_path is not None
+            assert runtime_correlation_record is not None
+            claim_record = {
+                "schema_version": "0.1",
+                "kind": "manege_runtime_correlation_consumption_evidence",
+                "status": "consumed",
+                "task": report["task"],
+                "invocation_evidence": invocation_arg,
+                "worker_evidence": worker_display,
+                "worker_id": worker_id,
+                "runtime_correlation_sha256": runtime_correlation_record["sha256"],
+                "created_at": worker_record["created_at"],
+                "safety_boundary": {
+                    "atomic_single_use_claim": True,
+                    "raw_token_committed": False,
+                },
+            }
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            runtime_correlation_claim_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                fd = os.open(runtime_correlation_claim_path, flags, 0o644)
+            except FileExistsError:
+                blockers.append("runtime correlation token has already been consumed")
+            except OSError as exc:
+                blockers.append(f"runtime correlation token consumption claim failed: {exc}")
+            else:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(json.dumps(claim_record, indent=2, sort_keys=True) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                runtime_correlation_record["consumed"] = True
+                worker_record["safety_boundary"]["runtime_correlation_consumed"] = True
+        if blockers:
+            worker_record["status"] = "blocked"
+        else:
+            worker_record["safety_boundary"]["worker_output_evidence_written"] = True
+            if runtime_adapter:
+                worker_record["safety_boundary"]["runtime_adapter_evidence_written"] = True
+            worker_path.parent.mkdir(parents=True, exist_ok=True)
+            worker_path.write_text(json.dumps(worker_record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     checks.append(_check(write_gate_check, "passed" if confirm_evidence else "info", confirm_label if confirm_evidence else "dry-run by default"))
     checks.append(_check("manege_worker_output_private_ref", "passed" if private_output_ref.startswith("openclaw-private://") else "blocked", "private-ref-only"))

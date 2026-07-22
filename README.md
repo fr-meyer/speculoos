@@ -503,8 +503,10 @@ releases, or worker admission. Subsequent role-bound `worker-output` or
 inherit the one-shot private runtime correlation token injected into the
 launched tmux process, and receive the private expected Cursor session id
 captured from that runtime. The token digest, invocation bindings, and init
-session id must all match; only the digest and `session_correlated: true` cross
-into committed evidence.
+session id must all match, and an atomic exclusive-create consumption artifact
+makes the invocation token single-use even under concurrent attempts. Only the
+digest, consumption proof, and `session_correlated: true` cross into committed
+evidence.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn
