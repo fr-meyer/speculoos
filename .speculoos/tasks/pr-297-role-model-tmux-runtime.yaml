@@ -107,4 +107,4 @@ evidence:
   - 'PR #297 merged with merge commit 1f4d692262021eeb86e6e8ada38ea531817d8058'
   - Project item PVTI_lAHOAZY4Cs4BbaXvzgzpvK8 moved to Done
   - remote branch speculoos/pr-297-role-model-tmux-runtime deleted after exact-SHA verification
-  - surface-sync --close-merged-task cleared repo-local active task metadata
+  - surface-sync --close-merged-task cleared PR 297 manifest and GitHub active-task metadata while preserving the unrelated PR 295 Vibe mirror

@@ -31,7 +31,8 @@ documentation_impact:
   rationale: Metadata-only closeout after PR 297 landed the reviewed role-model tmux runtime.
 acceptance:
   - PR 297 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
-  - repo-local active task surfaces self-finalize and return to idle after this closeout lands
+  - manifest and GitHub active-task surfaces self-finalize after this closeout lands
+  - the unrelated PR 295 local Vibe mirror remains unchanged
   - closeout validation passes without product-code changes
 validation:
   - git diff --check
@@ -47,7 +48,7 @@ evidence:
   - PR 297 merged to dev with merge commit 1f4d692262021eeb86e6e8ada38ea531817d8058
   - PR 297 Project item PVTI_lAHOAZY4Cs4BbaXvzgzpvK8 moved to Done
   - PR 297 remote branch speculoos/pr-297-role-model-tmux-runtime was deleted after exact-SHA verification
-  - surface-sync --close-merged-task cleared the original active task surfaces
+  - surface-sync --close-merged-task cleared the original PR 297 manifest and GitHub active-task surfaces while the unrelated PR 295 Vibe mirror was restored unchanged
   - PR 298 was opened by mergeguez[bot], so native Mergeguez review correctly failed closed on same-actor review
   - PR 299 supersedes PR 298 through the required user-authored PR lane
   - PR 299 opened at https://github.com/fr-meyer/speculoos/pull/299 with author fr-meyer and exact head 146f356b20dc94e47f459dcd580d169920f4f895
