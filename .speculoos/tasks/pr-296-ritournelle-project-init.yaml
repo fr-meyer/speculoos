@@ -1,14 +1,15 @@
 id: pr-296-ritournelle-project-init
 title: Add deterministic Ritournelle project initialization
 summary: Materialize exact ready project plans into byte-stable feature task contracts and private replay journal state.
-status: in_review
+status: merged
 branch: speculoos/pr-296-ritournelle-project-init
 base_branch: dev
 github:
   pull_request: 296
   project_item: PVTI_lAHOAZY4Cs4BbaXvzgzYDNI
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzYDNI
-  project_status: In Progress
+  project_status: Done
+  merge_commit: 982ccd3f97496ffc69d14cade7046b5c89944917
 post_merge_expected:
   pull_request: 296
   base_branch: dev
@@ -104,3 +105,6 @@ evidence:
   - 'eleventh exact-head Mergeguez review requested changes because the terminal apply-state gate could report success after a private journal or contract leaf replacement, and SHA-256 Git repositories were rejected despite the schema accepting 64-hex object ids'
   - 'eleventh review findings remediated with terminal destination/stage re-verification after the final apply-state gate plus 40/64-hex Git object id acceptance and SHA-256 repository regression coverage'
   - 'Ruff was unavailable in the repository venv during final validation; no Ruff result is claimed'
+  - 'PR #296 merged with merge commit 982ccd3f97496ffc69d14cade7046b5c89944917'
+  - Project item PVTI_lAHOAZY4Cs4BbaXvzgzYDNI moved to Done
+  - surface-sync --close-merged-task cleared repo-local active task metadata

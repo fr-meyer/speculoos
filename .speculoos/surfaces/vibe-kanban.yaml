@@ -7,10 +7,10 @@ runtime:
 project:
   status: local-apply-supported
 task:
-  status: planned
-  id: pr-296-ritournelle-project-init
-  speculoos_task: pr-296-ritournelle-project-init
-  command: speculoos plancha-apply --task pr-296-ritournelle-project-init --title "Add deterministic Ritournelle project initialization" --branch speculoos/pr-296-ritournelle-project-init --status inprogress
+  status: idle
+  id: null
+  speculoos_task: null
+  command: null
 notes:
   - Vibe remains a local Plancha surface.
   - The first bootstrap can proceed without Vibe write automation.
