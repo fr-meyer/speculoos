@@ -1,6 +1,6 @@
 id: pr-299-pr-297-closeout-metadata
 title: Close PR 297 metadata
-status: self_finalizing_closeout
+status: completed_closeout
 branch: speculoos/pr-299-pr-297-closeout-metadata
 base_branch: dev
 github:
@@ -10,12 +10,11 @@ github:
   issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrKiE
   project_status: In Progress
-  head_sha: merge-plan-exact-head
+  opening_head_sha: 146f356b20dc94e47f459dcd580d169920f4f895
 post_merge_expected:
   pull_request: 299
   base_branch: dev
   head_branch: speculoos/pr-299-pr-297-closeout-metadata
-  head_sha: merge-plan-exact-head
   merge_actor: mergeguez_dev_merge
   delete_branch_after_merge: true
 scope:
@@ -31,7 +30,7 @@ documentation_impact:
   rationale: Metadata-only closeout after PR 297 landed the reviewed role-model tmux runtime.
 acceptance:
   - PR 297 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
-  - manifest and GitHub active-task surfaces self-finalize after this closeout lands
+  - manifest and GitHub active-task surfaces are idle after this closeout metadata lands
   - the unrelated PR 295 local Vibe mirror remains unchanged
   - closeout validation passes without product-code changes
 validation:
@@ -54,5 +53,5 @@ evidence:
   - PR 299 opened at https://github.com/fr-meyer/speculoos/pull/299 with author fr-meyer; opening head was 146f356b20dc94e47f459dcd580d169920f4f895
   - PR 299 linked to Speculoos Project 4 item PVTI_lAHOAZY4Cs4BbaXvzgzrKiE with status In Progress
 notes:
-  - This is a metadata-only self-finalizing closeout for PR 297.
+  - This is a metadata-only closeout record for PR 297; active surfaces are cleared in this commit.
   - PR 298 remains a bot-authored superseded precursor and should close as merged when the user-authored replacement lands.
