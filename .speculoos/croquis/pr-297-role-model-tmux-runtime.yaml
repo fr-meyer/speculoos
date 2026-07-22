@@ -50,6 +50,7 @@ acceptance_criteria:
   - Role-bound worker output requires a one-shot private correlation token inherited from the launched tmux runtime and commits only its SHA-256 digest.
   - A create-exclusive consumption artifact atomically rejects sequential and concurrent reuse of the same invocation token.
   - Confirmed runtime invocation captures one launched Cursor init event and commits only its session-id digest; worker output must match it.
+  - Private Cursor stream output must use a new absolute path outside the runtime workdir.
   - Reprise emits fix_model binding intent without claiming live apply exists.
   - Request-review proves review_model is the existing primary Mergeguez route.
 implementation_steps:

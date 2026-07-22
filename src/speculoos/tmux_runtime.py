@@ -61,26 +61,6 @@ def launch_tmux(
         evidence["next_gate"] = "live tmux start requires explicit --confirm-start"
         return evidence
 
-    executable = shutil.which(tmux)
-    if not executable:
-        return {
-            **evidence,
-            "status": "blocked",
-            "error": "tmux is not installed; install it manually before selecting the tmux backend",
-        }
-    timeout_executable = shutil.which(timeout_command)
-    if not timeout_executable:
-        return {
-            **evidence,
-            "status": "blocked",
-            "error": "timeout command is not installed; bounded tmux execution is required",
-        }
-
-    if environment is not None:
-        if any(not isinstance(k, str) or not ENV_NAME_RE.fullmatch(k) for k in environment):
-            return {**evidence, "status": "blocked", "error": "environment names must be safe"}
-        if any(not isinstance(v, str) or "\x00" in v or "\n" in v or "\r" in v for v in environment.values()):
-            return {**evidence, "status": "blocked", "error": "environment values must be non-NUL strings"}
     capture_path = Path(output_path).expanduser() if output_path is not None else None
     if capture_path is not None:
         workdir_resolved = path.resolve()
@@ -101,6 +81,27 @@ def launch_tmux(
                 "status": "blocked",
                 "error": "private output path must be outside the runtime workdir",
             }
+
+    executable = shutil.which(tmux)
+    if not executable:
+        return {
+            **evidence,
+            "status": "blocked",
+            "error": "tmux is not installed; install it manually before selecting the tmux backend",
+        }
+    timeout_executable = shutil.which(timeout_command)
+    if not timeout_executable:
+        return {
+            **evidence,
+            "status": "blocked",
+            "error": "timeout command is not installed; bounded tmux execution is required",
+        }
+
+    if environment is not None:
+        if any(not isinstance(k, str) or not ENV_NAME_RE.fullmatch(k) for k in environment):
+            return {**evidence, "status": "blocked", "error": "environment names must be safe"}
+        if any(not isinstance(v, str) or "\x00" in v or "\n" in v or "\r" in v for v in environment.values()):
+            return {**evidence, "status": "blocked", "error": "environment values must be non-NUL strings"}
     bounded_argv = [
         timeout_executable,
         "--foreground",

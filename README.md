@@ -486,7 +486,8 @@ a backend-scoped `--command-profile` such as `cursor-composer` or
 evidence and private refs. Cursor invocations may add `--role code_model` or
 `--role fix_model`, `--session-backend tmux`, a safe `--session-id`,
 `--model-evidence`, and a new absolute operator-local `--cursor-stream-json`
-output path; these role-bound runs reject missing, generic, arbitrary, or Fast
+output path outside the runtime workdir; these role-bound runs reject missing,
+generic, arbitrary, or Fast
 selectors and atomically launch the private runner in one detached tmux session
 under the requested foreground wall-clock timeout. The launched stream must emit
 exactly one valid `system/init` event before invocation evidence can be confirmed. A session-name

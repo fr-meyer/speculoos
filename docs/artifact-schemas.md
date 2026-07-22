@@ -1108,7 +1108,7 @@ one operator-local private runtime only after `--confirm-invoke`. The command
 can be supplied explicitly with `--operator-command` or generated from a
 backend-scoped `--command-profile` such as `cursor-composer` or
 `codex-openclaw`. A confirmed role-bound Cursor invocation requires a new
-absolute operator-local `--cursor-stream-json` output path, captures exactly one
+absolute operator-local `--cursor-stream-json` output path outside the runtime workdir, captures exactly one
 valid launched `system/init` event, and records its sanitized role,
 model-evidence digest, tmux session boundary, and Cursor session-id digest. The committed
 `invoke-<id>.json` artifact records the invocation boundary, not the generated
@@ -1232,7 +1232,7 @@ cleanliness before invocation. For role-bound Cursor work it also verifies the
 committed role contract, exact catalog evidence, Cursor backend, tmux backend,
 and safe session id. Confirmed tmux execution creates the named session atomically,
 injects a one-shot private correlation token, redirects stream-json to the
-caller-selected private path, wraps the private command in a foreground
+caller-selected private path outside the runtime workdir, wraps the private command in a foreground
 wall-clock timeout, and waits up to 30 seconds for one valid launched init event.
 It records only the token digest, environment name, and launched Cursor session-id
 SHA-256 without claiming worker-output completion. A later role-bound worker
