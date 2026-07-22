@@ -1083,13 +1083,16 @@ Speculoos does not guess a selector when the current CLI catalog has not proved
 one.
 
 Role-bound worker output also requires actual-model attestation from exactly one
-Cursor `stream-json` `system/init` event. The private stream, prompt, session id,
-host paths, API-key source, assistant output, raw-event digest, stream digest,
-and session digest remain private. Committed evidence retains only the verified
-requested selector, expected and actual display names, selected catalog-entry
-digest, and a digest of the minimal sanitized init projection. Invalid catalog
-evidence, malformed stream lines, duplicate or missing init events, missing
-session identity, and an actual model other than `Composer 2.5` fail closed.
+Cursor `stream-json` `system/init` event plus the private expected Cursor session
+id captured from the launched runtime. The init session id must match that
+expected value. The private stream, prompt, session id, host paths, API-key
+source, assistant output, raw-event digest, stream digest, and session digest
+remain private. Committed evidence retains only the verified requested selector,
+expected and actual display names, `session_correlated: true`, the selected
+catalog-entry digest, and a digest of the minimal sanitized init projection.
+Invalid catalog evidence, malformed stream lines, duplicate or missing init
+events, missing or unrelated session identity, and an actual model other than
+`Composer 2.5` fail closed.
 
 ## Manège Runtime Invocation Evidence
 

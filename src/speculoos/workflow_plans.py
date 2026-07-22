@@ -3782,6 +3782,12 @@ def _collect_manege_worker_output(
     role = _text(getattr(args, "role", None))
     raw_model_evidence = _text(getattr(args, "model_evidence", None))
     raw_cursor_stream = _text(getattr(args, "cursor_stream_json", None))
+    expected_cursor_session_id = _bounded_text(
+        getattr(args, "expected_cursor_session_id", None),
+        "--expected-cursor-session-id",
+        blockers,
+        max_length=200,
+    )
     role_binding_record: dict[str, Any] | None = None
     model_evidence_summary: dict[str, Any] | None = None
     model_attestation_record: dict[str, Any] | None = None
@@ -3817,7 +3823,9 @@ def _collect_manege_worker_output(
                 }
                 if not raw_cursor_stream:
                     blockers.append("role-bound worker output needs --cursor-stream-json")
-                else:
+                if not expected_cursor_session_id:
+                    blockers.append("role-bound worker output needs --expected-cursor-session-id")
+                if raw_cursor_stream and expected_cursor_session_id:
                     stream_path = Path(raw_cursor_stream).expanduser()
                     if not stream_path.is_absolute():
                         blockers.append(
@@ -3825,11 +3833,15 @@ def _collect_manege_worker_output(
                         )
                     else:
                         model_attestation_record, attestation_errors = attest_cursor_stream_model(
-                            stream_path, model_evidence_record
+                            stream_path,
+                            model_evidence_record,
+                            expected_session_id=expected_cursor_session_id,
                         )
                         blockers.extend(attestation_errors)
-    elif raw_model_evidence or raw_cursor_stream:
-        blockers.append("--model-evidence and --cursor-stream-json require --role")
+    elif raw_model_evidence or raw_cursor_stream or expected_cursor_session_id:
+        blockers.append(
+            "--model-evidence, --cursor-stream-json, and --expected-cursor-session-id require --role"
+        )
 
     confirm_evidence = bool(getattr(args, confirm_attr, False))
     dry_run = bool(getattr(args, "dry_run", False)) or not confirm_evidence

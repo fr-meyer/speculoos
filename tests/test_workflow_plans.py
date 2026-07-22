@@ -1423,6 +1423,7 @@ class WorkflowPlanTests(unittest.TestCase):
                 role="code_model",
                 model_evidence=".speculoos/cursor-model-catalog.json",
                 cursor_stream_json=str(private_stream.resolve()),
+                expected_cursor_session_id="private-session-id",
                 confirm_runtime_adapter=True,
                 dry_run=False,
             ),
@@ -1441,6 +1442,7 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertEqual(report["role_binding"]["role"], "code_model")
         self.assertEqual(report["model_evidence"]["selector"], "composer-2.5")
         self.assertEqual(report["model_attestation"]["actual_model"], "Composer 2.5")
+        self.assertTrue(report["model_attestation"]["session_correlated"])
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
         serialized = json.dumps(evidence)
         self.assertEqual(evidence["model_attestation"]["status"], "verified")
@@ -1503,6 +1505,7 @@ class WorkflowPlanTests(unittest.TestCase):
                 role="code_model",
                 model_evidence=".speculoos/cursor-model-catalog.json",
                 cursor_stream_json=str(private_stream.resolve()),
+                expected_cursor_session_id="private-session-id",
                 confirm_runtime_adapter=True,
                 dry_run=False,
             ),

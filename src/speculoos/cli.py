@@ -1819,6 +1819,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--cursor-stream-json",
         help="Operator-local private Cursor stream-json path; the path and raw events are never committed.",
     )
+    manege_worker_output_parser.add_argument(
+        "--expected-cursor-session-id",
+        help="Private Cursor session id captured from the launched runtime; compared but never committed.",
+    )
     manege_worker_output_parser.add_argument("--confirm-worker-output", action="store_true", help="Actually write sanitized worker output evidence.")
     manege_worker_output_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-worker-output.")
     manege_worker_output_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
@@ -1857,6 +1861,10 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_adapter_parser.add_argument(
         "--cursor-stream-json",
         help="Operator-local private Cursor stream-json path; the path and raw events are never committed.",
+    )
+    manege_runtime_adapter_parser.add_argument(
+        "--expected-cursor-session-id",
+        help="Private Cursor session id captured from the launched runtime; compared but never committed.",
     )
     manege_runtime_adapter_parser.add_argument("--confirm-runtime-adapter", action="store_true", help="Actually write sanitized worker output evidence.")
     manege_runtime_adapter_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-runtime-adapter.")

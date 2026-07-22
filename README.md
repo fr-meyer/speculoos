@@ -498,7 +498,10 @@ evidence stores private refs, role/session metadata, model-evidence, command, an
 worktree SHA-256 digests, changed files, and follow-up evidence requirements;
 it does not store the generated argv, raw command, stdout, stderr, prompts,
 transcripts, host paths, credentials, provider payloads, pushes, PRs, merges,
-releases, or worker admission.
+releases, or worker admission. Subsequent role-bound `worker-output` or
+`runtime-adapter` evidence must receive the private expected Cursor session id
+captured from that launched runtime; the init event must match it, while only
+`session_correlated: true` crosses into committed evidence.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn

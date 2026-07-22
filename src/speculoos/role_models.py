@@ -242,6 +242,8 @@ def validate_cursor_catalog_evidence(
 def attest_cursor_stream_model(
     stream_path: Path,
     evidence: dict[str, Any] | None,
+    *,
+    expected_session_id: str,
 ) -> tuple[dict[str, Any] | None, list[str]]:
     """Extract sanitized actual-model evidence from Cursor stream-json output.
 
@@ -250,6 +252,9 @@ def attest_cursor_stream_model(
     the private runtime boundary.
     """
     errors: list[str] = []
+    expected_session_id = expected_session_id.strip()
+    if not expected_session_id or len(expected_session_id) > 200 or "\x00" in expected_session_id:
+        errors.append("actual-model attestation needs one bounded non-NUL expected Cursor session id")
     if evidence is None:
         return None, ["actual-model attestation needs verified Cursor catalog evidence"]
     evidence_errors = validate_cursor_catalog_evidence(
@@ -308,6 +313,8 @@ def attest_cursor_stream_model(
     session_id = str(init_event.get("session_id", "")).strip()
     if not session_id or len(session_id) > 200 or "\x00" in session_id:
         errors.append("Cursor system/init event needs one bounded non-NUL session id")
+    elif expected_session_id and session_id != expected_session_id:
+        errors.append("Cursor system/init session id does not match the launched runtime session")
     if errors:
         return None, errors
     sanitized_init = {
@@ -315,6 +322,7 @@ def attest_cursor_stream_model(
         "subtype": "init",
         "model": actual_model,
         "requested_selector": selector,
+        "session_correlated": True,
     }
     record = {
         "kind": "cursor_stream_model_attestation",
@@ -324,6 +332,7 @@ def attest_cursor_stream_model(
         "requested_selector": selector,
         "expected_display_name": expected_display_name,
         "actual_model": actual_model,
+        "session_correlated": True,
         "catalog_entry_sha256": str(evidence.get("entry_sha256", "")),
         "sanitized_init_sha256": _canonical_sha256(sanitized_init),
     }

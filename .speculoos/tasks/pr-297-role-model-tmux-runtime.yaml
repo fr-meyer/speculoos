@@ -68,11 +68,13 @@ completed_gates:
   - passed 209 focused tests and 734 full tests after the first review fixes, plus artifact and public-data gates
   - published the dedicated branch and opened PR 297 to dev as fr-meyer
   - linked PR 297 to Speculoos Project 4 with status In Progress
+  - pushed the bounded-timeout and atomic-session fix and completed the second exact-head Mergeguez review
+  - resolved the second review's runtime-session correlation finding locally without committing the private session id
 manual_gates:
-  - push the review-fix head and request a fresh exact-head Mergeguez review
+  - push the session-correlation fix and request a fresh exact-head Mergeguez review
   - merge only after separate authorization
 continuation:
-  checkpoint: published-awaiting-review
+  checkpoint: second-review-finding-resolved-locally
   base_head: daf34ac
   focused_tests: 209
   full_tests: 734
@@ -81,7 +83,7 @@ continuation:
   catalog_selector: composer-2.5
   catalog_variant: standard
   catalog_fast: false
-  next_gate: push-review-fix-and-request-exact-head-mergeguez-rereview
+  next_gate: push-session-correlation-fix-and-request-exact-head-mergeguez-rereview
   ordered_gates:
     - completed-role-model-contract
     - completed-tmux-runtime-integration
@@ -90,13 +92,17 @@ continuation:
     - completed-publish-open-pr-link-project
     - completed-first-exact-head-mergeguez-review
     - completed-resolve-first-review-findings-locally
-    - push-review-fix-and-request-exact-head-mergeguez-rereview
+    - completed-push-first-review-fix-and-request-rereview
+    - completed-second-exact-head-mergeguez-review
+    - completed-resolve-runtime-session-correlation-finding-locally
+    - push-session-correlation-fix-and-request-exact-head-mergeguez-rereview
     - separately-authorized-merge
   fail_closed_on:
     - missing-exact-composer-2-5-standard-non-fast-selector
     - missing-or-stale-catalog-evidence
     - selector-forwarding-mismatch
     - missing-actual-model-attestation
+    - cursor-attestation-session-does-not-match-launched-runtime
     - broad-host-state-or-gateway-docker-socket-required
     - unapproved-publication-or-merge
 executor: openclaw-supervised

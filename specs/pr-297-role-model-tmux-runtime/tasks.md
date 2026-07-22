@@ -14,5 +14,7 @@
 - [x] Pass changed-file Ruff, compileall, Croquis, YAML/JSON parsing, diff hygiene, and public-data scans.
 - [ ] Publish the dedicated feature branch, open a pull request to `dev`, and link it to the Speculoos GitHub Project.
 - [x] Run the first exact-head Mergeguez review and resolve its bounded-runtime and atomic-session findings locally.
-- [ ] Push the review-fix head and request a fresh exact-head Mergeguez review.
+- [x] Push the first review-fix head and run the second exact-head Mergeguez review.
+- [x] Resolve the second review's runtime-session correlation finding locally without committing the private Cursor session ID.
+- [ ] Push the session-correlation fix and request a fresh exact-head Mergeguez review.
 - [ ] Merge only after separate authorization.

@@ -140,12 +140,17 @@ class RoleModelsTmuxTests(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
-            record, errors = attest_cursor_stream_model(stream, self.valid_catalog_evidence())
+            record, errors = attest_cursor_stream_model(
+                stream,
+                self.valid_catalog_evidence(),
+                expected_session_id="private-session-id",
+            )
         self.assertEqual(errors, [])
         self.assertIsNotNone(record)
         assert record is not None
         self.assertEqual(record["actual_model"], "Composer 2.5")
         self.assertEqual(record["requested_selector"], "composer-2.5")
+        self.assertTrue(record["session_correlated"])
         self.assertEqual(
             set(record),
             {
@@ -156,6 +161,7 @@ class RoleModelsTmuxTests(unittest.TestCase):
                 "requested_selector",
                 "expected_display_name",
                 "actual_model",
+                "session_correlated",
                 "catalog_entry_sha256",
                 "sanitized_init_sha256",
             },
@@ -180,7 +186,9 @@ class RoleModelsTmuxTests(unittest.TestCase):
             }
             stream.write_text(json.dumps(valid_init) + "\n", encoding="utf-8")
             invalid_evidence = self.valid_catalog_evidence(status="unverified")
-            record, errors = attest_cursor_stream_model(stream, invalid_evidence)
+            record, errors = attest_cursor_stream_model(
+                stream, invalid_evidence, expected_session_id="private-session-id"
+            )
             self.assertIsNone(record)
             self.assertIn("valid current Cursor catalog evidence", " ".join(errors))
 
@@ -188,20 +196,33 @@ class RoleModelsTmuxTests(unittest.TestCase):
                 json.dumps(valid_init) + "\n" + json.dumps(valid_init) + "\n",
                 encoding="utf-8",
             )
-            record, errors = attest_cursor_stream_model(stream, self.valid_catalog_evidence())
+            record, errors = attest_cursor_stream_model(
+                stream, self.valid_catalog_evidence(), expected_session_id="private-session-id"
+            )
             self.assertIsNone(record)
             self.assertIn("exactly one system/init", " ".join(errors))
 
             stream.write_text(json.dumps(valid_init) + "\nnot-json\n", encoding="utf-8")
-            record, errors = attest_cursor_stream_model(stream, self.valid_catalog_evidence())
+            record, errors = attest_cursor_stream_model(
+                stream, self.valid_catalog_evidence(), expected_session_id="private-session-id"
+            )
             self.assertIsNone(record)
             self.assertIn("valid UTF-8 JSON", " ".join(errors))
 
             missing_session = {**valid_init, "session_id": ""}
             stream.write_text(json.dumps(missing_session) + "\n", encoding="utf-8")
-            record, errors = attest_cursor_stream_model(stream, self.valid_catalog_evidence())
+            record, errors = attest_cursor_stream_model(
+                stream, self.valid_catalog_evidence(), expected_session_id="private-session-id"
+            )
             self.assertIsNone(record)
             self.assertIn("session id", " ".join(errors))
+
+            stream.write_text(json.dumps(valid_init) + "\n", encoding="utf-8")
+            record, errors = attest_cursor_stream_model(
+                stream, self.valid_catalog_evidence(), expected_session_id="different-session-id"
+            )
+            self.assertIsNone(record)
+            self.assertIn("launched runtime session", " ".join(errors))
 
     def test_cursor_stream_attestation_rejects_actual_model_mismatch(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -218,7 +239,9 @@ class RoleModelsTmuxTests(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
-            record, errors = attest_cursor_stream_model(stream, self.valid_catalog_evidence())
+            record, errors = attest_cursor_stream_model(
+                stream, self.valid_catalog_evidence(), expected_session_id="session-id"
+            )
         self.assertIsNone(record)
         self.assertIn("does not match", " ".join(errors))
 
