@@ -96,7 +96,7 @@ continuation:
   merge_commit: 1f4d692262021eeb86e6e8ada38ea531817d8058
   focused_tests: 212
   full_tests: 737
-  next_gate: metadata-closeout-pr-298
+  next_gate: metadata-closeout-pr-299
 executor: openclaw-supervised
 private_data_scan: required before publication
 publish_authority: consumed

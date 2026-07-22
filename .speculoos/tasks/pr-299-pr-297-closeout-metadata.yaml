@@ -1,20 +1,20 @@
-id: pr-298-pr-297-closeout-metadata
+id: pr-299-pr-297-closeout-metadata
 title: Close PR 297 metadata
 status: self_finalizing_closeout
-branch: speculoos/pr-298-pr-297-closeout-metadata
+branch: speculoos/pr-299-pr-297-closeout-metadata
 base_branch: dev
 github:
   issue: null
-  pull_request: 298
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrDsI
+  pull_request: null
+  project_item: null
   issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrDsI
-  project_status: In Progress
+  pull_request_project_item: null
+  project_status: Todo
   head_sha: merge-plan-exact-head
 post_merge_expected:
-  pull_request: 298
+  pull_request: null
   base_branch: dev
-  head_branch: speculoos/pr-298-pr-297-closeout-metadata
+  head_branch: speculoos/pr-299-pr-297-closeout-metadata
   head_sha: merge-plan-exact-head
   merge_actor: mergeguez_dev_merge
   delete_branch_after_merge: true
@@ -37,7 +37,7 @@ validation:
   - git diff --check
   - python -m compileall -q src tests
   - python -m unittest discover -s tests -q
-  - speculoos validate --repo . --task pr-298-pr-297-closeout-metadata --validation "git diff --check" --json
+  - speculoos validate --repo . --task pr-299-pr-297-closeout-metadata --validation "git diff --check" --json
   - speculoos plancha-status --repo . --json
   - speculoos publish-check
 evidence:
@@ -48,5 +48,8 @@ evidence:
   - PR 297 Project item PVTI_lAHOAZY4Cs4BbaXvzgzpvK8 moved to Done
   - PR 297 remote branch speculoos/pr-297-role-model-tmux-runtime was deleted after exact-SHA verification
   - surface-sync --close-merged-task cleared the original active task surfaces
+  - PR 298 was opened by mergeguez[bot], so native Mergeguez review correctly failed closed on same-actor review
+  - PR 299 supersedes PR 298 through the required user-authored PR lane
 notes:
   - This is a metadata-only self-finalizing closeout for PR 297.
+  - PR 298 remains a bot-authored superseded precursor and should close as merged when the user-authored replacement lands.
