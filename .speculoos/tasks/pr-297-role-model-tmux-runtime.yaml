@@ -2,16 +2,16 @@ id: pr-297-role-model-tmux-runtime
 title: Bind explicit role models to a tmux-per-work runtime
 summary: Fail closed on unverified Cursor selectors, keep review Mergeguez-owned, and make tmux an explicit confirmed runtime backend.
 priority: P0
-status: implementation
+status: in_review
 branch: speculoos/pr-297-role-model-tmux-runtime
 base_branch: dev
 github:
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
-  project_status: Not Created
+  pull_request: 297
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  project_status: In Progress
 delivery_policy:
-  mode: local-only-until-publish
+  mode: published-for-review
 scope:
   - bind code_model and fix_model to Cursor Composer 2.5 standard with fast false
   - require repo-contained sanitized current Cursor CLI catalog evidence before role-bound execution
@@ -66,11 +66,13 @@ completed_gates:
   - verified plan-first tmux launch and strict actual-model attestation
   - validated bounded completion, unchanged repository state, and complete cleanup outside committed evidence
   - passed 206 focused tests and 731 full tests plus artifact and public-data gates
+  - published the dedicated branch and opened PR 297 to dev as fr-meyer
+  - linked PR 297 to Speculoos Project 4 with status In Progress
 manual_gates:
-  - publish the branch, create and link the pull request, and request Mergeguez review
+  - request exact-head Mergeguez review and resolve required findings
   - merge only after separate authorization
 continuation:
-  checkpoint: publication-ready
+  checkpoint: published-awaiting-review
   base_head: daf34ac
   focused_tests: 206
   full_tests: 731
@@ -79,13 +81,14 @@ continuation:
   catalog_selector: composer-2.5
   catalog_variant: standard
   catalog_fast: false
-  next_gate: publish-open-pr-link-project-request-review
+  next_gate: request-exact-head-mergeguez-review
   ordered_gates:
     - completed-role-model-contract
     - completed-tmux-runtime-integration
     - completed-actual-model-attestation
     - completed-runtime-validation
-    - publish-open-pr-link-project-request-review
+    - completed-publish-open-pr-link-project
+    - request-exact-head-mergeguez-review
     - separately-authorized-merge
   fail_closed_on:
     - missing-exact-composer-2-5-standard-non-fast-selector
@@ -96,4 +99,4 @@ continuation:
     - unapproved-publication-or-merge
 executor: openclaw-supervised
 private_data_scan: required before publication
-publish_authority: approved
+publish_authority: consumed

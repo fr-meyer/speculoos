@@ -19,13 +19,13 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-297-role-model-tmux-runtime
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 297
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
   branch: speculoos/pr-297-role-model-tmux-runtime
-  status: Local Only
-  project_status: Not Created
-pull_request: null
+  status: In Progress
+  project_status: In Progress
+pull_request: 297
 last_closeout_task:
   id: pr-294-autonomous-project-loop
   issue: null

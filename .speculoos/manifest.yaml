@@ -91,7 +91,7 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: local-only
+    status: opened
     base_branch: dev
     head_branch: speculoos/pr-297-role-model-tmux-runtime
     default_branch: main
@@ -122,4 +122,4 @@ current_task: pr-297-role-model-tmux-runtime
 next_task: pr-297-role-model-tmux-runtime
 current_task_metadata: .speculoos/tasks/pr-297-role-model-tmux-runtime.yaml
 role_model_contract: .speculoos/role-models.yaml
-surfaces_local_only: true
+surfaces_local_only: false
