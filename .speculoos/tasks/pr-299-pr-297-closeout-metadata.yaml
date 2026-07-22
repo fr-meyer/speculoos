@@ -1,0 +1,57 @@
+id: pr-299-pr-297-closeout-metadata
+title: Close PR 297 metadata
+status: completed_closeout
+branch: speculoos/pr-299-pr-297-closeout-metadata
+base_branch: dev
+github:
+  issue: null
+  pull_request: 299
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrKiE
+  issue_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzrKiE
+  project_status: In Progress
+  opening_head_sha: 146f356b20dc94e47f459dcd580d169920f4f895
+post_merge_expected:
+  pull_request: 299
+  base_branch: dev
+  head_branch: speculoos/pr-299-pr-297-closeout-metadata
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - archive PR 297 merged, exact-head reviewed, Project Done, and branch-cleanup evidence
+  - return manifest and GitHub task surfaces to idle after this metadata-only closeout lands
+  - keep this closeout task self-finalizing rather than treating it as product implementation
+non_goals:
+  - changing product behavior, runtime contracts, or command implementations
+  - promoting main, tagging, publishing a release, or package-index publication
+  - changing credentials, model routes, billing, branch protection, public exposure, or GitHub App permissions
+documentation_impact:
+  status: none
+  rationale: Metadata-only closeout after PR 297 landed the reviewed role-model tmux runtime.
+acceptance:
+  - PR 297 task metadata records merged, Project Done, exact reviewed head, merge commit, and branch cleanup
+  - manifest and GitHub active-task surfaces are idle after this closeout metadata lands
+  - the unrelated PR 295 local Vibe mirror remains unchanged
+  - closeout validation passes without product-code changes
+validation:
+  - git diff --check
+  - python -m compileall -q src tests
+  - python -m unittest discover -s tests -q
+  - speculoos validate --repo . --task pr-299-pr-297-closeout-metadata --validation "git diff --check" --json
+  - speculoos plancha-status --repo . --json
+  - speculoos publish-check
+evidence:
+  - PR 297 exact-head Mergeguez review approved 800f89b947b3f0782ebfd57659cb78e7bc6e8b5c with zero findings
+  - PR 297 review URL https://github.com/fr-meyer/speculoos/pull/297#pullrequestreview-4751942786
+  - PR 297 check run passed at https://github.com/fr-meyer/speculoos/runs/88857401758
+  - PR 297 merged to dev with merge commit 1f4d692262021eeb86e6e8ada38ea531817d8058
+  - PR 297 Project item PVTI_lAHOAZY4Cs4BbaXvzgzpvK8 moved to Done
+  - PR 297 remote branch speculoos/pr-297-role-model-tmux-runtime was deleted after exact-SHA verification
+  - surface-sync --close-merged-task cleared the original PR 297 manifest and GitHub active-task surfaces while the unrelated PR 295 Vibe mirror was restored unchanged
+  - PR 298 was opened by mergeguez[bot], so native Mergeguez review correctly failed closed on same-actor review
+  - PR 299 supersedes PR 298 through the required user-authored PR lane
+  - PR 299 opened at https://github.com/fr-meyer/speculoos/pull/299 with author fr-meyer; opening head was 146f356b20dc94e47f459dcd580d169920f4f895
+  - PR 299 linked to Speculoos Project 4 item PVTI_lAHOAZY4Cs4BbaXvzgzrKiE with status In Progress
+notes:
+  - This is a metadata-only closeout record for PR 297; active surfaces are cleared in this commit.
+  - PR 298 remains a bot-authored superseded precursor and should close as merged when the user-authored replacement lands.
