@@ -1,0 +1,82 @@
+"""Explicit, bounded tmux session backend with sanitized evidence."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shlex
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Sequence
+
+SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+
+
+def _digest_argv(argv: Sequence[str]) -> str:
+    return hashlib.sha256(b"\0".join(item.encode() for item in argv)).hexdigest()
+
+
+def launch_tmux(
+    session: str,
+    workdir: str | os.PathLike[str],
+    argv: Sequence[str],
+    *,
+    tmux: str = "tmux",
+    confirm: bool = False,
+) -> dict[str, object]:
+    """Plan or start one detached tmux session without Python shell expansion."""
+    if not SESSION_RE.fullmatch(session):
+        return {"status": "blocked", "error": "invalid tmux session name"}
+    normalized = list(argv)
+    if normalized[:1] == ["--"]:
+        normalized = normalized[1:]
+    if not normalized or any(
+        not isinstance(item, str) or not item or "\x00" in item for item in normalized
+    ):
+        return {"status": "blocked", "error": "command argv must be non-empty non-NUL strings"}
+    path = Path(workdir)
+    if not path.is_dir():
+        return {"status": "blocked", "error": "explicit workdir does not exist or is not a directory"}
+
+    evidence: dict[str, object] = {
+        "status": "planned",
+        "backend": "tmux",
+        "session": session,
+        "workdir_sha256": hashlib.sha256(str(path.resolve()).encode()).hexdigest(),
+        "argv_sha256": _digest_argv(normalized),
+        "live_start_confirmed": confirm,
+    }
+    if not confirm:
+        evidence["next_gate"] = "live tmux start requires explicit --confirm-start"
+        return evidence
+
+    executable = shutil.which(tmux)
+    if not executable:
+        return {
+            **evidence,
+            "status": "blocked",
+            "error": "tmux is not installed; install it manually before selecting the tmux backend",
+        }
+    probe = subprocess.run(
+        [executable, "has-session", "-t", session],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if probe.returncode == 0:
+        return {**evidence, "status": "blocked", "error": "tmux session already exists"}
+    if probe.returncode != 1:
+        return {**evidence, "status": "blocked", "error": "tmux session availability probe failed"}
+
+    shell_command = "exec " + shlex.join(normalized)
+    completed = subprocess.run(
+        [executable, "new-session", "-d", "-s", session, "-c", str(path.resolve()), shell_command],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if completed.returncode != 0:
+        return {**evidence, "status": "blocked", "error": "tmux failed to start session"}
+    return {**evidence, "status": "started"}

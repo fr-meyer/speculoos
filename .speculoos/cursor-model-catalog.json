@@ -1,0 +1,27 @@
+{
+  "captured_at": "2026-07-22T01:24:30Z",
+  "catalog_entries": [
+    {
+      "display_name": "Composer 2.5",
+      "family": "composer-2.5",
+      "fast": false,
+      "selector": "composer-2.5",
+      "variant": "standard"
+    }
+  ],
+  "catalog_entry": {
+    "display_name": "Composer 2.5",
+    "family": "composer-2.5",
+    "fast": false,
+    "selector": "composer-2.5",
+    "variant": "standard"
+  },
+  "catalog_sha256": "39f941e5248b21547a54be745bc0c4cebb65d94a6d5cbcf95f9c562401820cd0",
+  "catalog_verified": true,
+  "cli_version": "2026.07.17-3e2a980",
+  "entry_sha256": "23401632b699e6e94b62129d4f0b55cea3649986db90030f111b456da2eb2922",
+  "kind": "cursor_cli_model_catalog_evidence",
+  "selector": "composer-2.5",
+  "source_command": "agent --list-models",
+  "status": "verified"
+}
