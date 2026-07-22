@@ -12,6 +12,12 @@ from typing import Any
 from .actors import load_actor_profiles
 from .github_pr_state import _author_payload, _broker_repo_alias, _mergeguez_evidence, _run_broker
 from .reporting import emit_report
+from .role_models import (
+    binding_sha256,
+    canonical_role_bindings,
+    sanitize_binding,
+    validate_mergeguez_review_policy,
+)
 
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
 DEFAULT_FORBIDDEN_NATIVE_REVIEW_AUTHOR_LOGINS = {"mergeguez[bot]"}
@@ -139,6 +145,23 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
     request_result: dict[str, Any] = {}
+    review_binding = canonical_role_bindings("tmux")["review_model"]
+    review_binding_record = sanitize_binding(review_binding)
+    review_binding_record["sha256"] = binding_sha256(review_binding)
+    review_policy_errors = validate_mergeguez_review_policy(
+        Path(_safe_text(getattr(args, "repo", ".")) or "."),
+        review_binding,
+    )
+    blockers.extend(review_policy_errors)
+    facts["review_model"] = "mergeguez_review"
+    facts["review_model_binding_sha256"] = review_binding_record["sha256"]
+    checks.append(
+        _check(
+            "review_model_binding",
+            "blocked" if review_policy_errors else "passed",
+            "manifest.review_policy.mergeguez_review",
+        )
+    )
     forbidden_author_logins, forbidden_source, forbidden_error = _forbidden_native_review_author_logins(args, reviewer)
     facts["forbidden_native_review_author_logins"] = ",".join(sorted(forbidden_author_logins))
     facts["forbidden_native_review_author_source"] = forbidden_source
@@ -295,6 +318,7 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
         "warnings": warnings,
         "blockers": blockers,
         "checks": checks,
+        "review_model_binding": review_binding_record,
         "request_result": request_result,
     }
 

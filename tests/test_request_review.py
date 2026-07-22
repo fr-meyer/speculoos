@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -80,6 +81,9 @@ class RequestReviewTests(unittest.TestCase):
         request.assert_not_called()
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["facts"]["live_mergeguez_review_status"], "missing")
+        self.assertEqual(report["facts"]["review_model"], "mergeguez_review")
+        self.assertEqual(report["review_model_binding"]["policy_ref"], "manifest.review_policy.mergeguez_review")
+        self.assertEqual(len(report["review_model_binding"]["sha256"]), 64)
 
     def test_blocks_live_request_without_confirm_flag(self) -> None:
         with patch("speculoos.request_review._run_broker", return_value=(self.broker_payload(), None)):
@@ -160,6 +164,10 @@ class RequestReviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             speculoos_dir = Path(tmp) / ".speculoos"
             speculoos_dir.mkdir()
+            shutil.copy(
+                Path(__file__).resolve().parents[1] / ".speculoos" / "manifest.yaml",
+                speculoos_dir / "manifest.yaml",
+            )
             (speculoos_dir / "actors.json").write_text(
                 json.dumps(
                     {

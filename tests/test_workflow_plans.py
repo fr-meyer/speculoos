@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import shutil
@@ -9,18 +10,129 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from speculoos.workflow_plans import enchainements_command, manege_command
+from speculoos.workflow_plans import (
+    _runtime_command_model_selector,
+    enchainements_command,
+    manege_command,
+)
 
 
 def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
 
 
+def cursor_catalog_evidence(selector: str = "composer-2.5-standard") -> dict[str, Any]:
+    entry = {
+        "selector": selector,
+        "display_name": "Composer 2.5",
+        "family": "composer-2.5",
+        "variant": "standard",
+        "fast": False,
+    }
+    entries = [entry]
+    digest = lambda value: hashlib.sha256(  # noqa: E731 - compact test fixture helper
+        json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return {
+        "kind": "cursor_cli_model_catalog_evidence",
+        "status": "verified",
+        "catalog_verified": True,
+        "captured_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "cli_version": "2026.07.21-abcdef0",
+        "source_command": "agent --list-models",
+        "catalog_sha256": digest(entries),
+        "entry_sha256": digest(entry),
+        "selector": selector,
+        "catalog_entry": entry,
+        "catalog_entries": entries,
+    }
+
+
 class WorkflowPlanTests(unittest.TestCase):
+    def test_role_bound_runtime_command_requires_verified_selector_at_execution_boundary(self) -> None:
+        blockers: list[str] = []
+        _runtime_command_model_selector(
+            "agent -p --model composer-2.5-standard",
+            command_profile=False,
+            expected_selector="composer-2.5-standard",
+            blockers=blockers,
+        )
+        self.assertEqual(blockers, [])
+
+        mismatch: list[str] = []
+        _runtime_command_model_selector(
+            "agent -p --model composer-2.5-fast",
+            command_profile=False,
+            expected_selector="composer-2.5-standard",
+            blockers=mismatch,
+        )
+        self.assertIn("matching model evidence", " ".join(mismatch))
+
+        profile_missing: list[str] = []
+        _runtime_command_model_selector(
+            "speculoos-runtime-profile --profile cursor-composer",
+            command_profile=True,
+            expected_selector="composer-2.5-standard",
+            blockers=profile_missing,
+        )
+        self.assertIn("--model-selector", " ".join(profile_missing))
+
+    def test_code_role_rejects_non_tmux_session_backend(self) -> None:
+        repo = self.make_repo()
+        shutil.copy(
+            Path(__file__).resolve().parents[1] / ".speculoos" / "role-models.yaml",
+            repo / ".speculoos" / "role-models.yaml",
+        )
+        catalog = cursor_catalog_evidence()
+        (repo / ".speculoos" / "cursor-model-catalog.json").write_text(
+            json.dumps(catalog),
+            encoding="utf-8",
+        )
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-297-role-model-tmux-runtime",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor-role-direct",
+                backend="cursor-composer",
+                role="code_model",
+                session_backend="local-command",
+                model_evidence=".speculoos/cursor-model-catalog.json",
+                operator_command="agent -p --model composer-2.5-standard",
+                operator_command_ref="openclaw-private://runtime/speculoos/pr-297/code-command",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-297/code",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("requires the committed tmux session backend", " ".join(report["blockers"]))
+
     def make_repo(self) -> Path:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -1254,6 +1366,153 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertNotIn("/usr/bin/cursor", serialized)
         self.assertNotIn("transcript_text", serialized)
 
+    def test_manege_runtime_adapter_attests_exact_cursor_model_without_private_stream(self) -> None:
+        repo = self.make_repo()
+        shutil.copy(
+            Path(__file__).resolve().parents[1] / ".speculoos" / "role-models.yaml",
+            repo / ".speculoos" / "role-models.yaml",
+        )
+        (repo / ".speculoos" / "cursor-model-catalog.json").write_text(
+            json.dumps(cursor_catalog_evidence("composer-2.5")),
+            encoding="utf-8",
+        )
+        private_stream = repo / "private-cursor-stream.jsonl"
+        private_stream.write_text(
+            json.dumps(
+                {
+                    "type": "system",
+                    "subtype": "init",
+                    "model": "Composer 2.5",
+                    "session_id": "private-session-id",
+                    "cwd": "/private/worktree",
+                    "apiKeySource": "env",
+                }
+            )
+            + "\n"
+            + json.dumps({"type": "assistant", "message": "private answer"})
+            + "\n",
+            encoding="utf-8",
+        )
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-adapter",
+                task="pr-297-role-model-tmux-runtime",
+                launch_evidence=launch_evidence,
+                worker_id="cursor-attested",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-297/cursor",
+                output_sha256="d" * 64,
+                result="completed",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                role="code_model",
+                model_evidence=".speculoos/cursor-model-catalog.json",
+                cursor_stream_json=str(private_stream.resolve()),
+                confirm_runtime_adapter=True,
+                dry_run=False,
+            ),
+        )
+
+        evidence_path = (
+            lane_root
+            / ".speculoos"
+            / "manege"
+            / "docs"
+            / "evidence"
+            / "worker-cursor-attested.json"
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "worker_output_ready")
+        self.assertEqual(report["role_binding"]["role"], "code_model")
+        self.assertEqual(report["model_evidence"]["selector"], "composer-2.5")
+        self.assertEqual(report["model_attestation"]["actual_model"], "Composer 2.5")
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        serialized = json.dumps(evidence)
+        self.assertEqual(evidence["model_attestation"]["status"], "verified")
+        self.assertNotIn(str(private_stream), serialized)
+        self.assertNotIn("private-session-id", serialized)
+        self.assertNotIn("/private/worktree", serialized)
+        self.assertNotIn("private answer", serialized)
+        self.assertNotIn("apiKeySource", serialized)
+
+    def test_manege_runtime_adapter_blocks_cursor_actual_model_mismatch(self) -> None:
+        repo = self.make_repo()
+        shutil.copy(
+            Path(__file__).resolve().parents[1] / ".speculoos" / "role-models.yaml",
+            repo / ".speculoos" / "role-models.yaml",
+        )
+        (repo / ".speculoos" / "cursor-model-catalog.json").write_text(
+            json.dumps(cursor_catalog_evidence("composer-2.5")),
+            encoding="utf-8",
+        )
+        private_stream = repo / "private-cursor-stream.jsonl"
+        private_stream.write_text(
+            json.dumps(
+                {
+                    "type": "system",
+                    "subtype": "init",
+                    "model": "Composer 2.5 Fast",
+                    "session_id": "private-session-id",
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-adapter",
+                task="pr-297-role-model-tmux-runtime",
+                launch_evidence=launch_evidence,
+                worker_id="cursor-mismatch",
+                backend="cursor-composer",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-297/cursor",
+                output_sha256="e" * 64,
+                result="completed",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                max_changed_files="10",
+                role="code_model",
+                model_evidence=".speculoos/cursor-model-catalog.json",
+                cursor_stream_json=str(private_stream.resolve()),
+                confirm_runtime_adapter=True,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("does not match", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["worker_output_evidence_written"])
+
     def test_manege_runtime_adapter_writes_codex_worker_evidence_with_contract(self) -> None:
         repo = self.make_repo()
         lane_root, manifest = self.make_lane_manifest(repo)
@@ -1395,6 +1654,119 @@ class WorkflowPlanTests(unittest.TestCase):
         self.assertNotIn(sys.executable, json.dumps(report))
         self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
         self.assertFalse((lane_root / "docs" / "profile-invoked.md").exists())
+
+    def test_manege_runtime_invoke_role_bound_plan_requires_exact_catalog_evidence(self) -> None:
+        repo = self.make_repo()
+        shutil.copy(
+            Path(__file__).resolve().parents[1] / ".speculoos" / "role-models.yaml",
+            repo / ".speculoos" / "role-models.yaml",
+        )
+        catalog = cursor_catalog_evidence()
+        (repo / ".speculoos" / "cursor-model-catalog.json").write_text(
+            json.dumps(catalog),
+            encoding="utf-8",
+        )
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-297-role-model-tmux-runtime",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor-role-plan",
+                backend="cursor-composer",
+                role="code_model",
+                session_backend="tmux",
+                session_id="pr-297-code",
+                model_evidence=".speculoos/cursor-model-catalog.json",
+                operator_command="cursor-agent --model composer-2.5-standard",
+                operator_command_ref="openclaw-private://runtime/speculoos/pr-297/code-command",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-297/code",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["status"], "planned")
+        self.assertEqual(report["role_binding"]["role"], "code_model")
+        self.assertEqual(report["role_binding"]["session_backend"], "tmux")
+        self.assertFalse(report["role_binding"]["model"]["fast"])
+        self.assertTrue(report["model_evidence"]["catalog_verified"])
+        self.assertEqual(report["session"]["id"], "pr-297-code")
+        self.assertEqual(report["session"]["status"], "not_started")
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
+
+    def test_manege_runtime_invoke_role_bound_plan_rejects_generic_selector(self) -> None:
+        repo = self.make_repo()
+        shutil.copy(
+            Path(__file__).resolve().parents[1] / ".speculoos" / "role-models.yaml",
+            repo / ".speculoos" / "role-models.yaml",
+        )
+        catalog = cursor_catalog_evidence("default")
+        (repo / ".speculoos" / "cursor-model-catalog.json").write_text(
+            json.dumps(catalog),
+            encoding="utf-8",
+        )
+        lane_root, manifest = self.make_lane_manifest(repo)
+        launch_evidence = self.write_launch_evidence(
+            lane_root,
+            manifest,
+            task="pr-297-role-model-tmux-runtime",
+            backend="cursor-composer",
+        )
+        head_sha = subprocess.check_output(
+            ["git", "-C", str(lane_root), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+
+        exit_code, report = self.run_command(
+            manege_command,
+            self.args(
+                repo,
+                manege_command="runtime-invoke",
+                task="pr-297-role-model-tmux-runtime",
+                launch_evidence=launch_evidence,
+                invoke_id="cursor-role-plan",
+                backend="cursor-composer",
+                role="code_model",
+                session_backend="tmux",
+                session_id="pr-297-code",
+                model_evidence=".speculoos/cursor-model-catalog.json",
+                operator_command="cursor-agent --model default",
+                operator_command_ref="openclaw-private://runtime/speculoos/pr-297/code-command",
+                private_output_ref="openclaw-private://sessions/speculoos/pr-297/code",
+                expected_launch_head_sha=head_sha,
+                expected_current_head_sha=head_sha,
+                timeout_seconds="30",
+                max_output_bytes="12000",
+                max_changed_files="10",
+                confirm_invoke=False,
+                dry_run=False,
+            ),
+        )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("generic/default", " ".join(report["blockers"]))
+        self.assertFalse(report["write_boundary"]["speculoos_operator_command_executed"])
 
     def test_manege_runtime_invoke_executes_operator_command_with_sanitized_evidence(self) -> None:
         repo = self.make_repo()

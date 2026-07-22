@@ -60,6 +60,7 @@ from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
 from .runtime_gate import runtime_gate_command
+from .tmux_runtime import launch_tmux
 from .self_review import self_review_evidence_command
 from .simplicity import simplicity_check_command
 from .status import status_command
@@ -1261,6 +1262,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON.",
     )
 
+    tmux_parser = subparsers.add_parser("tmux-launch", help="Plan or start an explicit tmux-per-work runtime session.")
+    tmux_parser.add_argument("--session", required=True)
+    tmux_parser.add_argument("--workdir", required=True)
+    tmux_parser.add_argument("tmux_argv", nargs=argparse.REMAINDER, help="Command argv after --")
+    tmux_parser.add_argument("--confirm-start", action="store_true", help="Confirm live tmux session start.")
+    tmux_parser.add_argument("--json", action="store_true")
+
     runtime_gate_parser = subparsers.add_parser(
         "runtime-gate",
         help="Check Boussole and Compagnonnage runtime evidence before a step counts.",
@@ -1797,6 +1805,19 @@ def build_parser() -> argparse.ArgumentParser:
     manege_worker_output_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
     manege_worker_output_parser.add_argument("--expected-current-head-sha", help="Exact current lane HEAD after the worker ran.")
     manege_worker_output_parser.add_argument("--max-changed-files", default="100")
+    manege_worker_output_parser.add_argument(
+        "--role",
+        choices=("code_model", "fix_model"),
+        help="Require actual-model attestation for this role-bound Cursor worker output.",
+    )
+    manege_worker_output_parser.add_argument(
+        "--model-evidence",
+        help="Repo-contained current Cursor catalog evidence used for the requested selector.",
+    )
+    manege_worker_output_parser.add_argument(
+        "--cursor-stream-json",
+        help="Operator-local private Cursor stream-json path; the path and raw events are never committed.",
+    )
     manege_worker_output_parser.add_argument("--confirm-worker-output", action="store_true", help="Actually write sanitized worker output evidence.")
     manege_worker_output_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-worker-output.")
     manege_worker_output_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
@@ -1823,6 +1844,19 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_adapter_parser.add_argument("--expected-launch-head-sha", help="Exact launch HEAD recorded before the worker ran.")
     manege_runtime_adapter_parser.add_argument("--expected-current-head-sha", help="Exact current lane HEAD after the worker ran.")
     manege_runtime_adapter_parser.add_argument("--max-changed-files", default="100")
+    manege_runtime_adapter_parser.add_argument(
+        "--role",
+        choices=("code_model", "fix_model"),
+        help="Require actual-model attestation for this role-bound Cursor runtime adapter.",
+    )
+    manege_runtime_adapter_parser.add_argument(
+        "--model-evidence",
+        help="Repo-contained current Cursor catalog evidence used for the requested selector.",
+    )
+    manege_runtime_adapter_parser.add_argument(
+        "--cursor-stream-json",
+        help="Operator-local private Cursor stream-json path; the path and raw events are never committed.",
+    )
     manege_runtime_adapter_parser.add_argument("--confirm-runtime-adapter", action="store_true", help="Actually write sanitized worker output evidence.")
     manege_runtime_adapter_parser.add_argument("--dry-run", action="store_true", help="Force no-write reporting even with --confirm-runtime-adapter.")
     manege_runtime_adapter_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
@@ -1876,6 +1910,17 @@ def build_parser() -> argparse.ArgumentParser:
     manege_runtime_invoke_parser.add_argument("--max-changed-files", default="100")
     manege_runtime_invoke_parser.add_argument("--confirm-invoke", action="store_true", help="Actually run the operator command and write sanitized invocation evidence.")
     manege_runtime_invoke_parser.add_argument("--dry-run", action="store_true", help="Force no-execution reporting even with --confirm-invoke.")
+    manege_runtime_invoke_parser.add_argument(
+        "--role",
+        choices=("code_model", "fix_model", "review_model"),
+        help="Bind execution to the committed code/fix role contract; review_model is Mergeguez-only.",
+    )
+    manege_runtime_invoke_parser.add_argument("--session-backend", choices=("local-command", "tmux"))
+    manege_runtime_invoke_parser.add_argument("--session-id")
+    manege_runtime_invoke_parser.add_argument(
+        "--model-evidence",
+        help="Repo-contained relative JSON path proving the exact current non-Fast Cursor CLI catalog selector.",
+    )
     manege_runtime_invoke_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     manege_session_ref_parser = manege_subparsers.add_parser(
@@ -2768,6 +2813,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return compagnonnage_command(args)
     if args.command == "runtime-gate":
         return runtime_gate_command(args)
+    if args.command == "tmux-launch":
+        report = launch_tmux(args.session, args.workdir, args.tmux_argv, confirm=args.confirm_start)
+        if args.json:
+            import json
+            print(json.dumps(report, sort_keys=True))
+        else:
+            print(report.get("status"), report.get("error", ""))
+        return 0 if report.get("status") in {"planned", "started"} else 1
     if args.command == "embranchements":
         return embranchements_command(args)
     if args.command == "tourniquet":

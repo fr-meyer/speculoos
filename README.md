@@ -433,11 +433,16 @@ promotion PRs target `main`.
 
 The runtime roadmap is to turn Boussole and Compagnonnage from advisory metadata
 into enforceable contracts: each workflow step can require a model profile, an
-executor profile, and matching evidence before its output counts. Cursor
-Composer belongs in that model as a future `cursor-composer` Compagnon, with
-private host command material outside the repository. Parallel work should use
-Manège-isolated git worktrees as the durable boundary; tmux, OpenClaw sessions,
-or host terminals are process adapters, not the source of truth. `manege plan`
+executor profile, and matching evidence before its output counts. The committed
+`.speculoos/role-models.yaml` contract now binds `code_model` and `fix_model` to
+Cursor Composer 2.5 standard/non-Fast in tmux sessions and binds `review_model`
+to the existing primary Mergeguez review policy. Cursor execution fails closed
+until repo-contained sanitized evidence identifies an exact current CLI catalog
+entry, proves `variant: standard` and `fast: false`, and matches the catalog and
+entry SHA-256 digests. Private host command material remains outside the
+repository. Parallel work should use Manège-isolated git worktrees as the
+durable boundary; tmux, OpenClaw sessions, or host terminals are process
+adapters, not the source of truth. `manege plan`
 stays no-write; `manege apply --confirm-apply` creates local lane worktrees and
 sanitized lane manifests only, with no executor spawn, branch push, PR, merge,
 release, credential, ruleset, or provider action. `manege run --confirm-run`
@@ -478,14 +483,20 @@ can run one explicit argv-style operator-local command only with
 `--confirm-invoke`. Operators can either pass that command explicitly or select
 a backend-scoped `--command-profile` such as `cursor-composer` or
 `codex-openclaw`, which builds a generic local launcher argv from launch
-evidence and private refs. `--check-profile-runner` can preflight the local
-runner without executing it; the report records only sanitized availability
-status and keeps the runner path as `not_committed`. The committed
-`invoke-<id>.json` evidence stores private refs, profile metadata, optional
-runner-check status, byte counts, SHA-256 digests, changed files, and follow-up
-evidence requirements; it does not store the generated argv, raw command,
-stdout, stderr, prompts, transcripts, host paths, credentials, provider
-payloads, model routes, pushes, PRs, merges, releases, or worker admission.
+evidence and private refs. Cursor invocations may add `--role code_model` or
+`--role fix_model`, `--session-backend tmux`, a safe `--session-id`, and
+`--model-evidence`; these role-bound runs reject missing, generic, arbitrary, or
+Fast selectors and launch the private runner in one detached tmux session.
+Without `--confirm-invoke`, the command remains plan-only. The standalone
+`tmux-launch` command provides the same explicit plan/`--confirm-start` boundary
+for an argv after `--`. `--check-profile-runner` can preflight the local runner
+without executing it; the report records only sanitized availability status
+and keeps the runner path as `not_committed`. The committed `invoke-<id>.json`
+evidence stores private refs, role/session metadata, model-evidence, command, and
+worktree SHA-256 digests, changed files, and follow-up evidence requirements;
+it does not store the generated argv, raw command, stdout, stderr, prompts,
+transcripts, host paths, credentials, provider payloads, pushes, PRs, merges,
+releases, or worker admission.
 `manege gate` compares local lane run evidence, blocks overlapping
 changed-file sets by default, and allows them only under an explicit serialized
 integration policy. The gate is no-write: it does not create worktrees, spawn
