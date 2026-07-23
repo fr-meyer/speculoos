@@ -1782,7 +1782,7 @@ def _apply_journal_event(state: ReducerState, event: dict[str, Any], event_type:
             state.manual_gate = None
 
 
-def replay_reducer_state(events: list[dict[str, Any]], blockers: list[str]) -> ReducerState:
+def replay_reducer_state(events: list[Any], blockers: list[str]) -> ReducerState:
     state = ReducerState()
     if not events:
         blockers.append("ritournelle journal events must be non-empty")
@@ -2180,7 +2180,8 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     bound_task_id = _text(getattr(args, "task_id", None))
     requested_base = _text(getattr(args, "base", "dev")) or "dev"
     owner = _text(getattr(args, "lease_owner", None)) or DEFAULT_LEASE_OWNER
-    now = int(getattr(args, "now_unix", None) or time.time())
+    explicit_now = getattr(args, "now_unix", None)
+    now = int(explicit_now if explicit_now is not None else time.time())
     lease_ttl_seconds = int(getattr(args, "lease_ttl_seconds", DEFAULT_LEASE_TTL_SECONDS) or DEFAULT_LEASE_TTL_SECONDS)
     facts.update(
         {
@@ -2199,13 +2200,13 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     if loaded is not None:
         envelope, journal_bytes = loaded
 
-    events: list[dict[str, Any]] = []
+    events: list[Any] = []
     state = ReducerState()
     if envelope is not None:
         journal = envelope.get("journal")
         raw_events = journal.get("events") if isinstance(journal, dict) else None
         if isinstance(raw_events, list):
-            events = [dict(item) for item in raw_events if isinstance(item, dict)]
+            events = list(raw_events)
         state = replay_reducer_state(events, blockers)
 
     resolved_base_head = _resolve_git_base_head(repo, requested_base) if requested_base else None
@@ -2230,6 +2231,19 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     control = _propose_control_transition(args, state, now=now)
     transition_blockers: list[str] = []
     if control is not None:
+        # Operator controls may clear an operational stop such as a pause or
+        # manual gate, but they must never bypass malformed/tampered immutable
+        # bindings or a stale base. Keep only those fail-closed invariants here;
+        # automatic transitions continue to enforce every stop reason below.
+        invariant_markers = (
+            "immutable ",
+            "selected task contract ",
+            "stale base branch:",
+            "supports feature_to_dev delivery only",
+        )
+        transition_blockers = [
+            reason for reason in stop_blockers if reason.startswith(invariant_markers)
+        ]
         proposed = control
     elif envelope is not None:
         transition_blockers = list(stop_blockers)
@@ -2255,6 +2269,40 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     revised_envelope = deepcopy(envelope) if envelope is not None else None
     revised_content = b""
     step_plan_sha256 = ""
+
+    # A default-clock lease dry-run and its confirmed apply may occur in
+    # different seconds. Recover the exact dry-run timestamp from the supplied
+    # digest within the lease-confirmation window so confirmation still binds
+    # the precise bytes that will be written, without a dry-run side effect.
+    if (
+        apply
+        and confirmation
+        and explicit_now is None
+        and proposed is not None
+        and proposed.get("event") == "lease_acquired"
+        and envelope is not None
+        and not transition_blockers
+    ):
+        max_age = min(max(lease_ttl_seconds, 1), 86_400)
+        for candidate_now in range(now, now - max_age - 1, -1):
+            candidate = dict(proposed)
+            candidate["expires_at"] = candidate_now + lease_ttl_seconds
+            candidate_event = {"sequence": next_sequence, **candidate}
+            candidate_envelope = deepcopy(envelope)
+            candidate_journal = candidate_envelope.setdefault("journal", {})
+            if not isinstance(candidate_journal, dict):
+                break
+            candidate_events = list(candidate_journal.get("events", []))
+            candidate_events.append(candidate_event)
+            candidate_journal["events"] = candidate_events
+            candidate_content = _serialize_json(candidate_envelope)
+            if hashlib.sha256(candidate_content).hexdigest() == confirmation:
+                now = candidate_now
+                facts["now_unix"] = now
+                proposed = candidate
+                transition_event = candidate_event
+                break
+
     if transition_event is not None and revised_envelope is not None:
         journal = revised_envelope.setdefault("journal", {})
         if isinstance(journal, dict):

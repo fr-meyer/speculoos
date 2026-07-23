@@ -1183,6 +1183,67 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(replayed.selected_task.task_id, "pr-101-first")
         self.assertEqual(replayed.transition_count, 1)
 
+    def test_non_object_journal_event_fails_closed(self) -> None:
+        repo = self.initialized_repo()
+        payload = self.load_journal(repo)
+        payload["journal"]["events"].append("malformed-event")
+        self.write_journal(repo, payload)
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("event 2 must be an object", " ".join(report["blockers"]))
+        self.assertEqual(self.load_journal(repo), payload)
+
+    def test_control_transition_cannot_bypass_tampered_plan_binding(self) -> None:
+        repo = self.initialized_repo()
+        dry_run = collect_reducer_step(self.step_args(repo, pause=True))
+        self.assertEqual(dry_run["status"], "ok", dry_run["blockers"])
+        payload = self.load_journal(repo)
+        payload["source"]["head_sha"] = "0" * 40
+        self.write_journal(repo, payload)
+
+        report = collect_reducer_step(
+            self.step_args(
+                repo,
+                pause=True,
+                apply=True,
+                confirmation=dry_run["facts"]["step_plan_sha256"],
+            )
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("immutable source", " ".join(report["blockers"]))
+        self.assertEqual(len(self.load_journal(repo)["journal"]["events"]), 1)
+
+    def test_default_clock_lease_confirmation_survives_next_second(self) -> None:
+        repo = self.initialized_repo()
+        select_dry = collect_reducer_step(self.step_args(repo))
+        selected = collect_reducer_step(
+            self.step_args(
+                repo,
+                apply=True,
+                confirmation=select_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(selected["status"], "ok", selected["blockers"])
+
+        with mock.patch("speculoos.ritournelle.time.time", return_value=1_700_000_100):
+            lease_dry = collect_reducer_step(self.step_args(repo, now_unix=None))
+        with mock.patch("speculoos.ritournelle.time.time", return_value=1_700_000_101):
+            lease_apply = collect_reducer_step(
+                self.step_args(
+                    repo,
+                    now_unix=None,
+                    apply=True,
+                    confirmation=lease_dry["facts"]["step_plan_sha256"],
+                )
+            )
+
+        self.assertEqual(lease_apply["status"], "ok", lease_apply["blockers"])
+        self.assertEqual(lease_apply["facts"]["now_unix"], 1_700_000_100)
+        self.assertEqual(lease_apply["proposed_transition"]["event"], "lease_acquired")
+
     def test_apply_requires_exact_confirmation_and_replay_matches_state(self) -> None:
         repo = self.initialized_repo()
         dry_run = collect_reducer_step(self.step_args(repo))

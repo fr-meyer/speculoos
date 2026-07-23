@@ -1899,8 +1899,10 @@ Supported journal events after `project_initialized`:
 ```
 
 Control and stop events include `lease_released`, `pause_set`, `pause_cleared`,
-`cancel_set`, `manual_gate_set`, and `manual_gate_cleared`. Sequence numbers must
-remain contiguous from 1. Unknown, malformed, duplicate, or out-of-order events
+`cancel_set`, `manual_gate_set`, and `manual_gate_cleared`. Every control append
+still validates immutable project, source, task-contract, task, branch, and exact
+base bindings before it may write. Sequence numbers must remain contiguous from
+1. Unknown, malformed (including non-object), duplicate, or out-of-order events
 fail closed during replay.
 
 Immutable bindings:
@@ -1934,7 +1936,11 @@ speculoos ritournelle step \
 
 Apply rewrites only the Git-private journal at
 `git-private:speculoos/ritournelle/<project-id>/journal.json`, preserving mode
-`0600` and exact prior-byte checks before append.
+`0600` and exact prior-byte checks before append. For default-clock lease
+acquisition, apply recovers the exact recent dry-run timestamp from the supplied
+digest within the bounded lease-confirmation window; the confirmation therefore
+continues to bind the precise journal bytes even when dry-run and apply occur in
+different seconds.
 
 ### Croquis Verification Report Format
 
