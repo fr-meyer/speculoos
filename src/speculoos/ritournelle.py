@@ -1727,7 +1727,7 @@ def _validate_journal_event_shape(event: dict[str, Any], sequence: int, blockers
         if not isinstance(expires_at, int) or expires_at < 0:
             blockers.append(f"ritournelle journal event {sequence} expires_at must be a non-negative integer")
     elif event_type == "lease_released":
-        for key in ("lease_id", "reason"):
+        for key in ("lease_id", "owner", "reason"):
             if not _text(event.get(key)):
                 blockers.append(f"ritournelle journal event {sequence} missing {key}")
     elif event_type in {"pause_set", "cancel_set"}:
@@ -1782,6 +1782,54 @@ def _apply_journal_event(state: ReducerState, event: dict[str, Any], event_type:
             state.manual_gate = None
 
 
+def _replay_transition_blockers(
+    state: ReducerState,
+    event: dict[str, Any],
+    event_type: str,
+    sequence: int,
+) -> list[str]:
+    errors: list[str] = []
+    if sequence == 1:
+        return errors
+    if event_type == "project_initialized":
+        errors.append("project_initialized is only legal as the first journal event")
+        return errors
+    if state.cancelled:
+        errors.append(f"ritournelle journal event {sequence} is illegal after cancellation")
+        return errors
+    if event_type == "task_selected":
+        if not state.plan_sha256 or state.selected_task is not None:
+            errors.append(f"ritournelle journal event {sequence} task_selected is not legal in the current state")
+        if state.paused or state.manual_gate:
+            errors.append(f"ritournelle journal event {sequence} task_selected bypasses a control stop")
+    elif event_type == "lease_acquired":
+        if state.selected_task is None or state.lease is not None:
+            errors.append(f"ritournelle journal event {sequence} lease_acquired is not legal in the current state")
+        elif _text(event.get("task_id")) != state.selected_task.task_id:
+            errors.append(f"ritournelle journal event {sequence} lease task does not match selected task")
+        if state.paused or state.manual_gate:
+            errors.append(f"ritournelle journal event {sequence} lease_acquired bypasses a control stop")
+    elif event_type == "lease_released":
+        if state.lease is None:
+            errors.append(f"ritournelle journal event {sequence} lease_released has no active lease")
+        else:
+            if _text(event.get("lease_id")) != state.lease.lease_id:
+                errors.append(f"ritournelle journal event {sequence} lease_released does not match the active lease")
+            if _text(event.get("owner")) != state.lease.owner:
+                errors.append(f"ritournelle journal event {sequence} lease_released owner does not match the active lease")
+    elif event_type == "pause_set" and state.paused:
+        errors.append(f"ritournelle journal event {sequence} pause_set is not a state transition")
+    elif event_type == "pause_cleared" and not state.paused:
+        errors.append(f"ritournelle journal event {sequence} pause_cleared has no pause to clear")
+    elif event_type == "cancel_set" and state.cancelled:
+        errors.append(f"ritournelle journal event {sequence} cancel_set is not a state transition")
+    elif event_type == "manual_gate_set" and state.manual_gate is not None:
+        errors.append(f"ritournelle journal event {sequence} manual_gate_set overwrites an active gate")
+    elif event_type == "manual_gate_cleared" and state.manual_gate != _text(event.get("gate")):
+        errors.append(f"ritournelle journal event {sequence} manual_gate_cleared does not match the active gate")
+    return errors
+
+
 def replay_reducer_state(events: list[Any], blockers: list[str]) -> ReducerState:
     state = ReducerState()
     if not events:
@@ -1805,6 +1853,7 @@ def replay_reducer_state(events: list[Any], blockers: list[str]) -> ReducerState
             continue
         if index == 1 and event_type != "project_initialized":
             blockers.append("ritournelle journal must begin with project_initialized")
+        blockers.extend(_replay_transition_blockers(state, event, event_type, sequence))
         _apply_journal_event(state, event, event_type)
     expected = set(range(1, len(events) + 1))
     if seen_sequences != expected:
@@ -1848,11 +1897,12 @@ def _propose_control_transition(
             return None
         return {"event": "manual_gate_cleared", "gate": clear_gate}
     if bool(getattr(args, "release_lease", False)):
-        if state.lease is None:
+        if state.lease is None or state.lease.owner != _text(getattr(args, "lease_owner", None)):
             return None
         return {
             "event": "lease_released",
             "lease_id": state.lease.lease_id,
+            "owner": state.lease.owner,
             "reason": _text(getattr(args, "release_reason", None)) or "operator_release",
         }
     return None
@@ -1907,6 +1957,7 @@ def _propose_automatic_transition(
         return {
             "event": "lease_released",
             "lease_id": state.lease.lease_id,
+            "owner": state.lease.owner,
             "reason": "step_complete",
         }
     return None
@@ -2091,8 +2142,20 @@ def _transactional_replace_journal(
             raise OSError("Ritournelle private journal is unavailable")
         if current != expected_content:
             raise OSError("Ritournelle private journal changed before apply commit")
-        staged.append(_stage_output(private_root, output, parents, created_dirs))
-        item = staged[0]
+        # Keep a private, fsynced copy of the exact prior bytes. The replacement
+        # below is atomic; this copy is only needed if post-replace verification
+        # discovers that the staged inode was not installed as expected.
+        prior_output = TransactionOutput(
+            path=relative,
+            content=expected_content,
+            mode=0o600,
+            required_existing_mode=0o600,
+            root=private_root,
+        )
+        prior_item = _stage_output(private_root, prior_output, parents, created_dirs)
+        staged.append(prior_item)
+        item = _stage_output(private_root, output, parents, created_dirs)
+        staged.append(item)
         destination_name = Path(output.path).name
         if not _output_parent_matches_path(private_root, journal_fs_path, item.parent):
             raise OSError("Ritournelle journal parent changed before replace")
@@ -2104,13 +2167,11 @@ def _transactional_replace_journal(
         )
         if existing_state != "identical":
             raise OSError("Ritournelle private journal no longer matches the dry-run state")
-        os.unlink(destination_name, dir_fd=item.parent)
-        os.link(
+        os.replace(
             item.temporary_name,
             destination_name,
             src_dir_fd=item.parent,
             dst_dir_fd=item.parent,
-            follow_symlinks=False,
         )
         replaced = True
         if (
@@ -2126,24 +2187,22 @@ def _transactional_replace_journal(
     except (OSError, ValueError) as exc:
         blockers.append(f"Ritournelle journal update failed: {exc}")
         if replaced and staged:
-            item = staged[0]
+            prior_item = staged[0]
+            item = staged[1]
             destination_name = Path(output.path).name
             current = _entry_stat(item.parent, destination_name)
-            if current is not None:
+            if current is not None and _same_inode(current, item.temporary_stat):
                 try:
-                    os.unlink(destination_name, dir_fd=item.parent)
-                except OSError:
-                    pass
-            try:
-                os.link(
-                    item.temporary_name,
-                    destination_name,
-                    src_dir_fd=item.parent,
-                    dst_dir_fd=item.parent,
-                    follow_symlinks=False,
-                )
-            except OSError:
-                pass
+                    os.replace(
+                        prior_item.temporary_name,
+                        destination_name,
+                        src_dir_fd=prior_item.parent,
+                        dst_dir_fd=prior_item.parent,
+                    )
+                except OSError as rollback_error:
+                    blockers.append(f"Ritournelle journal rollback failed: {rollback_error}")
+            else:
+                blockers.append("Ritournelle journal changed during failed replacement; rollback refused")
     finally:
         for item in staged:
             temporary = _entry_stat(item.parent, item.temporary_name)

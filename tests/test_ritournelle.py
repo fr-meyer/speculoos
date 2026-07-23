@@ -1296,6 +1296,83 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(blocked["status"], "blocked")
         self.assertIn("lease is held by owner-a", " ".join(blocked["blockers"]))
 
+    def test_foreign_owner_cannot_release_active_lease(self) -> None:
+        repo = self.initialized_repo()
+        select_dry = collect_reducer_step(self.step_args(repo))
+        collect_reducer_step(
+            self.step_args(repo, apply=True, confirmation=select_dry["facts"]["step_plan_sha256"])
+        )
+        lease_dry = collect_reducer_step(self.step_args(repo, lease_owner="owner-a"))
+        lease_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                lease_owner="owner-a",
+                apply=True,
+                confirmation=lease_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(lease_apply["status"], "ok", lease_apply["blockers"])
+        before = self.journal_path(repo).read_bytes()
+
+        release = collect_reducer_step(
+            self.step_args(repo, lease_owner="owner-b", release_lease=True)
+        )
+
+        self.assertEqual(release["status"], "blocked")
+        self.assertIn("lease is held by owner-a", " ".join(release["blockers"]))
+        self.assertEqual(self.journal_path(repo).read_bytes(), before)
+
+    def test_replay_rejects_illegal_transition_sequence(self) -> None:
+        repo = self.initialized_repo()
+        payload = self.load_journal(repo)
+        payload["journal"]["events"].append(
+            {
+                "sequence": 2,
+                "event": "lease_acquired",
+                "lease_id": "before-selection",
+                "owner": "owner-a",
+                "expires_at": 1_700_000_300,
+                "task_id": "pr-101-first",
+            }
+        )
+        self.write_journal(repo, payload)
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("lease_acquired is not legal", " ".join(report["blockers"]))
+
+    def test_failed_journal_replacement_restores_exact_prior_bytes(self) -> None:
+        repo = self.initialized_repo()
+        dry = collect_reducer_step(self.step_args(repo))
+        before = self.journal_path(repo).read_bytes()
+        real_entry_state = ritournelle_module._entry_state
+        calls = 0
+
+        def fail_post_replace(*args: object, **kwargs: object) -> str:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                return "unsafe"
+            return real_entry_state(*args, **kwargs)
+
+        with mock.patch(
+            "speculoos.ritournelle._entry_state",
+            side_effect=fail_post_replace,
+        ):
+            report = collect_reducer_step(
+                self.step_args(
+                    repo,
+                    apply=True,
+                    confirmation=dry["facts"]["step_plan_sha256"],
+                )
+            )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("verification failed after replace", " ".join(report["blockers"]))
+        self.assertEqual(self.journal_path(repo).read_bytes(), before)
+        self.assertEqual(self.journal_path(repo).stat().st_mode & 0o777, 0o600)
+
     def test_expired_lease_blocks_automatic_transition(self) -> None:
         repo = self.initialized_repo()
         select_dry = collect_reducer_step(self.step_args(repo, now_unix=1_700_000_000))
