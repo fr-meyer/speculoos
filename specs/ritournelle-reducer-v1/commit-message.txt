@@ -1,0 +1,6 @@
+Add replay-safe Ritournelle reducer
+
+Implement ritournelle-reducer-v1 with immutable project-plan, exact base-commit,
+and task-contract integrity checks. Append at most one typed journal event per
+confirmed step and fail closed on stale state, leases, control gates, timeout, or
+exhausted limits without worker or external writes.

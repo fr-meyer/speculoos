@@ -468,17 +468,21 @@ def _check_task_identity(
 
     if not task_id:
         return
-    mentioned = sorted(set(re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)))
-    if not mentioned:
+    task_pattern = rf"(?<![a-z0-9-]){re.escape(task_id)}(?![a-z0-9-])"
+    if not re.search(task_pattern, corpus, flags=re.IGNORECASE):
         checks.append(_check("task_reference_consistency", "failed", "task id not mentioned"))
         blockers.append("PR body or commit message must mention the task id")
         return
-    mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
+    mentioned = sorted(set(re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)))
+    if re.fullmatch(r"pr-\d+[a-z0-9-]*", task_id, flags=re.IGNORECASE):
+        mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
+    else:
+        mismatches = []
     if mismatches:
         checks.append(_check("task_reference_consistency", "failed", ", ".join(mismatches)[:300]))
         blockers.append("PR body, commit message, or task metadata mentions a different task id")
     else:
-        checks.append(_check("task_reference_consistency", "passed", f"{len(mentioned)} task reference(s)"))
+        checks.append(_check("task_reference_consistency", "passed", "exact task id mentioned"))
 
     anchors = _scope_anchors(task_payload)
     if not anchors:

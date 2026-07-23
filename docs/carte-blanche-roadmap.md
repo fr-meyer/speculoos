@@ -1020,6 +1020,16 @@ Landed implementation order after reconciliation:
     gate. It rolls back its files on
     any drift or output failure. It adds no worker, branch,
     push, PR, review, merge, release, or external authority.
+17. **Ritournelle replay-safe reducer step.** `ritournelle step` replays the
+    Git-private append-only journal, recomputes the immutable project plan, verifies
+    the exact bound base commit, and revalidates selected task-contract bytes,
+    identity, and branch bindings before advancing. It dry-runs at most one typed
+    transition per invocation. Apply appends exactly one event after
+    `--confirm <step_plan_sha256>` while preserving journal mode `0600` and exact
+    prior-byte checks. Automatic advancement stops on stale base, contract drift,
+    foreign active lease, pause, cancel, manual gate, timeout, or exhausted limits.
+    This slice still performs no worker, worktree, branch, publication, review,
+    merge, or external write.
 
 The shared evidence contract is complete for the current adapter set. This
 Reprise stitching does not add an adapter or executor authority. A further
@@ -1038,8 +1048,9 @@ Remaining implementation order:
    feature must return to queue selection; a single PR closeout is not project
    completion while an eligible episode remains.
    Queue normalization and deterministic project materialization are the landed
-   foundation; the replay-safe reducer and all later execution/publication
-   transitions remain separate bounded slices.
+   foundation; the replay-safe reducer now performs one append-only journal
+   transition per `ritournelle step` while lane preparation and all later
+   execution/publication transitions remain separate bounded slices.
    Stable promotion, releases, deployment, credentials, rulesets, app
    permissions, model routes, and destructive cleanup remain outside the loop.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy

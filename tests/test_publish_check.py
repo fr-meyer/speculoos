@@ -129,6 +129,44 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         self.assertEqual(statuses["publication_boundary"], "passed")
         self.assertEqual(statuses["scrub_patterns"], "passed")
 
+    def test_publish_check_accepts_exact_semantic_task_id(self) -> None:
+        repo = self.make_repo()
+        semantic_task = "ritournelle-reducer-v1"
+        git(repo, "checkout", "dev")
+        (repo / f".speculoos/tasks/{semantic_task}.yaml").write_text(
+            "\n".join(
+                [
+                    f"id: {semantic_task}",
+                    "title: Add Ritournelle reducer",
+                    "branch: feature",
+                    "base_branch: dev",
+                    "scope:",
+                    "  - add Ritournelle reducer",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        git(repo, "add", f".speculoos/tasks/{semantic_task}.yaml")
+        git(repo, "commit", "-m", "add semantic task metadata")
+        git(repo, "checkout", "feature")
+        git(repo, "rebase", "dev")
+        body_path, commit_path = self.write_packet(
+            body=self.valid_body() + f"\nTask: `{semantic_task}`\nAdd Ritournelle reducer.\n"
+        )
+        commit_path.write_text(
+            f"Add Ritournelle reducer\n\nTask: {semantic_task}\n",
+            encoding="utf-8",
+        )
+        args = self.args(repo, body_path, commit_path)
+        args.task = semantic_task
+
+        report = collect_publish_check(args)
+
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["task_reference_consistency"], "passed")
+
     def test_publish_check_blocks_ambiguous_delivery_wording(self) -> None:
         repo = self.make_repo()
         body_path, commit_path = self.write_packet(body=self.valid_body() + "\nStop before merge.\n")

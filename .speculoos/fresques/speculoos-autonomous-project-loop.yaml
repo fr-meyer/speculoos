@@ -118,7 +118,7 @@ tasks:
   - git diff --check
   depends_on:
   - pr-295-feuilleton-queue-contract
-- id: pr-297-ritournelle-reducer
+- id: ritournelle-reducer-v1
   summary: Add a replay-safe single-transition reducer with event journal, immutable
     bindings, lease ownership, pause, cancel, limits, and explicit next actions
   allowed_paths:
@@ -141,7 +141,7 @@ tasks:
   - git diff --check
   depends_on:
   - pr-296-ritournelle-project-init
-- id: pr-298-ritournelle-prepare-lane
+- id: ritournelle-prepare-lane-v1
   summary: Hydrate exactly one eligible task and prepare its isolated Manège lane
     through reusable planning collectors
   allowed_paths:
@@ -170,8 +170,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-297-ritournelle-reducer
-- id: pr-299-runtime-receipt-execute
+  - ritournelle-reducer-v1
+- id: runtime-receipt-execute-v1
   summary: Issue one-time runtime-gate receipts and compose one bounded Manège executor
     attempt with post-run scope and validation checks
   allowed_paths:
@@ -199,8 +199,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-298-ritournelle-prepare-lane
-- id: pr-300-moulinette-auto-commit
+  - ritournelle-prepare-lane-v1
+- id: moulinette-auto-commit-v1
   summary: Add optional exact-scope Moulinette auto-commit only after every configured
     validation succeeds
   allowed_paths:
@@ -223,8 +223,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-299-runtime-receipt-execute
-- id: pr-301-feature-publication-bridge
+  - runtime-receipt-execute-v1
+- id: feature-publication-bridge-v1
   summary: Add an idempotent approved-broker feature publication adapter for exact
     committed branches and dev pull requests
   allowed_paths:
@@ -251,8 +251,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-300-moulinette-auto-commit
-- id: pr-302-exact-head-review-reconcile
+  - moulinette-auto-commit-v1
+- id: exact-head-review-reconcile-v1
   summary: Request exact-head Mergeguez review once, reconcile pending or completed
     evidence across bounded ticks, and invalidate stale-head results
   allowed_paths:
@@ -281,8 +281,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-301-feature-publication-bridge
-- id: pr-303-reprise-execute
+  - feature-publication-bridge-v1
+- id: reprise-execute-v1
   summary: Execute one bounded fixer attempt from exact-head selected Épingles, then
     revalidate, commit, republish, and require fresh review
   allowed_paths:
@@ -313,8 +313,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-302-exact-head-review-reconcile
-- id: pr-304-integration-closeout-advance
+  - exact-head-review-reconcile-v1
+- id: integration-closeout-advance-v1
   summary: Reuse eligible dev auto-merge and cleanup, apply exact live closeout evidence
     atomically, advance the Feuilleton, and return to queue selection
   allowed_paths:
@@ -352,8 +352,8 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-303-reprise-execute
-- id: pr-305-ritournelle-supervisor
+  - reprise-execute-v1
+- id: ritournelle-supervisor-v1
   summary: Add a bounded supervisor that repeatedly performs one safe transition and
     continues across features until queue exhaustion or a named gate
   allowed_paths:
@@ -376,7 +376,7 @@ tasks:
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   depends_on:
-  - pr-304-integration-closeout-advance
+  - integration-closeout-advance-v1
 ready_state:
   status: ready
   missing: []

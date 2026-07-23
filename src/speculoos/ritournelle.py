@@ -1,4 +1,4 @@
-"""Deterministic, repo-local Ritournelle project initialization."""
+"""Deterministic, repo-local Ritournelle project initialization and reduction."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import os
 import secrets
 import stat
 import subprocess
+import time
 from argparse import Namespace
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
@@ -44,6 +46,20 @@ DELIVERY_POLICY = {
     "target_branch": "dev",
 }
 GIT_OBJECT_ID_LENGTHS = {40, 64}
+REDUCER_EVENT_TYPES = {
+    "project_initialized",
+    "task_selected",
+    "lease_acquired",
+    "lease_released",
+    "pause_set",
+    "pause_cleared",
+    "cancel_set",
+    "manual_gate_set",
+    "manual_gate_cleared",
+}
+DEFAULT_LEASE_OWNER = "ritournelle"
+DEFAULT_LEASE_TTL_SECONDS = 300
+DEFAULT_MAX_TRANSITIONS = 10_000
 
 
 @dataclass(frozen=True)
@@ -1548,16 +1564,830 @@ def project_init_command(args: Namespace) -> int:
     return 1 if report["blockers"] else 0
 
 
+@dataclass(frozen=True)
+class SelectedTask:
+    """One immutable task binding selected by the reducer."""
+
+    task_id: str
+    episode_id: str
+    contract_sha256: str
+    base_branch: str
+    head_branch: str
+
+
+@dataclass(frozen=True)
+class ActiveLease:
+    """One reducer lease binding a single owner to one task."""
+
+    lease_id: str
+    owner: str
+    expires_at: int
+    task_id: str
+
+
+@dataclass
+class ReducerState:
+    """Replayed reducer state reconstructed from the append-only journal."""
+
+    plan_sha256: str = ""
+    paused: bool = False
+    cancelled: bool = False
+    manual_gate: str | None = None
+    selected_task: SelectedTask | None = None
+    lease: ActiveLease | None = None
+    transition_count: int = 0
+    last_sequence: int = 0
+    stop_reason: str | None = None
+
+    def fingerprint(self) -> str:
+        payload: dict[str, Any] = {
+            "plan_sha256": self.plan_sha256,
+            "paused": self.paused,
+            "cancelled": self.cancelled,
+            "manual_gate": self.manual_gate,
+            "transition_count": self.transition_count,
+            "last_sequence": self.last_sequence,
+            "stop_reason": self.stop_reason,
+        }
+        if self.selected_task is not None:
+            payload["selected_task"] = {
+                "task_id": self.selected_task.task_id,
+                "episode_id": self.selected_task.episode_id,
+                "contract_sha256": self.selected_task.contract_sha256,
+                "base_branch": self.selected_task.base_branch,
+                "head_branch": self.selected_task.head_branch,
+            }
+        if self.lease is not None:
+            payload["lease"] = {
+                "lease_id": self.lease.lease_id,
+                "owner": self.lease.owner,
+                "expires_at": self.lease.expires_at,
+                "task_id": self.lease.task_id,
+            }
+        return canonical_payload_sha256(payload)
+
+
+def _is_sha256_digest(value: object) -> bool:
+    text = _text(value)
+    return len(text) == 64 and all(character in "0123456789abcdef" for character in text)
+
+
+def _read_private_journal_bytes(repo: Path, project_id: str, blockers: list[str]) -> bytes | None:
+    journal_fs_path = _git_private_path(repo, JOURNAL_PRIVATE_ROOT / project_id / "journal.json")
+    private_root = _git_private_root(repo)
+    if journal_fs_path is None or private_root is None or not journal_fs_path.is_file():
+        blockers.append("Ritournelle private journal is missing or unavailable")
+        return None
+    parent, status = _open_output_parent(private_root, journal_fs_path, create=False)
+    if parent is None or status != "ok":
+        blockers.append("Ritournelle private journal parent is unsafe")
+        return None
+    try:
+        if not _output_parent_matches_path(private_root, journal_fs_path, parent):
+            blockers.append("Ritournelle private journal parent changed before read")
+            return None
+        current = os.stat(journal_fs_path.name, dir_fd=parent, follow_symlinks=False)
+        if not stat.S_ISREG(current.st_mode):
+            blockers.append("Ritournelle private journal is not a stable regular file")
+            return None
+        if stat.S_IMODE(current.st_mode) != 0o600:
+            blockers.append("Ritournelle private journal must be mode 0600")
+            return None
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+        )
+        descriptor = os.open(journal_fs_path.name, flags, dir_fd=parent)
+        try:
+            chunks: list[bytes] = []
+            while True:
+                chunk = os.read(descriptor, 65_536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            return b"".join(chunks)
+        finally:
+            os.close(descriptor)
+    finally:
+        os.close(parent)
+
+
+def _load_project_envelope(
+    repo: Path,
+    project_id: str,
+    blockers: list[str],
+) -> tuple[dict[str, Any], bytes] | None:
+    raw = _read_private_journal_bytes(repo, project_id, blockers)
+    if raw is None:
+        return None
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
+        blockers.append("Ritournelle private journal must be valid UTF-8 JSON")
+        return None
+    if not isinstance(payload, dict):
+        blockers.append("Ritournelle private journal must contain a JSON object")
+        return None
+    if _text(payload.get("kind")) != PROJECT_KIND:
+        blockers.append(f"Ritournelle private journal kind must be {PROJECT_KIND}")
+    if _text(payload.get("id")) != project_id:
+        blockers.append("Ritournelle private journal project id does not match --project-id")
+    journal = payload.get("journal")
+    if not isinstance(journal, dict):
+        blockers.append("Ritournelle private journal envelope must include journal")
+    if blockers:
+        return None
+    return payload, raw
+
+
+def _validate_journal_event_shape(event: dict[str, Any], sequence: int, blockers: list[str]) -> str:
+    if event.get("sequence") != sequence:
+        blockers.append(f"ritournelle journal event {sequence} has out-of-order sequence")
+        return ""
+    event_type = _text(event.get("event"))
+    if event_type not in REDUCER_EVENT_TYPES:
+        blockers.append(f"ritournelle journal event {sequence} has unknown event type")
+        return ""
+    if event_type == "project_initialized":
+        if not _is_sha256_digest(event.get("plan_sha256")):
+            blockers.append(f"ritournelle journal event {sequence} plan_sha256 must be lowercase SHA-256")
+    elif event_type == "task_selected":
+        for key in ("task_id", "episode_id", "contract_sha256", "base_branch", "head_branch"):
+            if not _text(event.get(key)):
+                blockers.append(f"ritournelle journal event {sequence} missing {key}")
+        if not _is_sha256_digest(event.get("contract_sha256")):
+            blockers.append(f"ritournelle journal event {sequence} contract_sha256 must be lowercase SHA-256")
+    elif event_type == "lease_acquired":
+        for key in ("lease_id", "owner", "task_id"):
+            if not _text(event.get(key)):
+                blockers.append(f"ritournelle journal event {sequence} missing {key}")
+        expires_at = event.get("expires_at")
+        if not isinstance(expires_at, int) or expires_at < 0:
+            blockers.append(f"ritournelle journal event {sequence} expires_at must be a non-negative integer")
+    elif event_type == "lease_released":
+        for key in ("lease_id", "reason"):
+            if not _text(event.get(key)):
+                blockers.append(f"ritournelle journal event {sequence} missing {key}")
+    elif event_type in {"pause_set", "cancel_set"}:
+        if not _text(event.get("reason")):
+            blockers.append(f"ritournelle journal event {sequence} missing reason")
+    elif event_type == "manual_gate_set":
+        for key in ("gate", "detail"):
+            if not _text(event.get(key)):
+                blockers.append(f"ritournelle journal event {sequence} missing {key}")
+    elif event_type == "manual_gate_cleared":
+        if not _text(event.get("gate")):
+            blockers.append(f"ritournelle journal event {sequence} missing gate")
+    return event_type
+
+
+def _apply_journal_event(state: ReducerState, event: dict[str, Any], event_type: str) -> None:
+    state.last_sequence = int(event.get("sequence", state.last_sequence))
+    if event_type == "project_initialized":
+        state.plan_sha256 = _text(event.get("plan_sha256"))
+        return
+    state.transition_count += 1
+    if event_type == "task_selected":
+        state.selected_task = SelectedTask(
+            task_id=_text(event.get("task_id")),
+            episode_id=_text(event.get("episode_id")),
+            contract_sha256=_text(event.get("contract_sha256")),
+            base_branch=_text(event.get("base_branch")),
+            head_branch=_text(event.get("head_branch")),
+        )
+        state.lease = None
+    elif event_type == "lease_acquired":
+        state.lease = ActiveLease(
+            lease_id=_text(event.get("lease_id")),
+            owner=_text(event.get("owner")),
+            expires_at=int(event.get("expires_at", 0)),
+            task_id=_text(event.get("task_id")),
+        )
+    elif event_type == "lease_released":
+        if state.lease is not None and state.lease.lease_id == _text(event.get("lease_id")):
+            state.lease = None
+    elif event_type == "pause_set":
+        state.paused = True
+    elif event_type == "pause_cleared":
+        state.paused = False
+    elif event_type == "cancel_set":
+        state.cancelled = True
+        state.stop_reason = _text(event.get("reason")) or "cancelled"
+    elif event_type == "manual_gate_set":
+        state.manual_gate = _text(event.get("gate"))
+    elif event_type == "manual_gate_cleared":
+        if state.manual_gate == _text(event.get("gate")):
+            state.manual_gate = None
+
+
+def replay_reducer_state(events: list[dict[str, Any]], blockers: list[str]) -> ReducerState:
+    state = ReducerState()
+    if not events:
+        blockers.append("ritournelle journal events must be non-empty")
+        return state
+    seen_sequences: set[int] = set()
+    for index, event in enumerate(events, start=1):
+        if not isinstance(event, dict):
+            blockers.append(f"ritournelle journal event {index} must be an object")
+            continue
+        sequence = event.get("sequence")
+        if not isinstance(sequence, int):
+            blockers.append(f"ritournelle journal event {index} sequence must be an integer")
+            continue
+        if sequence in seen_sequences:
+            blockers.append(f"ritournelle journal event {index} duplicates sequence {sequence}")
+            continue
+        seen_sequences.add(sequence)
+        event_type = _validate_journal_event_shape(event, sequence, blockers)
+        if not event_type:
+            continue
+        if index == 1 and event_type != "project_initialized":
+            blockers.append("ritournelle journal must begin with project_initialized")
+        _apply_journal_event(state, event, event_type)
+    expected = set(range(1, len(events) + 1))
+    if seen_sequences != expected:
+        blockers.append("ritournelle journal events must use contiguous sequence numbers starting at 1")
+    return state
+
+
+def _resolve_git_base_head(repo: Path, base: str) -> str | None:
+    head = _git_text(repo, "rev-parse", "--verify", f"refs/heads/{base}^{{commit}}")
+    return head if head and _is_full_git_object_id(head) else None
+
+
+def _propose_control_transition(
+    args: Namespace,
+    state: ReducerState,
+    *,
+    now: int,
+) -> dict[str, Any] | None:
+    if bool(getattr(args, "pause", False)):
+        if state.paused:
+            return None
+        return {"event": "pause_set", "reason": _text(getattr(args, "pause_reason", None)) or "operator_pause"}
+    if bool(getattr(args, "clear_pause", False)):
+        if not state.paused:
+            return None
+        return {"event": "pause_cleared"}
+    if bool(getattr(args, "cancel", False)):
+        if state.cancelled:
+            return None
+        return {"event": "cancel_set", "reason": _text(getattr(args, "cancel_reason", None)) or "operator_cancel"}
+    gate = _text(getattr(args, "set_manual_gate", None))
+    if gate:
+        return {
+            "event": "manual_gate_set",
+            "gate": gate,
+            "detail": _text(getattr(args, "manual_gate_detail", None)) or "manual gate",
+        }
+    clear_gate = _text(getattr(args, "clear_manual_gate", None))
+    if clear_gate:
+        if state.manual_gate != clear_gate:
+            return None
+        return {"event": "manual_gate_cleared", "gate": clear_gate}
+    if bool(getattr(args, "release_lease", False)):
+        if state.lease is None:
+            return None
+        return {
+            "event": "lease_released",
+            "lease_id": state.lease.lease_id,
+            "reason": _text(getattr(args, "release_reason", None)) or "operator_release",
+        }
+    return None
+
+
+def _propose_automatic_transition(
+    repo: Path,
+    envelope: dict[str, Any],
+    state: ReducerState,
+    blockers: list[str],
+    *,
+    owner: str,
+    now: int,
+    lease_ttl_seconds: int,
+) -> dict[str, Any] | None:
+    if state.selected_task is None:
+        contracts = envelope.get("task_contracts")
+        if not isinstance(contracts, list) or not contracts:
+            return None
+        first = contracts[0]
+        if not isinstance(first, dict):
+            return None
+        summary = _load_task_contract_summary(
+            repo,
+            _text(envelope.get("id")),
+            first,
+            blockers,
+        )
+        if not summary:
+            return None
+        return {
+            "event": "task_selected",
+            **summary,
+        }
+    if state.lease is None:
+        lease_binding = canonical_payload_sha256(
+            {
+                "plan_sha256": state.plan_sha256,
+                "task_id": state.selected_task.task_id,
+                "owner": owner,
+                "transition_sequence": state.transition_count + 1,
+            }
+        )
+        return {
+            "event": "lease_acquired",
+            "lease_id": lease_binding[:16],
+            "owner": owner,
+            "expires_at": now + lease_ttl_seconds,
+            "task_id": state.selected_task.task_id,
+        }
+    if state.lease.owner == owner and state.lease.expires_at > now:
+        return {
+            "event": "lease_released",
+            "lease_id": state.lease.lease_id,
+            "reason": "step_complete",
+        }
+    return None
+
+
+def _reducer_stop_reasons(
+    args: Namespace,
+    state: ReducerState,
+    *,
+    owner: str,
+    now: int,
+    requested_base: str,
+    resolved_base_head: str | None,
+    repo: Path,
+    bound_task_id: str,
+    bound_project_id: str,
+    envelope: dict[str, Any],
+) -> list[str]:
+    blockers: list[str] = []
+    if bound_project_id and _text(envelope.get("id")) != bound_project_id:
+        blockers.append("immutable project binding mismatch")
+    source = envelope.get("source")
+    contracts = envelope.get("task_contracts")
+    source_head = ""
+    if not isinstance(source, dict) or not isinstance(contracts, list):
+        blockers.append("immutable project plan binding is malformed")
+    else:
+        expected_plan_sha256 = canonical_payload_sha256(
+            {
+                "schema_version": PROJECT_SCHEMA_VERSION,
+                "project_id": _text(envelope.get("id")),
+                "source": source,
+                "task_contracts": contracts,
+            }
+        )
+        if state.plan_sha256 != expected_plan_sha256:
+            blockers.append("immutable source or task-contract plan binding mismatch")
+        source_head = _text(source.get("head_sha"))
+        if not _is_full_git_object_id(source_head):
+            blockers.append("immutable source head binding is malformed")
+    if bound_task_id and state.selected_task is not None and state.selected_task.task_id != bound_task_id:
+        blockers.append("immutable task binding mismatch")
+    if state.selected_task is not None:
+        contracts = envelope.get("task_contracts")
+        selected_contract = next(
+            (
+                contract
+                for contract in contracts
+                if isinstance(contract, dict)
+                and _text(contract.get("task_id")) == state.selected_task.task_id
+            ),
+            None,
+        ) if isinstance(contracts, list) else None
+        if selected_contract is None:
+            blockers.append("selected task contract summary is missing")
+        else:
+            _load_task_contract_summary(repo, _text(envelope.get("id")), selected_contract, blockers)
+    if requested_base != "dev":
+        blockers.append("ritournelle step supports feature_to_dev delivery only")
+    if resolved_base_head != source_head:
+        blockers.append(
+            "stale base branch: "
+            f"expected bound head {source_head or 'missing'}, found {resolved_base_head or 'missing'}"
+        )
+    if state.cancelled:
+        blockers.append("ritournelle reducer is cancelled")
+    if state.paused:
+        blockers.append("ritournelle reducer is paused")
+    if state.manual_gate:
+        blockers.append(f"ritournelle reducer manual gate is set: {state.manual_gate}")
+    raw_max_transitions = getattr(args, "max_transitions", DEFAULT_MAX_TRANSITIONS)
+    max_transitions = int(
+        DEFAULT_MAX_TRANSITIONS if raw_max_transitions is None else raw_max_transitions
+    )
+    if state.transition_count >= max_transitions:
+        blockers.append("ritournelle reducer transition limit is exhausted")
+    deadline = getattr(args, "deadline_unix", None)
+    if isinstance(deadline, int) and now > deadline:
+        blockers.append("ritournelle reducer deadline has elapsed")
+    if state.lease is not None and state.lease.expires_at <= now:
+        blockers.append("ritournelle reducer lease has expired")
+    elif (
+        state.lease is not None
+        and state.lease.owner != owner
+        and state.lease.expires_at > now
+    ):
+        blockers.append(f"ritournelle reducer lease is held by {state.lease.owner}")
+    return blockers
+
+
+def _load_task_contract_summary(
+    repo: Path,
+    project_id: str,
+    contract: dict[str, Any],
+    blockers: list[str],
+) -> dict[str, str]:
+    path = _text(contract.get("path"))
+    task_id = _text(contract.get("task_id"))
+    episode_id = _text(contract.get("episode_id"))
+    contract_sha256 = _text(contract.get("sha256"))
+    expected_path = (TASK_CONTRACT_ROOT / project_id / f"{task_id}.yaml").as_posix()
+    if (
+        not ID_RE.fullmatch(task_id)
+        or not ID_RE.fullmatch(episode_id)
+        or path != expected_path
+        or not _is_sha256_digest(contract_sha256)
+    ):
+        blockers.append("selected task contract summary is malformed or path-unsafe")
+        return {}
+    head_branch = f"speculoos/{task_id}"
+    base_branch = "dev"
+    contract_path = repo / path
+    current = repo
+    for part in PurePosixPath(path).parts:
+        current = current / part
+        if current.is_symlink():
+            blockers.append("selected task contract path must not traverse a symlink")
+            return {}
+    try:
+        content = contract_path.read_bytes()
+    except OSError:
+        blockers.append("selected task contract is missing or unreadable")
+        return {}
+    if hashlib.sha256(content).hexdigest() != contract_sha256:
+        blockers.append("selected task contract bytes do not match the immutable digest")
+        return {}
+    try:
+        payload = yaml.safe_load(content.decode("utf-8"))
+    except (UnicodeError, yaml.YAMLError):
+        payload = None
+    if not isinstance(payload, dict) or validate_task_contract(payload):
+        blockers.append("selected task contract payload is invalid")
+        return {}
+    identity = payload.get("identity") if isinstance(payload.get("identity"), dict) else {}
+    if _text(payload.get("id")) != task_id or _text(payload.get("episode_id")) != episode_id:
+        blockers.append("selected task contract identity does not match the journal summary")
+        return {}
+    base_branch = _text(payload.get("base_branch")) or base_branch
+    head_branch = _text(payload.get("branch")) or _text(identity.get("head_branch")) or head_branch
+    if base_branch != "dev" or head_branch != f"speculoos/{task_id}":
+        blockers.append("selected task contract base or head branch binding is invalid")
+        return {}
+    return {
+        "task_id": task_id,
+        "episode_id": episode_id,
+        "contract_sha256": contract_sha256,
+        "base_branch": base_branch,
+        "head_branch": head_branch,
+    }
+
+
+def _transactional_replace_journal(
+    repo: Path,
+    project_id: str,
+    expected_content: bytes,
+    new_content: bytes,
+) -> tuple[bool, list[str]]:
+    if not _descriptor_transaction_supported():
+        return False, ["Ritournelle journal update requires no-follow directory descriptor support"]
+    private_root = _git_private_root(repo)
+    journal_fs_path = _git_private_path(repo, JOURNAL_PRIVATE_ROOT / project_id / "journal.json")
+    if private_root is None or journal_fs_path is None:
+        return False, ["Git-private Ritournelle journal path is unavailable"]
+    relative = str(journal_fs_path.relative_to(private_root))
+    output = TransactionOutput(
+        path=relative,
+        content=new_content,
+        mode=0o600,
+        required_existing_mode=0o600,
+        root=private_root,
+    )
+    staged: list[StagedOutput] = []
+    parents: dict[str, int] = {}
+    created_dirs: list[CreatedDirectory] = []
+    blockers: list[str] = []
+    transaction_lock: int | None = None
+    replaced = False
+    try:
+        transaction_lock = _acquire_transaction_lock(repo)
+        current = _read_private_journal_bytes(repo, project_id, [])
+        if current is None:
+            raise OSError("Ritournelle private journal is unavailable")
+        if current != expected_content:
+            raise OSError("Ritournelle private journal changed before apply commit")
+        staged.append(_stage_output(private_root, output, parents, created_dirs))
+        item = staged[0]
+        destination_name = Path(output.path).name
+        if not _output_parent_matches_path(private_root, journal_fs_path, item.parent):
+            raise OSError("Ritournelle journal parent changed before replace")
+        existing_state = _entry_state(
+            item.parent,
+            destination_name,
+            expected_content,
+            required_mode=0o600,
+        )
+        if existing_state != "identical":
+            raise OSError("Ritournelle private journal no longer matches the dry-run state")
+        os.unlink(destination_name, dir_fd=item.parent)
+        os.link(
+            item.temporary_name,
+            destination_name,
+            src_dir_fd=item.parent,
+            dst_dir_fd=item.parent,
+            follow_symlinks=False,
+        )
+        replaced = True
+        if (
+            _entry_state(
+                item.parent,
+                destination_name,
+                new_content,
+                required_mode=0o600,
+            )
+            != "identical"
+        ):
+            raise OSError("Ritournelle private journal verification failed after replace")
+    except (OSError, ValueError) as exc:
+        blockers.append(f"Ritournelle journal update failed: {exc}")
+        if replaced and staged:
+            item = staged[0]
+            destination_name = Path(output.path).name
+            current = _entry_stat(item.parent, destination_name)
+            if current is not None:
+                try:
+                    os.unlink(destination_name, dir_fd=item.parent)
+                except OSError:
+                    pass
+            try:
+                os.link(
+                    item.temporary_name,
+                    destination_name,
+                    src_dir_fd=item.parent,
+                    dst_dir_fd=item.parent,
+                    follow_symlinks=False,
+                )
+            except OSError:
+                pass
+    finally:
+        for item in staged:
+            temporary = _entry_stat(item.parent, item.temporary_name)
+            if temporary is not None and _same_inode(temporary, item.temporary_stat):
+                try:
+                    os.unlink(item.temporary_name, dir_fd=item.parent)
+                except OSError:
+                    pass
+        for parent in parents.values():
+            os.close(parent)
+        if transaction_lock is not None:
+            if fcntl is not None:
+                fcntl.flock(transaction_lock, fcntl.LOCK_UN)
+            os.close(transaction_lock)
+    if blockers:
+        return False, blockers
+    return replaced, []
+
+
+def collect_reducer_step(args: Namespace) -> dict[str, Any]:
+    status = collect_status(
+        getattr(args, "repo", "."),
+        getattr(args, "base", "dev"),
+        getattr(args, "repo_slug", None),
+    )
+    repo = Path(status["repo"])
+    blockers = list(status["blockers"])
+    warnings = list(status["warnings"])
+    checks: list[dict[str, str]] = list(status["checks"])
+    facts: dict[str, Any] = dict(status["facts"])
+    apply = bool(getattr(args, "apply", False))
+    confirmation = _text(getattr(args, "confirmation", None))
+    project_id = _text(getattr(args, "project_id", None))
+    bound_task_id = _text(getattr(args, "task_id", None))
+    requested_base = _text(getattr(args, "base", "dev")) or "dev"
+    owner = _text(getattr(args, "lease_owner", None)) or DEFAULT_LEASE_OWNER
+    now = int(getattr(args, "now_unix", None) or time.time())
+    lease_ttl_seconds = int(getattr(args, "lease_ttl_seconds", DEFAULT_LEASE_TTL_SECONDS) or DEFAULT_LEASE_TTL_SECONDS)
+    facts.update(
+        {
+            "ritournelle_mode": "apply" if apply else "dry-run",
+            "project_id": project_id or "missing",
+            "lease_owner": owner,
+            "now_unix": now,
+        }
+    )
+    if not project_id or not ID_RE.fullmatch(project_id):
+        blockers.append("ritournelle step needs --project-id with a slug-safe project id")
+
+    loaded = _load_project_envelope(repo, project_id, blockers) if project_id else None
+    envelope: dict[str, Any] | None = None
+    journal_bytes = b""
+    if loaded is not None:
+        envelope, journal_bytes = loaded
+
+    events: list[dict[str, Any]] = []
+    state = ReducerState()
+    if envelope is not None:
+        journal = envelope.get("journal")
+        raw_events = journal.get("events") if isinstance(journal, dict) else None
+        if isinstance(raw_events, list):
+            events = [dict(item) for item in raw_events if isinstance(item, dict)]
+        state = replay_reducer_state(events, blockers)
+
+    resolved_base_head = _resolve_git_base_head(repo, requested_base) if requested_base else None
+    stop_blockers = (
+        _reducer_stop_reasons(
+            args,
+            state,
+            owner=owner,
+            now=now,
+            requested_base=requested_base,
+            resolved_base_head=resolved_base_head,
+            repo=repo,
+            bound_task_id=bound_task_id,
+            bound_project_id=project_id,
+            envelope=envelope or {},
+        )
+        if envelope is not None
+        else []
+    )
+
+    proposed: dict[str, Any] | None = None
+    control = _propose_control_transition(args, state, now=now)
+    transition_blockers: list[str] = []
+    if control is not None:
+        proposed = control
+    elif envelope is not None:
+        transition_blockers = list(stop_blockers)
+        if not transition_blockers:
+            proposed = _propose_automatic_transition(
+                repo,
+                envelope,
+                state,
+                transition_blockers,
+                owner=owner,
+                now=now,
+                lease_ttl_seconds=lease_ttl_seconds,
+            )
+
+    if proposed is None and not transition_blockers and envelope is not None:
+        transition_blockers.append("ritournelle step has no eligible typed transition")
+
+    next_sequence = len(events) + 1
+    transition_event: dict[str, Any] | None = None
+    if proposed and not transition_blockers:
+        transition_event = {"sequence": next_sequence, **proposed}
+
+    revised_envelope = deepcopy(envelope) if envelope is not None else None
+    revised_content = b""
+    step_plan_sha256 = ""
+    if transition_event is not None and revised_envelope is not None:
+        journal = revised_envelope.setdefault("journal", {})
+        if isinstance(journal, dict):
+            journal_events = list(journal.get("events", []))
+            journal_events.append(transition_event)
+            journal["events"] = journal_events
+        revised_content = _serialize_json(revised_envelope)
+        step_plan_sha256 = hashlib.sha256(revised_content).hexdigest()
+
+    facts["state_fingerprint"] = state.fingerprint()
+    facts["transition_event"] = transition_event.get("event") if transition_event else "none"
+    facts["step_plan_sha256"] = step_plan_sha256 or "unavailable"
+    facts["confirmation_required"] = step_plan_sha256 or "unavailable"
+    facts["journal_path"] = _journal_logical_path(project_id) if project_id else "unavailable"
+
+    if apply and transition_event is not None and step_plan_sha256:
+        if confirmation != step_plan_sha256:
+            blockers.append("--apply requires --confirm with the exact dry-run step_plan_sha256")
+            checks.append(_check("ritournelle_step_confirmation", "blocked", "missing or stale"))
+        else:
+            checks.append(_check("ritournelle_step_confirmation", "passed", step_plan_sha256))
+    elif apply and transition_event is not None:
+        blockers.append("--apply cannot proceed without a valid deterministic step plan")
+    elif apply and transition_blockers:
+        blockers.extend(transition_blockers)
+    elif apply:
+        blockers.append("ritournelle step has no transition to apply")
+    elif confirmation:
+        warnings.append("--confirm is ignored unless --apply is supplied")
+
+    if transition_blockers and not apply:
+        blockers.extend(transition_blockers)
+
+    written: list[str] = []
+    if apply and not blockers and transition_event is not None and revised_content:
+        success, transaction_blockers = _transactional_replace_journal(
+            repo,
+            project_id,
+            journal_bytes,
+            revised_content,
+        )
+        if transaction_blockers:
+            blockers.extend(transaction_blockers)
+            checks.append(_check("ritournelle_step_transaction", "blocked", "rolled back"))
+        elif success:
+            written.append(_journal_logical_path(project_id))
+            checks.append(_check("ritournelle_step_transaction", "passed", transition_event["event"]))
+            refreshed = _load_project_envelope(repo, project_id, [])
+            if refreshed is not None:
+                envelope, _ = refreshed
+                journal = envelope.get("journal")
+                raw_events = journal.get("events") if isinstance(journal, dict) else []
+                state = replay_reducer_state(
+                    [dict(item) for item in raw_events if isinstance(item, dict)],
+                    [],
+                )
+            facts["post_state_fingerprint"] = state.fingerprint()
+        else:
+            blockers.append("ritournelle step journal update did not commit")
+            checks.append(_check("ritournelle_step_transaction", "blocked", "no write"))
+
+    facts["files_written"] = len(written)
+    facts["write_result"] = "applied" if apply and not blockers and written else "none"
+    checks.append(
+        _check(
+            "ritournelle_step_boundary",
+            "passed" if not blockers else "blocked",
+            "private journal append only" if apply else "dry-run; no files written",
+        )
+    )
+    return {
+        "command": "ritournelle step",
+        "repo": str(repo),
+        "repo_slug": getattr(args, "repo_slug", None),
+        "status": "blocked" if blockers else "ok",
+        "facts": facts,
+        "warnings": warnings,
+        "blockers": blockers,
+        "checks": checks,
+        "state": {
+            "fingerprint": state.fingerprint(),
+            "paused": state.paused,
+            "cancelled": state.cancelled,
+            "manual_gate": state.manual_gate,
+            "selected_task": None
+            if state.selected_task is None
+            else {
+                "task_id": state.selected_task.task_id,
+                "episode_id": state.selected_task.episode_id,
+                "contract_sha256": state.selected_task.contract_sha256,
+                "base_branch": state.selected_task.base_branch,
+                "head_branch": state.selected_task.head_branch,
+            },
+            "lease": None
+            if state.lease is None
+            else {
+                "lease_id": state.lease.lease_id,
+                "owner": state.lease.owner,
+                "expires_at": state.lease.expires_at,
+                "task_id": state.lease.task_id,
+            },
+            "transition_count": state.transition_count,
+            "last_sequence": state.last_sequence,
+        },
+        "proposed_transition": transition_event,
+        "next_action": (
+            "apply with --confirm"
+            if transition_event and not apply and not blockers
+            else ("wait" if transition_blockers else "none")
+        ),
+        "written": written,
+    }
+
+
+def reducer_step_command(args: Namespace) -> int:
+    report = collect_reducer_step(args)
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if report["blockers"] else 0
+
+
 def ritournelle_command(args: Namespace) -> int:
-    if getattr(args, "ritournelle_command", None) == "project-init":
+    subcommand = getattr(args, "ritournelle_command", None)
+    if subcommand == "project-init":
         return project_init_command(args)
+    if subcommand == "step":
+        return reducer_step_command(args)
     report = {
         "command": "ritournelle",
         "repo": str(Path(getattr(args, "repo", ".")).resolve()),
         "status": "blocked",
         "facts": {},
         "warnings": [],
-        "blockers": ["ritournelle command needs a subcommand such as project-init"],
+        "blockers": ["ritournelle command needs a subcommand such as project-init or step"],
         "checks": [_check("ritournelle_subcommand", "blocked", "missing")],
     }
     emit_report(report, bool(getattr(args, "json", False)))

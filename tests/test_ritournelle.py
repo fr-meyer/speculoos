@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import os
 import subprocess
 import tempfile
@@ -13,7 +14,7 @@ from typing import Any
 import yaml
 
 from speculoos import ritournelle as ritournelle_module
-from speculoos.ritournelle import collect_project_init
+from speculoos.ritournelle import collect_project_init, collect_reducer_step, replay_reducer_state
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -1097,6 +1098,375 @@ class RitournelleProjectInitTests(unittest.TestCase):
         self.assertEqual(list(outside.iterdir()), [])
         self.assertEqual(list(moved_parent.iterdir()), [])
         self.assertFalse((repo / ".speculoos/ritournelle/project/journal.json").exists())
+
+
+class RitournelleReducerTests(unittest.TestCase):
+    project_id = "project"
+
+    def step_args(self, repo: Path, **overrides: object) -> argparse.Namespace:
+        values: dict[str, object] = {
+            "repo": str(repo),
+            "base": "dev",
+            "repo_slug": None,
+            "project_id": self.project_id,
+            "task_id": None,
+            "lease_owner": "test-owner",
+            "lease_ttl_seconds": 300,
+            "max_transitions": 10_000,
+            "deadline_unix": None,
+            "now_unix": 1_700_000_000,
+            "pause": False,
+            "pause_reason": None,
+            "clear_pause": False,
+            "cancel": False,
+            "cancel_reason": None,
+            "set_manual_gate": None,
+            "manual_gate_detail": None,
+            "clear_manual_gate": None,
+            "release_lease": False,
+            "release_reason": None,
+            "apply": False,
+            "confirmation": None,
+            "json": True,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def initialized_repo(self) -> Path:
+        base = RitournelleProjectInitTests()
+        self.addCleanup(base.doCleanups)
+        repo = base.make_repo()
+        dry_run = collect_project_init(base.args(repo))
+        applied = collect_project_init(
+            base.args(repo, apply=True, confirmation=dry_run["facts"]["project_plan_sha256"])
+        )
+        self.assertEqual(applied["status"], "ok", applied["blockers"])
+        return repo
+
+    def journal_path(self, repo: Path) -> Path:
+        git_dir = Path(
+            git(repo, "rev-parse", "--path-format=absolute", "--git-dir").stdout.strip()
+        )
+        return git_dir / "speculoos/ritournelle/project/journal.json"
+
+    def load_journal(self, repo: Path) -> dict[str, Any]:
+        return json.loads(self.journal_path(repo).read_text(encoding="utf-8"))
+
+    def write_journal(self, repo: Path, payload: dict[str, Any]) -> None:
+        path = self.journal_path(repo)
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        path.chmod(0o600)
+
+    def test_replay_is_deterministic_and_step_selects_one_task(self) -> None:
+        repo = self.initialized_repo()
+        first = collect_reducer_step(self.step_args(repo))
+        second = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(first["status"], "ok", first["blockers"])
+        self.assertEqual(first["proposed_transition"]["event"], "task_selected")
+        self.assertEqual(first["facts"]["transition_event"], "task_selected")
+        self.assertEqual(first["facts"]["step_plan_sha256"], second["facts"]["step_plan_sha256"])
+        self.assertEqual(first["state"]["transition_count"], 0)
+
+        applied = collect_reducer_step(
+            self.step_args(
+                repo,
+                apply=True,
+                confirmation=first["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(applied["status"], "ok", applied["blockers"])
+        self.assertEqual(applied["facts"]["files_written"], 1)
+        journal = self.load_journal(repo)
+        self.assertEqual(len(journal["journal"]["events"]), 2)
+        replayed = replay_reducer_state(journal["journal"]["events"], [])
+        self.assertEqual(replayed.selected_task.task_id, "pr-101-first")
+        self.assertEqual(replayed.transition_count, 1)
+
+    def test_apply_requires_exact_confirmation_and_replay_matches_state(self) -> None:
+        repo = self.initialized_repo()
+        dry_run = collect_reducer_step(self.step_args(repo))
+        blocked = collect_reducer_step(
+            self.step_args(repo, apply=True, confirmation="0" * 64)
+        )
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertIn("step_plan_sha256", " ".join(blocked["blockers"]))
+
+        applied = collect_reducer_step(
+            self.step_args(repo, apply=True, confirmation=dry_run["facts"]["step_plan_sha256"])
+        )
+        self.assertEqual(applied["status"], "ok", applied["blockers"])
+        self.assertEqual(
+            applied["facts"]["post_state_fingerprint"],
+            applied["state"]["fingerprint"],
+        )
+
+    def test_immutable_task_binding_mismatch_blocks(self) -> None:
+        repo = self.initialized_repo()
+        dry = collect_reducer_step(self.step_args(repo))
+        collect_reducer_step(
+            self.step_args(
+                repo,
+                apply=True,
+                confirmation=dry["facts"]["step_plan_sha256"],
+            )
+        )
+        report = collect_reducer_step(self.step_args(repo, task_id="pr-102-second"))
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("task binding mismatch", " ".join(report["blockers"]))
+
+    def test_foreign_active_lease_blocks_automatic_transition(self) -> None:
+        repo = self.initialized_repo()
+        select = collect_reducer_step(
+            self.step_args(repo, apply=True, confirmation=collect_reducer_step(self.step_args(repo))["facts"]["step_plan_sha256"])
+        )
+        self.assertEqual(select["status"], "ok", select["blockers"])
+        lease_dry = collect_reducer_step(self.step_args(repo, lease_owner="owner-a"))
+        lease_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                lease_owner="owner-a",
+                apply=True,
+                confirmation=lease_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(lease_apply["status"], "ok", lease_apply["blockers"])
+        blocked = collect_reducer_step(self.step_args(repo, lease_owner="owner-b"))
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertIn("lease is held by owner-a", " ".join(blocked["blockers"]))
+
+    def test_expired_lease_blocks_automatic_transition(self) -> None:
+        repo = self.initialized_repo()
+        select_dry = collect_reducer_step(self.step_args(repo, now_unix=1_700_000_000))
+        collect_reducer_step(
+            self.step_args(
+                repo,
+                now_unix=1_700_000_000,
+                apply=True,
+                confirmation=select_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        lease_dry = collect_reducer_step(self.step_args(repo, lease_owner="owner-a", now_unix=1_700_000_000))
+        collect_reducer_step(
+            self.step_args(
+                repo,
+                lease_owner="owner-a",
+                now_unix=1_700_000_000,
+                apply=True,
+                confirmation=lease_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        blocked = collect_reducer_step(self.step_args(repo, lease_owner="owner-a", now_unix=1_700_000_500))
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertIn("lease has expired", " ".join(blocked["blockers"]))
+
+    def test_pause_cancel_and_manual_gate_stop_automatic_advance(self) -> None:
+        repo = self.initialized_repo()
+        pause_dry = collect_reducer_step(self.step_args(repo, pause=True))
+        pause_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                pause=True,
+                apply=True,
+                confirmation=pause_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(pause_apply["status"], "ok", pause_apply["blockers"])
+        paused = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(paused["status"], "blocked")
+        self.assertIn("paused", " ".join(paused["blockers"]))
+
+        cleared = collect_reducer_step(self.step_args(repo, clear_pause=True))
+        clear_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                clear_pause=True,
+                apply=True,
+                confirmation=cleared["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(clear_apply["status"], "ok", clear_apply["blockers"])
+
+        gate_dry = collect_reducer_step(
+            self.step_args(repo, set_manual_gate="operator-review", manual_gate_detail="hold")
+        )
+        gate_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                set_manual_gate="operator-review",
+                manual_gate_detail="hold",
+                apply=True,
+                confirmation=gate_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(gate_apply["status"], "ok", gate_apply["blockers"])
+        gated = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(gated["status"], "blocked")
+        self.assertIn("manual gate", " ".join(gated["blockers"]))
+
+        clear_gate_dry = collect_reducer_step(self.step_args(repo, clear_manual_gate="operator-review"))
+        clear_gate_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                clear_manual_gate="operator-review",
+                apply=True,
+                confirmation=clear_gate_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(clear_gate_apply["status"], "ok", clear_gate_apply["blockers"])
+
+        cancel_dry = collect_reducer_step(self.step_args(repo, cancel=True, cancel_reason="stop"))
+        cancel_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                cancel=True,
+                cancel_reason="stop",
+                apply=True,
+                confirmation=cancel_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(cancel_apply["status"], "ok", cancel_apply["blockers"])
+        cancelled = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(cancelled["status"], "blocked")
+        self.assertIn("cancelled", " ".join(cancelled["blockers"]))
+
+    def test_timeout_and_transition_limit_stop_without_advancing(self) -> None:
+        repo = self.initialized_repo()
+        timed = collect_reducer_step(self.step_args(repo, deadline_unix=1_699_999_999))
+        self.assertEqual(timed["status"], "blocked")
+        self.assertIn("deadline", " ".join(timed["blockers"]))
+
+        limited = collect_reducer_step(self.step_args(repo, max_transitions=0))
+        self.assertEqual(limited["status"], "blocked")
+        self.assertIn("transition limit", " ".join(limited["blockers"]))
+
+    def test_stale_base_branch_blocks(self) -> None:
+        repo = self.initialized_repo()
+        report = collect_reducer_step(self.step_args(repo, base="main"))
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("stale base branch", " ".join(report["blockers"]))
+
+    def test_exact_base_head_drift_blocks_without_advancing(self) -> None:
+        repo = self.initialized_repo()
+        before = self.load_journal(repo)
+        (repo / "base-drift.txt").write_text("advanced\n", encoding="utf-8")
+        git(repo, "add", "base-drift.txt")
+        git(repo, "commit", "-m", "advance bound base")
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("stale base branch", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["transition_event"], "none")
+        self.assertEqual(self.load_journal(repo), before)
+
+    def test_tampered_project_plan_binding_blocks(self) -> None:
+        repo = self.initialized_repo()
+        journal = self.load_journal(repo)
+        journal["source"]["fresque"]["sha256"] = "f" * 64
+        self.write_journal(repo, journal)
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("plan binding mismatch", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["transition_event"], "none")
+
+    def test_selected_task_contract_byte_tamper_blocks_future_step(self) -> None:
+        repo = self.initialized_repo()
+        dry = collect_reducer_step(self.step_args(repo))
+        selected = collect_reducer_step(
+            self.step_args(
+                repo,
+                apply=True,
+                confirmation=dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(selected["status"], "ok", selected["blockers"])
+        journal = self.load_journal(repo)
+        contract_path = repo / journal["task_contracts"][0]["path"]
+        contract_path.write_bytes(contract_path.read_bytes() + b"# tampered\n")
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("bytes do not match", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["transition_event"], "none")
+
+    def test_task_contract_path_traversal_summary_fails_closed(self) -> None:
+        repo = self.initialized_repo()
+        journal = self.load_journal(repo)
+        journal["task_contracts"][0]["path"] = "../outside.yaml"
+        journal["journal"]["events"][0]["plan_sha256"] = (
+            ritournelle_module.canonical_payload_sha256(
+                {
+                    "schema_version": ritournelle_module.PROJECT_SCHEMA_VERSION,
+                    "project_id": journal["id"],
+                    "source": journal["source"],
+                    "task_contracts": journal["task_contracts"],
+                }
+            )
+        )
+        self.write_journal(repo, journal)
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("path-unsafe", " ".join(report["blockers"]))
+        self.assertEqual(report["facts"]["transition_event"], "none")
+
+    def test_malformed_duplicate_and_out_of_order_events_fail_replay(self) -> None:
+        repo = self.initialized_repo()
+        journal = self.load_journal(repo)
+        events = journal["journal"]["events"]
+
+        malformed = list(events) + [{"sequence": 2, "event": "task_selected"}]
+        blockers: list[str] = []
+        replay_reducer_state(malformed, blockers)
+        self.assertTrue(blockers)
+
+        duplicate = list(events) + [
+            {
+                "sequence": 2,
+                "event": "task_selected",
+                "task_id": "pr-101-first",
+                "episode_id": "first",
+                "contract_sha256": "a" * 64,
+                "base_branch": "dev",
+                "head_branch": "speculoos/pr-101-first",
+            },
+            {
+                "sequence": 2,
+                "event": "pause_set",
+                "reason": "dup",
+            },
+        ]
+        blockers = []
+        replay_reducer_state(duplicate, blockers)
+        self.assertIn("duplicates sequence", " ".join(blockers))
+
+        out_of_order = [
+            events[0],
+            {
+                "sequence": 3,
+                "event": "pause_set",
+                "reason": "gap",
+            },
+        ]
+        blockers = []
+        replay_reducer_state(out_of_order, blockers)
+        self.assertIn("contiguous sequence", " ".join(blockers))
+
+    def test_step_json_report_uses_logical_journal_path_only(self) -> None:
+        repo = self.initialized_repo()
+        report = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        self.assertEqual(
+            report["facts"]["journal_path"],
+            "git-private:speculoos/ritournelle/project/journal.json",
+        )
+        git_dir = git(repo, "rev-parse", "--path-format=absolute", "--git-dir").stdout.strip()
+        self.assertNotIn(git_dir, json.dumps(report))
 
 
 if __name__ == "__main__":

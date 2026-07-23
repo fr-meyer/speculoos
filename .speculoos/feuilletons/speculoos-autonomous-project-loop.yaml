@@ -48,7 +48,7 @@ episodes:
   - https://github.com/fr-meyer/speculoos/pull/295#pullrequestreview-4730574014
   - https://github.com/fr-meyer/speculoos/commit/daf34ac1ba01a011d85adf553e9858391d2874d7
 - id: ritournelle-project-init
-  status: in_progress
+  status: completed
   objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into deterministic
     task contracts and an ignored project journal
   dependencies:
@@ -83,8 +83,11 @@ episodes:
     branch: speculoos/pr-296-ritournelle-project-init
   task_id: pr-296-ritournelle-project-init
   base_branch: dev
+  evidence_refs:
+  - https://github.com/fr-meyer/speculoos/pull/296
+  - https://github.com/fr-meyer/speculoos/commit/982ccd3f97496ffc69d14cade7046b5c89944917
 - id: ritournelle-reducer
-  status: planned
+  status: in_progress
   objective: Add a replay-safe single-transition reducer with event journal, immutable
     bindings, lease ownership, pause, cancel, limits, and explicit next actions
   dependencies:
@@ -109,8 +112,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-297-ritournelle-reducer
-  task_id: pr-297-ritournelle-reducer
+    branch: speculoos/ritournelle-reducer-v1
+  task_id: ritournelle-reducer-v1
   base_branch: dev
 - id: ritournelle-prepare-lane
   status: planned
@@ -145,8 +148,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-298-ritournelle-prepare-lane
-  task_id: pr-298-ritournelle-prepare-lane
+    branch: speculoos/ritournelle-prepare-lane-v1
+  task_id: ritournelle-prepare-lane-v1
   base_branch: dev
 - id: runtime-receipt-execute
   status: planned
@@ -180,8 +183,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-299-runtime-receipt-execute
-  task_id: pr-299-runtime-receipt-execute
+    branch: speculoos/runtime-receipt-execute-v1
+  task_id: runtime-receipt-execute-v1
   base_branch: dev
 - id: moulinette-auto-commit
   status: planned
@@ -210,8 +213,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-300-moulinette-auto-commit
-  task_id: pr-300-moulinette-auto-commit
+    branch: speculoos/moulinette-auto-commit-v1
+  task_id: moulinette-auto-commit-v1
   base_branch: dev
 - id: feature-publication-bridge
   status: planned
@@ -244,8 +247,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-301-feature-publication-bridge
-  task_id: pr-301-feature-publication-bridge
+    branch: speculoos/feature-publication-bridge-v1
+  task_id: feature-publication-bridge-v1
   base_branch: dev
 - id: exact-head-review-reconcile
   status: planned
@@ -280,8 +283,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-302-exact-head-review-reconcile
-  task_id: pr-302-exact-head-review-reconcile
+    branch: speculoos/exact-head-review-reconcile-v1
+  task_id: exact-head-review-reconcile-v1
   base_branch: dev
 - id: reprise-execute
   status: planned
@@ -318,8 +321,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-303-reprise-execute
-  task_id: pr-303-reprise-execute
+    branch: speculoos/reprise-execute-v1
+  task_id: reprise-execute-v1
   base_branch: dev
 - id: integration-closeout-advance
   status: planned
@@ -363,8 +366,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-304-integration-closeout-advance
-  task_id: pr-304-integration-closeout-advance
+    branch: speculoos/integration-closeout-advance-v1
+  task_id: integration-closeout-advance-v1
   base_branch: dev
 - id: ritournelle-supervisor
   status: planned
@@ -393,8 +396,8 @@ episodes:
   - git diff --check
   run_location:
     strategy: new-worktree
-    branch: speculoos/pr-305-ritournelle-supervisor
-  task_id: pr-305-ritournelle-supervisor
+    branch: speculoos/ritournelle-supervisor-v1
+  task_id: ritournelle-supervisor-v1
   base_branch: dev
 carry_forward:
 - OpenClaw owns authorization, cross-project supervision, pause, and kill switch;

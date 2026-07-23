@@ -1,0 +1,74 @@
+schema_version: '0.1'
+kind: croquis
+id: ritournelle-reducer-v1
+task_id: ritournelle-reducer-v1
+status: ready
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: implementation
+objective: Add a replay-safe single-transition Ritournelle reducer with append-only
+  journal events, immutable bindings, lease ownership, pause, cancel, limits, and
+  explicit next actions.
+target_paths:
+- .speculoos/actors.json
+- src/speculoos/ritournelle.py
+- src/speculoos/cli.py
+- src/speculoos/publish_check.py
+- tests/test_actors.py
+- tests/test_ritournelle.py
+- tests/test_cli.py
+- tests/test_publish_check.py
+- docs/artifact-schemas.md
+- docs/command-map.md
+- docs/carte-blanche-roadmap.md
+read_paths:
+- .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+- .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+allowed_paths:
+- .speculoos/actors.json
+- src/speculoos/ritournelle.py
+- src/speculoos/cli.py
+- src/speculoos/publish_check.py
+- tests/test_actors.py
+- tests/test_ritournelle.py
+- tests/test_cli.py
+- tests/test_publish_check.py
+- docs/artifact-schemas.md
+- docs/command-map.md
+- docs/carte-blanche-roadmap.md
+- .speculoos
+- specs/ritournelle-reducer-v1
+blocked_paths:
+- .github/workflows
+- pyproject.toml
+acceptance_criteria:
+- One step performs at most one typed transition and dry-run is the default.
+- Replaying the append-only journal reconstructs identical reducer state.
+- Stale base, foreign active lease, exhausted limits, timeout, pause, cancel, and
+  manual gate stop automatic advancement without mutating external surfaces.
+- The immutable project plan, exact source/base commit, and task-contract path, bytes, payload, identity, and branch bindings are enforced before apply.
+- Malformed, duplicate, or out-of-order events fail closed during replay.
+- CLI JSON remains sanitized and machine readable.
+implementation_steps:
+- Define reducer journal event vocabulary and replayed state reconstruction.
+- Add step dry-run planning with step_plan_sha256 confirmation and Git-private
+  journal append guarded by mode 0600 and exact prior-byte checks.
+- Wire ritournelle step CLI flags for leases, pause, cancel, manual gates, and limits.
+- Add focused replay, stop-condition, binding, journal-shape, and CLI tests plus docs.
+validation:
+- ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli tests.test_actors
+  tests.test_publish_check -q
+- ruff check src/speculoos/ritournelle.py src/speculoos/cli.py src/speculoos/publish_check.py
+  tests/test_ritournelle.py tests/test_cli.py tests/test_actors.py tests/test_publish_check.py
+- ./.venv/bin/python -m compileall -q src tests
+- git diff --check
+risk_notes:
+- A reducer that appends more than one event per step would break replay guarantees.
+- Journal updates must not weaken the Git-private mode 0600 boundary established by
+  project initialization.
+artifacts_to_create:
+- .speculoos/croquis/ritournelle-reducer-v1.yaml
+ready_state:
+  status: ready

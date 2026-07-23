@@ -1865,6 +1865,77 @@ the transaction if any creation or verification fails. This slice writes only th
 a worker, create a branch, push, open a PR, request review, merge, release, or
 perform any external write.
 
+## Ritournelle Reducer Step
+
+`ritournelle step` replays the Git-private append-only journal and performs at most
+one typed transition per invocation. Dry-run is the default. The report exposes
+`state`, `proposed_transition`, and `step_plan_sha256`; apply requires
+`--confirm` with the exact dry-run digest and appends one event without touching
+workers, worktrees, branches, publication surfaces, or external systems.
+
+Supported journal events after `project_initialized`:
+
+```json
+{
+  "sequence": 2,
+  "event": "task_selected",
+  "task_id": "ritournelle-reducer-v1",
+  "episode_id": "ritournelle-reducer",
+  "contract_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "base_branch": "dev",
+  "head_branch": "speculoos/ritournelle-reducer-v1"
+}
+```
+
+```json
+{
+  "sequence": 3,
+  "event": "lease_acquired",
+  "lease_id": "deadbeef",
+  "owner": "openclaw",
+  "expires_at": 1700000300,
+  "task_id": "ritournelle-reducer-v1"
+}
+```
+
+Control and stop events include `lease_released`, `pause_set`, `pause_cleared`,
+`cancel_set`, `manual_gate_set`, and `manual_gate_cleared`. Sequence numbers must
+remain contiguous from 1. Unknown, malformed, duplicate, or out-of-order events
+fail closed during replay.
+
+Immutable bindings:
+
+- `--project-id` must match the journal envelope `id`.
+- the journal's source and ordered task-contract summaries must recompute to the
+  `project_initialized.plan_sha256` binding.
+- optional `--task-id` must match the currently selected task binding.
+- `--base` must remain `dev`, and its exact commit must match the source HEAD
+  recorded when the project was initialized.
+- task selection and every later step revalidate the selected contract's canonical
+  path, exact file-byte SHA-256, schema, task/episode identity, and `dev` plus
+  `speculoos/<task-id>` branch bindings.
+
+Automatic transitions stop without advancing when the reducer is paused,
+cancelled, manually gated, timed out, transition-limited, bound to a stale base,
+or blocked by another owner's active lease. Expired leases also stop automatic
+advancement until released or replaced by a later episode.
+
+```bash
+speculoos ritournelle step \
+  --project-id speculoos-autonomous-project-loop \
+  --json
+
+speculoos ritournelle step \
+  --project-id speculoos-autonomous-project-loop \
+  --apply \
+  --confirm <step_plan_sha256> \
+  --json
+```
+
+Apply rewrites only the Git-private journal at
+`git-private:speculoos/ritournelle/<project-id>/journal.json`, preserving mode
+`0600` and exact prior-byte checks before append.
+
 ### Croquis Verification Report Format
 
 `croquis verify` is a future command. Its first implementation should emit a
