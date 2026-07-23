@@ -141,6 +141,24 @@ class ActorTests(unittest.TestCase):
             {"enabled": True, "delete_branch_after_merge": True},
         )
 
+        for semantic_branch in (
+            "speculoos/ritournelle-reducer-v1",
+            "speculoos/ritournelle-prepare-lane-v1",
+            "speculoos/runtime-receipt-execute-v1",
+            "speculoos/moulinette-auto-commit-v1",
+            "speculoos/feature-publication-bridge-v1",
+            "speculoos/exact-head-review-reconcile-v1",
+            "speculoos/reprise-execute-v1",
+            "speculoos/integration-closeout-advance-v1",
+            "speculoos/ritournelle-supervisor-v1",
+        ):
+            semantic_policy = select_branch_policy(
+                loaded, base_ref="dev", head_ref=semantic_branch
+            )
+            self.assertIsNotNone(semantic_policy)
+            assert semantic_policy is not None
+            self.assertEqual(semantic_policy["name"], "feature_to_dev")
+
         stable_policy = select_branch_policy(
             loaded,
             base_ref="main",
