@@ -1917,7 +1917,8 @@ Immutable bindings:
   recorded when the project was initialized.
 - task selection and every later step revalidate the selected contract's canonical
   path, exact file-byte SHA-256, schema, task/episode identity, and `dev` plus
-  `speculoos/<task-id>` branch bindings.
+  `speculoos/<task-id>` branch bindings; every replayed selected-task field must
+  equal the freshly loaded immutable contract summary.
 
 Automatic transitions stop without advancing when the reducer is paused,
 cancelled, manually gated, timed out, transition-limited, bound to a stale base,

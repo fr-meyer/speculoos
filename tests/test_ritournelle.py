@@ -1276,6 +1276,21 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("task binding mismatch", " ".join(report["blockers"]))
 
+    def test_replayed_task_selection_must_match_contract_summary(self) -> None:
+        repo = self.initialized_repo()
+        select_dry = collect_reducer_step(self.step_args(repo))
+        collect_reducer_step(
+            self.step_args(repo, apply=True, confirmation=select_dry["facts"]["step_plan_sha256"])
+        )
+        payload = self.load_journal(repo)
+        payload["journal"]["events"][1]["head_branch"] = "speculoos/forged-head"
+        self.write_journal(repo, payload)
+
+        report = collect_reducer_step(self.step_args(repo))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("does not match immutable contract summary", " ".join(report["blockers"]))
+
     def test_foreign_active_lease_blocks_automatic_transition(self) -> None:
         repo = self.initialized_repo()
         select = collect_reducer_step(

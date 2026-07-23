@@ -2014,7 +2014,21 @@ def _reducer_stop_reasons(
         if selected_contract is None:
             blockers.append("selected task contract summary is missing")
         else:
-            _load_task_contract_summary(repo, _text(envelope.get("id")), selected_contract, blockers)
+            expected_selected = _load_task_contract_summary(
+                repo,
+                _text(envelope.get("id")),
+                selected_contract,
+                blockers,
+            )
+            actual_selected = {
+                "task_id": state.selected_task.task_id,
+                "episode_id": state.selected_task.episode_id,
+                "contract_sha256": state.selected_task.contract_sha256,
+                "base_branch": state.selected_task.base_branch,
+                "head_branch": state.selected_task.head_branch,
+            }
+            if expected_selected and actual_selected != expected_selected:
+                blockers.append("selected task binding does not match immutable contract summary")
     if requested_base != "dev":
         blockers.append("ritournelle step supports feature_to_dev delivery only")
     if resolved_base_head != source_head:
