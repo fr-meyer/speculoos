@@ -1337,6 +1337,26 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertIn("lease is held by owner-a", " ".join(release["blockers"]))
         self.assertEqual(self.journal_path(repo).read_bytes(), before)
 
+    def test_cancelled_reducer_cannot_append_control_event(self) -> None:
+        repo = self.initialized_repo()
+        cancel_dry = collect_reducer_step(self.step_args(repo, cancel=True))
+        cancel_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                cancel=True,
+                apply=True,
+                confirmation=cancel_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(cancel_apply["status"], "ok", cancel_apply["blockers"])
+        before = self.journal_path(repo).read_bytes()
+
+        pause_after_cancel = collect_reducer_step(self.step_args(repo, pause=True))
+
+        self.assertEqual(pause_after_cancel["status"], "blocked")
+        self.assertIn("cancelled", " ".join(pause_after_cancel["blockers"]))
+        self.assertEqual(self.journal_path(repo).read_bytes(), before)
+
     def test_replay_rejects_illegal_transition_sequence(self) -> None:
         repo = self.initialized_repo()
         payload = self.load_journal(repo)

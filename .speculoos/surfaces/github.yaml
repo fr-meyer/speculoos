@@ -25,7 +25,7 @@ current_task:
   branch: speculoos/ritournelle-reducer-v1
   status: In Progress
   project_status: In Progress
-  head_sha: dc554565ce3ff9b2cd4c3c89875ac1a0e61aa209
+  head_sha: null
 pull_request: 301
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata

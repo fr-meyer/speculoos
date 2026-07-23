@@ -1872,6 +1872,8 @@ def _propose_control_transition(
     *,
     now: int,
 ) -> dict[str, Any] | None:
+    if state.cancelled:
+        return None
     if bool(getattr(args, "pause", False)):
         if state.paused:
             return None
