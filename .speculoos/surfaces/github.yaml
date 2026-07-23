@@ -19,13 +19,14 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: ritournelle-reducer-v1
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
+  pull_request: 301
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
   branch: speculoos/ritournelle-reducer-v1
   status: In Progress
   project_status: In Progress
-pull_request: null
+  head_sha: dc554565ce3ff9b2cd4c3c89875ac1a0e61aa209
+pull_request: 301
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata
   issue: null

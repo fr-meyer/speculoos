@@ -5,10 +5,11 @@ status: in_progress
 branch: speculoos/ritournelle-reducer-v1
 base_branch: dev
 github:
-  pull_request: null
-  project_item: null
-  pull_request_project_item: null
-  project_status: null
+  pull_request: 301
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
+  project_status: In Progress
+  head_sha: dc554565ce3ff9b2cd4c3c89875ac1a0e61aa209
 delivery_policy:
   mode: stop_after_review
   reason: Exact-head review may be requested and reconciled, but merge requires separate user approval.
@@ -69,3 +70,5 @@ evidence:
   - PR #296 merged to dev as 982ccd3f97496ffc69d14cade7046b5c89944917 with durable merge evidence recorded in the Feuilleton
   - Feuilleton planned identities were reconciled to semantic slug-safe task ids and branches after unrelated work consumed PR numbers 297-300
   - implementation worktree speculoos/ritournelle-reducer-v1 carries the bounded reducer episode
+  - 'PR #301 opened for ritournelle-reducer-v1'
+  - 'PR #301 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzylT0'
