@@ -14,6 +14,17 @@
       "name": "feature_to_dev",
       "base_refs": ["dev"],
       "head_patterns": ["speculoos/pr-*"],
+      "head_refs": [
+        "speculoos/ritournelle-reducer-v1",
+        "speculoos/ritournelle-prepare-lane-v1",
+        "speculoos/runtime-receipt-execute-v1",
+        "speculoos/moulinette-auto-commit-v1",
+        "speculoos/feature-publication-bridge-v1",
+        "speculoos/exact-head-review-reconcile-v1",
+        "speculoos/reprise-execute-v1",
+        "speculoos/integration-closeout-advance-v1",
+        "speculoos/ritournelle-supervisor-v1"
+      ],
       "pr_actor": "franck_user_pr_author",
       "future_pr_actor": "le_commis_app",
       "review_actor": "mergeguez_review",
