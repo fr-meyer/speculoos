@@ -1023,6 +1023,30 @@ class CliTests(unittest.TestCase):
         self.assertTrue(apply.apply)
         self.assertEqual(apply.confirmation, "d" * 64)
 
+    def test_ritournelle_step_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        step = parser.parse_args(
+            [
+                "ritournelle",
+                "step",
+                "--project-id",
+                "speculoos-autonomous-project-loop",
+                "--lease-owner",
+                "openclaw",
+                "--apply",
+                "--confirm",
+                "e" * 64,
+                "--json",
+            ]
+        )
+        self.assertEqual(step.command, "ritournelle")
+        self.assertEqual(step.ritournelle_command, "step")
+        self.assertEqual(step.project_id, "speculoos-autonomous-project-loop")
+        self.assertEqual(step.lease_owner, "openclaw")
+        self.assertTrue(step.apply)
+        self.assertEqual(step.confirmation, "e" * 64)
+        self.assertTrue(step.json)
+
     def test_boussole_arguments_are_registered(self) -> None:
         parser = build_parser()
         listed = parser.parse_args(["boussole", "list", "--include-steps", "--json"])

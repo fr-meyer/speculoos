@@ -1,0 +1,74 @@
+id: ritournelle-reducer-v1
+title: Add replay-safe Ritournelle single-transition reducer
+summary: Append one typed transition per step to the Git-private project journal with deterministic replay, immutable bindings, lease coordination labels, and explicit stop gates.
+status: in_progress
+branch: speculoos/ritournelle-reducer-v1
+base_branch: dev
+github:
+  pull_request: 301
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
+  project_status: In Progress
+  head_sha: null
+delivery_policy:
+  mode: stop_after_review
+  reason: Exact-head review may be requested and reconciled, but merge requires separate user approval.
+scope:
+  - authorize the declared semantic Ritournelle episode branches under the existing feature_to_dev actor policy
+  - let publish-check validate exact semantic task ids without requiring fabricated pr-number prefixes
+  - add a replay-safe reducer that performs at most one typed transition per step
+  - bind the immutable project plan, exact source/base commit, and task-contract bytes and identities before advancing
+  - fail closed on stale base, foreign or expired lease, pause, cancel, manual gate, timeout, or exhausted limits
+  - expose dry-run planning and explicit confirmed journal append through the CLI
+  - preserve Git-private journal mode 0600 and project-init security invariants
+non_goals:
+  - executing workers, creating worktrees, publishing, reviewing, merging, or writing external surfaces
+  - preparing lanes, runtime receipts, Moulinette auto-commit, publication, Reprise, or integration closeout
+documentation_impact:
+  status: none
+  rationale: This closeout-only surface correction removes a stale active-PR SHA placeholder; reducer documentation is unchanged.
+acceptance:
+  - one step proposes and optionally applies at most one typed transition
+  - replaying the append-only journal reconstructs identical reducer state
+  - stale base, an active lease carrying a different caller-supplied coordination label, exhausted limits, timeout, pause, cancel, and manual gate stop without advancing automatic transitions
+  - immutable project-plan, exact base-commit, and task-contract path, byte-digest, payload, identity, or branch mismatches fail closed
+  - malformed, duplicate, or out-of-order journal events are rejected during replay
+  - CLI JSON reports remain sanitized and machine readable
+write_paths:
+  - .speculoos/actors.json
+  - .speculoos/croquis/ritournelle-reducer-v1.yaml
+  - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  - .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/tasks/ritournelle-reducer-v1.yaml
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - specs/ritournelle-reducer-v1/commit-message.txt
+  - specs/ritournelle-reducer-v1/plan.md
+  - specs/ritournelle-reducer-v1/pr-body.md
+  - specs/ritournelle-reducer-v1/spec.md
+  - specs/ritournelle-reducer-v1/tasks.md
+  - src/speculoos/cli.py
+  - src/speculoos/publish_check.py
+  - src/speculoos/ritournelle.py
+  - tests/test_actors.py
+  - tests/test_cli.py
+  - tests/test_publish_check.py
+  - tests/test_ritournelle.py
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli tests.test_actors tests.test_publish_check -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py src/speculoos/publish_check.py tests/test_ritournelle.py tests/test_cli.py tests/test_actors.py tests/test_publish_check.py
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: openclaw-supervised
+branch_plan: continue the autonomous project loop from merged ritournelle-project-init on dev through validation, branch publication, Project sync, and exact-head Mergeguez review; stop before merge pending separate approval
+private_data_scan: required before publication
+publish_authority: approved through commit, feature-branch publication, PR and Project update, and Mergeguez review; merge, cleanup, closeout, next-episode continuation, stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, and destructive cleanup remain excluded
+evidence:
+  - PR #296 merged to dev as 982ccd3f97496ffc69d14cade7046b5c89944917 with durable merge evidence recorded in the Feuilleton
+  - Feuilleton planned identities were reconciled to semantic slug-safe task ids and branches after unrelated work consumed PR numbers 297-300
+  - implementation worktree speculoos/ritournelle-reducer-v1 carries the bounded reducer episode
+  - 'PR #301 opened for ritournelle-reducer-v1'
+  - 'PR #301 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzgzylT0'

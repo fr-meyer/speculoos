@@ -1865,6 +1865,93 @@ the transaction if any creation or verification fails. This slice writes only th
 a worker, create a branch, push, open a PR, request review, merge, release, or
 perform any external write.
 
+## Ritournelle Reducer Step
+
+`ritournelle step` replays the Git-private append-only journal and performs at most
+one typed transition per invocation. Dry-run is the default. The report exposes
+`state`, `proposed_transition`, and `step_plan_sha256`; apply requires
+`--confirm` with the exact dry-run digest and appends one event without touching
+workers, worktrees, branches, publication surfaces, or external systems.
+
+Supported journal events after `project_initialized`:
+
+```json
+{
+  "sequence": 2,
+  "event": "task_selected",
+  "task_id": "ritournelle-reducer-v1",
+  "episode_id": "ritournelle-reducer",
+  "contract_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "base_branch": "dev",
+  "head_branch": "speculoos/ritournelle-reducer-v1"
+}
+```
+
+```json
+{
+  "sequence": 3,
+  "event": "lease_acquired",
+  "lease_id": "deadbeef",
+  "owner": "openclaw",
+  "expires_at": 1700000300,
+  "task_id": "ritournelle-reducer-v1"
+}
+```
+
+Task progression uses `lease_released` followed by an explicit operator-confirmed
+`--complete-task` transition; repeated automatic steps alone cannot complete work.
+Completion clears the selected task and records its id so the next declared contract
+can be selected.
+Control and stop events include `pause_set`, `pause_cleared`, `cancel_set`,
+`manual_gate_set`, and `manual_gate_cleared`. A `lease_released` event carries the
+active lease `owner` coordination label, and normal release requires the caller to
+repeat that label. `--lease-owner` is caller-supplied metadata, not an authenticated
+identity or authorization boundary; it prevents accidental cross-worker release but
+does not protect against a caller that deliberately reuses a visible label.
+Every control append still validates immutable project, source, task-contract,
+task, branch, and exact base bindings before it may write. Sequence numbers must
+remain contiguous from 1, and each event must be legal in the state produced by
+its predecessors. Unknown, malformed (including non-object), duplicate, or
+out-of-order events fail closed during replay.
+
+Immutable bindings:
+
+- `--project-id` must match the journal envelope `id`.
+- the journal's source and ordered task-contract summaries must recompute to the
+  `project_initialized.plan_sha256` binding.
+- optional `--task-id` must match the currently selected task binding.
+- `--base` must remain `dev`, and its exact commit must match the source HEAD
+  recorded when the project was initialized.
+- task selection and every later step revalidate the selected contract's canonical
+  path, exact file-byte SHA-256, schema, task/episode identity, and `dev` plus
+  `speculoos/<task-id>` branch bindings; every replayed selected-task field must
+  equal the freshly loaded immutable contract summary.
+
+Automatic transitions stop without advancing when the reducer is paused,
+cancelled, manually gated, timed out, transition-limited, bound to a stale base,
+or blocked by another owner's active lease. Expired leases also stop automatic
+advancement until released or replaced by a later episode.
+
+```bash
+speculoos ritournelle step \
+  --project-id speculoos-autonomous-project-loop \
+  --json
+
+speculoos ritournelle step \
+  --project-id speculoos-autonomous-project-loop \
+  --apply \
+  --confirm <step_plan_sha256> \
+  --json
+```
+
+Apply rewrites only the Git-private journal at
+`git-private:speculoos/ritournelle/<project-id>/journal.json`, preserving mode
+`0600` and exact prior-byte checks before append. For default-clock lease
+acquisition, apply recovers the exact recent dry-run timestamp from the supplied
+digest within the bounded lease-confirmation window; the confirmation therefore
+continues to bind the precise journal bytes even when dry-run and apply occur in
+different seconds.
+
 ### Croquis Verification Report Format
 
 `croquis verify` is a future command. Its first implementation should emit a

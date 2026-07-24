@@ -449,8 +449,52 @@ def _load_task(repo: Path, task: str | None, blockers: list[str]) -> tuple[dict[
     return metadata.payload, metadata.relative_path
 
 
+TASK_ID_TOKEN = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+SEMANTIC_TASK_ID_TOKEN = r"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+"
+
+
+def _known_semantic_task_ids(repo: Path) -> set[str]:
+    """Collect task identities from task and project-planning metadata."""
+
+    roots = (
+        repo / ".speculoos" / "tasks",
+        repo / ".speculoos" / "croquis",
+        repo / ".speculoos" / "feuilletons",
+        repo / ".speculoos" / "fresques",
+    )
+    identities: set[str] = set()
+    for root in roots:
+        if not root.is_dir() or root.is_symlink():
+            continue
+        for path in sorted(root.rglob("*.yaml")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+            except (OSError, yaml.YAMLError):
+                continue
+
+            def visit(value: Any, *, root_mapping: bool = False) -> None:
+                if isinstance(value, dict):
+                    if root_mapping and isinstance(value.get("id"), str):
+                        candidate = value["id"]
+                        if re.fullmatch(TASK_ID_TOKEN, candidate):
+                            identities.add(candidate)
+                    for key, child in value.items():
+                        if key == "task_id" and isinstance(child, str) and re.fullmatch(TASK_ID_TOKEN, child):
+                            identities.add(child)
+                        visit(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        visit(child)
+
+            visit(payload, root_mapping=True)
+    return identities
+
+
 def _check_task_identity(
     *,
+    repo: Path,
     task_id: str | None,
     task_payload: dict[str, Any],
     pr_body: str,
@@ -468,17 +512,28 @@ def _check_task_identity(
 
     if not task_id:
         return
-    mentioned = sorted(set(re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)))
-    if not mentioned:
+    task_pattern = rf"(?<![a-z0-9_-]){re.escape(task_id)}(?![a-z0-9_-])"
+    if not re.search(task_pattern, corpus, flags=re.IGNORECASE):
         checks.append(_check("task_reference_consistency", "failed", "task id not mentioned"))
         blockers.append("PR body or commit message must mention the task id")
         return
+    pr_references = re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)
+    explicit_references = re.findall(
+        rf"(?i)\b(?:task(?:[-_ ]?id)?|semantic[-_ ]+task(?:[-_ ]+id)?)\s*(?::|=|\bis\b)?\s*`?({SEMANTIC_TASK_ID_TOKEN})`?",
+        corpus,
+    )
+    known_references = [
+        known_id
+        for known_id in _known_semantic_task_ids(repo)
+        if re.search(rf"(?<![a-z0-9_-]){re.escape(known_id)}(?![a-z0-9_-])", corpus, flags=re.IGNORECASE)
+    ]
+    mentioned = sorted(set(pr_references + explicit_references + known_references))
     mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
     if mismatches:
         checks.append(_check("task_reference_consistency", "failed", ", ".join(mismatches)[:300]))
         blockers.append("PR body, commit message, or task metadata mentions a different task id")
     else:
-        checks.append(_check("task_reference_consistency", "passed", f"{len(mentioned)} task reference(s)"))
+        checks.append(_check("task_reference_consistency", "passed", "exact task id mentioned"))
 
     anchors = _scope_anchors(task_payload)
     if not anchors:
@@ -556,6 +611,7 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
         )
         _check_planning_overclaim(policy, corpus, checks, blockers)
         _check_task_identity(
+            repo=repo,
             task_id=args.task,
             task_payload=task_payload,
             pr_body=pr_body,
