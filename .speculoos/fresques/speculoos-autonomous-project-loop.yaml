@@ -120,7 +120,7 @@ tasks:
   - pr-295-feuilleton-queue-contract
 - id: ritournelle-reducer-v1
   summary: Add a replay-safe single-transition reducer with event journal, immutable
-    bindings, lease ownership, pause, cancel, limits, and explicit next actions
+    bindings, lease coordination labels, pause, cancel, limits, and explicit next actions
   allowed_paths:
   - src/speculoos/ritournelle.py
   - src/speculoos/cli.py

@@ -697,7 +697,7 @@ def build_parser() -> argparse.ArgumentParser:
     ritournelle_step_parser.add_argument(
         "--lease-owner",
         default=DEFAULT_LEASE_OWNER,
-        help="Reducer lease owner identity for this step.",
+        help="Caller-supplied reducer lease coordination label (not an authenticated identity).",
     )
     ritournelle_step_parser.add_argument(
         "--lease-ttl-seconds",

@@ -9,7 +9,7 @@ orchestration:
   agent_adapter: codex
   model_profile: implementation
 objective: Add a replay-safe single-transition Ritournelle reducer with append-only
-  journal events, immutable bindings, lease ownership, pause, cancel, limits, and
+  journal events, immutable bindings, lease coordination labels, pause, cancel, limits, and
   explicit next actions.
 target_paths:
 - .speculoos/actors.json

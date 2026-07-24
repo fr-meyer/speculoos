@@ -1904,7 +1904,10 @@ Completion clears the selected task and records its id so the next declared cont
 can be selected.
 Control and stop events include `pause_set`, `pause_cleared`, `cancel_set`,
 `manual_gate_set`, and `manual_gate_cleared`. A `lease_released` event carries the
-active lease `owner`; only that owner may propose the release.
+active lease `owner` coordination label, and normal release requires the caller to
+repeat that label. `--lease-owner` is caller-supplied metadata, not an authenticated
+identity or authorization boundary; it prevents accidental cross-worker release but
+does not protect against a caller that deliberately reuses a visible label.
 Every control append still validates immutable project, source, task-contract,
 task, branch, and exact base bindings before it may write. Sequence numbers must
 remain contiguous from 1, and each event must be legal in the state produced by

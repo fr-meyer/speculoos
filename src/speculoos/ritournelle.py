@@ -1578,7 +1578,7 @@ class SelectedTask:
 
 @dataclass(frozen=True)
 class ActiveLease:
-    """One reducer lease binding a single owner to one task."""
+    """One reducer lease binding a caller-supplied coordination label to one task."""
 
     lease_id: str
     owner: str

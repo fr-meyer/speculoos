@@ -89,7 +89,7 @@ episodes:
 - id: ritournelle-reducer
   status: in_progress
   objective: Add a replay-safe single-transition reducer with event journal, immutable
-    bindings, lease ownership, pause, cancel, limits, and explicit next actions
+    bindings, lease coordination labels, pause, cancel, limits, and explicit next actions
   dependencies:
   - ritournelle-project-init
   acceptance_criteria:

@@ -1,6 +1,6 @@
 id: ritournelle-reducer-v1
 title: Add replay-safe Ritournelle single-transition reducer
-summary: Append one typed transition per step to the Git-private project journal with deterministic replay, immutable bindings, lease ownership, and explicit stop gates.
+summary: Append one typed transition per step to the Git-private project journal with deterministic replay, immutable bindings, lease coordination labels, and explicit stop gates.
 status: in_progress
 branch: speculoos/ritournelle-reducer-v1
 base_branch: dev
@@ -30,7 +30,7 @@ documentation_impact:
 acceptance:
   - one step proposes and optionally applies at most one typed transition
   - replaying the append-only journal reconstructs identical reducer state
-  - stale base, active foreign lease, exhausted limits, timeout, pause, cancel, and manual gate stop without advancing automatic transitions
+  - stale base, an active lease carrying a different caller-supplied coordination label, exhausted limits, timeout, pause, cancel, and manual gate stop without advancing automatic transitions
   - immutable project-plan, exact base-commit, and task-contract path, byte-digest, payload, identity, or branch mismatches fail closed
   - malformed, duplicate, or out-of-order journal events are rejected during replay
   - CLI JSON reports remain sanitized and machine readable
