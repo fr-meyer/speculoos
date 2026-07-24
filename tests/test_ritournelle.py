@@ -1438,6 +1438,31 @@ class RitournelleReducerTests(unittest.TestCase):
 
         self.assertIn("task_selected is not legal", " ".join(replay_blockers))
 
+    def test_replay_rejects_boolean_integer_fields(self) -> None:
+        repo = self.initialized_repo()
+        payload = self.load_journal(repo)
+        bool_sequence = [dict(event) for event in payload["journal"]["events"]]
+        bool_sequence[0]["sequence"] = True
+        blockers: list[str] = []
+        replay_reducer_state(bool_sequence, blockers)
+        self.assertIn("sequence must be an integer", " ".join(blockers))
+
+        for _ in range(2):
+            dry = collect_reducer_step(self.step_args(repo))
+            applied = collect_reducer_step(
+                self.step_args(
+                    repo,
+                    apply=True,
+                    confirmation=dry["facts"]["step_plan_sha256"],
+                )
+            )
+            self.assertEqual(applied["status"], "ok", applied["blockers"])
+        events = [dict(event) for event in self.load_journal(repo)["journal"]["events"]]
+        events[-1]["expires_at"] = True
+        blockers = []
+        replay_reducer_state(events, blockers)
+        self.assertIn("expires_at must be a non-negative integer", " ".join(blockers))
+
     def test_foreign_active_lease_blocks_automatic_transition(self) -> None:
         repo = self.initialized_repo()
         select = collect_reducer_step(

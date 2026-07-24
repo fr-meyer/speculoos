@@ -1732,7 +1732,7 @@ def _validate_journal_event_shape(event: dict[str, Any], sequence: int, blockers
             if not _text(event.get(key)):
                 blockers.append(f"ritournelle journal event {sequence} missing {key}")
         expires_at = event.get("expires_at")
-        if not isinstance(expires_at, int) or expires_at < 0:
+        if type(expires_at) is not int or expires_at < 0:
             blockers.append(f"ritournelle journal event {sequence} expires_at must be a non-negative integer")
     elif event_type == "lease_released":
         for key in ("lease_id", "owner", "reason"):
@@ -1874,7 +1874,7 @@ def replay_reducer_state(events: list[Any], blockers: list[str]) -> ReducerState
             blockers.append(f"ritournelle journal event {index} must be an object")
             continue
         sequence = event.get("sequence")
-        if not isinstance(sequence, int):
+        if type(sequence) is not int:
             blockers.append(f"ritournelle journal event {index} sequence must be an integer")
             continue
         if sequence in seen_sequences:
