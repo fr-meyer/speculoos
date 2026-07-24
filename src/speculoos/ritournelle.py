@@ -1815,7 +1815,12 @@ def _replay_transition_blockers(
         errors.append(f"ritournelle journal event {sequence} is illegal after cancellation")
         return errors
     if event_type == "task_selected":
-        if not state.plan_sha256 or state.selected_task is not None:
+        task_id = _text(event.get("task_id"))
+        if (
+            not state.plan_sha256
+            or state.selected_task is not None
+            or task_id in state.completed_task_ids
+        ):
             errors.append(f"ritournelle journal event {sequence} task_selected is not legal in the current state")
         if state.paused or state.manual_gate:
             errors.append(f"ritournelle journal event {sequence} task_selected bypasses a control stop")

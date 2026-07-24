@@ -1409,6 +1409,35 @@ class RitournelleReducerTests(unittest.TestCase):
         replay_reducer_state(self.load_journal(repo)["journal"]["events"], replay_blockers)
         self.assertEqual(replay_blockers, [])
 
+    def test_replay_rejects_reselection_of_completed_task(self) -> None:
+        repo = self.initialized_repo()
+
+        def apply_next(**overrides: object) -> None:
+            dry = collect_reducer_step(self.step_args(repo, **overrides))
+            applied = collect_reducer_step(
+                self.step_args(
+                    repo,
+                    apply=True,
+                    confirmation=dry["facts"]["step_plan_sha256"],
+                    **overrides,
+                )
+            )
+            self.assertEqual(applied["status"], "ok", applied["blockers"])
+
+        apply_next()
+        apply_next()
+        apply_next()
+        apply_next(complete_task=True)
+        payload = self.load_journal(repo)
+        duplicate = dict(payload["journal"]["events"][1])
+        duplicate["sequence"] = len(payload["journal"]["events"]) + 1
+        payload["journal"]["events"].append(duplicate)
+
+        replay_blockers: list[str] = []
+        replay_reducer_state(payload["journal"]["events"], replay_blockers)
+
+        self.assertIn("task_selected is not legal", " ".join(replay_blockers))
+
     def test_foreign_active_lease_blocks_automatic_transition(self) -> None:
         repo = self.initialized_repo()
         select = collect_reducer_step(
