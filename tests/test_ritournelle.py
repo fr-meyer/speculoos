@@ -1404,6 +1404,40 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertIn("lease is held by owner-a", " ".join(release["blockers"]))
         self.assertEqual(self.journal_path(repo).read_bytes(), before)
 
+    def test_active_manual_gate_cannot_be_overwritten_or_poison_replay(self) -> None:
+        repo = self.initialized_repo()
+        gate_dry = collect_reducer_step(
+            self.step_args(repo, set_manual_gate="review", manual_gate_detail="needs review")
+        )
+        gate_apply = collect_reducer_step(
+            self.step_args(
+                repo,
+                set_manual_gate="review",
+                manual_gate_detail="needs review",
+                apply=True,
+                confirmation=gate_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(gate_apply["status"], "ok", gate_apply["blockers"])
+        before = self.journal_path(repo).read_bytes()
+
+        overwrite = collect_reducer_step(
+            self.step_args(
+                repo,
+                set_manual_gate="other",
+                manual_gate_detail="overwrite",
+                apply=True,
+                confirmation="0" * 64,
+            )
+        )
+        self.assertEqual(overwrite["status"], "blocked")
+        self.assertIsNone(overwrite["proposed_transition"])
+        self.assertEqual(self.journal_path(repo).read_bytes(), before)
+
+        replay_blockers: list[str] = []
+        replay_reducer_state(self.load_journal(repo)["journal"]["events"], replay_blockers)
+        self.assertEqual(replay_blockers, [])
+
     def test_cancelled_reducer_cannot_append_control_event(self) -> None:
         repo = self.initialized_repo()
         cancel_dry = collect_reducer_step(self.step_args(repo, cancel=True))

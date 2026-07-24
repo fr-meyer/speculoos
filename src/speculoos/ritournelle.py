@@ -1916,6 +1916,8 @@ def _propose_control_transition(
         return {"event": "cancel_set", "reason": _text(getattr(args, "cancel_reason", None)) or "operator_cancel"}
     gate = _text(getattr(args, "set_manual_gate", None))
     if gate:
+        if state.manual_gate is not None:
+            return None
         return {
             "event": "manual_gate_set",
             "gate": gate,
