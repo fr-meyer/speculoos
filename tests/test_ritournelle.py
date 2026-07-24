@@ -1301,6 +1301,17 @@ class RitournelleReducerTests(unittest.TestCase):
             applied["state"]["fingerprint"],
         )
 
+    def test_initial_task_binding_selects_only_requested_contract(self) -> None:
+        repo = self.initialized_repo()
+
+        report = collect_reducer_step(
+            self.step_args(repo, task_id="pr-102-second")
+        )
+
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        self.assertEqual(report["proposed_transition"]["event"], "task_selected")
+        self.assertEqual(report["proposed_transition"]["task_id"], "pr-102-second")
+
     def test_immutable_task_binding_mismatch_blocks(self) -> None:
         repo = self.initialized_repo()
         dry = collect_reducer_step(self.step_args(repo))

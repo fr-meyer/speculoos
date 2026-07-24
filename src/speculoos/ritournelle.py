@@ -1957,6 +1957,7 @@ def _propose_automatic_transition(
     owner: str,
     now: int,
     lease_ttl_seconds: int,
+    requested_task_id: str,
 ) -> dict[str, Any] | None:
     if state.selected_task is None:
         contracts = envelope.get("task_contracts")
@@ -1968,11 +1969,20 @@ def _propose_automatic_transition(
                 for contract in contracts
                 if isinstance(contract, dict)
                 and _text(contract.get("task_id")) not in state.completed_task_ids
+                and (
+                    not requested_task_id
+                    or _text(contract.get("task_id")) == requested_task_id
+                )
             ),
             None,
         )
         if first is None:
-            blockers.append("ritournelle project has completed every declared task contract")
+            if requested_task_id:
+                blockers.append(
+                    f"requested task {requested_task_id} is not an eligible declared contract"
+                )
+            else:
+                blockers.append("ritournelle project has completed every declared task contract")
             return None
         summary = _load_task_contract_summary(
             repo,
@@ -2402,6 +2412,7 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
                 owner=owner,
                 now=now,
                 lease_ttl_seconds=lease_ttl_seconds,
+                requested_task_id=bound_task_id,
             )
 
     if proposed is None and not transition_blockers and envelope is not None:
