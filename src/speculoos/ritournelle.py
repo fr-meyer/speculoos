@@ -1928,6 +1928,14 @@ def _propose_control_transition(
         if state.manual_gate != clear_gate:
             return None
         return {"event": "manual_gate_cleared", "gate": clear_gate}
+    if bool(getattr(args, "complete_task", False)):
+        if (
+            state.selected_task is None
+            or state.lease is not None
+            or state.lease_released_task_id != state.selected_task.task_id
+        ):
+            return None
+        return {"event": "task_completed", "task_id": state.selected_task.task_id}
     if bool(getattr(args, "release_lease", False)):
         if state.lease is None or state.lease.owner != _text(getattr(args, "lease_owner", None)):
             return None
@@ -1979,7 +1987,8 @@ def _propose_automatic_transition(
             **summary,
         }
     if state.lease is None and state.lease_released_task_id == state.selected_task.task_id:
-        return {"event": "task_completed", "task_id": state.selected_task.task_id}
+        blockers.append("ritournelle task awaits explicit --complete-task after lease release")
+        return None
     if state.lease is None:
         lease_binding = canonical_payload_sha256(
             {

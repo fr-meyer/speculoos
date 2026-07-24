@@ -729,6 +729,11 @@ def build_parser() -> argparse.ArgumentParser:
     ritournelle_step_parser.add_argument("--set-manual-gate", help="Set a named manual gate.")
     ritournelle_step_parser.add_argument("--manual-gate-detail", help="Manual gate detail recorded in the journal.")
     ritournelle_step_parser.add_argument("--clear-manual-gate", help="Clear a named manual gate.")
+    ritournelle_step_parser.add_argument(
+        "--complete-task",
+        action="store_true",
+        help="Explicitly mark the selected task complete after its lease was released.",
+    )
     ritournelle_step_parser.add_argument("--release-lease", action="store_true", help="Release the active lease.")
     ritournelle_step_parser.add_argument("--release-reason", help="Lease release reason recorded in the journal.")
     ritournelle_step_parser.add_argument(

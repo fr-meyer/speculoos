@@ -1123,6 +1123,7 @@ class RitournelleReducerTests(unittest.TestCase):
             "set_manual_gate": None,
             "manual_gate_detail": None,
             "clear_manual_gate": None,
+            "complete_task": False,
             "release_lease": False,
             "release_reason": None,
             "apply": False,
@@ -1349,7 +1350,12 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(apply_next()["facts"]["transition_event"], "task_selected")
         self.assertEqual(apply_next()["facts"]["transition_event"], "lease_acquired")
         self.assertEqual(apply_next()["facts"]["transition_event"], "lease_released")
-        completed = apply_next()
+        waiting = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(waiting["status"], "blocked")
+        self.assertIsNone(waiting["proposed_transition"])
+        self.assertIn("awaits explicit --complete-task", " ".join(waiting["blockers"]))
+
+        completed = apply_next(complete_task=True)
         self.assertEqual(completed["facts"]["transition_event"], "task_completed")
         self.assertEqual(completed["state"]["completed_task_ids"], ["pr-101-first"])
 
