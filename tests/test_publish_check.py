@@ -184,7 +184,25 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
             ),
             encoding="utf-8",
         )
-        git(repo, "add", f".speculoos/tasks/{semantic_task}.yaml")
+        (repo / ".speculoos/tasks/conflicting-task-v1.yaml").write_text(
+            "\n".join(
+                [
+                    "id: conflicting-task-v1",
+                    "title: Conflicting task",
+                    "branch: feature",
+                    "base_branch: dev",
+                    "scope:",
+                    "  - src/speculoos/other.py",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        git(
+            repo,
+            "add",
+            f".speculoos/tasks/{semantic_task}.yaml",
+            ".speculoos/tasks/conflicting-task-v1.yaml",
+        )
         git(repo, "commit", "-m", "add semantic task metadata")
         git(repo, "checkout", "feature")
         git(repo, "rebase", "dev")
@@ -192,7 +210,9 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
             body=self.valid_body() + f"\nTask: `{semantic_task}`\nAdd Ritournelle reducer.\n"
         )
         commit_path.write_text(
-            "Add Ritournelle reducer\n\nTask: conflicting-task-v1\n", encoding="utf-8"
+            "Add Ritournelle reducer for ritournelle-reducer-v1 and coordinate "
+            "with conflicting-task-v1.\n",
+            encoding="utf-8",
         )
         args = self.args(repo, body_path, commit_path)
         args.task = semantic_task

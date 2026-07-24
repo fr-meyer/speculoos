@@ -451,6 +451,7 @@ def _load_task(repo: Path, task: str | None, blockers: list[str]) -> tuple[dict[
 
 def _check_task_identity(
     *,
+    repo: Path,
     task_id: str | None,
     task_payload: dict[str, Any],
     pr_body: str,
@@ -478,7 +479,18 @@ def _check_task_identity(
         r"(?im)^\s*(?:task|task[-_ ]id)\s*:\s*`?([a-z0-9][a-z0-9-]*)`?\s*$",
         corpus,
     )
-    mentioned = sorted(set(pr_references + labeled_references))
+    known_references: list[str] = []
+    task_dir = repo / ".speculoos" / "tasks"
+    if task_dir.is_dir() and not task_dir.is_symlink():
+        for candidate in sorted(task_dir.glob("*.yaml")):
+            metadata = load_task_metadata(repo, candidate.stem)
+            known_id = str(metadata.payload.get("id") or "")
+            if metadata.errors or not metadata.exists or not known_id:
+                continue
+            pattern = rf"(?<![a-z0-9_-]){re.escape(known_id)}(?![a-z0-9_-])"
+            if re.search(pattern, corpus, flags=re.IGNORECASE):
+                known_references.append(known_id)
+    mentioned = sorted(set(pr_references + labeled_references + known_references))
     mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
     if mismatches:
         checks.append(_check("task_reference_consistency", "failed", ", ".join(mismatches)[:300]))
@@ -562,6 +574,7 @@ def collect_publish_check(args: Namespace) -> dict[str, Any]:
         )
         _check_planning_overclaim(policy, corpus, checks, blockers)
         _check_task_identity(
+            repo=repo,
             task_id=args.task,
             task_payload=task_payload,
             pr_body=pr_body,
