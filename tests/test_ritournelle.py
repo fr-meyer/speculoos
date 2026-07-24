@@ -1375,6 +1375,40 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(second["proposed_transition"]["event"], "task_selected")
         self.assertEqual(second["proposed_transition"]["task_id"], "pr-102-second")
 
+    def test_task_completion_cannot_bypass_active_pause(self) -> None:
+        repo = self.initialized_repo()
+
+        def apply_next(**overrides: object) -> dict[str, Any]:
+            dry = collect_reducer_step(self.step_args(repo, **overrides))
+            self.assertEqual(dry["status"], "ok", dry["blockers"])
+            return collect_reducer_step(
+                self.step_args(
+                    repo,
+                    apply=True,
+                    confirmation=dry["facts"]["step_plan_sha256"],
+                    **overrides,
+                )
+            )
+
+        apply_next()
+        apply_next()
+        apply_next()
+        pause = apply_next(pause=True)
+        self.assertEqual(pause["status"], "ok", pause["blockers"])
+        before = self.journal_path(repo).read_bytes()
+
+        completion = collect_reducer_step(
+            self.step_args(
+                repo, complete_task=True, apply=True, confirmation="0" * 64
+            )
+        )
+        self.assertEqual(completion["status"], "blocked")
+        self.assertIsNone(completion["proposed_transition"])
+        self.assertEqual(self.journal_path(repo).read_bytes(), before)
+        replay_blockers: list[str] = []
+        replay_reducer_state(self.load_journal(repo)["journal"]["events"], replay_blockers)
+        self.assertEqual(replay_blockers, [])
+
     def test_foreign_active_lease_blocks_automatic_transition(self) -> None:
         repo = self.initialized_repo()
         select = collect_reducer_step(

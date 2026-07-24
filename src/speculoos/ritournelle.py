@@ -1933,6 +1933,8 @@ def _propose_control_transition(
             state.selected_task is None
             or state.lease is not None
             or state.lease_released_task_id != state.selected_task.task_id
+            or state.paused
+            or state.manual_gate is not None
         ):
             return None
         return {"event": "task_completed", "task_id": state.selected_task.task_id}
