@@ -281,14 +281,16 @@ def commit_identity(repo: Path, base: str) -> tuple[list[dict[str, str]], list[s
     else:
         checks.append(_check("commit_identity_git_config", "skipped", "manifest identity missing"))
 
-    base_present = _git(repo, "show-ref", "--verify", "--quiet", f"refs/heads/{base}").returncode == 0
-    if not base_present:
-        base_present = _git(repo, "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{base}").returncode == 0
-    if not base_present:
+    base_ref = ""
+    for candidate in (f"refs/remotes/origin/{base}", f"refs/heads/{base}"):
+        if _git(repo, "show-ref", "--verify", "--quiet", candidate).returncode == 0:
+            base_ref = candidate
+            break
+    if not base_ref:
         checks.append(_check("commit_identity_history", "skipped", f"base {base} missing"))
         return checks, blockers
 
-    commits = _git_lines(repo, "rev-list", "--first-parent", f"{base}..HEAD")
+    commits = _git_lines(repo, "rev-list", "--first-parent", f"{base_ref}..HEAD")
     bad: list[str] = []
     for commit in commits:
         author = _git(repo, "show", "-s", "--format=%ae", commit).stdout.strip()

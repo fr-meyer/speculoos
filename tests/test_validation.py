@@ -111,6 +111,31 @@ github:
         self.assertEqual(statuses["private_data_scan"], "passed")
         self.assertEqual(statuses["commit_identity_history"], "passed")
 
+    def test_validate_prefers_remote_base_for_identity_history(self) -> None:
+        repo = self.make_repo()
+        git(repo, "checkout", "-b", "remote-base", "dev")
+        (repo / "merged.txt").write_text("merged\n", encoding="utf-8")
+        git(repo, "add", "merged.txt")
+        git(repo, "commit", "-m", "pre-existing merged commit without trailer")
+        git(repo, "update-ref", "refs/remotes/origin/dev", "HEAD")
+        git(repo, "checkout", "-B", "feature", "refs/remotes/origin/dev")
+        (repo / "feature-after-base.txt").write_text("feature\n", encoding="utf-8")
+        git(repo, "add", "feature-after-base.txt")
+        git(
+            repo,
+            "commit",
+            "-m",
+            "feature after remote base",
+            "-m",
+            "Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>",
+        )
+
+        report = collect_validate(self.args(repo, ["python3 --version"]))
+
+        self.assertEqual(report["status"], "ok")
+        statuses = {check["name"]: check["status"] for check in report["checks"]}
+        self.assertEqual(statuses["commit_identity_history"], "passed")
+
     def test_validate_blocks_failed_custom_check(self) -> None:
         report = collect_validate(self.args(self.make_repo(), ["python3 -c 'raise SystemExit(7)'"]))
         self.assertEqual(report["status"], "blocked")

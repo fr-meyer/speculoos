@@ -1,0 +1,57 @@
+id: pr-303-auto-merge-commit-identity-gate
+title: Enforce commit identity validation before policy-gated auto-merge
+summary: Consume the repository commit-identity history gate in merge planning so policy-gated auto-merge cannot run when a feature commit lacks the required human author or mergeguez bot co-author trailer.
+status: in_review
+branch: speculoos/pr-303-auto-merge-commit-identity-gate
+base_branch: dev
+github:
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  project_status: Planned
+delivery_policy:
+  mode: stop_after_review
+  reason: Exact-head review may be requested and reconciled, but merge requires separate user approval.
+scope:
+  - consume the existing commit_identity validation gate from merge-plan
+  - fail closed before auto-merge execution when branch history violates the committed identity policy
+  - add merge-plan and confirmed auto-merge regression coverage for missing required co-author trailers
+  - preserve the existing no-credential and no-merge dry-run boundaries
+non_goals:
+  - rewriting or republishing already merged PR #301
+  - changing branch policy actors, credentials, rulesets, or merge permissions
+  - merging, deleting branches, updating Project #4, or promoting to main
+documentation_impact:
+  status: none
+  rationale: This is an internal validation-gate correction; existing commit-identity and merge-plan documentation already describe the enforced policy.
+acceptance:
+  - merge-plan reports commit_identity_history checks and blocks identity failures
+  - confirmed auto-merge never invokes the broker when the required co-author trailer is absent
+  - existing merge-plan and auto-merge behavior remains green for compliant histories
+  - no credentials are read and no merge or external surface write occurs in local validation
+write_paths:
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/tasks/pr-303-auto-merge-commit-identity-gate.yaml
+  - specs/pr-303-auto-merge-commit-identity-gate/commit-message.txt
+  - specs/pr-303-auto-merge-commit-identity-gate/plan.md
+  - specs/pr-303-auto-merge-commit-identity-gate/pr-body.md
+  - specs/pr-303-auto-merge-commit-identity-gate/spec.md
+  - specs/pr-303-auto-merge-commit-identity-gate/tasks.md
+  - src/speculoos/merge_plan.py
+  - src/speculoos/validation.py
+  - tests/test_validation.py
+  - tests/test_merge_plan.py
+  - tests/test_auto_merge_execute.py
+validation:
+  - PYTHONPATH=src ./.venv/bin/python -m unittest tests.test_validation tests.test_merge_plan tests.test_auto_merge_execute -q
+  - PYTHONPATH=src ./.venv/bin/python -m ruff check src/speculoos/merge_plan.py src/speculoos/validation.py tests/test_validation.py tests/test_merge_plan.py tests/test_auto_merge_execute.py
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: openclaw-supervised
+branch_plan: publish the focused validation-gate fix to dev, obtain fresh exact-head Mergeguez review, and stop before merge pending separate approval
+private_data_scan: required before publication
+publish_authority: approved through commit, feature-branch publication, PR and Project update, and Mergeguez review; merge, cleanup, closeout, stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, and destructive cleanup remain excluded
+evidence:
+  - PR #301 merged into dev at 5197785594dc179cd0c56238b36d787949af0240; this follow-up prevents the same identity-validation omission in future policy-gated auto-merges
+  - focused regression tests cover merge-plan blocking and confirmed auto-merge write prevention

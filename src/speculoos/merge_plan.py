@@ -16,7 +16,7 @@ from .github_pr_state import collect_github_pr_state
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
 from .status import collect_status
-from .validation import metadata_closeout_residue_gate
+from .validation import commit_identity, metadata_closeout_residue_gate
 
 MERGE_ACTOR_ROLE = "merge_actor"
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
@@ -160,6 +160,9 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
                 warnings.append("live execution requires private host config; no credential lookup was performed")
 
     expected_base = args.expected_base or args.base
+    identity_checks, identity_blockers = commit_identity(repo, str(expected_base))
+    checks.extend(identity_checks)
+    blockers.extend(identity_blockers)
     if str(expected_base).strip().lower() in {"main", "master"}:
         closeout_check, closeout_blockers = metadata_closeout_residue_gate(repo)
         checks.append(closeout_check)

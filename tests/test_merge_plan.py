@@ -302,6 +302,25 @@ github:
         self.assertEqual(report["branch_cleanup"]["status"], "disabled")
         self.assertIn("planned_actions", report)
 
+    def test_blocks_commit_missing_required_coauthor(self) -> None:
+        repo = self.make_repo()
+        git(repo, "checkout", "-b", "speculoos/pr-017-merge-plan-dry-run")
+        (repo / ".speculoos/manifest.yaml").write_text(
+            "human_author:\n  email: 26621962+fr-meyer@users.noreply.github.com\n"
+            "co_authored_by:\n  email: 285669409+mergeguez[bot]@users.noreply.github.com\n",
+            encoding="utf-8",
+        )
+        (repo / "change.txt").write_text("change\n", encoding="utf-8")
+        git(repo, "add", ".speculoos/manifest.yaml", "change.txt")
+        git(repo, "commit", "-m", "feature without broker co-author")
+
+        exit_code, report = self.run_merge_plan(self.args(repo))
+
+        self.assertEqual(exit_code, 1)
+        checks = {item["name"]: item for item in report["checks"]}
+        self.assertEqual(checks["commit_identity_history"]["status"], "failed")
+        self.assertIn("commit identity history check failed", " ".join(report["blockers"]))
+
     def test_stable_branch_merge_blocks_merged_ordinary_closeout_residue(self) -> None:
         repo = self.make_repo()
         self.write_merged_closeout_residue(repo)

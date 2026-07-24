@@ -1,0 +1,10 @@
+fix: enforce commit identity before auto-merge
+
+Consume the existing commit_identity history gate from merge-plan so
+policy-gated auto-merge cannot run on a branch with a missing required
+mergeguez bot co-author trailer. Prefer the tracked remote base when locating
+the branch range, and add regressions for merge-plan blocking, confirmed
+auto-merge write prevention, and remote-base selection.
+
+Task: pr-303-auto-merge-commit-identity-gate
+Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>
