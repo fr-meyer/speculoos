@@ -1438,6 +1438,32 @@ class RitournelleReducerTests(unittest.TestCase):
 
         self.assertIn("task_selected is not legal", " ".join(replay_blockers))
 
+    def test_replay_rejects_invalid_task_selection_bindings(self) -> None:
+        repo = self.initialized_repo()
+        initial = self.load_journal(repo)["journal"]["events"][0]
+        valid = {
+            "sequence": 2,
+            "event": "task_selected",
+            "task_id": "pr-101-first",
+            "episode_id": "first",
+            "contract_sha256": "a" * 64,
+            "base_branch": "dev",
+            "head_branch": "speculoos/pr-101-first",
+        }
+        cases = (
+            ("task_id", "../unsafe", "task or episode id is invalid"),
+            ("episode_id", "../unsafe", "task or episode id is invalid"),
+            ("base_branch", "main", "base_branch must be dev"),
+            ("head_branch", "speculoos/forged", "head_branch binding is invalid"),
+        )
+        for field, value, expected in cases:
+            with self.subTest(field=field):
+                event = dict(valid)
+                event[field] = value
+                blockers: list[str] = []
+                replay_reducer_state([initial, event], blockers)
+                self.assertIn(expected, " ".join(blockers))
+
     def test_replay_rejects_boolean_integer_fields(self) -> None:
         repo = self.initialized_repo()
         payload = self.load_journal(repo)

@@ -1719,9 +1719,17 @@ def _validate_journal_event_shape(event: dict[str, Any], sequence: int, blockers
         if not _is_sha256_digest(event.get("plan_sha256")):
             blockers.append(f"ritournelle journal event {sequence} plan_sha256 must be lowercase SHA-256")
     elif event_type == "task_selected":
+        task_id = _text(event.get("task_id"))
+        episode_id = _text(event.get("episode_id"))
         for key in ("task_id", "episode_id", "contract_sha256", "base_branch", "head_branch"):
             if not _text(event.get(key)):
                 blockers.append(f"ritournelle journal event {sequence} missing {key}")
+        if not ID_RE.fullmatch(task_id) or not ID_RE.fullmatch(episode_id):
+            blockers.append(f"ritournelle journal event {sequence} task or episode id is invalid")
+        if _text(event.get("base_branch")) != "dev":
+            blockers.append(f"ritournelle journal event {sequence} base_branch must be dev")
+        if _text(event.get("head_branch")) != f"speculoos/{task_id}":
+            blockers.append(f"ritournelle journal event {sequence} head_branch binding is invalid")
         if not _is_sha256_digest(event.get("contract_sha256")):
             blockers.append(f"ritournelle journal event {sequence} contract_sha256 must be lowercase SHA-256")
     elif event_type == "task_completed":
