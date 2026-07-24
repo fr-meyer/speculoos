@@ -672,6 +672,16 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertIn("required reviewer group required_pr_review", " ".join(report["blockers"]))
 
+    def test_reviewer_group_blocks_when_review_request_is_missing(self) -> None:
+        repo = self.make_repo(
+            reviewer_group=True,
+            include_pullfrog=False,
+            include_self_managed=False,
+        )
+        exit_code, report = self.run_review_evidence(repo)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("required reviewer group required_pr_review", " ".join(report["blockers"]))
+
     def test_reviewer_group_blocks_stale_self_managed_evidence(self) -> None:
         repo = self.make_repo(
             reviewer_group=True,
