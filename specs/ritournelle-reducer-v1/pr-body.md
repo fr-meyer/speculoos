@@ -10,7 +10,6 @@ Implements `ritournelle-reducer-v1`, the replay-safe reducer episode in the auto
 
 ## Changed Files
 
-- `.speculoos/actors.json`
 - `.speculoos/croquis/ritournelle-reducer-v1.yaml`
 - `.speculoos/feuilletons/speculoos-autonomous-project-loop.yaml`
 - `.speculoos/fresques/speculoos-autonomous-project-loop.yaml`
@@ -28,7 +27,6 @@ Implements `ritournelle-reducer-v1`, the replay-safe reducer episode in the auto
 - `src/speculoos/cli.py`
 - `src/speculoos/publish_check.py`
 - `src/speculoos/ritournelle.py`
-- `tests/test_actors.py`
 - `tests/test_cli.py`
 - `tests/test_publish_check.py`
 - `tests/test_ritournelle.py`

@@ -2257,7 +2257,15 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     owner = _text(getattr(args, "lease_owner", None)) or DEFAULT_LEASE_OWNER
     explicit_now = getattr(args, "now_unix", None)
     now = int(explicit_now if explicit_now is not None else time.time())
-    lease_ttl_seconds = int(getattr(args, "lease_ttl_seconds", DEFAULT_LEASE_TTL_SECONDS) or DEFAULT_LEASE_TTL_SECONDS)
+    raw_lease_ttl_seconds = getattr(args, "lease_ttl_seconds", DEFAULT_LEASE_TTL_SECONDS)
+    lease_ttl_seconds = int(
+        DEFAULT_LEASE_TTL_SECONDS if raw_lease_ttl_seconds is None else raw_lease_ttl_seconds
+    )
+    input_blockers: list[str] = []
+    if now < 0:
+        input_blockers.append("ritournelle step --now-unix must be non-negative")
+    if lease_ttl_seconds <= 0:
+        input_blockers.append("ritournelle step --lease-ttl-seconds must be greater than zero")
     facts.update(
         {
             "ritournelle_mode": "apply" if apply else "dry-run",
@@ -2303,8 +2311,8 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     )
 
     proposed: dict[str, Any] | None = None
-    control = _propose_control_transition(args, state, now=now)
-    transition_blockers: list[str] = []
+    control = None if input_blockers else _propose_control_transition(args, state, now=now)
+    transition_blockers: list[str] = list(input_blockers)
     if control is not None:
         # Operator controls may clear an operational stop such as a pause or
         # manual gate, but they must never bypass malformed/tampered immutable
@@ -2320,7 +2328,7 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
             reason for reason in stop_blockers if reason.startswith(invariant_markers)
         ]
         proposed = control
-    elif envelope is not None:
+    elif envelope is not None and not transition_blockers:
         transition_blockers = list(stop_blockers)
         if not transition_blockers:
             proposed = _propose_automatic_transition(

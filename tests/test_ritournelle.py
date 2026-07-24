@@ -1244,6 +1244,44 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(lease_apply["facts"]["now_unix"], 1_700_000_100)
         self.assertEqual(lease_apply["proposed_transition"]["event"], "lease_acquired")
 
+    def test_invalid_lease_clock_and_ttl_cannot_poison_journal(self) -> None:
+        repo = self.initialized_repo()
+        select_dry = collect_reducer_step(self.step_args(repo))
+        selected = collect_reducer_step(
+            self.step_args(
+                repo,
+                apply=True,
+                confirmation=select_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(selected["status"], "ok", selected["blockers"])
+        before = self.journal_path(repo).read_bytes()
+
+        invalid_inputs = (
+            ({"now_unix": -1}, "--now-unix must be non-negative"),
+            ({"lease_ttl_seconds": 0}, "--lease-ttl-seconds must be greater than zero"),
+            ({"lease_ttl_seconds": -1}, "--lease-ttl-seconds must be greater than zero"),
+        )
+        for overrides, expected_blocker in invalid_inputs:
+            with self.subTest(overrides=overrides):
+                report = collect_reducer_step(
+                    self.step_args(
+                        repo,
+                        apply=True,
+                        confirmation="0" * 64,
+                        **overrides,
+                    )
+                )
+                self.assertEqual(report["status"], "blocked")
+                self.assertIn(expected_blocker, " ".join(report["blockers"]))
+                self.assertIsNone(report["proposed_transition"])
+                self.assertEqual(self.journal_path(repo).read_bytes(), before)
+
+                replay_blockers: list[str] = []
+                payload = self.load_journal(repo)
+                replay_reducer_state(payload["journal"]["events"], replay_blockers)
+                self.assertEqual(replay_blockers, [])
+
     def test_apply_requires_exact_confirmation_and_replay_matches_state(self) -> None:
         repo = self.initialized_repo()
         dry_run = collect_reducer_step(self.step_args(repo))
