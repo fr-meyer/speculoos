@@ -2529,6 +2529,8 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
     ):
         max_age = min(max(lease_ttl_seconds, 1), 86_400)
         for candidate_now in range(now, now - max_age - 1, -1):
+            if candidate_now + lease_ttl_seconds <= now:
+                continue
             candidate = dict(proposed)
             candidate["expires_at"] = candidate_now + lease_ttl_seconds
             candidate_event = {"sequence": next_sequence, **candidate}

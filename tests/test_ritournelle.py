@@ -1245,6 +1245,38 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(lease_apply["facts"]["now_unix"], 1_700_000_100)
         self.assertEqual(lease_apply["proposed_transition"]["event"], "lease_acquired")
 
+    def test_default_clock_rejects_confirmation_for_expired_lease(self) -> None:
+        repo = self.initialized_repo()
+        select_dry = collect_reducer_step(self.step_args(repo))
+        selected = collect_reducer_step(
+            self.step_args(
+                repo,
+                apply=True,
+                confirmation=select_dry["facts"]["step_plan_sha256"],
+            )
+        )
+        self.assertEqual(selected["status"], "ok", selected["blockers"])
+        before = self.journal_path(repo).read_bytes()
+
+        with mock.patch("speculoos.ritournelle.time.time", return_value=1_700_000_100):
+            lease_dry = collect_reducer_step(
+                self.step_args(repo, now_unix=None, lease_ttl_seconds=2)
+            )
+        with mock.patch("speculoos.ritournelle.time.time", return_value=1_700_000_102):
+            lease_apply = collect_reducer_step(
+                self.step_args(
+                    repo,
+                    now_unix=None,
+                    lease_ttl_seconds=2,
+                    apply=True,
+                    confirmation=lease_dry["facts"]["step_plan_sha256"],
+                )
+            )
+
+        self.assertEqual(lease_apply["status"], "blocked")
+        self.assertIn("exact dry-run step_plan_sha256", " ".join(lease_apply["blockers"]))
+        self.assertEqual(self.journal_path(repo).read_bytes(), before)
+
     def test_invalid_lease_clock_and_ttl_cannot_poison_journal(self) -> None:
         repo = self.initialized_repo()
         select_dry = collect_reducer_step(self.step_args(repo))
