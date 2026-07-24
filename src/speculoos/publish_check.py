@@ -449,6 +449,49 @@ def _load_task(repo: Path, task: str | None, blockers: list[str]) -> tuple[dict[
     return metadata.payload, metadata.relative_path
 
 
+TASK_ID_TOKEN = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+SEMANTIC_TASK_ID_TOKEN = r"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)+"
+
+
+def _known_semantic_task_ids(repo: Path) -> set[str]:
+    """Collect task identities from task and project-planning metadata."""
+
+    roots = (
+        repo / ".speculoos" / "tasks",
+        repo / ".speculoos" / "croquis",
+        repo / ".speculoos" / "feuilletons",
+        repo / ".speculoos" / "fresques",
+    )
+    identities: set[str] = set()
+    for root in roots:
+        if not root.is_dir() or root.is_symlink():
+            continue
+        for path in sorted(root.rglob("*.yaml")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+            except (OSError, yaml.YAMLError):
+                continue
+
+            def visit(value: Any, *, root_mapping: bool = False) -> None:
+                if isinstance(value, dict):
+                    if root_mapping and isinstance(value.get("id"), str):
+                        candidate = value["id"]
+                        if re.fullmatch(TASK_ID_TOKEN, candidate):
+                            identities.add(candidate)
+                    for key, child in value.items():
+                        if key == "task_id" and isinstance(child, str) and re.fullmatch(TASK_ID_TOKEN, child):
+                            identities.add(child)
+                        visit(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        visit(child)
+
+            visit(payload, root_mapping=True)
+    return identities
+
+
 def _check_task_identity(
     *,
     repo: Path,
@@ -475,22 +518,16 @@ def _check_task_identity(
         blockers.append("PR body or commit message must mention the task id")
         return
     pr_references = re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)
-    labeled_references = re.findall(
-        r"(?im)^\s*(?:task|task[-_ ]id)\s*:\s*`?([a-z0-9][a-z0-9-]*)`?\s*$",
+    explicit_references = re.findall(
+        rf"(?i)\b(?:task(?:[-_ ]?id)?|semantic[-_ ]+task(?:[-_ ]+id)?)\s*(?::|=|\bis\b)?\s*`?({SEMANTIC_TASK_ID_TOKEN})`?",
         corpus,
     )
-    known_references: list[str] = []
-    task_dir = repo / ".speculoos" / "tasks"
-    if task_dir.is_dir() and not task_dir.is_symlink():
-        for candidate in sorted(task_dir.glob("*.yaml")):
-            metadata = load_task_metadata(repo, candidate.stem)
-            known_id = str(metadata.payload.get("id") or "")
-            if metadata.errors or not metadata.exists or not known_id:
-                continue
-            pattern = rf"(?<![a-z0-9_-]){re.escape(known_id)}(?![a-z0-9_-])"
-            if re.search(pattern, corpus, flags=re.IGNORECASE):
-                known_references.append(known_id)
-    mentioned = sorted(set(pr_references + labeled_references + known_references))
+    known_references = [
+        known_id
+        for known_id in _known_semantic_task_ids(repo)
+        if re.search(rf"(?<![a-z0-9_-]){re.escape(known_id)}(?![a-z0-9_-])", corpus, flags=re.IGNORECASE)
+    ]
+    mentioned = sorted(set(pr_references + explicit_references + known_references))
     mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
     if mismatches:
         checks.append(_check("task_reference_consistency", "failed", ", ".join(mismatches)[:300]))

@@ -222,6 +222,30 @@ Before this PR is opened, no GitHub issue/Project item, Vibe/Plancha write, rele
         self.assertEqual(report["status"], "blocked")
         self.assertIn("mentions a different task id", " ".join(report["blockers"]))
 
+    def test_publish_check_blocks_unregistered_semantic_task_reference_in_metadata(self) -> None:
+        repo = self.make_repo()
+        semantic_task = "ritournelle-reducer-v1"
+        git(repo, "checkout", "dev")
+        (repo / f".speculoos/tasks/{semantic_task}.yaml").write_text(
+            f"id: {semantic_task}\ntitle: Add Ritournelle reducer\nbranch: feature\nbase_branch: dev\n",
+            encoding="utf-8",
+        )
+        git(repo, "add", f".speculoos/tasks/{semantic_task}.yaml")
+        git(repo, "commit", "-m", "add semantic task metadata")
+        git(repo, "checkout", "feature")
+        git(repo, "rebase", "dev")
+        body_path, commit_path = self.write_packet(
+            body=self.valid_body()
+            + f"\nTask: `{semantic_task}`\nThe metadata records task_id=conflicting-task-v1.\n"
+        )
+        args = self.args(repo, body_path, commit_path)
+        args.task = semantic_task
+
+        report = collect_publish_check(args)
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("mentions a different task id", " ".join(report["blockers"]))
+
     def test_publish_check_blocks_ambiguous_delivery_wording(self) -> None:
         repo = self.make_repo()
         body_path, commit_path = self.write_packet(body=self.valid_body() + "\nStop before merge.\n")
