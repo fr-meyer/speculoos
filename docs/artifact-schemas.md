@@ -1898,9 +1898,11 @@ Supported journal events after `project_initialized`:
 }
 ```
 
-Control and stop events include `lease_released`, `pause_set`, `pause_cleared`,
-`cancel_set`, `manual_gate_set`, and `manual_gate_cleared`. A `lease_released`
-event carries the active lease `owner`; only that owner may propose the release.
+Task progression uses `lease_released` followed by `task_completed`; completion clears
+the selected task and records its id so the next declared contract can be selected.
+Control and stop events include `pause_set`, `pause_cleared`, `cancel_set`,
+`manual_gate_set`, and `manual_gate_cleared`. A `lease_released` event carries the
+active lease `owner`; only that owner may propose the release.
 Every control append still validates immutable project, source, task-contract,
 task, branch, and exact base bindings before it may write. Sequence numbers must
 remain contiguous from 1, and each event must be legal in the state produced by

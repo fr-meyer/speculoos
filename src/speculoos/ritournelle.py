@@ -11,7 +11,7 @@ import subprocess
 import time
 from argparse import Namespace
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
@@ -49,6 +49,7 @@ GIT_OBJECT_ID_LENGTHS = {40, 64}
 REDUCER_EVENT_TYPES = {
     "project_initialized",
     "task_selected",
+    "task_completed",
     "lease_acquired",
     "lease_released",
     "pause_set",
@@ -1594,6 +1595,8 @@ class ReducerState:
     cancelled: bool = False
     manual_gate: str | None = None
     selected_task: SelectedTask | None = None
+    completed_task_ids: list[str] = field(default_factory=list)
+    lease_released_task_id: str | None = None
     lease: ActiveLease | None = None
     transition_count: int = 0
     last_sequence: int = 0
@@ -1605,6 +1608,8 @@ class ReducerState:
             "paused": self.paused,
             "cancelled": self.cancelled,
             "manual_gate": self.manual_gate,
+            "completed_task_ids": self.completed_task_ids,
+            "lease_released_task_id": self.lease_released_task_id,
             "transition_count": self.transition_count,
             "last_sequence": self.last_sequence,
             "stop_reason": self.stop_reason,
@@ -1719,6 +1724,9 @@ def _validate_journal_event_shape(event: dict[str, Any], sequence: int, blockers
                 blockers.append(f"ritournelle journal event {sequence} missing {key}")
         if not _is_sha256_digest(event.get("contract_sha256")):
             blockers.append(f"ritournelle journal event {sequence} contract_sha256 must be lowercase SHA-256")
+    elif event_type == "task_completed":
+        if not _text(event.get("task_id")):
+            blockers.append(f"ritournelle journal event {sequence} missing task_id")
     elif event_type == "lease_acquired":
         for key in ("lease_id", "owner", "task_id"):
             if not _text(event.get(key)):
@@ -1757,7 +1765,14 @@ def _apply_journal_event(state: ReducerState, event: dict[str, Any], event_type:
             base_branch=_text(event.get("base_branch")),
             head_branch=_text(event.get("head_branch")),
         )
+        state.lease_released_task_id = None
         state.lease = None
+    elif event_type == "task_completed":
+        task_id = _text(event.get("task_id"))
+        if task_id and task_id not in state.completed_task_ids:
+            state.completed_task_ids.append(task_id)
+        state.selected_task = None
+        state.lease_released_task_id = None
     elif event_type == "lease_acquired":
         state.lease = ActiveLease(
             lease_id=_text(event.get("lease_id")),
@@ -1765,8 +1780,10 @@ def _apply_journal_event(state: ReducerState, event: dict[str, Any], event_type:
             expires_at=int(event.get("expires_at", 0)),
             task_id=_text(event.get("task_id")),
         )
+        state.lease_released_task_id = None
     elif event_type == "lease_released":
         if state.lease is not None and state.lease.lease_id == _text(event.get("lease_id")):
+            state.lease_released_task_id = state.lease.task_id
             state.lease = None
     elif event_type == "pause_set":
         state.paused = True
@@ -1802,6 +1819,17 @@ def _replay_transition_blockers(
             errors.append(f"ritournelle journal event {sequence} task_selected is not legal in the current state")
         if state.paused or state.manual_gate:
             errors.append(f"ritournelle journal event {sequence} task_selected bypasses a control stop")
+    elif event_type == "task_completed":
+        task_id = _text(event.get("task_id"))
+        if (
+            state.selected_task is None
+            or state.lease is not None
+            or state.lease_released_task_id != state.selected_task.task_id
+            or task_id != state.selected_task.task_id
+        ):
+            errors.append(f"ritournelle journal event {sequence} task_completed is not legal in the current state")
+        if state.paused or state.manual_gate:
+            errors.append(f"ritournelle journal event {sequence} task_completed bypasses a control stop")
     elif event_type == "lease_acquired":
         if state.selected_task is None or state.lease is not None:
             errors.append(f"ritournelle journal event {sequence} lease_acquired is not legal in the current state")
@@ -1924,8 +1952,17 @@ def _propose_automatic_transition(
         contracts = envelope.get("task_contracts")
         if not isinstance(contracts, list) or not contracts:
             return None
-        first = contracts[0]
-        if not isinstance(first, dict):
+        first = next(
+            (
+                contract
+                for contract in contracts
+                if isinstance(contract, dict)
+                and _text(contract.get("task_id")) not in state.completed_task_ids
+            ),
+            None,
+        )
+        if first is None:
+            blockers.append("ritournelle project has completed every declared task contract")
             return None
         summary = _load_task_contract_summary(
             repo,
@@ -1939,6 +1976,8 @@ def _propose_automatic_transition(
             "event": "task_selected",
             **summary,
         }
+    if state.lease is None and state.lease_released_task_id == state.selected_task.task_id:
+        return {"event": "task_completed", "task_id": state.selected_task.task_id}
     if state.lease is None:
         lease_binding = canonical_payload_sha256(
             {
@@ -2483,6 +2522,7 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
             "paused": state.paused,
             "cancelled": state.cancelled,
             "manual_gate": state.manual_gate,
+            "completed_task_ids": list(state.completed_task_ids),
             "selected_task": None
             if state.selected_task is None
             else {

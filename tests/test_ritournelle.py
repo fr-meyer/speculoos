@@ -1329,6 +1329,35 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("does not match immutable contract summary", " ".join(report["blockers"]))
 
+    def test_reducer_completes_first_task_and_selects_second(self) -> None:
+        repo = self.initialized_repo()
+
+        def apply_next(**overrides: object) -> dict[str, Any]:
+            dry = collect_reducer_step(self.step_args(repo, **overrides))
+            self.assertEqual(dry["status"], "ok", dry["blockers"])
+            applied = collect_reducer_step(
+                self.step_args(
+                    repo,
+                    apply=True,
+                    confirmation=dry["facts"]["step_plan_sha256"],
+                    **overrides,
+                )
+            )
+            self.assertEqual(applied["status"], "ok", applied["blockers"])
+            return applied
+
+        self.assertEqual(apply_next()["facts"]["transition_event"], "task_selected")
+        self.assertEqual(apply_next()["facts"]["transition_event"], "lease_acquired")
+        self.assertEqual(apply_next()["facts"]["transition_event"], "lease_released")
+        completed = apply_next()
+        self.assertEqual(completed["facts"]["transition_event"], "task_completed")
+        self.assertEqual(completed["state"]["completed_task_ids"], ["pr-101-first"])
+
+        second = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(second["status"], "ok", second["blockers"])
+        self.assertEqual(second["proposed_transition"]["event"], "task_selected")
+        self.assertEqual(second["proposed_transition"]["task_id"], "pr-102-second")
+
     def test_foreign_active_lease_blocks_automatic_transition(self) -> None:
         repo = self.initialized_repo()
         select = collect_reducer_step(

@@ -473,11 +473,13 @@ def _check_task_identity(
         checks.append(_check("task_reference_consistency", "failed", "task id not mentioned"))
         blockers.append("PR body or commit message must mention the task id")
         return
-    mentioned = sorted(set(re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)))
-    if re.fullmatch(r"pr-\d+[a-z0-9-]*", task_id, flags=re.IGNORECASE):
-        mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
-    else:
-        mismatches = []
+    pr_references = re.findall(r"\bpr-\d+[a-z0-9-]*\b", corpus, flags=re.IGNORECASE)
+    labeled_references = re.findall(
+        r"(?im)^\s*(?:task|task[-_ ]id)\s*:\s*`?([a-z0-9][a-z0-9-]*)`?\s*$",
+        corpus,
+    )
+    mentioned = sorted(set(pr_references + labeled_references))
+    mismatches = [item for item in mentioned if item.casefold() != task_id.casefold()]
     if mismatches:
         checks.append(_check("task_reference_consistency", "failed", ", ".join(mismatches)[:300]))
         blockers.append("PR body, commit message, or task metadata mentions a different task id")
