@@ -1583,6 +1583,25 @@ class RitournelleReducerTests(unittest.TestCase):
         self.assertIn("plan binding mismatch", " ".join(report["blockers"]))
         self.assertEqual(report["facts"]["transition_event"], "none")
 
+    def test_unselected_task_contract_byte_tamper_blocks_control_and_selection(self) -> None:
+        repo = self.initialized_repo()
+        journal = self.load_journal(repo)
+        second = journal["task_contracts"][1]
+        contract_path = repo / second["path"]
+        contract_path.write_bytes(contract_path.read_bytes() + b"# tampered\n")
+
+        control = collect_reducer_step(self.step_args(repo, pause=True))
+        self.assertEqual(control["status"], "blocked")
+        self.assertIn("bytes do not match", " ".join(control["blockers"]))
+        self.assertIsNone(control["proposed_transition"])
+        self.assertEqual(len(self.load_journal(repo)["journal"]["events"]), 1)
+
+        selection = collect_reducer_step(self.step_args(repo))
+        self.assertEqual(selection["status"], "blocked")
+        self.assertIn("bytes do not match", " ".join(selection["blockers"]))
+        self.assertIsNone(selection["proposed_transition"])
+        self.assertEqual(selection["facts"]["transition_event"], "none")
+
     def test_selected_task_contract_byte_tamper_blocks_future_step(self) -> None:
         repo = self.initialized_repo()
         dry = collect_reducer_step(self.step_args(repo))

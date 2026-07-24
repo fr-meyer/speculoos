@@ -2002,26 +2002,39 @@ def _reducer_stop_reasons(
             blockers.append("immutable source head binding is malformed")
     if bound_task_id and state.selected_task is not None and state.selected_task.task_id != bound_task_id:
         blockers.append("immutable task binding mismatch")
+    # Every declared task-contract binding must remain valid before any journal
+    # append, including control transitions and first-task selection. Otherwise a
+    # tampered unselected contract could coexist with a successful step.
+    validated_contracts: list[dict[str, str]] = []
+    if isinstance(contracts, list):
+        seen_task_ids: set[str] = set()
+        project_id = _text(envelope.get("id"))
+        for index, contract in enumerate(contracts, start=1):
+            if not isinstance(contract, dict):
+                blockers.append(f"selected task contract summary {index} is malformed")
+                continue
+            task_id = _text(contract.get("task_id"))
+            if task_id and task_id in seen_task_ids:
+                blockers.append(
+                    f"selected task contract summary {index} duplicates task_id {task_id}"
+                )
+            if task_id:
+                seen_task_ids.add(task_id)
+            summary = _load_task_contract_summary(repo, project_id, contract, blockers)
+            if summary:
+                validated_contracts.append(summary)
     if state.selected_task is not None:
-        contracts = envelope.get("task_contracts")
-        selected_contract = next(
+        expected_selected = next(
             (
                 contract
-                for contract in contracts
-                if isinstance(contract, dict)
-                and _text(contract.get("task_id")) == state.selected_task.task_id
+                for contract in validated_contracts
+                if contract["task_id"] == state.selected_task.task_id
             ),
             None,
-        ) if isinstance(contracts, list) else None
-        if selected_contract is None:
+        )
+        if expected_selected is None:
             blockers.append("selected task contract summary is missing")
         else:
-            expected_selected = _load_task_contract_summary(
-                repo,
-                _text(envelope.get("id")),
-                selected_contract,
-                blockers,
-            )
             actual_selected = {
                 "task_id": state.selected_task.task_id,
                 "episode_id": state.selected_task.episode_id,
@@ -2029,7 +2042,7 @@ def _reducer_stop_reasons(
                 "base_branch": state.selected_task.base_branch,
                 "head_branch": state.selected_task.head_branch,
             }
-            if expected_selected and actual_selected != expected_selected:
+            if actual_selected != expected_selected:
                 blockers.append("selected task binding does not match immutable contract summary")
     if requested_base != "dev":
         blockers.append("ritournelle step supports feature_to_dev delivery only")
