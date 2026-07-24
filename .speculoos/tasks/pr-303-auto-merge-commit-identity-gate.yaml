@@ -5,10 +5,10 @@ status: in_review
 branch: speculoos/pr-303-auto-merge-commit-identity-gate
 base_branch: dev
 github:
-  pull_request: null
+  pull_request: 303
   project_item: null
   pull_request_project_item: null
-  project_status: Planned
+  project_status: In Progress
 delivery_policy:
   mode: stop_after_review
   reason: Exact-head review may be requested and reconciled, but merge requires separate user approval.

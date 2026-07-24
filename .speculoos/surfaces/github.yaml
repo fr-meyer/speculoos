@@ -19,14 +19,14 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: pr-303-auto-merge-commit-identity-gate
-  pull_request: null
+  pull_request: 303
   project_item: null
   pull_request_project_item: null
   branch: speculoos/pr-303-auto-merge-commit-identity-gate
-  status: Planned
-  project_status: Planned
+  status: In Progress
+  project_status: In Progress
   head_sha: null
-pull_request: null
+pull_request: 303
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata
   issue: null
