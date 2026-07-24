@@ -1654,7 +1654,17 @@ class RitournelleReducerTests(unittest.TestCase):
     def test_tampered_project_plan_binding_blocks(self) -> None:
         repo = self.initialized_repo()
         journal = self.load_journal(repo)
-        journal["source"]["fresque"]["sha256"] = "f" * 64
+        journal["task_contracts"].pop()
+        journal["journal"]["events"][0]["plan_sha256"] = (
+            ritournelle_module.canonical_payload_sha256(
+                {
+                    "schema_version": ritournelle_module.PROJECT_SCHEMA_VERSION,
+                    "project_id": journal["id"],
+                    "source": journal["source"],
+                    "task_contracts": journal["task_contracts"],
+                }
+            )
+        )
         self.write_journal(repo, journal)
 
         report = collect_reducer_step(self.step_args(repo))

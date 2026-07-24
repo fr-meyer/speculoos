@@ -2025,6 +2025,83 @@ def _propose_automatic_transition(
     return None
 
 
+def _reconstruct_anchored_plan(
+    repo: Path,
+    envelope: dict[str, Any],
+    blockers: list[str],
+) -> dict[str, Any] | None:
+    """Rebuild the immutable project plan from source blobs at its recorded commit."""
+
+    source = envelope.get("source")
+    if not isinstance(source, dict):
+        blockers.append("immutable project plan binding is malformed")
+        return None
+    head_sha = _text(source.get("head_sha"))
+    if not _is_full_git_object_id(head_sha):
+        blockers.append("immutable source head binding is malformed")
+        return None
+    loaded: dict[str, SourceBinding] = {}
+    checks: list[dict[str, str]] = []
+    for kind in ("fresque", "feuilleton"):
+        descriptor = source.get(kind)
+        if not isinstance(descriptor, dict):
+            blockers.append(f"immutable {kind} source binding is malformed")
+            continue
+        binding = _load_exact_head_source(
+            repo,
+            kind,
+            descriptor.get("path"),
+            head_sha,
+            _text(descriptor.get("blob_sha")) or None,
+            blockers,
+            checks,
+        )
+        if binding is not None:
+            loaded[kind] = binding
+    if len(loaded) != 2:
+        return None
+    fresque = loaded["fresque"]
+    feuilleton = loaded["feuilleton"]
+    bindings = _validate_project_binding(fresque, feuilleton, blockers, checks)
+    project_id = _text(fresque.payload.get("id"))
+    if project_id != _text(envelope.get("id")):
+        blockers.append("immutable source project id does not match the journal envelope")
+        return None
+    source_payload = {
+        "head_sha": head_sha,
+        "fresque": fresque.public(),
+        "feuilleton": feuilleton.public(),
+    }
+    episode_task_ids = {
+        _text(episode.get("id")): _text(episode.get("task_id"))
+        for _, episode in bindings
+    }
+    contracts: list[dict[str, Any]] = []
+    for task, episode in bindings:
+        payload = _build_task_contract(
+            project_id, task, episode, episode_task_ids, head_sha, source_payload
+        )
+        if validate_task_contract(payload):
+            blockers.append("recorded source commit does not produce valid task contracts")
+            return None
+        content = task_contract_bytes(payload)
+        task_id = _text(payload.get("id"))
+        contracts.append(
+            {
+                "task_id": task_id,
+                "episode_id": _text(payload.get("episode_id")),
+                "path": (TASK_CONTRACT_ROOT / project_id / f"{task_id}.yaml").as_posix(),
+                "sha256": hashlib.sha256(content).hexdigest(),
+            }
+        )
+    return {
+        "schema_version": PROJECT_SCHEMA_VERSION,
+        "project_id": project_id,
+        "source": source_payload,
+        "task_contracts": contracts,
+    }
+
+
 def _reducer_stop_reasons(
     args: Namespace,
     state: ReducerState,
@@ -2043,23 +2120,18 @@ def _reducer_stop_reasons(
         blockers.append("immutable project binding mismatch")
     source = envelope.get("source")
     contracts = envelope.get("task_contracts")
-    source_head = ""
-    if not isinstance(source, dict) or not isinstance(contracts, list):
-        blockers.append("immutable project plan binding is malformed")
+    source_head = _text(source.get("head_sha")) if isinstance(source, dict) else ""
+    anchored_plan = _reconstruct_anchored_plan(repo, envelope, blockers)
+    if anchored_plan is None:
+        blockers.append("immutable source plan anchor validation failed")
     else:
-        expected_plan_sha256 = canonical_payload_sha256(
-            {
-                "schema_version": PROJECT_SCHEMA_VERSION,
-                "project_id": _text(envelope.get("id")),
-                "source": source,
-                "task_contracts": contracts,
-            }
-        )
-        if state.plan_sha256 != expected_plan_sha256:
+        expected_plan_sha256 = canonical_payload_sha256(anchored_plan)
+        if (
+            state.plan_sha256 != expected_plan_sha256
+            or source != anchored_plan["source"]
+            or contracts != anchored_plan["task_contracts"]
+        ):
             blockers.append("immutable source or task-contract plan binding mismatch")
-        source_head = _text(source.get("head_sha"))
-        if not _is_full_git_object_id(source_head):
-            blockers.append("immutable source head binding is malformed")
     if bound_task_id and state.selected_task is not None and state.selected_task.task_id != bound_task_id:
         blockers.append("immutable task binding mismatch")
     # Every declared task-contract binding must remain valid before any journal
