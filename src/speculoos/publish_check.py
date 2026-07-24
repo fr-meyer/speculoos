@@ -512,7 +512,7 @@ def _check_task_identity(
 
     if not task_id:
         return
-    task_pattern = rf"(?<![a-z0-9-]){re.escape(task_id)}(?![a-z0-9-])"
+    task_pattern = rf"(?<![a-z0-9_-]){re.escape(task_id)}(?![a-z0-9_-])"
     if not re.search(task_pattern, corpus, flags=re.IGNORECASE):
         checks.append(_check("task_reference_consistency", "failed", "task id not mentioned"))
         blockers.append("PR body or commit message must mention the task id")
