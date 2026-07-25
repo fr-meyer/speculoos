@@ -56,3 +56,12 @@ publish_authority: consumed
 documentation_impact:
   status: none
   rationale: This slice synchronizes machine-readable planning contracts and repository metadata; it changes no user-facing behavior or documentation.
+github:
+  pull_request: 306
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
+  project_status: In Progress
+  head_sha: bd91a178ec731828c82a92d6b99485d293560cb0
+evidence:
+  - 'PR #306 opened for autonomy-parallel-plan-v2'
+  - 'PR #306 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzg0ClTI'

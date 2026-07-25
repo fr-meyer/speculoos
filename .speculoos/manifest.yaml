@@ -9,7 +9,7 @@ repository:
   working_branch: speculoos/pr-next-autonomy-parallel-plan-v2
   default_branch: main
 status:
-  phase: planning
+  phase: in_review
   pret_a_coder: ready
   blocker_summary: []
 publication_policy:
@@ -91,13 +91,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: in_review
+    status: open
     base_branch: dev
     head_branch: speculoos/pr-next-autonomy-parallel-plan-v2
     default_branch: main
     stacked_on_pull_request: 301
     pull_request: 306
-    head_sha: live-pr-readback
+    head_sha: bd91a178ec731828c82a92d6b99485d293560cb0
     head_sha_source: GitHub PR #306 exact-head readback; refresh before review or merge
   vibe_kanban:
     enabled: planned

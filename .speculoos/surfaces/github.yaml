@@ -20,12 +20,12 @@ project:
 current_task:
   id: autonomy-parallel-plan-v2
   pull_request: 306
-  project_item: null
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   branch: speculoos/pr-next-autonomy-parallel-plan-v2
-  status: In Review
+  status: In Progress
   project_status: In Progress
-  head_sha: live-pr-readback
+  head_sha: bd91a178ec731828c82a92d6b99485d293560cb0
   head_sha_source: GitHub PR #306 exact-head readback; refresh before review or merge
   publication_gate: published; exact-head review requested; merge remains separately authorized
 last_closeout_task:
@@ -40,6 +40,7 @@ last_closeout_task:
   project_status: Done
   reviewed_head_sha: 800f89b947b3f0782ebfd57659cb78e7bc6e8b5c
   merge_commit: 1f4d692262021eeb86e6e8ada38ea531817d8058
+pull_request: 306
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
