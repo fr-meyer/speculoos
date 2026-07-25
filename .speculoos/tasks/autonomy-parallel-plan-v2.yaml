@@ -1,16 +1,16 @@
 id: autonomy-parallel-plan-v2
 title: Integrate one-trigger autonomy and safe parallel delivery into the current project plan
 summary: Revise the canonical autonomous-project Fresque, Feuilleton, roadmap, and planning packet into a contract-first DAG that composes one-command long-running execution with maximum conflict-free parallelism.
-status: in_progress
+status: in_review
 branch: speculoos/pr-next-autonomy-parallel-plan-v2
 base_branch: dev
 stacked_on:
   branch: dev
   head_sha: 272f46f143337877aa89e219baf353baf8b9cf14
-  pull_request: null
+  pull_request: 306
 delivery_policy:
   mode: stop_after_review
-  reason: This planning branch remains local pending explicit commit/publication authorization; if later published, stop after exact-head review and require separate merge approval.
+  reason: Published as PR #306 after explicit publication authorization; stop after exact-head review and require separate merge approval.
 scope:
   - preserve the canonical project id and landed episode evidence
   - make one-trigger bounded long-running autonomy a primary product priority

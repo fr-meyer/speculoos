@@ -16,8 +16,8 @@ objective: 'Run the current Speculoos autonomous-project plan from one bounded C
 episodes:
 - id: feuilleton-queue-contract
   status: completed
-  objective: Normalize Feuilleton lifecycle states, add explicit per-episode task
-    identity and deterministic next-feature selection
+  objective: Normalize Feuilleton lifecycle states, add explicit per-episode
+    task identity and deterministic next-feature selection
   dependencies: []
   acceptance_criteria:
   - validator and advancement use one status vocabulary
@@ -34,10 +34,11 @@ episodes:
   - docs/command-map.md
   - docs/carte-blanche-roadmap.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts tests.test_cli
-    -q
-  - ruff check src/speculoos/feuilleton.py src/speculoos/artifacts.py src/speculoos/cli.py
-    tests/test_feuilleton.py tests/test_artifacts.py tests/test_cli.py
+  - ./.venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts
+    tests.test_cli -q
+  - ruff check src/speculoos/feuilleton.py src/speculoos/artifacts.py
+    src/speculoos/cli.py tests/test_feuilleton.py tests/test_artifacts.py
+    tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   run_location:
@@ -51,8 +52,8 @@ episodes:
   - https://github.com/fr-meyer/speculoos/commit/daf34ac1ba01a011d85adf553e9858391d2874d7
 - id: ritournelle-project-init
   status: completed
-  objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into deterministic
-    task contracts and an ignored project journal
+  objective: Materialize exact-HEAD ready Fresque and Feuilleton inputs into
+    deterministic task contracts and an ignored project journal
   dependencies:
   - feuilleton-queue-contract
   acceptance_criteria:
@@ -73,11 +74,12 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - .gitignore
   validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_artifacts tests.test_task_metadata
-    tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/artifacts.py src/speculoos/task_metadata.py
-    src/speculoos/cli.py tests/test_ritournelle.py tests/test_artifacts.py tests/test_task_metadata.py
-    tests/test_cli.py
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_artifacts
+    tests.test_task_metadata tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/artifacts.py
+    src/speculoos/task_metadata.py src/speculoos/cli.py
+    tests/test_ritournelle.py tests/test_artifacts.py
+    tests/test_task_metadata.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   run_location:
@@ -89,15 +91,17 @@ episodes:
   - https://github.com/fr-meyer/speculoos/pull/296
   - https://github.com/fr-meyer/speculoos/commit/982ccd3f97496ffc69d14cade7046b5c89944917
 - id: ritournelle-reducer
-  status: in_progress
-  objective: Add a replay-safe single-transition reducer with event journal, immutable
-    bindings, lease coordination labels, pause, cancel, limits, and explicit next actions
+  status: completed
+  objective: Add a replay-safe single-transition reducer with event journal,
+    immutable bindings, lease coordination labels, pause, cancel, limits, and
+    explicit next actions
   dependencies:
   - ritournelle-project-init
   acceptance_criteria:
   - one step performs at most one typed transition
   - event replay reconstructs identical state
-  - stale base, active lease, exhaustion, timeout, pause, or manual gate stops safely
+  - stale base, active lease, exhaustion, timeout, pause, or manual gate stops
+    safely
   allowed_paths:
   - src/speculoos/ritournelle.py
   - src/speculoos/cli.py
@@ -108,8 +112,8 @@ episodes:
   - docs/carte-blanche-roadmap.md
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py tests/test_ritournelle.py
-    tests/test_cli.py
+  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py
+    tests/test_ritournelle.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
   run_location:
@@ -117,15 +121,19 @@ episodes:
     branch: speculoos/ritournelle-reducer-v1
   task_id: ritournelle-reducer-v1
   base_branch: dev
+  evidence_refs:
+  - https://github.com/fr-meyer/speculoos/pull/301
+  - https://github.com/fr-meyer/speculoos/commit/5197785594dc179cd0c56238b36d787949af0240
 - id: parallel-module-boundaries-v1
   status: planned
-  objective: Split CLI and Ritournelle hotspots into stable registration state scheduling
-    execution integration and supervision boundaries
+  objective: Split CLI and Ritournelle hotspots into stable registration state
+    scheduling execution integration and supervision boundaries
   dependencies:
   - ritournelle-reducer
   acceptance_criteria:
   - new commands register without editing one monolithic parser block
-  - state scheduling execution integration and supervision interfaces are versioned
+  - state scheduling execution integration and supervision interfaces are
+    versioned
   - later feature lanes can use disjoint modules and tests
   allowed_paths:
   - src/speculoos/cli.py
@@ -140,8 +148,8 @@ episodes:
   - tests/test_ritournelle_core.py
   - docs/command-map.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_command_registry tests.test_ritournelle_core
-    tests.test_cli -q
+  - ./.venv/bin/python -m unittest tests.test_command_registry
+    tests.test_ritournelle_core tests.test_cli -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-autonomy-module-boundaries-v1
@@ -149,13 +157,13 @@ episodes:
   base_branch: dev
 - id: parallel-task-contract-v2
   status: planned
-  objective: Extend task contracts with dependency DAG read write generated resource
-    and integration claims
+  objective: Extend task contracts with dependency DAG read write generated
+    resource and integration claims
   dependencies:
   - parallel-module-boundaries-v1
   acceptance_criteria:
-  - contracts declare read paths exclusive write paths generated namespaces resource
-    claims and integration class
+  - contracts declare read paths exclusive write paths generated namespaces
+    resource claims and integration class
   - normalization is deterministic and exact-head bound
   - legacy contracts remain readable or fail with an explicit migration gate
   allowed_paths:
@@ -165,8 +173,8 @@ episodes:
   - tests/test_artifacts.py
   - docs/artifact-schemas.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_task_contracts tests.test_artifacts
-    -q
+  - ./.venv/bin/python -m unittest tests.test_task_contracts
+    tests.test_artifacts -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-parallel-task-contract-v2
@@ -174,14 +182,14 @@ episodes:
   base_branch: dev
 - id: parallel-conflict-reservations-v1
   status: planned
-  objective: Build a deterministic conflict graph and lease path and resource ownership
-    before worker dispatch
+  objective: Build a deterministic conflict graph and lease path and resource
+    ownership before worker dispatch
   dependencies:
   - parallel-task-contract-v2
   acceptance_criteria:
   - conflict graph is deterministic from exact contracts
-  - overlapping exclusive writes shared hotspots and exhausted resources block before
-    execution
+  - overlapping exclusive writes shared hotspots and exhausted resources block
+    before execution
   - leases expire renew release and replay safely
   allowed_paths:
   - src/speculoos/parallel_reservations.py
@@ -196,8 +204,8 @@ episodes:
   base_branch: dev
 - id: parallel-decomposition-planner-v1
   status: planned
-  objective: Propose a dependency DAG optimized for critical path file overlap test
-    coupling review size and integration risk
+  objective: Propose a dependency DAG optimized for critical path file overlap
+    test coupling review size and integration risk
   dependencies:
   - parallel-task-contract-v2
   acceptance_criteria:
@@ -213,8 +221,8 @@ episodes:
   - tests/test_feuilleton.py
   - docs/command-map.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_parallel_planner tests.test_fresque
-    tests.test_feuilleton -q
+  - ./.venv/bin/python -m unittest tests.test_parallel_planner
+    tests.test_fresque tests.test_feuilleton -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-parallel-decomposition-planner-v1
@@ -222,17 +230,17 @@ episodes:
   base_branch: dev
 - id: autonomy-policy-envelope-v1
   status: planned
-  objective: Bind one initial approval to a digest-pinned bounded action envelope
-    for long-running execution
+  objective: Bind one initial approval to a digest-pinned bounded action
+    envelope for long-running execution
   dependencies:
   - parallel-task-contract-v2
   acceptance_criteria:
-  - policy binds repo base actions paths budgets expiry profiles parallelism and stop
-    gates
-  - ordinary commit push PR review request and eligible dev merge require explicit
-    declared authority
-  - stable promotion release deployment credentials rulesets app permissions deletion
-    and model routes remain manual
+  - policy binds repo base actions paths budgets expiry profiles parallelism and
+    stop gates
+  - ordinary commit push PR review request and eligible dev merge require
+    explicit declared authority
+  - stable promotion release deployment credentials rulesets app permissions
+    deletion and model routes remain manual
   allowed_paths:
   - src/speculoos/autonomy_policy.py
   - tests/test_autonomy_policy.py
@@ -247,17 +255,18 @@ episodes:
   base_branch: dev
 - id: workboard-surface-contract-v1
   status: planned
-  objective: Add a no-write Workboard surface adapter contract with deterministic
-    task card identity mapping plan status and reconciliation reports
+  objective: Add a no-write Workboard surface adapter contract with
+    deterministic task card identity mapping plan status and reconciliation
+    reports
   dependencies:
   - parallel-module-boundaries-v1
   - parallel-task-contract-v2
   acceptance_criteria:
-  - Speculoos project task and contract digests map to one replaceable local card
-    identity
+  - Speculoos project task and contract digests map to one replaceable local
+    card identity
   - plan and status perform no Workboard mutation
-  - committed configuration contains no Gateway token raw worker log session transcript
-    or host-private path
+  - committed configuration contains no Gateway token raw worker log session
+    transcript or host-private path
   - Speculoos artifacts and journal remain authoritative
   allowed_paths:
   - src/speculoos/workboard_surface.py
@@ -267,8 +276,8 @@ episodes:
   - docs/workboard-bridge.md
   - docs/command-map.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_workboard_surface tests.test_surface_registry
-    -q
+  - ./.venv/bin/python -m unittest tests.test_workboard_surface
+    tests.test_surface_registry -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-workboard-surface-contract-v1
@@ -276,8 +285,8 @@ episodes:
   base_branch: dev
 - id: moulinette-auto-commit
   status: planned
-  objective: Add optional exact-scope Moulinette auto-commit only after every configured
-    validation succeeds
+  objective: Add optional exact-scope Moulinette auto-commit only after every
+    configured validation succeeds
   dependencies:
   - parallel-module-boundaries-v1
   acceptance_criteria:
@@ -287,7 +296,8 @@ episodes:
   - auto-push and auto-merge remain impossible
   - auto-commit is opt-in and policy bounded
   - only reserved declared paths can be committed
-  - failure timeout head drift validation failure or scope drift leaves no commit
+  - failure timeout head drift validation failure or scope drift leaves no
+    commit
   - push and merge authority remain separate
   allowed_paths:
   - src/speculoos/moulinette.py
@@ -301,12 +311,12 @@ episodes:
   - tests/test_moulinette_commit.py
   validation:
   - ./.venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
-  - ruff check src/speculoos/moulinette.py src/speculoos/cli.py tests/test_moulinette.py
-    tests/test_cli.py
+  - ruff check src/speculoos/moulinette.py src/speculoos/cli.py
+    tests/test_moulinette.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_moulinette tests.test_moulinette_commit
-    -q
+  - ./.venv/bin/python -m unittest tests.test_moulinette
+    tests.test_moulinette_commit -q
   run_location:
     strategy: new-worktree
     branch: speculoos/moulinette-auto-commit-v1
@@ -314,8 +324,8 @@ episodes:
   base_branch: dev
 - id: exact-head-review-reconcile
   status: planned
-  objective: Request exact-head Mergeguez review once, reconcile pending or completed
-    evidence across bounded ticks, and invalidate stale-head results
+  objective: Request exact-head Mergeguez review once, reconcile pending or
+    completed evidence across bounded ticks, and invalidate stale-head results
   dependencies:
   - parallel-module-boundaries-v1
   acceptance_criteria:
@@ -341,15 +351,16 @@ episodes:
   - src/speculoos/review_reconcile.py
   - tests/test_review_reconcile.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_request_review
-    tests.test_review_evidence tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/request_review.py src/speculoos/review_evidence.py
-    src/speculoos/cli.py tests/test_ritournelle.py tests/test_request_review.py tests/test_review_evidence.py
-    tests/test_cli.py
+  - ./.venv/bin/python -m unittest tests.test_ritournelle
+    tests.test_request_review tests.test_review_evidence tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/request_review.py
+    src/speculoos/review_evidence.py src/speculoos/cli.py
+    tests/test_ritournelle.py tests/test_request_review.py
+    tests/test_review_evidence.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_review_reconcile tests.test_request_review
-    tests.test_review_evidence -q
+  - ./.venv/bin/python -m unittest tests.test_review_reconcile
+    tests.test_request_review tests.test_review_evidence -q
   run_location:
     strategy: new-worktree
     branch: speculoos/exact-head-review-reconcile-v1
@@ -357,8 +368,8 @@ episodes:
   base_branch: dev
 - id: reprise-execute
   status: planned
-  objective: "Execute one bounded fixer attempt from exact-head selected \xC9pingles,\
-    \ then revalidate, commit, republish, and require fresh review"
+  objective: "Execute one bounded fixer attempt from exact-head selected Épingles,
+    then revalidate, commit, republish, and require fresh review"
   dependencies:
   - parallel-module-boundaries-v1
   acceptance_criteria:
@@ -386,15 +397,16 @@ episodes:
   - src/speculoos/reprise_execute.py
   - tests/test_reprise_execute.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_reprise tests.test_workflow_plans
-    tests.test_fil_ariane tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/reprise.py src/speculoos/workflow_plans.py
-    src/speculoos/fil_ariane.py src/speculoos/cli.py tests/test_ritournelle.py tests/test_reprise.py
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_reprise
+    tests.test_workflow_plans tests.test_fil_ariane tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/reprise.py
+    src/speculoos/workflow_plans.py src/speculoos/fil_ariane.py
+    src/speculoos/cli.py tests/test_ritournelle.py tests/test_reprise.py
     tests/test_workflow_plans.py tests/test_fil_ariane.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_reprise_execute tests.test_reprise tests.test_fil_ariane
-    -q
+  - ./.venv/bin/python -m unittest tests.test_reprise_execute tests.test_reprise
+    tests.test_fil_ariane -q
   run_location:
     strategy: new-worktree
     branch: speculoos/reprise-execute-v1
@@ -402,8 +414,9 @@ episodes:
   base_branch: dev
 - id: integration-closeout-advance
   status: planned
-  objective: Reuse eligible dev auto-merge and cleanup, apply exact live closeout
-    evidence atomically, advance the Feuilleton, and return to queue selection
+  objective: Reuse eligible dev auto-merge and cleanup, apply exact live
+    closeout evidence atomically, advance the Feuilleton, and return to queue
+    selection
   dependencies:
   - parallel-module-boundaries-v1
   - parallel-task-contract-v2
@@ -412,7 +425,8 @@ episodes:
   - closeout and episode advance are all-or-blocked
   - one feature completion returns to next selection
   - stable promotion and broad deletion remain denied
-  - eligible dev integration cleanup closeout and task advancement are replay safe
+  - eligible dev integration cleanup closeout and task advancement are replay
+    safe
   - only exact reviewed heads can integrate
   - completion returns released resources to ready-frontier selection
   allowed_paths:
@@ -436,19 +450,20 @@ episodes:
   - src/speculoos/ritournelle_integration.py
   - tests/test_ritournelle_integration.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_auto_merge_execute
-    tests.test_branch_cleanup_execute tests.test_closeout_evidence tests.test_feuilleton
-    tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/auto_merge_execute.py src/speculoos/branch_cleanup_execute.py
-    src/speculoos/planners.py src/speculoos/closeout_contract.py src/speculoos/closeout_evidence.py
-    src/speculoos/feuilleton.py src/speculoos/cli.py tests/test_ritournelle.py tests/test_auto_merge_execute.py
-    tests/test_branch_cleanup_execute.py tests/test_closeout_evidence.py tests/test_feuilleton.py
-    tests/test_cli.py
+  - ./.venv/bin/python -m unittest tests.test_ritournelle
+    tests.test_auto_merge_execute tests.test_branch_cleanup_execute
+    tests.test_closeout_evidence tests.test_feuilleton tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/auto_merge_execute.py
+    src/speculoos/branch_cleanup_execute.py src/speculoos/planners.py
+    src/speculoos/closeout_contract.py src/speculoos/closeout_evidence.py
+    src/speculoos/feuilleton.py src/speculoos/cli.py tests/test_ritournelle.py
+    tests/test_auto_merge_execute.py tests/test_branch_cleanup_execute.py
+    tests/test_closeout_evidence.py tests/test_feuilleton.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_ritournelle_integration tests.test_auto_merge_execute
-    tests.test_branch_cleanup_execute tests.test_closeout_evidence tests.test_feuilleton
-    -q
+  - ./.venv/bin/python -m unittest tests.test_ritournelle_integration
+    tests.test_auto_merge_execute tests.test_branch_cleanup_execute
+    tests.test_closeout_evidence tests.test_feuilleton -q
   run_location:
     strategy: new-worktree
     branch: speculoos/integration-closeout-advance-v1
@@ -456,8 +471,8 @@ episodes:
   base_branch: dev
 - id: long-run-observability-v1
   status: planned
-  objective: Expose frontier workers leases budgets blockers retries critical path
-    integration queue and safe intervention controls
+  objective: Expose frontier workers leases budgets blockers retries critical
+    path integration queue and safe intervention controls
   dependencies:
   - parallel-module-boundaries-v1
   acceptance_criteria:
@@ -477,13 +492,13 @@ episodes:
   base_branch: dev
 - id: ritournelle-prepare-lane
   status: planned
-  objective: "Hydrate exactly one eligible task and prepare its isolated Man\xE8ge\
-    \ lane through reusable planning collectors"
+  objective: "Hydrate exactly one eligible task and prepare its isolated Manège lane
+    through reusable planning collectors"
   dependencies:
   - parallel-conflict-reservations-v1
   - parallel-task-contract-v2
   acceptance_criteria:
-  - "task is PR\xEAt-\xE0-Coder before preparation"
+  - "task is PRêt-à-Coder before preparation"
   - episode paths and validation are carried exactly
   - dirty, stale, missing, or overlapping worktrees block preparation
   - hydrate every ready-frontier task against immutable contract v2
@@ -505,15 +520,17 @@ episodes:
   - src/speculoos/ritournelle_execution.py
   - tests/test_ritournelle_execution.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_workflow_plans
-    tests.test_task_metadata tests.test_preflight tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/workflow_plans.py src/speculoos/task_metadata.py
-    src/speculoos/preflight.py src/speculoos/cli.py tests/test_ritournelle.py tests/test_workflow_plans.py
+  - ./.venv/bin/python -m unittest tests.test_ritournelle
+    tests.test_workflow_plans tests.test_task_metadata tests.test_preflight
+    tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/workflow_plans.py
+    src/speculoos/task_metadata.py src/speculoos/preflight.py
+    src/speculoos/cli.py tests/test_ritournelle.py tests/test_workflow_plans.py
     tests/test_task_metadata.py tests/test_preflight.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_ritournelle_execution tests.test_workflow_plans
-    tests.test_task_metadata tests.test_preflight -q
+  - ./.venv/bin/python -m unittest tests.test_ritournelle_execution
+    tests.test_workflow_plans tests.test_task_metadata tests.test_preflight -q
   run_location:
     strategy: new-worktree
     branch: speculoos/ritournelle-prepare-lane-v1
@@ -521,18 +538,20 @@ episodes:
   base_branch: dev
 - id: runtime-receipt-execute
   status: planned
-  objective: "Issue one-time runtime-gate receipts and compose one bounded Man\xE8\
-    ge executor attempt with post-run scope and validation checks"
+  objective: "Issue one-time runtime-gate receipts and compose one bounded Manège
+    executor attempt with post-run scope and validation checks"
   dependencies:
   - parallel-task-contract-v2
   - parallel-module-boundaries-v1
   acceptance_criteria:
-  - receipt binds project, task, source head, lane, profile, scope, expiry, and attempt
+  - receipt binds project, task, source head, lane, profile, scope, expiry, and
+    attempt
   - receipt reuse or drift is rejected
   - worker output remains sanitized evidence without publish or merge authority
-  - one-time receipt binds project task lane head profile scope resource claim expiry
-    and attempt
-  - worker output remains sanitized evidence without publication or merge authority
+  - one-time receipt binds project task lane head profile scope resource claim
+    expiry and attempt
+  - worker output remains sanitized evidence without publication or merge
+    authority
   allowed_paths:
   - src/speculoos/ritournelle.py
   - src/speculoos/runtime_gate.py
@@ -548,15 +567,16 @@ episodes:
   - src/speculoos/ritournelle_execution.py
   - tests/test_ritournelle_execution.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_runtime_gate
-    tests.test_workflow_plans tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/runtime_gate.py src/speculoos/workflow_plans.py
-    src/speculoos/cli.py tests/test_ritournelle.py tests/test_runtime_gate.py tests/test_workflow_plans.py
-    tests/test_cli.py
+  - ./.venv/bin/python -m unittest tests.test_ritournelle
+    tests.test_runtime_gate tests.test_workflow_plans tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/runtime_gate.py
+    src/speculoos/workflow_plans.py src/speculoos/cli.py
+    tests/test_ritournelle.py tests/test_runtime_gate.py
+    tests/test_workflow_plans.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_ritournelle_execution tests.test_runtime_gate
-    tests.test_workflow_plans -q
+  - ./.venv/bin/python -m unittest tests.test_ritournelle_execution
+    tests.test_runtime_gate tests.test_workflow_plans -q
   run_location:
     strategy: new-worktree
     branch: speculoos/runtime-receipt-execute-v1
@@ -564,16 +584,16 @@ episodes:
   base_branch: dev
 - id: feature-publication-bridge
   status: planned
-  objective: Add an idempotent approved-broker feature publication adapter for exact
-    committed branches and dev pull requests
+  objective: Add an idempotent approved-broker feature publication adapter for
+    exact committed branches and dev pull requests
   dependencies:
   - parallel-module-boundaries-v1
   - autonomy-policy-envelope-v1
   acceptance_criteria:
   - clean exact branch is pushed with a remote-head lease
   - one dev PR is created or safely reused with exact readback
-  - unexpected remote head, stable target, release branch, fork route, or author-reviewer
-    collision blocks
+  - unexpected remote head, stable target, release branch, fork route, or
+    author-reviewer collision blocks
   - credentials remain broker held
   - clean exact branch is pushed with remote-head lease and idempotency key
   - one user-authored dev PR is created or reconciled
@@ -589,14 +609,15 @@ episodes:
   - docs/command-map.md
   - docs/carte-blanche-roadmap.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_publication tests.test_publish_check
-    tests.test_cli -q
-  - ruff check src/speculoos/publication.py src/speculoos/publish_check.py src/speculoos/cli.py
-    tests/test_publication.py tests/test_publish_check.py tests/test_cli.py
+  - ./.venv/bin/python -m unittest tests.test_publication
+    tests.test_publish_check tests.test_cli -q
+  - ruff check src/speculoos/publication.py src/speculoos/publish_check.py
+    src/speculoos/cli.py tests/test_publication.py tests/test_publish_check.py
+    tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_publication tests.test_publish_check
-    -q
+  - ./.venv/bin/python -m unittest tests.test_publication
+    tests.test_publish_check -q
   run_location:
     strategy: new-worktree
     branch: speculoos/feature-publication-bridge-v1
@@ -604,8 +625,8 @@ episodes:
   base_branch: dev
 - id: ready-frontier-scheduler-v1
   status: planned
-  objective: Select up to N dependency-ready conflict-free tasks by priority critical
-    path budget and resource availability
+  objective: Select up to N dependency-ready conflict-free tasks by priority
+    critical path budget and resource availability
   dependencies:
   - parallel-conflict-reservations-v1
   - parallel-decomposition-planner-v1
@@ -626,19 +647,19 @@ episodes:
   base_branch: dev
 - id: workboard-card-sync-v1
   status: planned
-  objective: Create update and reconcile one Workboard card DAG idempotently from
-    exact ready task contracts without dispatching workers
+  objective: Create update and reconcile one Workboard card DAG idempotently
+    from exact ready task contracts without dispatching workers
   dependencies:
   - workboard-surface-contract-v1
   - parallel-conflict-reservations-v1
   - autonomy-policy-envelope-v1
   acceptance_criteria:
   - idempotency key binds repo project task and contract digest
-  - card parents mirror task dependencies and status changes never override Speculoos
-    truth
+  - card parents mirror task dependencies and status changes never override
+    Speculoos truth
   - missing cards can be rebuilt and duplicate cards are detected
-  - write requires policy authority and explicit confirmation while dispatch remains
-    impossible
+  - write requires policy authority and explicit confirmation while dispatch
+    remains impossible
   allowed_paths:
   - src/speculoos/workboard_sync.py
   - src/speculoos/workboard_surface.py
@@ -646,8 +667,8 @@ episodes:
   - tests/test_workboard_surface.py
   - docs/workboard-bridge.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_workboard_sync tests.test_workboard_surface
-    -q
+  - ./.venv/bin/python -m unittest tests.test_workboard_sync
+    tests.test_workboard_surface -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-workboard-card-sync-v1
@@ -655,8 +676,8 @@ episodes:
   base_branch: dev
 - id: worker-pool-backpressure-v1
   status: planned
-  objective: Dispatch and supervise bounded parallel workers with resource slots heartbeats
-    lease renewal fairness and retry backoff
+  objective: Dispatch and supervise bounded parallel workers with resource slots
+    heartbeats lease renewal fairness and retry backoff
   dependencies:
   - ready-frontier-scheduler-v1
   - ritournelle-prepare-lane
@@ -672,8 +693,8 @@ episodes:
   - tests/test_worker_pool.py
   - tests/test_ritournelle_execution.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_worker_pool tests.test_ritournelle_execution
-    -q
+  - ./.venv/bin/python -m unittest tests.test_worker_pool
+    tests.test_ritournelle_execution -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-worker-pool-backpressure-v1
@@ -681,23 +702,24 @@ episodes:
   base_branch: dev
 - id: integration-train-validation-v1
   status: planned
-  objective: Integrate independent reviewed lanes deterministically with impacted
-    validation and mandatory final full gates
+  objective: Integrate independent reviewed lanes deterministically with
+    impacted validation and mandatory final full gates
   dependencies:
   - parallel-conflict-reservations-v1
   - integration-closeout-advance
   acceptance_criteria:
   - accepted lanes enter deterministic batches or serial order
   - stale bases and shared barrier updates are explicit
-  - impacted tests may shard but final integrated head runs mandatory full validation
+  - impacted tests may shard but final integrated head runs mandatory full
+    validation
   allowed_paths:
   - src/speculoos/integration_train.py
   - src/speculoos/ritournelle_integration.py
   - tests/test_integration_train.py
   - tests/test_ritournelle_integration.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_integration_train tests.test_ritournelle_integration
-    -q
+  - ./.venv/bin/python -m unittest tests.test_integration_train
+    tests.test_ritournelle_integration -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-integration-train-validation-v1
@@ -705,8 +727,8 @@ episodes:
   base_branch: dev
 - id: external-reconciliation-recovery-v1
   status: planned
-  objective: Recover after crashes and reconcile indeterminate push PR review merge
-    and cleanup actions without duplication
+  objective: Recover after crashes and reconcile indeterminate push PR review
+    merge and cleanup actions without duplication
   dependencies:
   - feature-publication-bridge
   - exact-head-review-reconcile
@@ -714,16 +736,18 @@ episodes:
   - autonomy-policy-envelope-v1
   acceptance_criteria:
   - every external action has stable idempotency identity
-  - restart distinguishes not-started completed pending stale and indeterminate outcomes
-  - duplicate PR review merge advancement or cleanup is impossible under tested replay
+  - restart distinguishes not-started completed pending stale and indeterminate
+    outcomes
+  - duplicate PR review merge advancement or cleanup is impossible under tested
+    replay
   allowed_paths:
   - src/speculoos/external_reconcile.py
   - src/speculoos/ritournelle_core.py
   - tests/test_external_reconcile.py
   - tests/test_ritournelle_core.py
   validation:
-  - ./.venv/bin/python -m unittest tests.test_external_reconcile tests.test_ritournelle_core
-    -q
+  - ./.venv/bin/python -m unittest tests.test_external_reconcile
+    tests.test_ritournelle_core -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-external-reconciliation-recovery-v1
@@ -731,9 +755,9 @@ episodes:
   base_branch: dev
 - id: workboard-dispatch-reconcile-v1
   status: planned
-  objective: Dispatch policy-admitted ready Workboard cards and reconcile subordinate
-    claims sessions attempts heartbeats proof artifacts failures and closeout into
-    Speculoos evidence
+  objective: Dispatch policy-admitted ready Workboard cards and reconcile
+    subordinate claims sessions attempts heartbeats proof artifacts failures and
+    closeout into Speculoos evidence
   dependencies:
   - workboard-card-sync-v1
   - worker-pool-backpressure-v1
@@ -742,13 +766,14 @@ episodes:
   - external-reconciliation-recovery-v1
   - integration-train-validation-v1
   acceptance_criteria:
-  - dispatch requires Speculoos task lease reservations runtime receipt and policy
-    authority
-  - Workboard capacity and one-owner limits constrain but never expand Speculoos max
-    parallelism
-  - worker completion is evidence and cannot authorize integration or advancement
-  - restart reconciles attempts and claims without duplicate dispatch completion or
-    blocking
+  - dispatch requires Speculoos task lease reservations runtime receipt and
+    policy authority
+  - Workboard capacity and one-owner limits constrain but never expand Speculoos
+    max parallelism
+  - worker completion is evidence and cannot authorize integration or
+    advancement
+  - restart reconciles attempts and claims without duplicate dispatch completion
+    or blocking
   allowed_paths:
   - src/speculoos/workboard_dispatch.py
   - src/speculoos/workboard_reconcile.py
@@ -757,8 +782,8 @@ episodes:
   - docs/workboard-bridge.md
   - docs/command-map.md
   validation:
-  - ./.venv/bin/python -m unittest tests.test_workboard_dispatch tests.test_workboard_reconcile
-    -q
+  - ./.venv/bin/python -m unittest tests.test_workboard_dispatch
+    tests.test_workboard_reconcile -q
   run_location:
     strategy: new-worktree
     branch: speculoos/pr-workboard-dispatch-reconcile-v1
@@ -766,15 +791,15 @@ episodes:
   base_branch: dev
 - id: parallel-recovery-simulation-v1
   status: planned
-  objective: Add deterministic simulations for concurrency conflicts worker death
-    stale heads duplicate actions and supervisor restart
+  objective: Add deterministic simulations for concurrency conflicts worker
+    death stale heads duplicate actions and supervisor restart
   dependencies:
   - worker-pool-backpressure-v1
   - integration-train-validation-v1
   - external-reconciliation-recovery-v1
   acceptance_criteria:
-  - tests cover conflicting claims worker loss base drift duplicate webhook external-write
-    ambiguity review-after-head-drift and restart
+  - tests cover conflicting claims worker loss base drift duplicate webhook
+    external-write ambiguity review-after-head-drift and restart
   - all simulations are deterministic and provider free
   - failures leave no unauthorized or duplicate action
   allowed_paths:
@@ -790,8 +815,9 @@ episodes:
   base_branch: dev
 - id: ritournelle-supervisor
   status: planned
-  objective: Add a bounded supervisor that repeatedly performs one safe transition
-    and continues across features until queue exhaustion or a named gate
+  objective: Add a bounded supervisor that repeatedly performs one safe
+    transition and continues across features until queue exhaustion or a named
+    gate
   dependencies:
   - worker-pool-backpressure-v1
   - moulinette-auto-commit
@@ -804,16 +830,16 @@ episodes:
   - parallel-recovery-simulation-v1
   - workboard-dispatch-reconcile-v1
   acceptance_criteria:
-  - supervisor has max steps, attempts, external calls, wall time, lease renewal,
-    pause, cancel, and kill-switch controls
+  - supervisor has max steps, attempts, external calls, wall time, lease
+    renewal, pause, cancel, and kill-switch controls
   - completion of one feature returns to queue selection
   - every stop reason and next safe action is durable and machine readable
   - one ritournelle run command continues until exhaustion or a named real gate
-  - supervisor dispatches every conflict-free ready lane within policy and resource
-    bounds
+  - supervisor dispatches every conflict-free ready lane within policy and
+    resource bounds
   - restart resumes identical state without duplicate external actions
-  - dogfood proves at least three independent lanes execute concurrently and integrate
-    safely
+  - dogfood proves at least three independent lanes execute concurrently and
+    integrate safely
   allowed_paths:
   - src/speculoos/ritournelle.py
   - src/speculoos/cli.py
@@ -827,47 +853,47 @@ episodes:
   - docs/carte-blanche-dogfood.md
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py tests/test_ritournelle.py
-    tests/test_cli.py
+  - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py
+    tests/test_ritournelle.py tests/test_cli.py
   - ./.venv/bin/python -m compileall -q src tests
   - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_ritournelle_supervisor tests.test_cli
-    -q
+  - ./.venv/bin/python -m unittest tests.test_ritournelle_supervisor
+    tests.test_cli -q
   run_location:
     strategy: new-worktree
     branch: speculoos/ritournelle-supervisor-v1
   task_id: ritournelle-supervisor-v1
   base_branch: dev
 carry_forward:
-- OpenClaw owns authorization, cross-project supervision, pause, and kill switch;
-  Ritournelle owns one repository project state machine.
-- Normal feature branches target dev through existing exact-head Mergeguez policy
-  gates; no promotion to main is part of this Feuilleton.
-- Worker output is evidence, never merge authority; committed artifacts exclude raw
-  prompts, transcripts, provider payloads, host paths, credentials, and model-route
-  secrets.
-- After each merged feature, advance this Feuilleton and immediately select the next
-  eligible episode unless a real stop reason is recorded.
+- OpenClaw owns authorization, cross-project supervision, pause, and kill
+  switch; Ritournelle owns one repository project state machine.
+- Normal feature branches target dev through existing exact-head Mergeguez
+  policy gates; no promotion to main is part of this Feuilleton.
+- Worker output is evidence, never merge authority; committed artifacts exclude
+  raw prompts, transcripts, provider payloads, host paths, credentials, and
+  model-route secrets.
+- After each merged feature, advance this Feuilleton and immediately select the
+  next eligible episode unless a real stop reason is recorded.
 - 'Primary priority: one-trigger bounded long-running autonomy.'
 - 'Primary priority: maximize safe feature parallelism through dependency planning
   and conflict isolation.'
-- One reducer event remains atomic even when the supervisor manages multiple independently
-  leased lanes.
-- Stable promotion release deployment credentials rulesets app permissions deletion
-  and model routes remain manual.
-- Workboard is the first OpenClaw execution backend, not the authoritative project
-  state or a replacement for Speculoos artifacts and journal.
-- Speculoos owns task leases and path/resource reservations; Workboard claims are
-  subordinate worker-attempt claims.
-- "Use Man\xE8ge-prepared existing worktrees first; defer Workboard-owned managed-worktree\
-  \ creation until dual ownership and sandbox constraints are resolved."
+- One reducer event remains atomic even when the supervisor manages multiple
+  independently leased lanes.
+- Stable promotion release deployment credentials rulesets app permissions
+  deletion and model routes remain manual.
+- Workboard is the first OpenClaw execution backend, not the authoritative
+  project state or a replacement for Speculoos artifacts and journal.
+- Speculoos owns task leases and path/resource reservations; Workboard claims
+  are subordinate worker-attempt claims.
+- "Use Manège-prepared existing worktrees first; defer Workboard-owned managed-worktree
+  creation until dual ownership and sandbox constraints are resolved."
 adaptation_history:
 - '2026-07-23: replaced the post-reducer serial train with contract-first parallel
   delivery waves and a DAG-aware runtime plan.'
 - '2026-07-23: topologically reordered the integrated queue so every dependency references
   an earlier contract while preserving parallel-ready branches.'
-- "2026-07-23: promoted a Speculoos\u2013OpenClaw Workboard bridge into the autonomy/parallelization\
-  \ DAG as the first live worker coordination backend."
+- "2026-07-23: promoted a Speculoos–OpenClaw Workboard bridge into the autonomy/parallelization
+  DAG as the first live worker coordination backend."
 artifacts_to_create:
 - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
 ready_state:

@@ -4,7 +4,7 @@
 
 1. `feuilleton-queue-contract` — completed.
 2. `ritournelle-project-init` — completed.
-3. `ritournelle-reducer` — PR #301 merged into `dev`; the Ruff baseline cleanup from PR #305 is also merged at `272f46f`. The follow-up planning slice remains local pending publication authorization.
+3. `ritournelle-reducer` — PR #301 merged into `dev`; the Ruff baseline cleanup from PR #305 is also merged at `272f46f`. The follow-up planning slice is published as PR #306 and is undergoing exact-head review; merge remains separately gated.
 
 ## Parallelism-enabling foundation
 

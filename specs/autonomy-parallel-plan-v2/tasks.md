@@ -11,7 +11,7 @@
 - [x] Synchronize the existing autonomous-project spec/plan/tasks and roadmap.
 - [x] Synchronize local manifest/task/surface metadata.
 - [x] Run Croquis critique/ready, Fresque critique/ready/split, Feuilleton critique/ready/status, artifact validation, compile, DAG integrity, and diff hygiene.
-- [x] Rebase the planning worktree onto fresh `dev` at `c9ca6a255a1adfef23279453eab1dc37f1d9506b`; stale PR #301 stacked commits were already present in the merged base and were skipped safely.
+- [x] Rebase the planning worktree onto merged `dev` at `272f46f143337877aa89e219baf353baf8b9cf14`; stale PR #301 stacked commits and the Ruff cleanup were already present in the base and were skipped safely.
 - [x] Validate the rebased planning slice with absolute-path Speculoos CLI checks, artifact validation, compileall, private-data scan, documentation sync, DAG integrity, and diff hygiene.
 - [x] Classify remaining gate: the planning artifacts pass locally, but commit/publication, exact-head review, and merge remain separate authorization gates.
 - [x] Stop before commit/publication; preserve this local planning branch and request separate publication authorization only after this validation closeout.

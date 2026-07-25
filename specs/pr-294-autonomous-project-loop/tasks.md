@@ -5,7 +5,7 @@
 - [x] Commit a ready project Fresque and Feuilleton.
 - [x] Normalize Feuilleton lifecycle/task/dependency selection.
 - [x] Materialize exact-HEAD task contracts and private project journal.
-- [ ] Finish PR #301 replay-safe reducer review, merge, and closeout.
+- [x] Finish PR #301 replay-safe reducer review, merge, and closeout; merged into `dev` at `5197785594dc179cd0c56238b36d787949af0240`.
 - [x] Integrate one-trigger autonomy and maximum safe parallelization into the current Fresque and Feuilleton plan.
 
 ## Parallelism-enabling foundation

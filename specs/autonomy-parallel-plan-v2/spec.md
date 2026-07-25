@@ -45,7 +45,7 @@ The policy envelope may authorize ordinary feature commit, push, PR, review requ
 ## Historical continuity
 
 - Keep the existing project id and completed Feuilleton episodes.
-- Keep `ritournelle-reducer` in progress until PR #301 closes.
+- Treat `ritournelle-reducer` as completed with PR #301 merged into `dev`; preserve its evidence and keep all post-reducer work in the planned graph.
 - Do not rewrite landed evidence or task identity.
 - Treat each reducer event as atomic even when the supervisor coordinates several independently leased lanes.
 - Replace only the post-reducer serial delivery graph.
