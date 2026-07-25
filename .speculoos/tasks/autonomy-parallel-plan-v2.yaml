@@ -54,14 +54,14 @@ executor: openclaw-supervised
 private_data_scan: passed before PR #306 publication
 publish_authority: consumed
 documentation_impact:
-  status: none
-  rationale: This slice synchronizes machine-readable planning contracts and repository metadata; it changes no user-facing behavior or documentation.
+  status: updated
+  rationale: This PR updates docs/carte-blanche-roadmap.md and the autonomy planning/specification packets to document the contract-first DAG, bounded execution stages, and authority boundaries; runtime implementation and release behavior are unchanged.
 github:
   pull_request: 306
   project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   project_status: In Progress
-  head_sha: merge-plan-exact-head
+  head_sha: null
 evidence:
   - 'PR #306 opened for autonomy-parallel-plan-v2'
   - 'PR #306 linked to Project item PVTI_lAHOAZY4Cs4BbaXvzg0ClTI'

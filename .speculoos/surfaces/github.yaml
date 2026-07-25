@@ -25,8 +25,8 @@ current_task:
   branch: speculoos/pr-next-autonomy-parallel-plan-v2
   status: In Review
   project_status: In Progress
-  head_sha: merge-plan-exact-head
-  head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; the committed sentinel avoids self-reference
+  head_sha: null
+  head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; no self-referential SHA is committed
   publication_gate: published; exact-head review requested; merge remains separately authorized
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata

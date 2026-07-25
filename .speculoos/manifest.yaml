@@ -97,8 +97,8 @@ surfaces:
     default_branch: main
     stacked_on_pull_request: null
     pull_request: 306
-    head_sha: merge-plan-exact-head
-    head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; the committed sentinel avoids self-reference
+    head_sha: null
+    head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; no self-referential SHA is committed
   vibe_kanban:
     enabled: planned
     status: local-apply-adapter-available
