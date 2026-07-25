@@ -7,7 +7,7 @@ base_branch: dev
 stacked_on:
   branch: dev
   head_sha: 272f46f143337877aa89e219baf353baf8b9cf14
-  pull_request: 306
+  pull_request: null
 delivery_policy:
   mode: stop_after_review
   reason: Published as PR #306 after explicit publication authorization; stop after exact-head review and require separate merge approval.
@@ -53,3 +53,6 @@ validation:
 executor: openclaw-supervised
 private_data_scan: passed before PR #306 publication
 publish_authority: consumed
+documentation_impact:
+  status: none
+  rationale: This slice synchronizes machine-readable planning contracts and repository metadata; it changes no user-facing behavior or documentation.

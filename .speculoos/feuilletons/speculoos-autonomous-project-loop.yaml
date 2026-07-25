@@ -283,192 +283,6 @@ episodes:
     branch: speculoos/pr-workboard-surface-contract-v1
   task_id: workboard-surface-contract-v1
   base_branch: dev
-- id: moulinette-auto-commit
-  status: planned
-  objective: Add optional exact-scope Moulinette auto-commit only after every
-    configured validation succeeds
-  dependencies:
-  - parallel-module-boundaries-v1
-  acceptance_criteria:
-  - auto-commit is opt-in and disabled by default
-  - only declared allowed paths can be committed
-  - failure, timeout, head drift, or scope drift leaves no commit
-  - auto-push and auto-merge remain impossible
-  - auto-commit is opt-in and policy bounded
-  - only reserved declared paths can be committed
-  - failure timeout head drift validation failure or scope drift leaves no
-    commit
-  - push and merge authority remain separate
-  allowed_paths:
-  - src/speculoos/moulinette.py
-  - src/speculoos/cli.py
-  - tests/test_moulinette.py
-  - tests/test_cli.py
-  - docs/artifact-schemas.md
-  - docs/command-map.md
-  - docs/carte-blanche-roadmap.md
-  - src/speculoos/moulinette_commit.py
-  - tests/test_moulinette_commit.py
-  validation:
-  - ./.venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
-  - ruff check src/speculoos/moulinette.py src/speculoos/cli.py
-    tests/test_moulinette.py tests/test_cli.py
-  - ./.venv/bin/python -m compileall -q src tests
-  - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_moulinette
-    tests.test_moulinette_commit -q
-  run_location:
-    strategy: new-worktree
-    branch: speculoos/moulinette-auto-commit-v1
-  task_id: moulinette-auto-commit-v1
-  base_branch: dev
-- id: exact-head-review-reconcile
-  status: planned
-  objective: Request exact-head Mergeguez review once, reconcile pending or
-    completed evidence across bounded ticks, and invalidate stale-head results
-  dependencies:
-  - parallel-module-boundaries-v1
-  acceptance_criteria:
-  - one immutable review command is requested per exact head
-  - pending evidence yields wait rather than failure
-  - new commits invalidate prior approval
-  - failed or blocking review selects Reprise or stops explicitly
-  - request exact-head review once with idempotency identity
-  - pending completed or stale review is reconciled across ticks
-  - head change invalidates prior approval
-  allowed_paths:
-  - src/speculoos/ritournelle.py
-  - src/speculoos/request_review.py
-  - src/speculoos/review_evidence.py
-  - src/speculoos/cli.py
-  - tests/test_ritournelle.py
-  - tests/test_request_review.py
-  - tests/test_review_evidence.py
-  - tests/test_cli.py
-  - docs/artifact-schemas.md
-  - docs/command-map.md
-  - docs/carte-blanche-roadmap.md
-  - src/speculoos/review_reconcile.py
-  - tests/test_review_reconcile.py
-  validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle
-    tests.test_request_review tests.test_review_evidence tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/request_review.py
-    src/speculoos/review_evidence.py src/speculoos/cli.py
-    tests/test_ritournelle.py tests/test_request_review.py
-    tests/test_review_evidence.py tests/test_cli.py
-  - ./.venv/bin/python -m compileall -q src tests
-  - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_review_reconcile
-    tests.test_request_review tests.test_review_evidence -q
-  run_location:
-    strategy: new-worktree
-    branch: speculoos/exact-head-review-reconcile-v1
-  task_id: exact-head-review-reconcile-v1
-  base_branch: dev
-- id: reprise-execute
-  status: planned
-  objective: "Execute one bounded fixer attempt from exact-head selected Épingles,
-    then revalidate, commit, republish, and require fresh review"
-  dependencies:
-  - parallel-module-boundaries-v1
-  acceptance_criteria:
-  - every selected finding is fixed, dispositioned, or explicitly out of scope
-  - fix scope is task scope intersect affected paths
-  - reviewer never writes and fixer never approves or merges
-  - attempt ceiling and fresh-review reset are enforced
-  - one bounded fixer attempt consumes exact selected findings
-  - write and resource reservations remain enforced
-  - new head requires validation publication and fresh review
-  allowed_paths:
-  - src/speculoos/ritournelle.py
-  - src/speculoos/reprise.py
-  - src/speculoos/workflow_plans.py
-  - src/speculoos/fil_ariane.py
-  - src/speculoos/cli.py
-  - tests/test_ritournelle.py
-  - tests/test_reprise.py
-  - tests/test_workflow_plans.py
-  - tests/test_fil_ariane.py
-  - tests/test_cli.py
-  - docs/artifact-schemas.md
-  - docs/command-map.md
-  - docs/carte-blanche-roadmap.md
-  - src/speculoos/reprise_execute.py
-  - tests/test_reprise_execute.py
-  validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_reprise
-    tests.test_workflow_plans tests.test_fil_ariane tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/reprise.py
-    src/speculoos/workflow_plans.py src/speculoos/fil_ariane.py
-    src/speculoos/cli.py tests/test_ritournelle.py tests/test_reprise.py
-    tests/test_workflow_plans.py tests/test_fil_ariane.py tests/test_cli.py
-  - ./.venv/bin/python -m compileall -q src tests
-  - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_reprise_execute tests.test_reprise
-    tests.test_fil_ariane -q
-  run_location:
-    strategy: new-worktree
-    branch: speculoos/reprise-execute-v1
-  task_id: reprise-execute-v1
-  base_branch: dev
-- id: integration-closeout-advance
-  status: planned
-  objective: Reuse eligible dev auto-merge and cleanup, apply exact live
-    closeout evidence atomically, advance the Feuilleton, and return to queue
-    selection
-  dependencies:
-  - parallel-module-boundaries-v1
-  - parallel-task-contract-v2
-  acceptance_criteria:
-  - merge, cleanup, Project Done, and metadata evidence are exact bound
-  - closeout and episode advance are all-or-blocked
-  - one feature completion returns to next selection
-  - stable promotion and broad deletion remain denied
-  - eligible dev integration cleanup closeout and task advancement are replay
-    safe
-  - only exact reviewed heads can integrate
-  - completion returns released resources to ready-frontier selection
-  allowed_paths:
-  - src/speculoos/ritournelle.py
-  - src/speculoos/auto_merge_execute.py
-  - src/speculoos/branch_cleanup_execute.py
-  - src/speculoos/planners.py
-  - src/speculoos/closeout_contract.py
-  - src/speculoos/closeout_evidence.py
-  - src/speculoos/feuilleton.py
-  - src/speculoos/cli.py
-  - tests/test_ritournelle.py
-  - tests/test_auto_merge_execute.py
-  - tests/test_branch_cleanup_execute.py
-  - tests/test_closeout_evidence.py
-  - tests/test_feuilleton.py
-  - tests/test_cli.py
-  - docs/artifact-schemas.md
-  - docs/command-map.md
-  - docs/carte-blanche-roadmap.md
-  - src/speculoos/ritournelle_integration.py
-  - tests/test_ritournelle_integration.py
-  validation:
-  - ./.venv/bin/python -m unittest tests.test_ritournelle
-    tests.test_auto_merge_execute tests.test_branch_cleanup_execute
-    tests.test_closeout_evidence tests.test_feuilleton tests.test_cli -q
-  - ruff check src/speculoos/ritournelle.py src/speculoos/auto_merge_execute.py
-    src/speculoos/branch_cleanup_execute.py src/speculoos/planners.py
-    src/speculoos/closeout_contract.py src/speculoos/closeout_evidence.py
-    src/speculoos/feuilleton.py src/speculoos/cli.py tests/test_ritournelle.py
-    tests/test_auto_merge_execute.py tests/test_branch_cleanup_execute.py
-    tests/test_closeout_evidence.py tests/test_feuilleton.py tests/test_cli.py
-  - ./.venv/bin/python -m compileall -q src tests
-  - git diff --check
-  - ./.venv/bin/python -m unittest tests.test_ritournelle_integration
-    tests.test_auto_merge_execute tests.test_branch_cleanup_execute
-    tests.test_closeout_evidence tests.test_feuilleton -q
-  run_location:
-    strategy: new-worktree
-    branch: speculoos/integration-closeout-advance-v1
-  task_id: integration-closeout-advance-v1
-  base_branch: dev
 - id: long-run-observability-v1
   status: planned
   objective: Expose frontier workers leases budgets blockers retries critical
@@ -541,6 +355,7 @@ episodes:
   objective: "Issue one-time runtime-gate receipts and compose one bounded Manège
     executor attempt with post-run scope and validation checks"
   dependencies:
+  - ritournelle-prepare-lane
   - parallel-task-contract-v2
   - parallel-module-boundaries-v1
   acceptance_criteria:
@@ -582,12 +397,53 @@ episodes:
     branch: speculoos/runtime-receipt-execute-v1
   task_id: runtime-receipt-execute-v1
   base_branch: dev
+- id: moulinette-auto-commit
+  status: planned
+  objective: Add optional exact-scope Moulinette auto-commit only after every
+    configured validation succeeds
+  dependencies:
+  - ritournelle-prepare-lane
+  - runtime-receipt-execute
+  acceptance_criteria:
+  - auto-commit is opt-in and disabled by default
+  - only declared allowed paths can be committed
+  - failure, timeout, head drift, or scope drift leaves no commit
+  - auto-push and auto-merge remain impossible
+  - auto-commit is opt-in and policy bounded
+  - only reserved declared paths can be committed
+  - failure timeout head drift validation failure or scope drift leaves no
+    commit
+  - push and merge authority remain separate
+  allowed_paths:
+  - src/speculoos/moulinette.py
+  - src/speculoos/cli.py
+  - tests/test_moulinette.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/moulinette_commit.py
+  - tests/test_moulinette_commit.py
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
+  - ruff check src/speculoos/moulinette.py src/speculoos/cli.py
+    tests/test_moulinette.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/python -m unittest tests.test_moulinette
+    tests.test_moulinette_commit -q
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/moulinette-auto-commit-v1
+  task_id: moulinette-auto-commit-v1
+  base_branch: dev
 - id: feature-publication-bridge
   status: planned
   objective: Add an idempotent approved-broker feature publication adapter for
     exact committed branches and dev pull requests
   dependencies:
-  - parallel-module-boundaries-v1
+  - moulinette-auto-commit
+  - runtime-receipt-execute
   - autonomy-policy-envelope-v1
   acceptance_criteria:
   - clean exact branch is pushed with a remote-head lease
@@ -622,6 +478,155 @@ episodes:
     strategy: new-worktree
     branch: speculoos/feature-publication-bridge-v1
   task_id: feature-publication-bridge-v1
+  base_branch: dev
+- id: exact-head-review-reconcile
+  status: planned
+  objective: Request exact-head Mergeguez review once, reconcile pending or
+    completed evidence across bounded ticks, and invalidate stale-head results
+  dependencies:
+  - feature-publication-bridge
+  acceptance_criteria:
+  - one immutable review command is requested per exact head
+  - pending evidence yields wait rather than failure
+  - new commits invalidate prior approval
+  - failed or blocking review selects Reprise or stops explicitly
+  - request exact-head review once with idempotency identity
+  - pending completed or stale review is reconciled across ticks
+  - head change invalidates prior approval
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/request_review.py
+  - src/speculoos/review_evidence.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_request_review.py
+  - tests/test_review_evidence.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/review_reconcile.py
+  - tests/test_review_reconcile.py
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle
+    tests.test_request_review tests.test_review_evidence tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/request_review.py
+    src/speculoos/review_evidence.py src/speculoos/cli.py
+    tests/test_ritournelle.py tests/test_request_review.py
+    tests/test_review_evidence.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/python -m unittest tests.test_review_reconcile
+    tests.test_request_review tests.test_review_evidence -q
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/exact-head-review-reconcile-v1
+  task_id: exact-head-review-reconcile-v1
+  base_branch: dev
+- id: reprise-execute
+  status: planned
+  objective: "Execute one bounded fixer attempt from exact-head selected Épingles,
+    then revalidate, commit, republish, and require fresh review"
+  dependencies:
+  - feature-publication-bridge
+  - exact-head-review-reconcile
+  acceptance_criteria:
+  - every selected finding is fixed, dispositioned, or explicitly out of scope
+  - fix scope is task scope intersect affected paths
+  - reviewer never writes and fixer never approves or merges
+  - attempt ceiling and fresh-review reset are enforced
+  - one bounded fixer attempt consumes exact selected findings
+  - write and resource reservations remain enforced
+  - new head requires validation publication and fresh review
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/reprise.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/fil_ariane.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_reprise.py
+  - tests/test_workflow_plans.py
+  - tests/test_fil_ariane.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/reprise_execute.py
+  - tests/test_reprise_execute.py
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_reprise
+    tests.test_workflow_plans tests.test_fil_ariane tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/reprise.py
+    src/speculoos/workflow_plans.py src/speculoos/fil_ariane.py
+    src/speculoos/cli.py tests/test_ritournelle.py tests/test_reprise.py
+    tests/test_workflow_plans.py tests/test_fil_ariane.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/python -m unittest tests.test_reprise_execute tests.test_reprise
+    tests.test_fil_ariane -q
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/reprise-execute-v1
+  task_id: reprise-execute-v1
+  base_branch: dev
+- id: integration-closeout-advance
+  status: planned
+  objective: Reuse eligible dev auto-merge and cleanup, apply exact live
+    closeout evidence atomically, advance the Feuilleton, and return to queue
+    selection
+  dependencies:
+  - feature-publication-bridge
+  - exact-head-review-reconcile
+  - reprise-execute
+  acceptance_criteria:
+  - merge, cleanup, Project Done, and metadata evidence are exact bound
+  - closeout and episode advance are all-or-blocked
+  - one feature completion returns to next selection
+  - stable promotion and broad deletion remain denied
+  - eligible dev integration cleanup closeout and task advancement are replay
+    safe
+  - only exact reviewed heads can integrate
+  - completion returns released resources to ready-frontier selection
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/auto_merge_execute.py
+  - src/speculoos/branch_cleanup_execute.py
+  - src/speculoos/planners.py
+  - src/speculoos/closeout_contract.py
+  - src/speculoos/closeout_evidence.py
+  - src/speculoos/feuilleton.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_auto_merge_execute.py
+  - tests/test_branch_cleanup_execute.py
+  - tests/test_closeout_evidence.py
+  - tests/test_feuilleton.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/ritournelle_integration.py
+  - tests/test_ritournelle_integration.py
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle
+    tests.test_auto_merge_execute tests.test_branch_cleanup_execute
+    tests.test_closeout_evidence tests.test_feuilleton tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/auto_merge_execute.py
+    src/speculoos/branch_cleanup_execute.py src/speculoos/planners.py
+    src/speculoos/closeout_contract.py src/speculoos/closeout_evidence.py
+    src/speculoos/feuilleton.py src/speculoos/cli.py tests/test_ritournelle.py
+    tests/test_auto_merge_execute.py tests/test_branch_cleanup_execute.py
+    tests/test_closeout_evidence.py tests/test_feuilleton.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+  - ./.venv/bin/python -m unittest tests.test_ritournelle_integration
+    tests.test_auto_merge_execute tests.test_branch_cleanup_execute
+    tests.test_closeout_evidence tests.test_feuilleton -q
+  run_location:
+    strategy: new-worktree
+    branch: speculoos/integration-closeout-advance-v1
+  task_id: integration-closeout-advance-v1
   base_branch: dev
 - id: ready-frontier-scheduler-v1
   status: planned
@@ -705,8 +710,11 @@ episodes:
   objective: Integrate independent reviewed lanes deterministically with
     impacted validation and mandatory final full gates
   dependencies:
-  - parallel-conflict-reservations-v1
+  - feature-publication-bridge
+  - exact-head-review-reconcile
+  - reprise-execute
   - integration-closeout-advance
+  - parallel-conflict-reservations-v1
   acceptance_criteria:
   - accepted lanes enter deterministic batches or serial order
   - stale bases and shared barrier updates are explicit
@@ -732,6 +740,7 @@ episodes:
   dependencies:
   - feature-publication-bridge
   - exact-head-review-reconcile
+  - reprise-execute
   - integration-closeout-advance
   - autonomy-policy-envelope-v1
   acceptance_criteria:

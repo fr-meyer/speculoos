@@ -55,8 +55,8 @@ Each lane uses a separate worktree, task contract, branch, test module, and decl
 1. Worker pool/backpressure/heartbeat/orphan recovery after frontier, lane, receipt, and policy primitives; Workboard is the first bounded dispatch backend.
 2. Workboard DAG card synchronization, followed by policy-gated dispatch and attempt/evidence reconciliation.
 3. Integration train and validation sharding after reservation and integration primitives.
-3. Idempotent external reconciliation after publication, review, integration, and policy primitives.
-4. Deterministic parallel/recovery simulation after worker pool, integration train, and external reconciliation.
+4. Idempotent external reconciliation after publication, review, integration, and policy primitives.
+5. Deterministic parallel/recovery simulation after worker pool, integration train, and external reconciliation.
 
 ## Wave 4 — One-command composition
 

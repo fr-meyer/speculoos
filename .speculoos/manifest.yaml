@@ -97,7 +97,8 @@ surfaces:
     default_branch: main
     stacked_on_pull_request: 301
     pull_request: 306
-    head_sha: 3f0df4103a34a3509148cb37c9f4fb993b74861f
+    head_sha: live-pr-readback
+    head_sha_source: GitHub PR #306 exact-head readback; refresh before review or merge
   vibe_kanban:
     enabled: planned
     status: local-apply-adapter-available
