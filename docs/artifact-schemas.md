@@ -1791,6 +1791,38 @@ journal, whose path entries make each namespaced contract discoverable.
 `validate_task_contract` revalidates the full immutable identity before a
 contract is consumed.
 
+### Parallel task-contract claims (schema 0.2)
+
+The versioned `speculoos.task_contracts` seam extends a contract with:
+
+```yaml
+schema_version: '0.2'
+dependencies:
+- episode_id: prerequisite
+  task_id: prerequisite-task
+read_paths:
+- src/speculoos/artifacts.py
+exclusive_write_paths:
+- src/speculoos/task_contracts.py
+generated_namespaces:
+- .speculoos/task-contracts
+resource_claims:
+- name: task-contract-schema
+  mode: exclusive
+integration_class: feature_to_dev
+```
+
+Normalization sorts and deduplicates path, dependency, namespace, and resource
+claims before computing a canonical SHA-256 binding. Supported integration
+classes are `feature_to_dev`, `parallel_frontier`, `serial_train`, and
+`manual_gate`; resource claims are explicitly `exclusive` or `shared`.
+Schema-0.1 contracts remain readable and normalize with empty claims plus the
+safe historical `feature_to_dev` default, but expose `migration_required` so a
+ready/executable gate can require explicit schema-0.2 claims. Partial schema-0.2
+claims fail with an explicit migration error rather than silently receiving
+inferred authority. Feuilleton and Ritournelle artifact validation applies the
+same claim checks whenever the fields are present.
+
 The private project artifact is deterministic JSON at the stable logical path
 `git-private:speculoos/ritournelle/<project-id>/journal.json`. Its physical path
 is resolved through `git rev-parse --path-format=absolute --git-path`, including
