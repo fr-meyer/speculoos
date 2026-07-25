@@ -17,17 +17,20 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
+current_task: null
+last_closeout_task:
   id: autonomy-parallel-plan-v2
+  issue: null
   pull_request: 306
   project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
+  issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   branch: speculoos/pr-next-autonomy-parallel-plan-v2
-  status: In Review
-  project_status: In Progress
-  head_sha: null
-  head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; no self-referential SHA is committed
-  publication_gate: published; exact-head review requested; merge remains separately authorized
+  status: merged
+  project_status: Done
+  reviewed_head_sha: b8c0513efc4c5a483409f84385c93b3c29aacd3e
+  merge_commit: 9844a5437062d91c4215a5c608bd41dec27590b6
+  branch_deleted: false
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata
   issue: null
