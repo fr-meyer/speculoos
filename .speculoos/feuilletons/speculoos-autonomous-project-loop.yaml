@@ -358,6 +358,7 @@ episodes:
   - ritournelle-prepare-lane
   - parallel-task-contract-v2
   - parallel-module-boundaries-v1
+  - autonomy-policy-envelope-v1
   acceptance_criteria:
   - receipt binds project, task, source head, lane, profile, scope, expiry, and
     attempt
@@ -404,6 +405,7 @@ episodes:
   dependencies:
   - ritournelle-prepare-lane
   - runtime-receipt-execute
+  - autonomy-policy-envelope-v1
   acceptance_criteria:
   - auto-commit is opt-in and disabled by default
   - only declared allowed paths can be committed

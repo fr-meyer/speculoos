@@ -14,7 +14,8 @@
 - [x] Rebase the planning worktree onto merged `dev` at `272f46f143337877aa89e219baf353baf8b9cf14`; stale PR #301 stacked commits and the Ruff cleanup were already present in the base and were skipped safely.
 - [x] Validate the rebased planning slice with absolute-path Speculoos CLI checks, artifact validation, compileall, private-data scan, documentation sync, DAG integrity, and diff hygiene.
 - [x] Classify remaining gate: the planning artifacts pass locally, but commit/publication, exact-head review, and merge remain separate authorization gates.
-- [x] Stop before commit/publication; preserve this local planning branch and request separate publication authorization only after this validation closeout.
+- [x] Complete the pre-publication validation checkpoint; the earlier local stop occurred before the later authorized publication of PR #306.
+- [x] Publish this planning slice as PR #306 after separate authorization; exact-head review and merge remain separate gates.
 
 ## Planned feature graph
 

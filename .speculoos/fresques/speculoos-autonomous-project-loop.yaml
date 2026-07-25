@@ -426,6 +426,7 @@ tasks:
   - ritournelle-prepare-lane-v1
   - parallel-task-contract-v2
   - parallel-module-boundaries-v1
+  - autonomy-policy-envelope-v1
   task_id: runtime-receipt-execute-v1
 - id: moulinette-auto-commit-v1
   summary: Add optional exact-scope Moulinette auto-commit only after every
@@ -461,6 +462,7 @@ tasks:
   depends_on:
   - ritournelle-prepare-lane-v1
   - runtime-receipt-execute-v1
+  - autonomy-policy-envelope-v1
   task_id: moulinette-auto-commit-v1
 - id: feature-publication-bridge-v1
   summary: Add an idempotent approved-broker feature publication adapter for
