@@ -18,15 +18,15 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: ritournelle-reducer-v1
-  pull_request: 301
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzylT0
-  branch: speculoos/ritournelle-reducer-v1
+  id: pr-303-auto-merge-commit-identity-gate
+  pull_request: 303
+  project_item: null
+  pull_request_project_item: null
+  branch: speculoos/pr-303-auto-merge-commit-identity-gate
   status: In Progress
   project_status: In Progress
   head_sha: null
-pull_request: 301
+pull_request: 303
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata
   issue: null

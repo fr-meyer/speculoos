@@ -162,6 +162,29 @@ class AutoMergeExecuteTests(unittest.TestCase):
         self.assertTrue(report["auto_merge"]["eligible"])
         self.assertEqual(report["facts"]["auto_merge_execution"], "not-performed")
 
+    def test_confirm_blocks_commit_missing_required_coauthor(self) -> None:
+        repo = self.make_repo()
+        git(repo, "checkout", "-b", "speculoos/pr-158-auto-merge-execution-local")
+        (repo / ".speculoos/manifest.yaml").write_text(
+            "human_author:\n  email: 26621962+fr-meyer@users.noreply.github.com\n"
+            "co_authored_by:\n  email: 285669409+mergeguez[bot]@users.noreply.github.com\n",
+            encoding="utf-8",
+        )
+        (repo / "change.txt").write_text("change\n", encoding="utf-8")
+        git(repo, "add", ".speculoos/manifest.yaml", "change.txt")
+        git(repo, "commit", "-m", "feature without broker co-author")
+
+        with patch("speculoos.github_pr_state._run_broker", return_value=(self.broker_payload(), None)):
+            with patch("speculoos.auto_merge_execute._run_app_merge") as merge:
+                exit_code, report = self.run_auto_merge_execute(
+                    self.args(repo, confirm_auto_merge=True)
+                )
+
+        self.assertEqual(exit_code, 1)
+        merge.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("commit identity history check failed", " ".join(report["blockers"]))
+
     def test_confirm_executes_app_merge_and_records_evidence(self) -> None:
         repo = self.make_repo()
         evidence_file = repo / "tmp/merge-evidence/pr-158.json"
