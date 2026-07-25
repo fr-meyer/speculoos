@@ -11,7 +11,8 @@ orchestration:
 objective: "Integrate Franck\u2019s one-trigger long-running autonomy, maximum safe\
   \ parallelization, and OpenClaw Workboard execution-bridge priorities into the current\
   \ Speculoos autonomous-project Fresque, Feuilleton, roadmap, and delivery graph\
-  \ without runtime or external writes."
+  \ without runtime implementation or autonomous external writes; supervised PR\
+  publication and review remain separate lifecycle gates."
 target_paths:
 - .speculoos/fresques/speculoos-autonomous-project-loop.yaml
 - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
@@ -40,7 +41,8 @@ blocked_paths:
 - .github
 acceptance_criteria:
 - The existing project id remains canonical and completed or in-progress episodes
-  retain their evidence and status.
+  retain their identity and evidence; a lifecycle status may advance only when
+  supported by explicit merge or execution evidence.
 - The remaining queue is a topologically valid DAG with contract-first foundations
   and independently implementable parallel waves.
 - The plan adds ready-frontier scheduling, pre-execution reservations, policy-bounded
@@ -48,8 +50,10 @@ acceptance_criteria:
   supervision.
 - "Speculoos CLI reports Fresque and Feuilleton PR\xEAt-\xE0-Coder readiness with\
   \ no schema blocker."
-- No commit, push, PR, Project mutation, review request, merge, deployment, scheduler,
-  credential, or runtime mutation occurs.
+- No runtime implementation, autonomous external write, deployment, scheduler,
+  credential, or runtime mutation occurs while producing the planning artifacts;
+  supervised publication, Project linkage, review request, and merge remain
+  separate lifecycle gates recorded in the task and surface metadata.
 - The plan makes Workboard the first live execution backend while keeping Speculoos
   artifacts, journal, reservations, validation, review, integration, and advancement
   authoritative.
