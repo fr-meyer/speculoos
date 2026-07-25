@@ -1,28 +1,48 @@
 # Tasks — Autonomous project feature loop
 
-## Planning PR #294
+## Planning history
 
-- [x] Draft and critique the Fresque with Speculoos CLI.
-- [x] Pass the Fresque PRêt-à-Coder gate.
-- [x] Draft and critique the eleven-episode Feuilleton with Speculoos CLI.
-- [x] Pass the Feuilleton PRêt-à-Coder gate.
-- [x] Commit both explicitly ready artifacts and canonical task surfaces.
-- [x] Verify Fresque split emits all eleven bounded feature candidates.
-- [ ] Validate, publish, request exact-head Mergeguez review, merge eligible work to `dev`, clean the branch, and finalize metadata.
-- [ ] Immediately launch the first episode after closeout.
+- [x] Commit a ready project Fresque and Feuilleton.
+- [x] Normalize Feuilleton lifecycle/task/dependency selection.
+- [x] Materialize exact-HEAD task contracts and private project journal.
+- [x] Finish PR #301 replay-safe reducer review, merge, and closeout; merged into `dev` at `5197785594dc179cd0c56238b36d787949af0240`.
+- [x] Integrate one-trigger autonomy and maximum safe parallelization into the current Fresque and Feuilleton plan.
 
-## Feature train
+## Parallelism-enabling foundation
 
-1. [ ] `feuilleton-queue-contract`
-2. [ ] `ritournelle-project-init`
-3. [ ] `ritournelle-reducer`
-4. [ ] `ritournelle-prepare-lane`
-5. [ ] `runtime-receipt-execute`
-6. [ ] `moulinette-auto-commit`
-7. [ ] `feature-publication-bridge`
-8. [ ] `exact-head-review-reconcile`
-9. [ ] `reprise-execute`
-10. [ ] `integration-closeout-advance`
-11. [ ] `ritournelle-supervisor`
+- [ ] `parallel-module-boundaries-v1`
+- [ ] `parallel-task-contract-v2`
+- [ ] `parallel-conflict-reservations-v1`
+- [ ] `parallel-decomposition-planner-v1`
+- [ ] `autonomy-policy-envelope-v1`
 
-The project-level stop condition is queue exhaustion or a named real gate—not completion of one feature PR.
+## Parallel runtime components
+
+- [ ] `moulinette-auto-commit`
+- [ ] `exact-head-review-reconcile`
+- [ ] `reprise-execute`
+- [ ] `integration-closeout-advance`
+- [ ] `long-run-observability-v1`
+- [ ] `ritournelle-prepare-lane`
+- [ ] `runtime-receipt-execute`
+- [ ] `feature-publication-bridge`
+- [ ] `ready-frontier-scheduler-v1`
+
+## Workboard bridge, control, integration, and recovery
+
+- [ ] `workboard-surface-contract-v1`
+- [ ] `workboard-card-sync-v1`
+- [ ] `worker-pool-backpressure-v1`
+- [ ] `integration-train-validation-v1`
+- [ ] `external-reconciliation-recovery-v1`
+- [ ] `parallel-recovery-simulation-v1`
+- [ ] `workboard-dispatch-reconcile-v1`
+
+## Composition and dogfood
+
+- [ ] `ritournelle-supervisor`
+- [ ] Start a ready project from one CLI command.
+- [ ] Execute at least three genuinely independent lanes concurrently.
+- [ ] Prove pause/resume/restart, lease recovery, no duplicate external actions, deterministic integration, and queue exhaustion.
+
+Project completion means queue exhaustion or an explicit terminal decision—not one feature PR closeout.

@@ -1,0 +1,96 @@
+schema_version: '0.1'
+kind: croquis
+id: autonomy-parallel-plan-v2
+task_id: autonomy-parallel-plan-v2
+status: ready
+orchestration:
+  workflow_owner: speculoos
+  conversation_owner: openclaw
+  agent_adapter: codex
+  model_profile: planning
+objective: "Integrate Franck\u2019s one-trigger long-running autonomy, maximum safe\
+  \ parallelization, and OpenClaw Workboard execution-bridge priorities into the current\
+  \ Speculoos autonomous-project Fresque, Feuilleton, roadmap, and delivery graph\
+  \ without runtime implementation or autonomous external writes; supervised PR\
+  publication and review remain separate lifecycle gates."
+target_paths:
+- .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+- .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+read_paths:
+- docs/carte-blanche-roadmap.md
+- specs/pr-294-autonomous-project-loop/spec.md
+- specs/pr-294-autonomous-project-loop/plan.md
+- specs/pr-294-autonomous-project-loop/tasks.md
+allowed_paths:
+- .speculoos/croquis/autonomy-parallel-plan-v2.yaml
+- .speculoos/tasks/autonomy-parallel-plan-v2.yaml
+- .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+- .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+- .speculoos/manifest.yaml
+- .speculoos/surfaces/github.yaml
+- docs/carte-blanche-roadmap.md
+- specs/pr-294-autonomous-project-loop/spec.md
+- specs/pr-294-autonomous-project-loop/plan.md
+- specs/pr-294-autonomous-project-loop/tasks.md
+- specs/autonomy-parallel-plan-v2/spec.md
+- specs/autonomy-parallel-plan-v2/plan.md
+- specs/autonomy-parallel-plan-v2/tasks.md
+blocked_paths:
+- src
+- tests
+- .github
+acceptance_criteria:
+- The existing project id remains canonical and completed or in-progress episodes
+  retain their identity and evidence; a lifecycle status may advance only when
+  supported by explicit merge or execution evidence.
+- The remaining queue is a topologically valid DAG with contract-first foundations
+  and independently implementable parallel waves.
+- The plan adds ready-frontier scheduling, pre-execution reservations, policy-bounded
+  worker pooling, deterministic integration, recovery, observability, and one-command
+  supervision.
+- "Speculoos CLI reports Fresque and Feuilleton PR\xEAt-\xE0-Coder readiness with\
+  \ no schema blocker."
+- No runtime implementation, autonomous external write, deployment, scheduler,
+  credential, or runtime mutation occurs while producing the planning artifacts;
+  supervised publication, Project linkage, review request, and merge remain
+  separate lifecycle gates recorded in the task and surface metadata.
+- The plan makes Workboard the first live execution backend while keeping Speculoos
+  artifacts, journal, reservations, validation, review, integration, and advancement
+  authoritative.
+- Workboard cards claims sessions attempts heartbeats proof and dispatch are subordinate
+  evidence and cannot independently complete or integrate a task.
+implementation_steps:
+- Revise the canonical Fresque with the two product priorities, superseding serial-only
+  delivery.
+- Revise and topologically reorder the canonical Feuilleton into contract-first parallel
+  delivery waves.
+- Synchronize the current autonomous-project spec, plan, tasks, roadmap, manifest,
+  and task surfaces.
+- Run critique, readiness, artifact validation, repository validation, compile, and
+  diff hygiene checks.
+- Add Workboard surface, idempotent card synchronization, and dispatch/evidence reconciliation
+  episodes to the canonical DAG.
+validation:
+- PYTHONPATH=src ./.venv/bin/speculoos fresque ready --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+  --json
+- PYTHONPATH=src ./.venv/bin/speculoos feuilleton ready --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  --json
+- PYTHONPATH=src ./.venv/bin/speculoos artifact validate --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+  --kind fresque --json
+- PYTHONPATH=src ./.venv/bin/speculoos artifact validate --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  --kind feuilleton --json
+- PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+- git diff --check
+risk_notes:
+- Changing task identities or evidence for landed episodes would invalidate project
+  history.
+- Shared-file hotspots could make the proposed parallel graph aspirational unless
+  modular boundaries land first.
+- A broad autonomy envelope could accidentally include stable promotion or administrative
+  authority unless exclusions remain explicit.
+- Dual scheduler lease or worktree ownership between Speculoos and Workboard can cause
+  duplicate execution unless the bridge keeps a strict authority split.
+artifacts_to_create:
+- .speculoos/croquis/autonomy-parallel-plan-v2.yaml
+ready_state:
+  status: ready

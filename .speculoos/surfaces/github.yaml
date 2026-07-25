@@ -18,15 +18,16 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
-  id: pr-303-auto-merge-commit-identity-gate
-  pull_request: 303
-  project_item: null
-  pull_request_project_item: null
-  branch: speculoos/pr-303-auto-merge-commit-identity-gate
-  status: In Progress
+  id: autonomy-parallel-plan-v2
+  pull_request: 306
+  project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
+  branch: speculoos/pr-next-autonomy-parallel-plan-v2
+  status: In Review
   project_status: In Progress
   head_sha: null
-pull_request: 303
+  head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; no self-referential SHA is committed
+  publication_gate: published; exact-head review requested; merge remains separately authorized
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata
   issue: null
@@ -39,6 +40,7 @@ last_closeout_task:
   project_status: Done
   reviewed_head_sha: 800f89b947b3f0782ebfd57659cb78e7bc6e8b5c
   merge_commit: 1f4d692262021eeb86e6e8ada38ea531817d8058
+pull_request: 306
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
