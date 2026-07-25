@@ -1041,11 +1041,11 @@ Remaining implementation order:
 1. **Ritournelle autonomous parallel project loop.** The primary product target
    is one bounded CLI trigger that keeps a ready project running until queue
    exhaustion or a named real gate while executing the largest safe
-   dependency-ready frontier in parallel. Queue normalization and deterministic
-   project materialization are landed; the replay-safe reducer is the current
-   PR #301 gate.
+   dependency-ready frontier in parallel. Queue normalization, deterministic
+   project materialization, and the replay-safe reducer are landed; PR #301 is
+   merged, and the active frontier begins with the parallel foundation.
 
-   After the reducer, do not continue as a strictly serial feature train. First
+   With the reducer complete, do not continue as a strictly serial feature train. First
    land parallel-safe command/Ritournelle module boundaries and task-contract
    v2 with dependency DAG, read/write/generated/resource claims, and integration
    class. Then build conflict reservations, parallel decomposition, and a

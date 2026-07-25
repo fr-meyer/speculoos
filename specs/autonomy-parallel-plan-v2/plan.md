@@ -5,7 +5,7 @@
 1. Landed the narrow OpenClaw Mergeguez broker allowlist update for the exact approved semantic branches in PR #303.
 2. Obtained fresh exact-head review for PR #301.
 3. Merged PR #301 under separate authorization and closed its Project/metadata state.
-4. Rebased this planning slice onto fresh `dev` at merge commit `c9ca6a255a1adfef23279453eab1dc37f1d9506b` before any publication.
+4. Rebased this planning slice onto the exact PR publication base `dev` commit `272f46f143337877aa89e219baf353baf8b9cf14` before any publication; `c9ca6a255a1adfef23279453eab1dc37f1d9506b` is an earlier merged ancestor.
 
 ## Wave 1 — Parallelism-enabling foundation
 
