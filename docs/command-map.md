@@ -111,6 +111,7 @@ test surfaces.
 | app-bot review request | `speculoos request-review --reviewer mergeguez --pr <n> --expected-head-sha <sha>` | exact-head Mergeguez request path through the approved broker; posts only with `--confirm-request` |
 | app-bot review evidence | `@mergeguez review` / `mergeguez_review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes exact-head broker evidence from hosted Mergeguez reviews, check runs, or statuses |
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
+| ready frontier scheduler | `speculoos ritournelle ready-frontier --json` (planned CLI surface) | deterministic dependency/conflict/resource/budget selection with explicit starvation and blocker reasons; no dispatch |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |
 | local Plancha task apply | `speculoos plancha-apply --task <id> --title <title> --apply --json` | explicit local Vibe SQLite project/repo/task write; no GitHub or repo metadata writes |
