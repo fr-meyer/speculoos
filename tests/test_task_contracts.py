@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import unittest
+
+from speculoos.task_contracts import (
+    TASK_CONTRACT_INTERFACE_VERSION,
+    TASK_CONTRACT_SCHEMA_VERSION,
+    normalize_task_contract,
+    validate_task_contract_claims,
+)
+
+
+class TaskContractTests(unittest.TestCase):
+    def v2_contract(self) -> dict[str, object]:
+        return {
+            "task_id": "parallel-task-contract-v2",
+            "episode_id": "parallel-task-contract-v2",
+            "dependencies": [{"episode_id": "parallel-module-boundaries", "task_id": "parallel-module-boundaries-v1"}],
+            "read_paths": ["src/speculoos/artifacts.py", "src/speculoos/task_metadata.py"],
+            "exclusive_write_paths": ["src/speculoos/task_contracts.py"],
+            "generated_namespaces": [".speculoos/task-contracts"],
+            "resource_claims": [{"name": "task-contract-schema", "mode": "exclusive"}],
+            "integration_class": "feature_to_dev",
+        }
+
+    def test_v2_claims_are_valid_and_versioned(self) -> None:
+        payload = self.v2_contract()
+        self.assertEqual(validate_task_contract_claims(payload), ())
+        normalized = normalize_task_contract(payload)
+        self.assertEqual(TASK_CONTRACT_INTERFACE_VERSION, "2")
+        self.assertEqual(TASK_CONTRACT_SCHEMA_VERSION, "0.2")
+        self.assertFalse(normalized.legacy)
+        self.assertFalse(normalized.migration_required)
+        self.assertEqual(normalized.payload["exclusive_write_paths"], ["src/speculoos/task_contracts.py"])
+
+    def test_normalization_is_deterministic_and_deduplicates_claims(self) -> None:
+        payload = self.v2_contract()
+        payload["read_paths"] = ["src/speculoos/task_metadata.py", "src/speculoos/artifacts.py", "src/speculoos/artifacts.py"]
+        first = normalize_task_contract(payload)
+        second = normalize_task_contract(payload)
+        self.assertEqual(first.normalized_sha256, second.normalized_sha256)
+        self.assertEqual(first.payload["read_paths"], ["src/speculoos/artifacts.py", "src/speculoos/task_metadata.py"])
+
+    def test_legacy_contracts_remain_readable_with_migration_marker(self) -> None:
+        normalized = normalize_task_contract({"task_id": "legacy"})
+        self.assertTrue(normalized.legacy)
+        self.assertTrue(normalized.migration_required)
+        self.assertEqual(validate_task_contract_claims({"task_id": "legacy"}), ())
+        self.assertEqual(normalized.payload["integration_class"], "feature_to_dev")
+
+    def test_partial_v2_claims_fail_with_explicit_migration_gate(self) -> None:
+        errors = validate_task_contract_claims({"task_id": "partial", "read_paths": []})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("claims are incomplete", errors[0])
+
+    def test_invalid_claims_are_rejected(self) -> None:
+        payload = self.v2_contract()
+        payload["read_paths"] = ["../private"]
+        payload["resource_claims"] = [{"name": "unsafe claim", "mode": "exclusive"}]
+        payload["integration_class"] = "unknown"
+        errors = validate_task_contract_claims(payload)
+        self.assertTrue(any("read_paths" in error for error in errors))
+        self.assertTrue(any("resource_claims" in error for error in errors))
+        self.assertTrue(any("integration_class" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()

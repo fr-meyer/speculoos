@@ -11,6 +11,7 @@ import yaml
 
 from .reporting import emit_report
 from .status import collect_status
+from .task_contracts import validate_task_contract_claims
 
 SUPPORTED_KINDS = (
     "fresque",
@@ -1401,6 +1402,9 @@ def _validate_feuilleton_episodes(
         if not _text(episode.get("objective")):
             blockers.append(f"{label}.objective must not be empty")
 
+        for claim_error in validate_task_contract_claims(episode):
+            blockers.append(f"{label}.{claim_error}")
+
         dependencies = episode.get("dependencies")
         if not isinstance(dependencies, list):
             blockers.append(f"{label}.dependencies must be a list")
@@ -1619,6 +1623,8 @@ def _validate_ritournelle_task_contracts(
         if not isinstance(contract, dict):
             blockers.append(f"{label} must be an object")
             continue
+        for claim_error in validate_task_contract_claims(contract):
+            blockers.append(f"{label}.{claim_error}")
         task_id = _text(contract.get("task_id"))
         episode_id = _text(contract.get("episode_id"))
         path = _text(contract.get("path"))
