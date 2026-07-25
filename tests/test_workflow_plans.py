@@ -1073,7 +1073,6 @@ class WorkflowPlanTests(unittest.TestCase):
     def test_manege_handoff_fixture_is_sanitized(self) -> None:
         fixture = Path("tests/fixtures/manege_handoff/handoff-cursor.json")
         payload = json.loads(fixture.read_text(encoding="utf-8"))
-        serialized = json.dumps(payload)
 
         self.assertEqual(payload["kind"], "manege_compagnon_handoff_evidence")
         self.assertEqual(payload["executor_profile"]["adapter_key"], "cursor-composer")
