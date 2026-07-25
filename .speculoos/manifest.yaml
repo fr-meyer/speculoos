@@ -91,14 +91,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: in_review
     base_branch: dev
     head_branch: speculoos/pr-next-autonomy-parallel-plan-v2
     default_branch: main
-    stacked_on_pull_request: 301
+    stacked_on_pull_request: null
     pull_request: 306
-    head_sha: bd91a178ec731828c82a92d6b99485d293560cb0
-    head_sha_source: GitHub PR #306 exact-head readback; refresh before review or merge
+    head_sha: merge-plan-exact-head
+    head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; the committed sentinel avoids self-reference
   vibe_kanban:
     enabled: planned
     status: local-apply-adapter-available
