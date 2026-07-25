@@ -1823,6 +1823,23 @@ claims fail with an explicit migration error rather than silently receiving
 inferred authority. Feuilleton and Ritournelle artifact validation applies the
 same claim checks whenever the fields are present.
 
+### Conflict graph and reservations
+
+`speculoos.conflict_reservations` consumes these normalized claims before any
+worker is dispatched. A write or generated namespace conflicts with an
+overlapping read, write, or generated namespace; read/read overlap is safe.
+Two claims on the same resource conflict whenever either mode is `exclusive`,
+while `shared`/`shared` claims coexist. Paths use component-aware prefix
+matching, so `src/app` overlaps `src/app/main.py` but not `src/application.py`.
+
+`build_conflict_graph` sorts task ids and conflict identities, then emits a
+stable `graph_sha256`. `reserve_conflict_free` applies the task-id tie-breaker
+to select a conflict-free frontier, reports `conflict`, `already_reserved`, or
+`max_parallel` decisions, and emits a stable `plan_sha256`. Each task also has
+a replay-safe reservation id derived only from its normalized claims. These
+functions are pure planning primitives: external lease acquisition, worker
+dispatch, and recovery remain later integration concerns.
+
 The private project artifact is deterministic JSON at the stable logical path
 `git-private:speculoos/ritournelle/<project-id>/journal.json`. Its physical path
 is resolved through `git rev-parse --path-format=absolute --git-path`, including
