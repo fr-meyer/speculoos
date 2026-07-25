@@ -1823,22 +1823,19 @@ claims fail with an explicit migration error rather than silently receiving
 inferred authority. Feuilleton and Ritournelle artifact validation applies the
 same claim checks whenever the fields are present.
 
-### Conflict graph and reservations
+### Dependency decomposition and ready frontier
 
-`speculoos.conflict_reservations` consumes these normalized claims before any
-worker is dispatched. A write or generated namespace conflicts with an
-overlapping read, write, or generated namespace; read/read overlap is safe.
-Two claims on the same resource conflict whenever either mode is `exclusive`,
-while `shared`/`shared` claims coexist. Paths use component-aware prefix
-matching, so `src/app` overlaps `src/app/main.py` but not `src/application.py`.
-
-`build_conflict_graph` sorts task ids and conflict identities, then emits a
-stable `graph_sha256`. `reserve_conflict_free` applies the task-id tie-breaker
-to select a conflict-free frontier, reports `conflict`, `already_reserved`, or
-`max_parallel` decisions, and emits a stable `plan_sha256`. Each task also has
-a replay-safe reservation id derived only from its normalized claims. These
-functions are pure planning primitives: external lease acquisition, worker
-dispatch, and recovery remain later integration concerns.
+`speculoos.decomposition_planner` consumes the normalized schema-0.2 task
+contracts and returns a pure `FrontierPlan`. It sorts task ids, validates
+unique identities, explains `dependency_pending`, `dependency_failed`,
+`unknown_dependency`, and `dependency_cycle` blockers, and retains completed
+tasks as evidence rather than silently dropping them. `max_parallel` is a
+bounded policy input; tasks beyond it receive a visible `max_parallel` reason.
+`serial_train` and explicitly listed serial tasks occupy the frontier alone,
+while `manual_gate` tasks remain blocked unless `allow_manual_gate` is
+explicitly set. The plan exposes stable graph and plan SHA-256 digests, making
+replayed decomposition decisions comparable without dispatching workers or
+acquiring leases.
 
 The private project artifact is deterministic JSON at the stable logical path
 `git-private:speculoos/ritournelle/<project-id>/journal.json`. Its physical path
