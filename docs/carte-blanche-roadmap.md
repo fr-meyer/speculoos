@@ -1038,21 +1038,40 @@ selected; that is a product decision rather than unfinished contract work.
 
 Remaining implementation order:
 
-1. **Ritournelle autonomous project loop.** A ready Fresque and Feuilleton now
-   define eleven dependency-ordered slices: a normalized Feuilleton queue,
-   deterministic project materialization and reduction, isolated lane
-   preparation, one-time runtime receipts, bounded executor attempts, optional
-   validated Moulinette auto-commit, an approved-broker publication bridge,
-   exact-head review reconciliation, executable Reprise, transactional dev
-   integration/closeout/advance, and the recurring supervisor. Each completed
-   feature must return to queue selection; a single PR closeout is not project
-   completion while an eligible episode remains.
-   Queue normalization and deterministic project materialization are the landed
-   foundation; the replay-safe reducer now performs one append-only journal
-   transition per `ritournelle step` while lane preparation and all later
-   execution/publication transitions remain separate bounded slices.
-   Stable promotion, releases, deployment, credentials, rulesets, app
-   permissions, model routes, and destructive cleanup remain outside the loop.
+1. **Ritournelle autonomous parallel project loop.** The primary product target
+   is one bounded CLI trigger that keeps a ready project running until queue
+   exhaustion or a named real gate while executing the largest safe
+   dependency-ready frontier in parallel. Queue normalization and deterministic
+   project materialization are landed; the replay-safe reducer is the current
+   PR #301 gate.
+
+   After the reducer, do not continue as a strictly serial feature train. First
+   land parallel-safe command/Ritournelle module boundaries and task-contract
+   v2 with dependency DAG, read/write/generated/resource claims, and integration
+   class. Then build conflict reservations, parallel decomposition, and a
+   digest-pinned autonomy policy envelope. Against those frozen interfaces,
+   develop lane preparation, runtime receipts, validated auto-commit,
+   publication, review reconciliation, Reprise, integration/advance,
+   observability, and ready-frontier scheduling in independent worktrees where
+   their declared write sets permit.
+
+   OpenClaw Workboard is the first live execution backend. Speculoos owns the
+   project journal, task contracts, ready frontier, reservations, validation,
+   review, integration, and advancement; Workboard owns subordinate operational
+   cards, worker claims, linked sessions/attempts, heartbeats, proof, and bounded
+   dispatch. Card state is evidence and never authorizes integration. Initial
+   cards use Manège-prepared workspaces to avoid dual worktree ownership; local
+   Gateway card ids remain replaceable derived mappings.
+
+   The final control wave adds worker-pool backpressure and heartbeat recovery,
+   deterministic integration trains, idempotent external reconciliation, and
+   concurrency/restart simulations before composing `ritournelle run
+   --until blocked`. Dogfood must prove at least three genuinely independent
+   lanes execute concurrently without shared-write loss or duplicate external
+   actions. Each reducer event remains atomic; a supervisor cycle may coordinate
+   several independently leased lanes. Stable promotion, releases, deployment,
+   credentials, rulesets, app permissions, model routes, broad deletion, and
+   destructive cleanup remain outside the loop.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
    Starting this slice requires explicit durable-queue and host selection,

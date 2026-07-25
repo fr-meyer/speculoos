@@ -2,49 +2,53 @@
 
 ## Problem
 
-Speculoos can plan and complete one bounded PR workflow, but the operator still has to restart the broader project after each feature closeout. That makes a successful PR look like project completion even when a ready queue remains.
+Speculoos can complete bounded PR workflows, but a successful PR must not look like project completion while ready work remains. The original plan solved continuity with a serial queue. Franck’s primary product requirements now add a stronger constraint: the project must run for long periods from one CLI trigger and execute the largest safe conflict-free task frontier in parallel.
 
 ## Objective
 
-Commit a project-level Fresque and Feuilleton that preserve one objective across repeated PR-sized cycles. The queue must be able to select the next feature, prepare an isolated lane, invoke an approved executor, validate and record evidence, publish and request exact-head Mergeguez review, merge eligible work to `dev`, close metadata, and continue until exhaustion or a named real gate.
+A committed Fresque and Feuilleton preserve one objective across repeated PR-sized cycles. From one bounded trigger, Ritournelle must:
 
-## Product direction
+1. reconstruct exact project state;
+2. compute dependency-ready tasks;
+3. reserve write paths and resources before dispatch;
+4. prepare isolated Manège lanes;
+5. execute as many conflict-free workers as policy and resources permit;
+6. synchronize ready tasks into OpenClaw Workboard and dispatch subordinate worker attempts through policy-gated cards;
+7. validate Workboard attempt evidence, capture canonical Speculoos evidence, and optionally commit;
+8. publish, reconcile exact-head review, run bounded Reprise, and integrate eligible work to `dev`;
+9. advance completed tasks, release reservations, reconcile Workboard cards, recover after interruption, and continue until exhaustion or a named gate.
 
-Use the roadmap's existing **Ritournelle** vocabulary for the recurring supervisor. Do not create a second competing workflow language. Reuse:
+## Product composition
 
-- Fresque for the broad objective;
-- Feuilleton for dependency-ordered feature episodes;
-- Embranchements and Manège for isolated lanes;
-- Boussole, Compagnonnage, and runtime-gate for executor admission;
+Reuse existing vocabulary and contracts:
+
+- Fresque and Feuilleton for objective and task DAG;
+- Ritournelle for project reduction and supervision;
+- Embranchements and Manège for isolated worktrees and integration;
+- Boussole, Compagnonnage, and runtime gate for worker admission;
 - Moulinette for bounded validation/fix loops;
-- Fil d'Ariane and Épingles for evidence/findings;
-- Mergeguez review and existing `feature_to_dev` policy for exact-head review and eligible merge;
+- Fil d’Ariane and Épingles for evidence/findings;
+- Mergeguez for exact-head review and eligible `dev` integration;
+- OpenClaw Workboard for local cards, subordinate worker claims, sessions, attempts, heartbeats, proof, and bounded dispatch;
 - closeout evidence plus Feuilleton advancement for continuation.
+
+Speculoos artifacts and the private journal remain authoritative. Workboard is a replaceable execution surface: its mutable state is evidence and cannot authorize validation, review, integration, or task advancement.
 
 ## Invariants
 
-1. One feature completion never means project completion while an eligible episode remains.
-2. One controller tick may select at most one feature.
-3. Base, branch, task, and head evidence are immutable and exact.
-4. Replay is idempotent; leases prevent concurrent ownership.
-5. Worker output is evidence, not authority.
-6. Raw prompts, transcripts, provider payloads, host paths, credentials, and private runtime commands are not committed.
-7. `main` promotion, releases, credentials, rulesets, app permissions, model routes, deployment, broad deletion, and destructive cleanup remain outside autonomous execution.
-
-## Queued features
-
-1. Normalize Feuilleton lifecycle states, explicit task identity, and deterministic selection.
-2. Materialize ready Fresque/Feuilleton inputs into byte-stable task contracts and a private project journal.
-3. Add a replay-safe reducer with immutable bindings, events, leases, limits, pause, and cancel.
-4. Hydrate one PRêt-à-Coder task and prepare its isolated Manège lane.
-5. Issue one-time runtime-gate receipts and execute one bounded, scope-checked worker attempt.
-6. Add optional exact-scope Moulinette auto-commit after successful validation, never auto-push/merge.
-7. Add an idempotent approved-broker feature publication bridge for exact branches and `dev` PRs.
-8. Request and reconcile exact-head Mergeguez review across bounded ticks.
-9. Execute one bounded Reprise fixer cycle and require fresh review after a new head.
-10. Apply eligible `dev` integration, cleanup, closeout, and Feuilleton advancement atomically.
-11. Run a bounded recurring supervisor until queue exhaustion or a named gate.
+1. One feature completion never means project completion while eligible work remains.
+2. Each journal transition is atomic and replay-safe.
+3. A supervisor cycle may coordinate multiple independently leased lane transitions.
+4. No worker starts without exact task/base identity, declared write/resource claims, reservation, runtime admission, budget, and stop conditions.
+5. Conflicts block before execution; post-run overlap detection remains mandatory.
+6. External writes are idempotent and reconciled after restart before retry.
+7. Worker output is evidence, not authority.
+8. Stable promotion, release, deployment, credentials, rulesets, app permissions, broad deletion, model routes, and destructive cleanup remain outside autonomous execution.
 
 ## Acceptance
 
-The committed Fresque and Feuilleton validate and report ready; Fresque split returns eleven bounded candidates; each episode declares dependencies, acceptance, paths, validation, branch strategy, and a safe continuation boundary.
+- One `speculoos ritournelle run --project ... --policy ... --max-parallel N --until blocked` command can continue a ready project.
+- Ready-frontier selection is deterministic, dependency-aware, resource-aware, and conflict-aware.
+- At least three independent dogfood lanes execute concurrently and integrate without shared-write loss.
+- Crash/restart replay produces identical state and no duplicate push, PR, review, merge, cleanup, or advancement.
+- Every planned slice has explicit dependencies, acceptance criteria, paths, validation, run location, task identity, and authority boundary.

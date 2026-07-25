@@ -1,0 +1,55 @@
+id: autonomy-parallel-plan-v2
+title: Integrate one-trigger autonomy and safe parallel delivery into the current project plan
+summary: Revise the canonical autonomous-project Fresque, Feuilleton, roadmap, and planning packet into a contract-first DAG that composes one-command long-running execution with maximum conflict-free parallelism.
+status: in_progress
+branch: speculoos/pr-next-autonomy-parallel-plan-v2
+base_branch: dev
+stacked_on:
+  branch: dev
+  head_sha: 272f46f143337877aa89e219baf353baf8b9cf14
+  pull_request: null
+delivery_policy:
+  mode: stop_after_review
+  reason: This planning branch remains local pending explicit commit/publication authorization; if later published, stop after exact-head review and require separate merge approval.
+scope:
+  - preserve the canonical project id and landed episode evidence
+  - make one-trigger bounded long-running autonomy a primary product priority
+  - replace the post-reducer serial train with a topologically valid parallel-ready DAG
+  - add contract, reservation, decomposition, frontier, worker-pool, policy, integration, recovery, observability, simulation, and supervisor slices
+  - add Workboard surface, idempotent card synchronization, and policy-gated dispatch/evidence reconciliation as the first OpenClaw execution backend
+  - synchronize current project planning and roadmap artifacts
+non_goals:
+  - runtime implementation
+  - commit, push, pull request, Project mutation, review request, or merge
+  - stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, or destructive cleanup
+acceptance:
+  - existing completed and in-progress episode identities and evidence remain intact
+  - the canonical Fresque and Feuilleton report PRêt-à-Coder ready through Speculoos CLI
+  - every dependency references an earlier episode and the graph exposes independent implementation waves
+  - the final supervisor depends on worker execution, Workboard dispatch reconciliation, publication, review, repair, integration, recovery, observability, and simulation gates
+  - documentation clearly separates Speculoos authority, subordinate Workboard execution evidence, autonomous dev-lane authority, and manual stable/administrative gates
+write_paths:
+  - .speculoos/croquis/autonomy-parallel-plan-v2.yaml
+  - .speculoos/tasks/autonomy-parallel-plan-v2.yaml
+  - .speculoos/fresques/speculoos-autonomous-project-loop.yaml
+  - .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - docs/carte-blanche-roadmap.md
+  - specs/pr-294-autonomous-project-loop/spec.md
+  - specs/pr-294-autonomous-project-loop/plan.md
+  - specs/pr-294-autonomous-project-loop/tasks.md
+  - specs/autonomy-parallel-plan-v2/spec.md
+  - specs/autonomy-parallel-plan-v2/plan.md
+  - specs/autonomy-parallel-plan-v2/tasks.md
+validation:
+  - PYTHONPATH=src ./.venv/bin/speculoos croquis ready --file .speculoos/croquis/autonomy-parallel-plan-v2.yaml --json
+  - PYTHONPATH=src ./.venv/bin/speculoos fresque ready --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml --json
+  - PYTHONPATH=src ./.venv/bin/speculoos feuilleton ready --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml --json
+  - PYTHONPATH=src ./.venv/bin/speculoos artifact validate --file .speculoos/fresques/speculoos-autonomous-project-loop.yaml --kind fresque --json
+  - PYTHONPATH=src ./.venv/bin/speculoos artifact validate --file .speculoos/feuilletons/speculoos-autonomous-project-loop.yaml --kind feuilleton --json
+  - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
+executor: openclaw-supervised
+private_data_scan: required before any later publication
+publish_authority: not granted
