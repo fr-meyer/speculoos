@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import unittest
+
+from speculoos.ritournelle_core import CORE_INTERFACE_VERSION, ActiveLease, ReducerState, SelectedTask
+from speculoos.ritournelle_execution import EXECUTION_INTERFACE_VERSION, propose_lease_transition
+from speculoos.ritournelle_integration import INTEGRATION_INTERFACE_VERSION, binding_for_task
+from speculoos.ritournelle_scheduler import SCHEDULER_INTERFACE_VERSION, select_next_contract
+from speculoos.ritournelle_supervisor import SUPERVISOR_INTERFACE_VERSION, StopPolicy, stop_reasons
+
+
+class RitournelleBoundaryTests(unittest.TestCase):
+    def test_versioned_interfaces_are_exposed(self) -> None:
+        self.assertEqual(CORE_INTERFACE_VERSION, "1")
+        self.assertEqual(EXECUTION_INTERFACE_VERSION, "1")
+        self.assertEqual(INTEGRATION_INTERFACE_VERSION, "1")
+        self.assertEqual(SCHEDULER_INTERFACE_VERSION, "1")
+        self.assertEqual(SUPERVISOR_INTERFACE_VERSION, "1")
+
+    def test_reducer_fingerprint_is_stable_for_equal_state(self) -> None:
+        selected = SelectedTask("task-a", "episode-a", "a" * 64, "dev", "speculoos/task-a")
+        left = ReducerState(plan_sha256="b" * 64, selected_task=selected, completed_task_ids=["task-z"])
+        right = ReducerState(plan_sha256="b" * 64, selected_task=selected, completed_task_ids=["task-z"])
+        self.assertEqual(left.fingerprint(), right.fingerprint())
+
+    def test_scheduler_preserves_materialized_order_and_skips_completed(self) -> None:
+        contracts = [{"task_id": "first"}, {"task_id": "second"}]
+        self.assertEqual(select_next_contract(contracts, ["first"]), contracts[1])
+        self.assertEqual(select_next_contract(contracts, [], "second"), contracts[1])
+        self.assertIsNone(select_next_contract(contracts, ["first", "second"]))
+
+    def test_execution_seam_proposes_acquire_then_release(self) -> None:
+        state = ReducerState(
+            plan_sha256="a" * 64,
+            selected_task=SelectedTask("task-a", "episode-a", "b" * 64, "dev", "speculoos/task-a"),
+        )
+        acquire = propose_lease_transition(state, plan_sha256="a" * 64, owner="worker", now=100, lease_ttl_seconds=30)
+        self.assertEqual(acquire["event"], "lease_acquired")
+        state.lease = ActiveLease(acquire["lease_id"], "worker", 130, "task-a")
+        release = propose_lease_transition(state, plan_sha256="a" * 64, owner="worker", now=110, lease_ttl_seconds=30)
+        self.assertEqual(release["event"], "lease_released")
+
+    def test_integration_binding_is_feature_to_dev_only(self) -> None:
+        self.assertEqual(binding_for_task("task-a").head_branch, "speculoos/task-a")
+        with self.assertRaises(ValueError):
+            binding_for_task("task-a", base_branch="main")
+
+    def test_supervisor_is_bounded(self) -> None:
+        policy = StopPolicy(max_transitions=2, deadline_unix=10)
+        self.assertEqual(stop_reasons(policy, transition_count=2, now=5), ["ritournelle reducer transition limit is exhausted"])
+        self.assertEqual(stop_reasons(policy, transition_count=1, now=11), ["ritournelle reducer deadline has elapsed"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,6 +13,7 @@ from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
 from .boussole import BOUSSOLE_STEPS, boussole_command
 from .closeout_evidence import closeout_evidence_command
+from .command_registry import build_default_registry
 from .compagnonnage import COMPAGNONNAGE_MODES, compagnonnage_command
 from .croquis import croquis_command
 from .executors import cockpit_run_command
@@ -59,12 +60,6 @@ from .request_review import request_review_command
 from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
-from .ritournelle import (
-    DEFAULT_LEASE_OWNER,
-    DEFAULT_LEASE_TTL_SECONDS,
-    DEFAULT_MAX_TRANSITIONS,
-    ritournelle_command,
-)
 from .runtime_gate import runtime_gate_command
 from .tmux_runtime import launch_tmux
 from .self_review import self_review_evidence_command
@@ -632,121 +627,7 @@ def build_parser() -> argparse.ArgumentParser:
     feuilleton_status_parser.add_argument("--file", dest="artifact_file", help="Feuilleton artifact file to inspect.")
     feuilleton_status_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
-    ritournelle_parser = subparsers.add_parser(
-        "ritournelle",
-        help="Materialize and later supervise one bounded repository project.",
-    )
-    ritournelle_subparsers = ritournelle_parser.add_subparsers(dest="ritournelle_command")
-    ritournelle_init_parser = ritournelle_subparsers.add_parser(
-        "project-init",
-        help="Materialize exact-HEAD Fresque and Feuilleton inputs; dry-run by default.",
-    )
-    add_common_repo_options(ritournelle_init_parser)
-    ritournelle_init_parser.add_argument(
-        "--fresque-file",
-        "--fresque",
-        dest="fresque_file",
-        required=True,
-        help="Ready Fresque YAML committed at exact HEAD.",
-    )
-    ritournelle_init_parser.add_argument(
-        "--feuilleton-file",
-        "--feuilleton",
-        dest="feuilleton_file",
-        required=True,
-        help="Ready Feuilleton YAML committed at exact HEAD.",
-    )
-    ritournelle_init_parser.add_argument(
-        "--expected-head",
-        help="Optional full source HEAD pin. A mismatch fails before materialization.",
-    )
-    ritournelle_init_parser.add_argument(
-        "--expected-fresque-blob",
-        help="Optional exact Git blob digest pin for the Fresque source.",
-    )
-    ritournelle_init_parser.add_argument(
-        "--expected-feuilleton-blob",
-        help="Optional exact Git blob digest pin for the Feuilleton source.",
-    )
-    ritournelle_init_parser.add_argument(
-        "--apply",
-        action="store_true",
-        help="Write only deterministic task contracts and the ignored private journal.",
-    )
-    ritournelle_init_parser.add_argument(
-        "--confirm",
-        "--confirm-plan",
-        dest="confirmation",
-        help="Exact project_plan_sha256 emitted by a matching dry run; required with --apply.",
-    )
-    ritournelle_init_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
-    ritournelle_step_parser = ritournelle_subparsers.add_parser(
-        "step",
-        help="Perform at most one replay-safe reducer transition; dry-run by default.",
-    )
-    add_common_repo_options(ritournelle_step_parser)
-    ritournelle_step_parser.add_argument(
-        "--project-id",
-        required=True,
-        help="Slug-safe Ritournelle project id bound to the private journal.",
-    )
-    ritournelle_step_parser.add_argument(
-        "--task-id",
-        help="Optional immutable task binding for the current reducer step.",
-    )
-    ritournelle_step_parser.add_argument(
-        "--lease-owner",
-        default=DEFAULT_LEASE_OWNER,
-        help="Caller-supplied reducer lease coordination label (not an authenticated identity).",
-    )
-    ritournelle_step_parser.add_argument(
-        "--lease-ttl-seconds",
-        type=int,
-        default=DEFAULT_LEASE_TTL_SECONDS,
-        help="Lease lifetime in seconds when acquiring a reducer lease.",
-    )
-    ritournelle_step_parser.add_argument(
-        "--max-transitions",
-        type=int,
-        default=DEFAULT_MAX_TRANSITIONS,
-        help="Maximum reducer transitions after initialization.",
-    )
-    ritournelle_step_parser.add_argument(
-        "--deadline-unix",
-        type=int,
-        help="Optional wall-clock deadline as a Unix timestamp.",
-    )
-    ritournelle_step_parser.add_argument(
-        "--now-unix",
-        type=int,
-        help="Optional deterministic clock override for tests.",
-    )
-    ritournelle_step_parser.add_argument("--pause", action="store_true", help="Request a pause transition.")
-    ritournelle_step_parser.add_argument("--pause-reason", help="Pause reason recorded in the journal.")
-    ritournelle_step_parser.add_argument("--clear-pause", action="store_true", help="Clear a pause gate.")
-    ritournelle_step_parser.add_argument("--cancel", action="store_true", help="Request cancellation.")
-    ritournelle_step_parser.add_argument("--cancel-reason", help="Cancellation reason recorded in the journal.")
-    ritournelle_step_parser.add_argument("--set-manual-gate", help="Set a named manual gate.")
-    ritournelle_step_parser.add_argument("--manual-gate-detail", help="Manual gate detail recorded in the journal.")
-    ritournelle_step_parser.add_argument("--clear-manual-gate", help="Clear a named manual gate.")
-    ritournelle_step_parser.add_argument(
-        "--complete-task",
-        action="store_true",
-        help="Explicitly mark the selected task complete after its lease was released.",
-    )
-    ritournelle_step_parser.add_argument("--release-lease", action="store_true", help="Release the active lease.")
-    ritournelle_step_parser.add_argument("--release-reason", help="Lease release reason recorded in the journal.")
-    ritournelle_step_parser.add_argument(
-        "--apply",
-        action="store_true",
-        help="Append one typed transition to the Git-private project journal.",
-    )
-    ritournelle_step_parser.add_argument(
-        "--confirm",
-        dest="confirmation",
-        help="Exact step_plan_sha256 emitted by a matching dry run; required with --apply.",
-    )
-    ritournelle_step_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    build_default_registry(add_common_repo_options).install(subparsers)
 
     loupe_parser = subparsers.add_parser(
         "loupe",
@@ -2920,6 +2801,9 @@ def add_common_repo_options(parser: argparse.ArgumentParser) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    registered_handler = getattr(args, "_command_handler", None)
+    if registered_handler is not None:
+        return int(registered_handler(args))
     if args.command == "status":
         return status_command(args)
     if args.command in {"preflight", "ready"}:
@@ -2934,8 +2818,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return croquis_command(args)
     if args.command == "feuilleton":
         return feuilleton_command(args)
-    if args.command == "ritournelle":
-        return ritournelle_command(args)
     if args.command == "loupe":
         return loupe_command(args)
     if args.command == "epingles":
