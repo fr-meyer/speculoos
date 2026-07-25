@@ -19,14 +19,14 @@ project:
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task:
   id: autonomy-parallel-plan-v2
-  pull_request: null
+  pull_request: 306
   project_item: null
-  pull_request_project_item: null
+  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   branch: speculoos/pr-next-autonomy-parallel-plan-v2
-  status: Local Planning
-  project_status: null
-  head_sha: null
-  publication_gate: rebase complete; validation required before publication authorization
+  status: In Review
+  project_status: In Progress
+  head_sha: ef0efe15d19e1783f79c237b5131bfc8115989c3
+  publication_gate: published; exact-head review requested; merge remains separately authorized
 last_closeout_task:
   id: pr-299-pr-297-closeout-metadata
   issue: null

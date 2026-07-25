@@ -20,7 +20,7 @@ scope:
   - synchronize current project planning and roadmap artifacts
 non_goals:
   - runtime implementation
-  - commit, push, pull request, Project mutation, review request, or merge
+  - merge into `dev` or any stable/administrative branch
   - stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, or destructive cleanup
 acceptance:
   - existing completed and in-progress episode identities and evidence remain intact
@@ -51,5 +51,5 @@ validation:
   - PYTHONPATH=src ./.venv/bin/python -m compileall -q src tests
   - git diff --check
 executor: openclaw-supervised
-private_data_scan: required before any later publication
-publish_authority: not granted
+private_data_scan: passed before PR #306 publication
+publish_authority: consumed

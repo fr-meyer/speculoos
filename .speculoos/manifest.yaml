@@ -91,11 +91,13 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: planned
+    status: in_review
     base_branch: dev
     head_branch: speculoos/pr-next-autonomy-parallel-plan-v2
     default_branch: main
     stacked_on_pull_request: 301
+    pull_request: 306
+    head_sha: ef0efe15d19e1783f79c237b5131bfc8115989c3
   vibe_kanban:
     enabled: planned
     status: local-apply-adapter-available
@@ -119,8 +121,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: ritournelle-reducer-v1
-next_task: ritournelle-reducer-v1
-current_task_metadata: .speculoos/tasks/ritournelle-reducer-v1.yaml
+current_task: autonomy-parallel-plan-v2
+next_task: parallel-module-boundaries-v1
+current_task_metadata: .speculoos/tasks/autonomy-parallel-plan-v2.yaml
 role_model_contract: .speculoos/role-models.yaml
 surfaces_local_only: false
