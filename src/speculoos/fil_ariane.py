@@ -6,7 +6,6 @@ import ctypes
 import errno
 import hashlib
 import os
-import re
 import secrets
 import select
 import signal

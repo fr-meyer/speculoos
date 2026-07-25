@@ -645,7 +645,7 @@ def _load_evidence(
             checks.append(_check("boussole_evidence_file", "blocked", display_path))
             return None, "", blockers, checks
         payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
-    except OSError as exc:
+    except OSError:
         blockers.append(f"cannot read Boussole evidence file {display_path}")
         checks.append(_check("boussole_evidence_file", "blocked", display_path))
         return None, "", blockers, checks
