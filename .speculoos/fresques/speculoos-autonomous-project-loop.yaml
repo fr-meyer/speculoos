@@ -207,33 +207,163 @@ tasks:
 - id: parallel-module-boundaries-v1
   summary: Modularize CLI and Ritournelle boundaries for parallel feature
     development
+  allowed_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/ritournelle_state.py
+  - src/speculoos/ritournelle_scheduler.py
+  - src/speculoos/ritournelle_execution.py
+  - src/speculoos/ritournelle_integration.py
+  - src/speculoos/ritournelle_supervisor.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle_boundaries.py
+  - tests/test_ritournelle.py
+  - tests/test_cli.py
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  acceptance_criteria:
+  - command registration delegates to stable state, scheduler, execution,
+    integration, and supervisor interfaces without cyclic imports
+  - boundaries use typed immutable inputs and do not share mutable process-global
+    state
+  - existing reducer events and CLI behavior remain backward compatible and each
+    boundary has focused tests
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_ritournelle_boundaries
+    tests.test_ritournelle tests.test_cli -q
+  - ruff check src/speculoos/ritournelle.py src/speculoos/ritournelle_state.py
+    src/speculoos/ritournelle_scheduler.py src/speculoos/ritournelle_execution.py
+    src/speculoos/ritournelle_integration.py src/speculoos/ritournelle_supervisor.py
+    src/speculoos/cli.py tests/test_ritournelle_boundaries.py
+    tests/test_ritournelle.py tests/test_cli.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: parallel-module-boundaries-v1
   depends_on:
   - ritournelle-reducer-v1
 - id: parallel-task-contract-v2
   summary: Add DAG-aware task contracts with read write resource and integration
     claims
+  allowed_paths:
+  - src/speculoos/task_contracts.py
+  - src/speculoos/task_metadata.py
+  - src/speculoos/artifacts.py
+  - tests/test_task_contracts.py
+  - tests/test_task_metadata.py
+  - tests/test_artifacts.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  acceptance_criteria:
+  - one canonical contract records task identity, dependencies, base and branch
+    strategy, read/write/generated paths, resource claims, integration class,
+    and validation commands
+  - canonical bytes and digest are deterministic, while unsafe paths, duplicate
+    claims, missing dependencies, and cycles are rejected
+  - existing episode contracts round-trip without losing identity or evidence
+    and task references are exact rather than corpus-substring matches
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_task_contracts
+    tests.test_task_metadata tests.test_artifacts -q
+  - ruff check src/speculoos/task_contracts.py src/speculoos/task_metadata.py
+    src/speculoos/artifacts.py tests/test_task_contracts.py
+    tests/test_task_metadata.py tests/test_artifacts.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: parallel-task-contract-v2
   depends_on:
   - parallel-module-boundaries-v1
 - id: parallel-conflict-reservations-v1
   summary: Add pre-execution conflict graph and path resource reservations
+  allowed_paths:
+  - src/speculoos/conflict_graph.py
+  - src/speculoos/reservations.py
+  - tests/test_conflict_graph.py
+  - tests/test_reservations.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - read/write, write/write, generated-namespace, and exclusive-resource
+    conflicts are detected before worker admission
+  - reservation acquire, renew, release, expiry, and replay are idempotent and
+    bind to task, contract digest, base head, and lease owner
+  - stale, foreign, overlapping, and drifted reservations fail closed with a
+    machine-readable blocker
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_conflict_graph
+    tests.test_reservations -q
+  - ruff check src/speculoos/conflict_graph.py src/speculoos/reservations.py
+    tests/test_conflict_graph.py tests/test_reservations.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: parallel-conflict-reservations-v1
   depends_on:
   - parallel-task-contract-v2
 - id: parallel-decomposition-planner-v1
   summary: Add parallel decomposition planning and deterministic ready-frontier
     scheduling
+  allowed_paths:
+  - src/speculoos/decomposition.py
+  - tests/test_decomposition.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - decomposition emits a byte-stable task DAG with explicit parent, dependency,
+    contract, and resource identities
+  - generated tasks inherit the approved base, policy digest, bounded write set,
+    and validation envelope
+  - cycles, ambiguous ownership, undeclared writes, and unsafe fan-out are
+    rejected before a frontier is exposed
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_decomposition -q
+  - ruff check src/speculoos/decomposition.py tests/test_decomposition.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: parallel-decomposition-planner-v1
   depends_on:
   - parallel-task-contract-v2
 - id: autonomy-policy-envelope-v1
   summary: Add digest-pinned autonomy policy envelope
+  allowed_paths:
+  - src/speculoos/autonomy_policy.py
+  - tests/test_autonomy_policy.py
+  - docs/actor-policy.md
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - policy bytes and digest bind allowed actors, capabilities, budgets, target
+    branches, external-call limits, and stop conditions
+  - unknown, expired, drifted, stable-promotion, release, credential, or
+    destructive capabilities are denied by default
+  - every admission decision is deterministic and records the policy digest
+    without exposing credentials or model-route secrets
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_autonomy_policy -q
+  - ruff check src/speculoos/autonomy_policy.py tests/test_autonomy_policy.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: autonomy-policy-envelope-v1
   depends_on:
   - parallel-task-contract-v2
 - id: workboard-surface-contract-v1
   summary: Add Workboard surface contract and no-write plan status mapping
+  allowed_paths:
+  - src/speculoos/workboard_surface.py
+  - tests/test_workboard_surface.py
+  - docs/surfaces.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - a task contract maps deterministically to a replaceable Workboard card
+    identity, dependency links, workspace path, and evidence fields
+  - card statuses are explicitly subordinate and cannot authorize Speculoos
+    validation, review, integration, or advancement
+  - surface planning and status inspection are no-write by default and preserve
+    the exact contract and policy digests
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_workboard_surface -q
+  - ruff check src/speculoos/workboard_surface.py
+    tests/test_workboard_surface.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: workboard-surface-contract-v1
   depends_on:
   - parallel-module-boundaries-v1
@@ -373,6 +503,23 @@ tasks:
   task_id: integration-closeout-advance-v1
 - id: long-run-observability-v1
   summary: Add long-run status watch and intervention controls
+  allowed_paths:
+  - src/speculoos/observability.py
+  - tests/test_observability.py
+  - docs/command-map.md
+  - docs/artifact-schemas.md
+  acceptance_criteria:
+  - every transition, lease, worker attempt, external action, blocker, and stop
+    reason has a bounded machine-readable status and next-safe-action record
+  - snapshots are replayable, redact credentials and private payloads, and do
+    not grow without retention or size limits
+  - restart and operator intervention preserve exact project, task, contract,
+    policy, and base identities
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_observability -q
+  - ruff check src/speculoos/observability.py tests/test_observability.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: long-run-observability-v1
   depends_on:
   - parallel-module-boundaries-v1
@@ -477,6 +624,11 @@ tasks:
 - id: ready-frontier-scheduler-v1
   summary: Select up to N dependency-ready conflict-free tasks by priority
     critical path budget and resource availability
+  allowed_paths:
+  - src/speculoos/frontier.py
+  - tests/test_frontier.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
   task_id: ready-frontier-scheduler-v1
   depends_on:
   - parallel-conflict-reservations-v1
@@ -485,8 +637,30 @@ tasks:
   - frontier selection is deterministic and replayable
   - max parallelism is a ceiling constrained by conflicts resources and policy
   - starvation and blocked reasons are explicit
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_frontier -q
+  - ruff check src/speculoos/frontier.py tests/test_frontier.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
 - id: workboard-card-sync-v1
   summary: Add idempotent Workboard DAG card synchronization and reconciliation
+  allowed_paths:
+  - src/speculoos/workboard_sync.py
+  - tests/test_workboard_sync.py
+  - docs/surfaces.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - synchronization upserts cards by task identity and contract digest without
+    duplicate cards or destructive replacement
+  - dependency links, workspace paths, policy digests, and stale-card markers
+    are reconciled from canonical Speculoos state
+  - synchronization never claims, dispatches, completes, or advances a task
+    and remains safe to replay after interruption
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_workboard_sync -q
+  - ruff check src/speculoos/workboard_sync.py tests/test_workboard_sync.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: workboard-card-sync-v1
   depends_on:
   - workboard-surface-contract-v1
@@ -494,6 +668,23 @@ tasks:
   - autonomy-policy-envelope-v1
 - id: worker-pool-backpressure-v1
   summary: Add worker pool backpressure heartbeats and adaptive concurrency
+  allowed_paths:
+  - src/speculoos/worker_pool.py
+  - tests/test_worker_pool.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - worker admission never exceeds policy, reservation, receipt, concurrency,
+    retry, or wall-time budgets
+  - heartbeat and lease renewal are bounded and lost workers become explicit
+    orphan-recovery candidates without duplicate execution
+  - backpressure exposes deterministic queue and blocker reasons while worker
+    output remains subordinate evidence
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_worker_pool -q
+  - ruff check src/speculoos/worker_pool.py tests/test_worker_pool.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: worker-pool-backpressure-v1
   depends_on:
   - ready-frontier-scheduler-v1
@@ -502,12 +693,48 @@ tasks:
   - autonomy-policy-envelope-v1
 - id: integration-train-validation-v1
   summary: Add integration train validation sharding and stale-base handling
+  allowed_paths:
+  - src/speculoos/integration_train.py
+  - tests/test_integration_train.py
+  - docs/command-map.md
+  - docs/artifact-schemas.md
+  acceptance_criteria:
+  - eligible lanes enter a deterministic integration order only after exact
+    validation and reservation readback
+  - stale base, changed head, failed validation, and unresolved conflicts are
+    requeued or stopped without partial integration
+  - sharded validation evidence is bound to task, contract, policy, base, and
+    head identities and releases reservations exactly once
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_integration_train -q
+  - ruff check src/speculoos/integration_train.py
+    tests/test_integration_train.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: integration-train-validation-v1
   depends_on:
   - parallel-conflict-reservations-v1
   - integration-closeout-advance-v1
 - id: external-reconciliation-recovery-v1
   summary: Add crash recovery and idempotent external reconciliation
+  allowed_paths:
+  - src/speculoos/external_reconciliation.py
+  - tests/test_external_reconciliation.py
+  - docs/actor-policy.md
+  - docs/artifact-schemas.md
+  acceptance_criteria:
+  - push, pull-request, review, merge, cleanup, and advancement actions have
+    immutable intent keys and exact readback states
+  - succeeded, pending, failed, and indeterminate external outcomes are
+    distinguished; indeterminate state stops rather than retries blindly
+  - restart reconciliation never duplicates an external action and never grants
+    stable or administrative authority
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_external_reconciliation -q
+  - ruff check src/speculoos/external_reconciliation.py
+    tests/test_external_reconciliation.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: external-reconciliation-recovery-v1
   depends_on:
   - feature-publication-bridge-v1
@@ -517,6 +744,24 @@ tasks:
 - id: workboard-dispatch-reconcile-v1
   summary: Add policy-gated Workboard dispatch attempt heartbeat proof and
     closeout reconciliation
+  allowed_paths:
+  - src/speculoos/workboard_dispatch.py
+  - tests/test_workboard_dispatch.py
+  - docs/surfaces.md
+  - docs/command-map.md
+  acceptance_criteria:
+  - dispatch requires a canonical ready task, active reservation, valid runtime
+    receipt, policy admission, and an existing Manège workspace
+  - card claim, session, attempt, heartbeat, proof, failure, and closeout
+    evidence are linked to the exact task and contract digest
+  - Workboard completion is reconciled as evidence only; missing, stale, or
+    contradictory evidence releases or blocks safely
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_workboard_dispatch -q
+  - ruff check src/speculoos/workboard_dispatch.py
+    tests/test_workboard_dispatch.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: workboard-dispatch-reconcile-v1
   depends_on:
   - workboard-card-sync-v1
@@ -527,6 +772,25 @@ tasks:
   - integration-train-validation-v1
 - id: parallel-recovery-simulation-v1
   summary: Add concurrency recovery and duplicate-action simulation harness
+  allowed_paths:
+  - src/speculoos/recovery_simulation.py
+  - tests/test_recovery_simulation.py
+  - docs/command-map.md
+  - docs/artifact-schemas.md
+  acceptance_criteria:
+  - deterministic scenarios cover duplicate transitions, crashes, lost
+    heartbeats, expired reservations, stale bases, and indeterminate external
+    actions
+  - replay reaches the same canonical state without duplicate commits, pushes,
+    reviews, merges, claims, or advancement events
+  - the harness reports invariant violations and stop reasons as sanitized,
+    machine-readable evidence
+  validation:
+  - ./.venv/bin/python -m unittest tests.test_recovery_simulation -q
+  - ruff check src/speculoos/recovery_simulation.py
+    tests/test_recovery_simulation.py
+  - ./.venv/bin/python -m compileall -q src tests
+  - git diff --check
   task_id: parallel-recovery-simulation-v1
   depends_on:
   - worker-pool-backpressure-v1
