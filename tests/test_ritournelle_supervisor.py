@@ -15,7 +15,11 @@ from speculoos.ritournelle_supervisor import (
 class RitournelleSupervisorTests(unittest.TestCase):
     def test_three_independent_lanes_dispatch_concurrently_and_exhaust(self) -> None:
         lanes = [TaskLane("lane-a"), TaskLane("lane-b"), TaskLane("lane-c")]
-        report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=3))
+        report = run_supervisor(
+            lanes,
+            policy=SupervisorPolicy(max_parallel=3),
+            results={item.task_id: "completed" for item in lanes},
+        )
         self.assertEqual(report.status, "ok")
         self.assertEqual(report.stop_reason, "exhausted")
         self.assertEqual(report.state.completed, {"lane-a", "lane-b", "lane-c"})
@@ -31,6 +35,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
         report = run_supervisor(
             [TaskLane("first"), TaskLane("second", dependencies=("first",))],
             policy=SupervisorPolicy(max_parallel=2),
+            results={"first": "completed", "second": "completed"},
         )
         self.assertEqual(report.stop_reason, "exhausted")
         self.assertEqual(report.state.steps, 2)
@@ -54,26 +59,36 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 TaskLane("writer", write_paths=("src/shared.py",)),
             ],
             policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+            results={"reader": "completed", "writer": "completed"},
         )
         self.assertEqual(report.state.completed, {"reader"})
         self.assertIn("read_write_conflict:writer", report.skipped_conflicts)
 
     def test_write_conflict_is_not_dispatched_in_same_cycle(self) -> None:
         lanes = [TaskLane("first", write_paths=("src/shared.py",)), TaskLane("second", write_paths=("src/shared.py",))]
-        report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=2, max_steps=1))
+        report = run_supervisor(
+            lanes,
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+            results={"first": "completed", "second": "completed"},
+        )
         self.assertEqual(report.stop_reason, "max_steps")
         self.assertEqual(report.state.completed, {"first"})
         self.assertIn("write_conflict:second", report.skipped_conflicts)
 
     def test_resource_limit_and_parallel_limit_are_machine_readable(self) -> None:
         lanes = [TaskLane("a", resource_class="cpu"), TaskLane("b", resource_class="cpu")]
-        report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=2, max_steps=1, resource_limits=(("cpu", 1),)))
+        report = run_supervisor(
+            lanes,
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1, resource_limits=(("cpu", 1),)),
+            results={"a": "completed", "b": "completed"},
+        )
         self.assertEqual(report.stop_reason, "max_steps")
         self.assertIn("resource_limit:b:cpu", report.skipped_conflicts)
 
         report = run_supervisor(
             [TaskLane("a"), TaskLane("b"), TaskLane("c")],
             policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+            results={"a": "completed", "b": "completed", "c": "completed"},
         )
         self.assertIn("parallel_limit:c", report.skipped_conflicts)
 
@@ -114,12 +129,20 @@ class RitournelleSupervisorTests(unittest.TestCase):
 
     def test_restart_is_identical_and_does_not_duplicate_completion_events(self) -> None:
         lanes = [TaskLane("lane-a"), TaskLane("lane-b")]
-        first = run_supervisor(lanes)
-        resumed = run_supervisor(lanes, state=first.state)
+        results = {"lane-a": "completed", "lane-b": "completed"}
+        first = run_supervisor(lanes, results=results)
+        resumed = run_supervisor(lanes, state=first.state, results=results)
         self.assertEqual(first.plan_sha256, resumed.plan_sha256)
         self.assertEqual(resumed.stop_reason, "exhausted")
         self.assertEqual(resumed.state.history, first.state.history)
         self.assertEqual(len(resumed.state.event_ids), 2)
+
+    def test_missing_execution_results_never_claim_success(self) -> None:
+        report = run_supervisor([TaskLane("unexecuted")])
+        self.assertEqual(report.status, "blocked")
+        self.assertEqual(report.stop_reason, "pending")
+        self.assertEqual(report.state.completed, frozenset())
+        self.assertNotIn("unexecuted", report.state.completed)
 
     def test_cli_run_surface_is_machine_readable_and_no_write(self) -> None:
         args = build_parser().parse_args(
@@ -142,8 +165,8 @@ class RitournelleSupervisorTests(unittest.TestCase):
         report = collect_supervisor_run(args)
         self.assertEqual(report["command"], "ritournelle run")
         self.assertEqual(report["project_id"], "project-loop")
-        self.assertEqual(report["status"], "ok")
-        self.assertEqual(report["stop_reason"], "exhausted")
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["stop_reason"], "pending")
         self.assertFalse(report["writes"])
         self.assertFalse(report["workers_started"])
 

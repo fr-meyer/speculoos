@@ -48,6 +48,10 @@ class TaskContractTests(unittest.TestCase):
         self.assertEqual(validate_task_contract_claims({"task_id": "legacy"}), ())
         self.assertEqual(normalized.payload["integration_class"], "feature_to_dev")
 
+    def test_declared_v02_contract_cannot_omit_parallel_claims(self) -> None:
+        errors = validate_task_contract_claims({"task_id": "v02", "schema_version": "0.2"})
+        self.assertIn("task contract v0.2 claims are incomplete", " ".join(errors))
+
     def test_partial_v2_claims_fail_with_explicit_migration_gate(self) -> None:
         errors = validate_task_contract_claims({"task_id": "partial", "read_paths": []})
         self.assertEqual(len(errors), 1)

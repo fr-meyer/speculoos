@@ -89,6 +89,12 @@ def _commands(value: object, *, field: str) -> tuple[str, ...]:
     return tuple(sorted(set(result)))
 
 
+def _path_overlap(left: str, right: str) -> bool:
+    """Treat a file/directory ancestor relationship as a conflict."""
+
+    return left == right or left.startswith(right + "/") or right.startswith(left + "/")
+
+
 @dataclass(frozen=True)
 class IntegrationTrainPolicy:
     """Bound the proposed train without granting integration authority."""
@@ -296,7 +302,20 @@ class IntegrationTrainPlan:
 def _conflict(lane: IntegrationLane, batch: list[IntegrationLane]) -> tuple[str, ...]:
     blockers: set[str] = set()
     for other in batch:
-        overlap = sorted(set(lane.changed_paths) & set(other.changed_paths))
+        overlap = sorted(
+            {
+                left
+                for left in lane.changed_paths
+                for right in other.changed_paths
+                if _path_overlap(left, right)
+            }
+            | {
+                right
+                for left in lane.changed_paths
+                for right in other.changed_paths
+                if _path_overlap(left, right)
+            }
+        )
         barriers = sorted(set(lane.shared_barriers) & set(other.shared_barriers))
         blockers.update(f"path_overlap:{path}" for path in overlap)
         blockers.update(f"shared_barrier:{barrier}" for barrier in barriers)
