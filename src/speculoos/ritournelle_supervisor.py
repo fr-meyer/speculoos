@@ -310,7 +310,12 @@ def _ready_lanes(lanes: tuple[TaskLane, ...], state: SupervisorState) -> tuple[T
     # terminal would allow a dependent lane to dispatch after its prerequisite
     # failed, which is unsafe even though the supervisor is no-write today.
     terminal = state.completed
-    return tuple(item for item in lanes if item.task_id not in (state.completed | state.blocked) and set(item.dependencies) <= terminal)
+    return tuple(
+        item
+        for item in lanes
+        if item.task_id not in (state.completed | state.blocked | set(state.lease_map))
+        and set(item.dependencies) <= terminal
+    )
 
 
 def _select_lanes(

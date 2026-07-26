@@ -139,6 +139,18 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(failed.stop_reason, "blocked")
         self.assertIn("resolve", failed.next_safe_action)
 
+    def test_pending_lane_cannot_be_readmitted_from_saved_state(self) -> None:
+        first = run_supervisor([TaskLane("pending")], results={"pending": "pending"})
+        resumed = run_supervisor([TaskLane("pending")], state=first.state)
+        self.assertEqual(resumed.stop_reason, "blocked")
+        self.assertNotIn("pending", resumed.selected_task_ids)
+
+    def test_in_progress_lane_cannot_be_selected_again(self) -> None:
+        state = SupervisorState(active_leases=(("running", "lease:running:1"),), attempts=(("running", 1),))
+        report = run_supervisor([TaskLane("running")], state=state)
+        self.assertEqual(report.stop_reason, "blocked")
+        self.assertNotIn("running", report.selected_task_ids)
+
     def test_restart_is_identical_and_does_not_duplicate_completion_events(self) -> None:
         lanes = [TaskLane("lane-a"), TaskLane("lane-b")]
         results = {"lane-a": "completed", "lane-b": "completed"}

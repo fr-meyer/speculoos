@@ -2125,6 +2125,12 @@ worker attempts do not continue to consume active admission capacity.
 When a task is readmitted after any observed terminal attempt, the planner
 advances the attempt number and derives a new lease identity from it; terminal
 history therefore cannot silently reuse an earlier execution identity.
+Supervisor lanes with an active lease are not ready for selection, including
+lanes resumed from a pending or in-progress state. External action keys are
+recomputed from repository, project, task, kind, expected head, and payload;
+caller-supplied keys that do not match that immutable identity are rejected.
+Historical duplicate lease IDs remain blocking evidence even when every
+matching attempt is terminal.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when
