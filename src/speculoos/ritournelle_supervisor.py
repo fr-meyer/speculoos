@@ -194,12 +194,21 @@ class SupervisorState:
     blocked_task_ids: tuple[str, ...] = ()
     attempts: tuple[tuple[str, int], ...] = ()
     active_leases: tuple[tuple[str, str], ...] = ()
+    lease_expirations: tuple[tuple[str, int], ...] = ()
     steps: int = 0
     external_calls: int = 0
     elapsed_seconds: int = 0
     lease_renewals: int = 0
     event_ids: tuple[str, ...] = ()
     history: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        lease_tasks = {task_id for task_id, _ in self.active_leases}
+        expiry_tasks = {task_id for task_id, _ in self.lease_expirations}
+        if lease_tasks != expiry_tasks:
+            raise ValueError("ritournelle supervisor lease expirations must match active leases")
+        for _, expiry in self.lease_expirations:
+            _non_negative(expiry, field="lease_expiration")
 
     @property
     def completed(self) -> frozenset[str]:
@@ -218,6 +227,10 @@ class SupervisorState:
         return dict(self.active_leases)
 
     @property
+    def lease_expiry_map(self) -> dict[str, int]:
+        return dict(self.lease_expirations)
+
+    @property
     def fingerprint(self) -> str:
         return canonical_payload_sha256(self.canonical_payload)
 
@@ -228,6 +241,7 @@ class SupervisorState:
             "blocked_task_ids": list(self.blocked_task_ids),
             "attempts": [list(item) for item in self.attempts],
             "active_leases": [list(item) for item in self.active_leases],
+            "lease_expirations": [list(item) for item in self.lease_expirations],
             "steps": self.steps,
             "external_calls": self.external_calls,
             "elapsed_seconds": self.elapsed_seconds,
@@ -262,6 +276,9 @@ class SupervisorState:
 
         attempts = tuple(sorted((_safe(key, field="attempt_task_id"), _non_negative(amount, field="attempts")) for key, amount in pairs(value.get("attempts"), field="attempts")))
         leases = tuple(sorted((_safe(key, field="lease_task_id"), _safe(token, field="lease_token")) for key, token in pairs(value.get("active_leases"), field="active_leases")))
+        expirations = tuple(sorted((_safe(key, field="lease_expiry_task_id"), _non_negative(expiry, field="lease_expiration")) for key, expiry in pairs(value.get("lease_expirations"), field="lease_expirations")))
+        if {key for key, _ in leases} != {key for key, _ in expirations}:
+            raise ValueError("ritournelle supervisor lease expirations must match active leases")
         if set(completed) & set(blocked):
             raise ValueError("ritournelle supervisor state cannot mark a task completed and blocked")
         if set(leases) and ({key for key, _ in leases} & (set(completed) | set(blocked))):
@@ -273,6 +290,7 @@ class SupervisorState:
             blocked_task_ids=blocked,
             attempts=attempts,
             active_leases=leases,
+            lease_expirations=expirations,
             steps=_non_negative(value.get("steps"), field="steps"),
             external_calls=_non_negative(value.get("external_calls"), field="external_calls"),
             elapsed_seconds=_non_negative(value.get("elapsed_seconds"), field="elapsed_seconds"),
@@ -445,6 +463,25 @@ def run_supervisor(
         return _report(status="paused", reason="paused", next_action="resume with the same state fingerprint", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
 
     while True:
+        expired_tasks = {
+            task_id
+            for task_id, expiry in current.lease_expiry_map.items()
+            if expiry <= current.elapsed_seconds
+        }
+        if expired_tasks:
+            current = SupervisorState(
+                completed_task_ids=current.completed_task_ids,
+                blocked_task_ids=current.blocked_task_ids,
+                attempts=current.attempts,
+                active_leases=tuple(item for item in current.active_leases if item[0] not in expired_tasks),
+                lease_expirations=tuple(item for item in current.lease_expirations if item[0] not in expired_tasks),
+                steps=current.steps,
+                external_calls=current.external_calls,
+                elapsed_seconds=current.elapsed_seconds,
+                lease_renewals=current.lease_renewals,
+                event_ids=current.event_ids,
+                history=current.history,
+            )
         if current.steps >= policy.max_steps:
             return _report(status="blocked", reason="max_steps", next_action="raise max_steps only after reviewing the state", state=current, selected=(), skipped=last_skipped, lanes=lane_items, policy=policy)
         if current.elapsed_seconds >= policy.max_wall_time_seconds:
@@ -471,6 +508,7 @@ def run_supervisor(
         selected_ids = tuple(item.task_id for item in selected)
         next_attempts = dict(attempts)
         next_leases = current.lease_map
+        next_expirations = current.lease_expiry_map
         next_completed = set(current.completed)
         next_blocked = set(current.blocked)
         next_events = set(current.event_ids)
@@ -483,6 +521,7 @@ def run_supervisor(
                 continue
             next_events.add(event_id)
             next_leases[lane.task_id] = f"lease:{lane.identity}:{attempt}"
+            next_expirations[lane.task_id] = current.elapsed_seconds + policy.lease_ttl_seconds
             # Planning alone cannot establish execution success.  A consumer
             # must provide an explicit result for every dispatched lane;
             # absent evidence remains pending and therefore never authorizes
@@ -492,15 +531,18 @@ def run_supervisor(
             if result in {"blocked", "failed"}:
                 next_blocked.add(lane.task_id)
                 next_leases.pop(lane.task_id, None)
+                next_expirations.pop(lane.task_id, None)
             elif result == "completed":
                 next_completed.add(lane.task_id)
                 next_leases.pop(lane.task_id, None)
+                next_expirations.pop(lane.task_id, None)
 
         current = SupervisorState(
             completed_task_ids=tuple(sorted(next_completed)),
             blocked_task_ids=tuple(sorted(next_blocked)),
             attempts=tuple(sorted(next_attempts.items())),
             active_leases=tuple(sorted(next_leases.items())),
+            lease_expirations=tuple(sorted(next_expirations.items())),
             steps=current.steps + 1,
             external_calls=current.external_calls + external_delta,
             elapsed_seconds=current.elapsed_seconds + cycle_seconds,

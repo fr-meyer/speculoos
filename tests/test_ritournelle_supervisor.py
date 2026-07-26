@@ -146,10 +146,27 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertNotIn("pending", resumed.selected_task_ids)
 
     def test_in_progress_lane_cannot_be_selected_again(self) -> None:
-        state = SupervisorState(active_leases=(("running", "lease:running:1"),), attempts=(("running", 1),))
+        state = SupervisorState(
+            active_leases=(("running", "lease:running:1"),),
+            lease_expirations=(("running", 300),),
+            attempts=(("running", 1),),
+        )
         report = run_supervisor([TaskLane("running")], state=state)
         self.assertEqual(report.stop_reason, "blocked")
         self.assertNotIn("running", report.selected_task_ids)
+
+    def test_expired_lease_is_serialized_and_released_before_readmission(self) -> None:
+        state = SupervisorState(
+            attempts=(("lane-a", 1),),
+            active_leases=(("lane-a", "lease:lane-a:1"),),
+            lease_expirations=(("lane-a", 1),),
+            elapsed_seconds=1,
+        )
+        report = run_supervisor(
+            [TaskLane("lane-a")], state=state, policy=SupervisorPolicy(lease_ttl_seconds=10), results={"lane-a": "completed"}
+        )
+        self.assertEqual(report.stop_reason, "exhausted")
+        self.assertEqual(report.state.lease_expirations, ())
 
     def test_restart_is_identical_and_does_not_duplicate_completion_events(self) -> None:
         lanes = [TaskLane("lane-a"), TaskLane("lane-b")]
