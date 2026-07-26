@@ -2122,6 +2122,9 @@ paths. Dependency-cycle reports identify only cycle members; descendants are
 blocked by the cycle without being mislabeled as cycle members. Unknown schema
 versions and v0.1 payloads that smuggle v0.2 claims are rejected, and terminal
 worker attempts do not continue to consume active admission capacity.
+When a task is readmitted after any observed terminal attempt, the planner
+advances the attempt number and derives a new lease identity from it; terminal
+history therefore cannot silently reuse an earlier execution identity.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when

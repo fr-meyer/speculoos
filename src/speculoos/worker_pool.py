@@ -520,6 +520,10 @@ def plan_worker_admission(
     decisions: dict[str, AdmissionDecision] = {}
     worker_slots_used = 0
     resource_slots: dict[str, int] = {}
+    historical_attempts = {
+        task_id: max(item.attempt for item in items)
+        for task_id, items in attempts_by_task.items()
+    }
 
     for attempt in attempts:
         if attempt.status == "running":
@@ -588,7 +592,7 @@ def plan_worker_admission(
             lease_blockers + (("capacity_recovery_pending",) if stale else ()),
             policy=policy,
             now=now,
-            attempt=candidate.retry_count + 1,
+            attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
         )
 
     ranked = sorted(
@@ -607,6 +611,10 @@ def plan_worker_admission(
         if candidate.task_id in decisions:
             continue
         blockers: list[str] = []
+        attempt_number = max(
+            candidate.retry_count + 1,
+            historical_attempts.get(candidate.task_id, 0) + 1,
+        )
         retry_after = _retry_after(candidate, now=now, policy=policy)
         if candidate.retry_count > policy.retry_budget:
             decisions[candidate.task_id] = _decision(
@@ -616,7 +624,7 @@ def plan_worker_admission(
                 (f"retry_budget:{policy.retry_budget}",),
                 policy=policy,
                 now=now,
-                attempt=candidate.retry_count + 1,
+                attempt=attempt_number,
             )
             continue
         if retry_after is not None and retry_after > now:
@@ -627,7 +635,7 @@ def plan_worker_admission(
                 (f"retry_after:{retry_after}",),
                 policy=policy,
                 now=now,
-                attempt=candidate.retry_count + 1,
+                attempt=attempt_number,
                 retry_after=retry_after,
             )
             continue
@@ -646,7 +654,7 @@ def plan_worker_admission(
                 ),
                 policy=policy,
                 now=now,
-                attempt=candidate.retry_count + 1,
+                attempt=attempt_number,
             )
             continue
         if worker_slots_used >= policy.max_workers:
@@ -657,7 +665,7 @@ def plan_worker_admission(
                 (f"workers:{worker_slots_used}/{policy.max_workers}",),
                 policy=policy,
                 now=now,
-                attempt=candidate.retry_count + 1,
+                attempt=attempt_number,
             )
             continue
         for resource in candidate.resources:
@@ -673,10 +681,9 @@ def plan_worker_admission(
                 blockers,
                 policy=policy,
                 now=now,
-                attempt=candidate.retry_count + 1,
+                attempt=attempt_number,
             )
             continue
-        attempt_number = candidate.retry_count + 1
         lease_id = _lease_id(frontier_sha256, candidate, attempt=attempt_number)
         decisions[candidate.task_id] = _decision(
             candidate,
