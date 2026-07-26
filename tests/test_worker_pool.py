@@ -73,6 +73,7 @@ class WorkerPoolTests(unittest.TestCase):
                     "task-a",
                     attempt=first.decision_for("task-a").attempt or 1,
                     lease_id=first.decision_for("task-a").lease_id or "lease-1",
+                    last_heartbeat_at=150,
                     status="completed",
                 )
             ],
@@ -96,6 +97,7 @@ class WorkerPoolTests(unittest.TestCase):
                     attempt=first.decision_for("task-a").attempt or 1,
                     lease_id=first.decision_for("task-a").lease_id or "lease-1",
                     status="failed",
+                    last_heartbeat_at=150,
                 )
             ],
         )
@@ -110,8 +112,8 @@ class WorkerPoolTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=1),
             now=200,
             active_attempts=[
-                self.attempt("task-a", attempt=1, lease_id="historical", status="completed"),
-                self.attempt("task-a", attempt=2, lease_id="historical", status="completed"),
+                self.attempt("task-a", attempt=1, lease_id="historical", status="completed", last_heartbeat_at=150),
+                self.attempt("task-a", attempt=2, lease_id="historical", status="completed", last_heartbeat_at=150),
             ],
         )
         self.assertEqual(plan.decision_for("task-a").action, "blocked")
@@ -123,11 +125,31 @@ class WorkerPoolTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=1, retry_budget=2),
             now=200,
             active_attempts=[
-                self.attempt("task-a", attempt=3, lease_id="historical", status="failed"),
+                self.attempt("task-a", attempt=3, lease_id="historical", status="failed", last_heartbeat_at=150),
             ],
         )
         self.assertEqual(plan.decision_for("task-a").action, "blocked")
         self.assertEqual(plan.decision_for("task-a").reason, "retry_budget_exhausted")
+
+    def test_mixed_observations_and_future_terminal_timestamps_block(self) -> None:
+        with self.assertRaisesRegex(ValueError, "timestamps are inconsistent"):
+            plan_worker_admission(
+                [self.candidate("future")],
+                policy=WorkerPoolPolicy(max_workers=1),
+                now=200,
+                active_attempts=[self.attempt("future", status="completed", last_heartbeat_at=300)],
+            )
+        plan = plan_worker_admission(
+            [self.candidate("mixed")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=[
+                self.attempt("mixed", status="failed", lease_id="lease-failed", last_heartbeat_at=150),
+                self.attempt("mixed", status="completed", lease_id="lease-completed", attempt=2, last_heartbeat_at=150),
+            ],
+        )
+        self.assertEqual(plan.decision_for("mixed").action, "blocked")
+        self.assertEqual(plan.decision_for("mixed").reason, "mixed_attempt_observations")
 
     def test_ready_frontier_plan_is_admitted_without_mutation(self) -> None:
         contracts = [

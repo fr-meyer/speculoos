@@ -367,6 +367,7 @@ def replay_journal(events: Iterable[ExternalJournalEvent | Mapping[str, Any]]) -
     seen_event_ids: set[str] = set()
     latest: dict[str, ReplayedAction] = {}
     action_for_key: dict[str, str] = {}
+    key_for_action: dict[str, str] = {}
     for expected_sequence, event in enumerate(ordered, start=1):
         if event.sequence != expected_sequence:
             raise ValueError("external reconciliation journal sequence must be contiguous")
@@ -378,6 +379,10 @@ def replay_journal(events: Iterable[ExternalJournalEvent | Mapping[str, Any]]) -
         if prior_action is not None and prior_action != event.action_id:
             raise ValueError("external reconciliation idempotency key changed action identity")
         action_for_key[event.idempotency_key] = event.action_id
+        prior_key = key_for_action.get(event.action_id)
+        if prior_key is not None and prior_key != event.idempotency_key:
+            raise ValueError("external reconciliation action identity changed idempotency key")
+        key_for_action[event.action_id] = event.idempotency_key
         previous = latest.get(event.idempotency_key)
         if previous is not None:
             if previous.status == "completed" and event.status != "completed":

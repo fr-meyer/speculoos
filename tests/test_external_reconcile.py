@@ -126,6 +126,19 @@ class ExternalReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot regress"):
             replay_journal([self.event(1, action=action, status="completed"), self.event(2, action=action, status="started")])
 
+        split = ExternalJournalEvent(
+            sequence=2,
+            event_id="event-split",
+            action_id=action.action_id,
+            idempotency_key="different-key",
+            status="started",
+            attempt=1,
+            expected_head_sha=action.expected_head_sha,
+            payload_sha256=action.payload_sha256,
+        )
+        with self.assertRaisesRegex(ValueError, "changed idempotency key"):
+            replay_journal([self.event(1, action=action), split])
+
     def test_not_started_action_proposes_one_bounded_retry(self) -> None:
         action = self.action()
         plan = self.reconcile([action], policy=ReconciliationPolicy(max_retry_attempts=2))

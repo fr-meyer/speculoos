@@ -516,6 +516,10 @@ def plan_worker_admission(
     duplicate_tasks = {
         task_id for task_id, items in active_attempts_by_task.items() if len(items) > 1
     }
+    mixed_observation_tasks = {
+        task_id for task_id, items in attempts_by_task.items()
+        if len({item.status for item in items}) > 1
+    }
     frontier_sha256 = _frontier_digest(frontier, candidates)
     recovery: list[RecoveryProposal] = []
     decisions: dict[str, AdmissionDecision] = {}
@@ -526,9 +530,7 @@ def plan_worker_admission(
         for task_id, items in attempts_by_task.items()
     }
     for attempt in attempts:
-        if attempt.status == "running" and (
-            attempt.acquired_at > now or attempt.last_heartbeat_at > now
-        ):
+        if attempt.acquired_at > now or attempt.last_heartbeat_at > now:
             raise ValueError(
                 f"worker pool attempt timestamps are inconsistent for {attempt.task_id}"
             )
@@ -616,6 +618,18 @@ def plan_worker_admission(
             attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
         )
 
+    for task_id in sorted(mixed_observation_tasks & by_task.keys()):
+        candidate = by_task[task_id]
+        decisions[task_id] = _decision(
+            candidate,
+            "blocked",
+            "mixed_attempt_observations",
+            tuple(sorted(f"status:{item.status}" for item in attempts_by_task[task_id])),
+            policy=policy,
+            now=now,
+            attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
+        )
+
     observed_capacity_blockers: list[str] = []
     if worker_slots_used > policy.max_workers:
         observed_capacity_blockers.append(f"workers:{worker_slots_used}/{policy.max_workers}")
@@ -638,6 +652,17 @@ def plan_worker_admission(
     admitted: list[str] = []
     for candidate in ranked:
         if candidate.task_id in decisions:
+            continue
+        if candidate.task_id in mixed_observation_tasks:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "blocked",
+                "mixed_attempt_observations",
+                tuple(sorted(f"status:{item.status}" for item in attempts_by_task[candidate.task_id])),
+                policy=policy,
+                now=now,
+                attempt=max(candidate.retry_count + 1, historical_attempts.get(candidate.task_id, 0) + 1),
+            )
             continue
         blockers: list[str] = []
         attempt_number = max(
