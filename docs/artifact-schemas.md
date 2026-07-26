@@ -2131,12 +2131,17 @@ recomputed from repository, project, task, kind, expected head, and payload;
 caller-supplied keys that do not match that immutable identity are rejected.
 Historical duplicate lease IDs remain blocking evidence even when every
 matching attempt is terminal. Serialized supervisor state accepts the same
-canonical pair-list form emitted by reports, so restart parsing cannot silently
-lose attempts or active leases. Workboard mappings require globally unique
+canonical pair-list form emitted by reports, rejects duplicate task keys, and
+rejects terminal tasks that still carry active leases, so restart parsing cannot
+silently lose or collapse attempts or active leases. Workboard mappings require globally unique
 idempotency identities. Worker admission rejects inconsistent or future running
 attempt timestamps, refuses new work when observed capacity already exceeds the
-policy, and applies the retry budget to historical attempt numbers as well as
-caller-reported retry counts.
+policy, applies the retry budget to historical attempt numbers as well as
+caller-reported retry counts, and never re-admits a task after an observed
+successful attempt. Failed or cancelled attempts may be retried with a new
+monotonic identity. Workboard application recomputes the plan digest before any
+writer call, and Workboard observations reject inverted or future running
+timestamps.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when

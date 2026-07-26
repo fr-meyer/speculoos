@@ -256,10 +256,16 @@ class SupervisorState:
                 if not isinstance(item, (list, tuple)) or len(item) != 2:
                     raise ValueError(f"ritournelle supervisor {field} must contain key/value pairs")
                 result.append((str(item[0]), item[1]))
+            if len({key for key, _ in result}) != len(result):
+                raise ValueError(f"ritournelle supervisor {field} contains duplicate task ids")
             return tuple(result)
 
         attempts = tuple(sorted((_safe(key, field="attempt_task_id"), _non_negative(amount, field="attempts")) for key, amount in pairs(value.get("attempts"), field="attempts")))
         leases = tuple(sorted((_safe(key, field="lease_task_id"), _safe(token, field="lease_token")) for key, token in pairs(value.get("active_leases"), field="active_leases")))
+        if set(completed) & set(blocked):
+            raise ValueError("ritournelle supervisor state cannot mark a task completed and blocked")
+        if set(leases) and ({key for key, _ in leases} & (set(completed) | set(blocked))):
+            raise ValueError("ritournelle supervisor state cannot lease a terminal task")
         event_ids = tuple(sorted({_safe(item, field="event_id") for item in value.get("event_ids", ())}))
         history = tuple(_safe(item, field="history_event", max_length=2048) for item in value.get("history", ()))
         return cls(
