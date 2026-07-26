@@ -167,6 +167,12 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(resumed.state, first.state)
         self.assertEqual(resumed.stop_reason, "exhausted")
 
+    def test_serialized_state_rejects_duplicate_lease_evidence(self) -> None:
+        with self.assertRaisesRegex(ValueError, "duplicate task ids"):
+            SupervisorState.from_mapping(
+                {"active_leases": [["lane-a", "lease-1"], ["lane-a", "lease-2"]]}
+            )
+
     def test_missing_execution_results_never_claim_success(self) -> None:
         report = run_supervisor([TaskLane("unexecuted")])
         self.assertEqual(report.status, "blocked")

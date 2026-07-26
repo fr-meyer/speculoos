@@ -47,6 +47,7 @@ class WorkboardDispatchTests(unittest.TestCase):
         proof_status: str = "missing",
         closeout_status: str | None = None,
         last_heartbeat_at: int = 100,
+        started_at: int = 100,
         attempt_id: str = "attempt-a",
     ) -> dict[str, object]:
         return {
@@ -57,7 +58,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             "lease_id": "lease-a",
             "status": status,
             "session_id": "session-a",
-            "started_at": 100,
+            "started_at": started_at,
             "last_heartbeat_at": last_heartbeat_at,
             "proof_status": proof_status,
             "closeout_status": closeout_status,
@@ -114,7 +115,7 @@ class WorkboardDispatchTests(unittest.TestCase):
         stale = plan_workboard_dispatch(
             self.pool,
             card_mappings=[self.mapping],
-            observed_attempts=[self.attempt(last_heartbeat_at=50)],
+            observed_attempts=[self.attempt(started_at=0, last_heartbeat_at=50)],
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True, heartbeat_timeout_seconds=20),
             now=110,
         )
@@ -169,6 +170,24 @@ class WorkboardDispatchTests(unittest.TestCase):
         )
         self.assertEqual(drift.operation_for("task-a").reason, "card_identity_mismatch")
 
+        with self.assertRaisesRegex(ValueError, "timestamps are inconsistent"):
+            plan_workboard_dispatch(
+                self.pool,
+                card_mappings=[self.mapping],
+                observed_attempts=[{**self.attempt(), "started_at": 101, "last_heartbeat_at": 100}],
+                policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+                now=110,
+            )
+
+        with self.assertRaisesRegex(ValueError, "cannot be in the future"):
+            plan_workboard_dispatch(
+                self.pool,
+                card_mappings=[self.mapping],
+                observed_attempts=[{**self.attempt(), "last_heartbeat_at": 111}],
+                policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+                now=110,
+            )
+
     def test_apply_requires_confirmation_and_policy_authority(self) -> None:
         plan = plan_workboard_dispatch(
             self.pool,
@@ -184,6 +203,28 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
         self.assertTrue(result.dispatch_performed)
         self.assertEqual(writer.dispatched[0]["card_id"], "card-a")
+
+        tampered = plan.__class__(
+            operations=tuple(
+                operation if operation.task_id != "task-a" else operation.__class__(
+                    task_id=operation.task_id,
+                    action=operation.action,
+                    reason=operation.reason,
+                    blockers=operation.blockers,
+                    card_id=operation.card_id,
+                    attempt_id=operation.attempt_id,
+                    idempotency_key=operation.idempotency_key,
+                    payload={**(operation.payload or {}), "workspace": "/tampered"},
+                )
+                for operation in plan.operations
+            ),
+            policy=plan.policy,
+            frontier_sha256=plan.frontier_sha256,
+            plan_sha256=plan.plan_sha256,
+            dispatch_allowed=plan.dispatch_allowed,
+        )
+        with self.assertRaisesRegex(RuntimeError, "integrity mismatch"):
+            apply_workboard_dispatch(tampered, writer=FakeWriter(), policy_authority=authority, confirm=True)
 
         denied = {"policy_digest": "b" * 64, "allowed_actions": []}
         with self.assertRaises(PermissionError):
