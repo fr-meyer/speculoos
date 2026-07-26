@@ -250,6 +250,24 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         report = self._run(paths)
         self.assertTrue(any("publication metadata head_sha is stale" in blocker for blocker in report["blockers"]))
 
+    def test_public_data_scan_rejects_secret_like_comment(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        manifest = self.test_repo / paths["manifest"]
+        manifest.write_text(manifest.read_text(encoding="utf-8") + "\n# password: hunter2\n", encoding="utf-8")
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertTrue(any("canonical artifacts contain private-path or secret-like values" in blocker for blocker in report["blockers"]))
+
+    def test_public_data_scan_rejects_secret_like_duplicate_mapping_entry(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        manifest = self.test_repo / paths["manifest"]
+        manifest.write_text(manifest.read_text(encoding="utf-8") + "\nsecret: hunter2\nsecret: public\n", encoding="utf-8")
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertTrue(any("canonical artifacts contain private-path or secret-like values" in blocker for blocker in report["blockers"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -410,6 +410,8 @@ def validate_canonical_plan(
     for label, payload in loaded.items():
         if payload:
             private_hits.extend(f"{label}:{hit}" for hit in _scan_private(payload))
+        if label in safe_snapshots:
+            private_hits.extend(f"{label}:raw" for _ in _PRIVATE_RE.finditer(safe_snapshots[label].decode("utf-8", "replace")))
     if private_hits:
         blockers.append("canonical artifacts contain private-path or secret-like values: " + ", ".join(private_hits[:8]))
         checks.append(_check("public_data_scan", "blocked", str(len(private_hits))))
