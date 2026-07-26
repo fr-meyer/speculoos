@@ -111,23 +111,34 @@ class FrontierPlan:
 
 
 def _cycle_nodes(tasks: dict[str, PlannedTask]) -> set[str]:
-    indegree = {task_id: len(set(task.dependencies)) for task_id, task in tasks.items()}
-    reverse: dict[str, list[str]] = {task_id: [] for task_id in tasks}
-    for task in tasks.values():
-        for dependency in task.dependencies:
-            if dependency in reverse:
-                reverse[dependency].append(task.task_id)
-    queue = sorted(task_id for task_id, count in indegree.items() if count == 0)
-    visited: set[str] = set()
-    while queue:
-        task_id = queue.pop(0)
-        visited.add(task_id)
-        for dependent in sorted(reverse[task_id]):
-            indegree[dependent] -= 1
-            if indegree[dependent] == 0:
-                queue.append(dependent)
-                queue.sort()
-    return set(tasks) - visited
+    # Kahn's residual set also contains every descendant of a cycle. Walk the
+    # dependency graph with an explicit recursion stack so only nodes that are
+    # members of a directed cycle receive cycle status.
+    state: dict[str, int] = {task_id: 0 for task_id in tasks}
+    stack: list[str] = []
+    cycles: set[str] = set()
+
+    def visit(task_id: str) -> None:
+        if state[task_id] == 2:
+            return
+        if state[task_id] == 1:
+            try:
+                start = stack.index(task_id)
+            except ValueError:
+                start = 0
+            cycles.update(stack[start:])
+            return
+        state[task_id] = 1
+        stack.append(task_id)
+        for dependency in sorted(tasks[task_id].dependencies):
+            if dependency in tasks:
+                visit(dependency)
+        stack.pop()
+        state[task_id] = 2
+
+    for task_id in sorted(tasks):
+        visit(task_id)
+    return cycles
 
 
 def _dependency_blockers(task: PlannedTask, tasks: dict[str, PlannedTask], cycles: set[str]) -> tuple[str, ...]:
