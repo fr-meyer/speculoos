@@ -14,6 +14,25 @@ speculoos artifact validate --kind epingles --file .speculoos/epingles/example.y
 speculoos artifact validate --kind fil_ariane --file .speculoos/fil-ariane/example.yaml --json
 ```
 
+## Canonical plan bundle validation
+
+The canonical plan bundle has a stricter, fail-closed gate than validating
+individual artifacts. It checks the exact checked-out HEAD, Fresque/Feuilleton
+task and dependency parity, topological ordering, the required
+publish → review → reprise → integration prerequisites, publication metadata
+consistency, and public-data safety. Pass the expected SHA from the same
+checkout; a stale or omitted SHA is rejected:
+
+```bash
+HEAD="$(git rev-parse HEAD)"
+speculoos canonical validate --expected-head "$HEAD" --json
+```
+
+This command is read-only. It does not publish, request review, update GitHub
+or Project surfaces, merge, or write artifacts. Fresque is the task-contract
+identity source; Feuilleton is the executable episode view; Croquis and task
+metadata must point to the same canonical plan.
+
 `fresque draft` can emit a proposed Fresque artifact without writing it:
 
 ```bash
