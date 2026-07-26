@@ -65,6 +65,32 @@ class RitournelleBoundaryTests(unittest.TestCase):
         release = propose_lease_transition(state, plan_sha256="a" * 64, owner="worker", now=110, lease_ttl_seconds=30)
         self.assertEqual(release["event"], "lease_released")
 
+    def test_execution_seam_rejects_foreign_owner_and_expired_claim(self) -> None:
+        selected = SelectedTask("task-a", "episode-a", "c" * 64, "dev", "speculoos/task-a")
+        state = ReducerState(selected_task=selected)
+        acquire = propose_lease_transition(
+            state, plan_sha256="a" * 64, owner="owner-a", now=100, lease_ttl_seconds=30
+        )
+        self.assertIsNotNone(acquire)
+        held = ReducerState(
+            selected_task=selected,
+            lease=ActiveLease(acquire["lease_id"], "owner-a", acquire["expires_at"], "task-a"),
+        )
+        self.assertIsNone(
+            propose_lease_transition(
+                held, plan_sha256="a" * 64, owner="owner-b", now=110, lease_ttl_seconds=30
+            )
+        )
+        expired = ReducerState(
+            selected_task=selected,
+            lease=ActiveLease(acquire["lease_id"], "owner-a", 105, "task-a"),
+        )
+        self.assertIsNone(
+            propose_lease_transition(
+                expired, plan_sha256="a" * 64, owner="owner-b", now=106, lease_ttl_seconds=30
+            )
+        )
+
     def test_integration_binding_is_feature_to_dev_only(self) -> None:
         self.assertEqual(binding_for_task("task-a").head_branch, "speculoos/task-a")
         with self.assertRaises(ValueError):

@@ -133,13 +133,14 @@ def normalize_task_contract(payload: dict[str, Any]) -> ContractNormalization:
 
 
 def validate_task_contract_claims(payload: dict[str, Any]) -> tuple[str, ...]:
-    """Validate v0.2 claims; empty claims preserve legacy readability."""
+    """Validate v0.2 claims while keeping unversioned legacy payloads readable."""
 
     errors: list[str] = []
     if not isinstance(payload, dict):
         return ("task contract must be an object",)
+    schema_version = _text(payload.get("schema_version"))
     present = [field for field in _V2_CLAIM_MARKERS if field in payload]
-    if not present:
+    if not present and schema_version != TASK_CONTRACT_SCHEMA_VERSION:
         return ()
     missing = [field for field in PARALLEL_CLAIM_FIELDS if field not in payload]
     if missing:
