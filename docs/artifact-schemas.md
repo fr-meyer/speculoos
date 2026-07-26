@@ -2117,6 +2117,11 @@ parallel-execution claim field. Integration batching treats both exact and
 ancestor/descendant path relationships as conflicts, so directory claims are
 not bypassed by narrower child-path claims. Production lease ownership remains
 fail-closed for foreign owners and expired claims.
+The supervisor applies the same ancestor/descendant rule to lane read/write
+paths. Dependency-cycle reports identify only cycle members; descendants are
+blocked by the cycle without being mislabeled as cycle members. Unknown schema
+versions and v0.1 payloads that smuggle v0.2 claims are rejected, and terminal
+worker attempts do not continue to consume active admission capacity.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when

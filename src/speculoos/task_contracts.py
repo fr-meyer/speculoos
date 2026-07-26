@@ -25,6 +25,7 @@ PARALLEL_CLAIM_FIELDS = (
     "integration_class",
 )
 _V2_CLAIM_MARKERS = tuple(field for field in PARALLEL_CLAIM_FIELDS if field != "dependencies")
+SUPPORTED_SCHEMA_VERSIONS = {"0.1", TASK_CONTRACT_SCHEMA_VERSION}
 INTEGRATION_CLASSES = {"feature_to_dev", "parallel_frontier", "serial_train", "manual_gate"}
 RESOURCE_CLAIM_MODES = {"exclusive", "shared"}
 
@@ -140,6 +141,10 @@ def validate_task_contract_claims(payload: dict[str, Any]) -> tuple[str, ...]:
         return ("task contract must be an object",)
     schema_version = _text(payload.get("schema_version"))
     present = [field for field in _V2_CLAIM_MARKERS if field in payload]
+    if schema_version and schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        return (f"task contract schema_version is unsupported: {schema_version}",)
+    if schema_version == "0.1" and present:
+        return ("task contract schema 0.1 cannot declare v0.2 parallel claims",)
     if not present and schema_version != TASK_CONTRACT_SCHEMA_VERSION:
         return ()
     missing = [field for field in PARALLEL_CLAIM_FIELDS if field not in payload]

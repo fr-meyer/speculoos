@@ -501,7 +501,20 @@ def plan_worker_admission(
             duplicate_leases.add(attempt.lease_id)
         seen_leases.add(attempt.lease_id)
         attempts_by_task.setdefault(attempt.task_id, []).append(attempt)
-    duplicate_tasks = {task_id for task_id, items in attempts_by_task.items() if len(items) > 1}
+    active_attempts_by_task = {
+        task_id: [item for item in items if item.status == "running"]
+        for task_id, items in attempts_by_task.items()
+    }
+    active_attempts_by_task = {
+        task_id: items for task_id, items in active_attempts_by_task.items() if items
+    }
+    active_leases = {item.lease_id for item in attempts if item.status == "running"}
+    duplicate_tasks = {
+        task_id for task_id, items in active_attempts_by_task.items() if len(items) > 1
+    }
+    duplicate_leases = {
+        lease_id for lease_id in active_leases if sum(item.lease_id == lease_id for item in attempts if item.status == "running") > 1
+    }
     frontier_sha256 = _frontier_digest(frontier, candidates)
     recovery: list[RecoveryProposal] = []
     decisions: dict[str, AdmissionDecision] = {}
@@ -546,7 +559,7 @@ def plan_worker_admission(
                 attempt=attempt.attempt,
                 retry_after=retry_after,
             )
-        elif attempt.task_id in by_task:
+        elif attempt.status == "running" and attempt.task_id in by_task:
             candidate = by_task[attempt.task_id]
             decisions[attempt.task_id] = _decision(
                 candidate,
@@ -559,7 +572,9 @@ def plan_worker_admission(
             )
 
     for task_id in sorted(attempts_by_task):
-        task_attempts = attempts_by_task[task_id]
+        task_attempts = active_attempts_by_task.get(task_id, [])
+        if not task_attempts:
+            continue
         duplicate_lease_for_task = any(item.lease_id in duplicate_leases for item in task_attempts)
         if task_id not in by_task or (len(task_attempts) < 2 and not duplicate_lease_for_task):
             continue
@@ -617,7 +632,7 @@ def plan_worker_admission(
             )
             continue
         if candidate.task_id in duplicate_tasks or any(
-            attempt.lease_id in duplicate_leases for attempt in attempts_by_task.get(candidate.task_id, [])
+            attempt.lease_id in duplicate_leases for attempt in active_attempts_by_task.get(candidate.task_id, [])
         ):
             decisions[candidate.task_id] = _decision(
                 candidate,
@@ -625,7 +640,7 @@ def plan_worker_admission(
                 "duplicate_claim",
                 tuple(
                     sorted(
-                        {f"lease:{attempt.lease_id}" for attempt in attempts_by_task[candidate.task_id]}
+                        {f"lease:{attempt.lease_id}" for attempt in active_attempts_by_task[candidate.task_id]}
                         | {f"duplicate_lease:{lease_id}" for lease_id in duplicate_leases}
                     )
                 ),
