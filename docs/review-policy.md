@@ -27,6 +27,14 @@ reviewer owns merge authority.
   `docs/scalable-pr-bot-architecture.md` and requires webhook ingress,
   idempotent claims, explicit policy, and budget controls before broad rollout.
 
+## Feature Branch Naming
+
+Feature pull requests targeting `dev` should use a head branch matching
+`speculoos/pr-*`. A semantic branch that must remain outside that pattern may
+be added as one explicit `head_refs` entry in `.speculoos/actors.json`; do not
+replace the allowlist with a broad wildcard. The broker evaluates this policy
+from the integration base, so a pull request cannot authorize its own branch.
+
 ## Review Evidence
 
 Review evidence is normalized in `.speculoos/review-evidence.json` so merge
