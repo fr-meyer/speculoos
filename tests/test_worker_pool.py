@@ -1,0 +1,236 @@
+from __future__ import annotations
+
+import unittest
+
+from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_frontier
+from speculoos.worker_pool import (
+    WorkerPoolPolicy,
+    plan_worker_admission,
+)
+
+
+class WorkerPoolTests(unittest.TestCase):
+    def candidate(
+        self,
+        task_id: str,
+        *,
+        priority: int = 2,
+        critical_path: int = 0,
+        wait_cycles: int = 0,
+        resources: list[str] | None = None,
+        queue_position: int = 0,
+        retry_count: int = 0,
+        retry_after: int | None = None,
+    ) -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "priority": priority,
+            "critical_path": critical_path,
+            "wait_cycles": wait_cycles,
+            "resources": resources or [],
+            "queue_position": queue_position,
+            "retry_count": retry_count,
+            "retry_after": retry_after,
+        }
+
+    def attempt(
+        self,
+        task_id: str,
+        *,
+        worker_id: str = "worker-1",
+        lease_id: str = "lease-1",
+        attempt: int = 1,
+        acquired_at: int = 100,
+        lease_expires_at: int = 400,
+        last_heartbeat_at: int = 300,
+        status: str = "running",
+        resources: list[str] | None = None,
+    ) -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "worker_id": worker_id,
+            "lease_id": lease_id,
+            "attempt": attempt,
+            "acquired_at": acquired_at,
+            "lease_expires_at": lease_expires_at,
+            "last_heartbeat_at": last_heartbeat_at,
+            "status": status,
+            "resources": resources or [],
+        }
+
+    def test_ready_frontier_plan_is_admitted_without_mutation(self) -> None:
+        contracts = [
+            {
+                "task_id": "first",
+                "episode_id": "first",
+                "status": "planned",
+                "priority": "high",
+                "dependencies": [],
+                "read_paths": [],
+                "exclusive_write_paths": ["src/first.py"],
+                "generated_namespaces": [],
+                "resource_claims": [],
+                "integration_class": "parallel_frontier",
+            },
+            {
+                "task_id": "second",
+                "episode_id": "second",
+                "status": "planned",
+                "priority": "normal",
+                "dependencies": [],
+                "read_paths": [],
+                "exclusive_write_paths": ["src/second.py"],
+                "generated_namespaces": [],
+                "resource_claims": [],
+                "integration_class": "parallel_frontier",
+            },
+        ]
+        frontier = select_ready_frontier(contracts, policy=SchedulerPolicy(max_parallel=2))
+        plan = plan_worker_admission(
+            frontier,
+            contracts=contracts,
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        self.assertEqual(plan.admitted_task_ids, ("first",))
+        self.assertEqual(plan.decision_for("second").reason, "worker_capacity")
+        self.assertFalse(plan.mutation_performed)
+        self.assertFalse(plan.dispatch_performed)
+
+    def test_priority_and_starvation_are_replay_stable(self) -> None:
+        candidates = [
+            self.candidate("normal", priority=2, queue_position=2),
+            self.candidate("urgent", priority=4, queue_position=3),
+            self.candidate("starving", priority=1, wait_cycles=3, queue_position=1),
+        ]
+        policy = WorkerPoolPolicy(max_workers=2, starvation_threshold=3)
+        first = plan_worker_admission(candidates, policy=policy, now=1_000)
+        second = plan_worker_admission(list(reversed(candidates)), policy=policy, now=1_000)
+        self.assertEqual(first.plan_sha256, second.plan_sha256)
+        self.assertEqual(first.admitted_task_ids, ("starving", "urgent"))
+        self.assertTrue(first.decision_for("starving").starvation_risk)
+        self.assertEqual(first.decision_for("normal").action, "queued")
+        self.assertEqual(first.decision_for("normal").reason, "worker_capacity")
+
+    def test_resource_capacity_and_active_leases_prevent_over_admission(self) -> None:
+        plan = plan_worker_admission(
+            [
+                self.candidate("already", resources=["gpu"]),
+                self.candidate("second", resources=["gpu"], priority=3),
+                self.candidate("cpu", resources=["cpu"], priority=1),
+            ],
+            policy=WorkerPoolPolicy(
+                max_workers=3,
+                resource_capacities=(("gpu", 1), ("cpu", 1)),
+            ),
+            now=300,
+            active_attempts=[self.attempt("already", resources=["gpu"])],
+        )
+        self.assertEqual(plan.decision_for("already").action, "already_running")
+        self.assertEqual(plan.decision_for("second").reason, "resource_capacity")
+        self.assertEqual(plan.decision_for("cpu").action, "admit")
+        self.assertEqual(plan.worker_slots_used, 2)
+        self.assertEqual(plan.resource_slots_used, (("cpu", 1), ("gpu", 1)))
+
+    def test_lease_expiry_and_heartbeat_timeout_emit_recovery_without_replacement(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("expired", resources=["cpu"]), self.candidate("other")],
+            policy=WorkerPoolPolicy(max_workers=2, heartbeat_timeout_seconds=50),
+            now=500,
+            active_attempts=[
+                self.attempt("expired", lease_expires_at=400, last_heartbeat_at=490, resources=["cpu"]),
+            ],
+        )
+        self.assertEqual(plan.decision_for("expired").action, "recover")
+        self.assertEqual(plan.decision_for("expired").reason, "lease_expired")
+        self.assertEqual(plan.recovery_proposals[0].safe_to_retry, True)
+        self.assertEqual(plan.decision_for("other").action, "admit")
+        self.assertIn("capacity_recovery_pending", plan.decision_for("expired").blockers)
+        self.assertFalse(plan.mutation_performed)
+        self.assertFalse(plan.dispatch_performed)
+
+        heartbeat = plan_worker_admission(
+            [self.candidate("heartbeat")],
+            policy=WorkerPoolPolicy(max_workers=1, heartbeat_timeout_seconds=50),
+            now=500,
+            active_attempts=[
+                self.attempt("heartbeat", lease_expires_at=900, last_heartbeat_at=400),
+            ],
+        )
+        self.assertEqual(heartbeat.decision_for("heartbeat").reason, "heartbeat_timeout")
+
+    def test_retry_backoff_and_retry_budget_are_explicit(self) -> None:
+        plan = plan_worker_admission(
+            [
+                self.candidate("backoff", retry_count=1),
+                self.candidate("exhausted", retry_count=3),
+                self.candidate("ready", retry_count=1, retry_after=900),
+            ],
+            policy=WorkerPoolPolicy(max_workers=3, retry_budget=2, backoff_base_seconds=30),
+            now=1_000,
+        )
+        self.assertEqual(plan.decision_for("backoff").reason, "retry_backoff")
+        self.assertEqual(plan.decision_for("backoff").retry_after, 1_030)
+        self.assertEqual(plan.decision_for("exhausted").reason, "retry_budget_exhausted")
+        self.assertEqual(plan.decision_for("ready").action, "admit")
+
+    def test_duplicate_claims_fail_closed(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("claimed")],
+            policy=WorkerPoolPolicy(max_workers=2),
+            now=300,
+            active_attempts=[
+                self.attempt("claimed", lease_id="lease-a"),
+                self.attempt("claimed", lease_id="lease-b", worker_id="worker-2"),
+            ],
+        )
+        self.assertEqual(plan.decision_for("claimed").action, "blocked")
+        self.assertEqual(plan.decision_for("claimed").reason, "duplicate_claim")
+        self.assertIn("lease:lease-a", plan.decision_for("claimed").blockers)
+        self.assertIn("lease:lease-b", plan.decision_for("claimed").blockers)
+
+        duplicate_lease = plan_worker_admission(
+            [self.candidate("new")],
+            policy=WorkerPoolPolicy(max_workers=2),
+            now=300,
+            active_attempts=[
+                self.attempt("other", lease_id="same"),
+                self.attempt("new", lease_id="same", worker_id="worker-2"),
+            ],
+        )
+        self.assertEqual(duplicate_lease.decision_for("new").reason, "duplicate_claim")
+
+    def test_fifo_breaks_priority_ties_deterministically(self) -> None:
+        plan = plan_worker_admission(
+            [
+                self.candidate("later", priority=2, queue_position=2),
+                self.candidate("first", priority=2, queue_position=1),
+            ],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        self.assertEqual(plan.admitted_task_ids, ("first",))
+        self.assertEqual(plan.decision_for("later").reason, "worker_capacity")
+
+    def test_invalid_observations_and_policy_fail_closed(self) -> None:
+        with self.assertRaisesRegex(ValueError, "max_workers"):
+            WorkerPoolPolicy(max_workers=0)
+        with self.assertRaisesRegex(ValueError, "lease_expires_at"):
+            plan_worker_admission(
+                [self.candidate("bad")],
+                policy=WorkerPoolPolicy(max_workers=1),
+                now=100,
+                active_attempts=[
+                    {**self.attempt("bad"), "lease_expires_at": 0},
+                ],
+            )
+        with self.assertRaisesRegex(ValueError, "duplicate task_id"):
+            plan_worker_admission(
+                [self.candidate("same"), self.candidate("same")],
+                policy=WorkerPoolPolicy(max_workers=1),
+                now=100,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,717 @@
+"""Deterministic worker-pool admission, backpressure, and recovery planning.
+
+This module is intentionally pure. It turns a ready-frontier plan into a
+bounded admission plan, but never acquires a lease, starts a worker, sends a
+heartbeat, or calls Workboard. Speculoos remains authoritative for admission;
+external execution surfaces can consume the resulting evidence later.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Iterable, Mapping
+
+from .ritournelle_scheduler import SchedulerPlan
+from .task_contracts import normalize_task_contract
+from .task_metadata import canonical_payload_sha256
+
+WORKER_POOL_INTERFACE_VERSION = "1"
+VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
+VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
+
+
+def _text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _non_negative_int(value: object, *, field: str, default: int = 0) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"worker pool {field} must be a non-negative integer")
+    return value
+
+
+def _positive_int(value: object, *, field: str, default: int | None = None) -> int:
+    if value is None and default is not None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"worker pool {field} must be a positive integer")
+    return value
+
+
+def _sorted_names(value: object, *, field: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple, set, frozenset)):
+        raise ValueError(f"worker pool {field} must be a sequence")
+    names = tuple(sorted({_text(item) for item in value if _text(item)}))
+    return names
+
+
+@dataclass(frozen=True)
+class WorkerPoolPolicy:
+    """Admission limits and time/retry controls for one deterministic plan."""
+
+    max_workers: int
+    resource_capacities: tuple[tuple[str, int], ...] = ()
+    default_resource_capacity: int = 1
+    lease_ttl_seconds: int = 300
+    heartbeat_timeout_seconds: int = 120
+    retry_budget: int = 2
+    backoff_base_seconds: int = 30
+    backoff_max_seconds: int = 3_600
+    starvation_threshold: int = 3
+
+    def __post_init__(self) -> None:
+        _positive_int(self.max_workers, field="max_workers")
+        _positive_int(self.default_resource_capacity, field="default_resource_capacity")
+        _positive_int(self.lease_ttl_seconds, field="lease_ttl_seconds")
+        _positive_int(self.heartbeat_timeout_seconds, field="heartbeat_timeout_seconds")
+        _non_negative_int(self.retry_budget, field="retry_budget")
+        _non_negative_int(self.backoff_base_seconds, field="backoff_base_seconds")
+        _positive_int(self.backoff_max_seconds, field="backoff_max_seconds")
+        _positive_int(self.starvation_threshold, field="starvation_threshold")
+        seen: set[str] = set()
+        for name, capacity in self.resource_capacities:
+            if not _text(name):
+                raise ValueError("worker pool resource capacity names must be non-empty")
+            if name in seen:
+                raise ValueError(f"worker pool resource capacity is duplicated: {name}")
+            seen.add(name)
+            _positive_int(capacity, field=f"resource capacity for {name}")
+
+    def capacity_for(self, resource: str) -> int:
+        for name, capacity in self.resource_capacities:
+            if name == resource:
+                return capacity
+        return self.default_resource_capacity
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "max_workers": self.max_workers,
+            "resource_capacities": [
+                {"name": name, "capacity": capacity}
+                for name, capacity in sorted(self.resource_capacities)
+            ],
+            "default_resource_capacity": self.default_resource_capacity,
+            "lease_ttl_seconds": self.lease_ttl_seconds,
+            "heartbeat_timeout_seconds": self.heartbeat_timeout_seconds,
+            "retry_budget": self.retry_budget,
+            "backoff_base_seconds": self.backoff_base_seconds,
+            "backoff_max_seconds": self.backoff_max_seconds,
+            "starvation_threshold": self.starvation_threshold,
+        }
+
+
+@dataclass(frozen=True)
+class AdmissionCandidate:
+    task_id: str
+    priority: int
+    critical_path: int
+    wait_cycles: int
+    budget_cost: int
+    resources: tuple[str, ...] = ()
+    queue_position: int = 0
+    retry_count: int = 0
+    retry_after: int | None = None
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "AdmissionCandidate":
+        task_id = _text(value.get("task_id") or value.get("id"))
+        if not task_id:
+            raise ValueError("worker pool candidate task_id is required")
+        raw_resources = value.get("resources", value.get("resource_claims", []))
+        resources: list[str] = []
+        if not isinstance(raw_resources, (list, tuple)):
+            raise ValueError(f"worker pool resources must be a sequence for {task_id}")
+        for item in raw_resources:
+            if isinstance(item, Mapping):
+                name = _text(item.get("name"))
+            else:
+                name = _text(item)
+            if name:
+                resources.append(name)
+        retry_after = value.get("retry_after")
+        if retry_after is not None:
+            retry_after = _non_negative_int(retry_after, field=f"retry_after for {task_id}")
+        return cls(
+            task_id=task_id,
+            priority=_priority(value.get("priority")),
+            critical_path=_non_negative_int(
+                value.get("critical_path", value.get("critical_path_length")),
+                field=f"critical_path for {task_id}",
+            ),
+            wait_cycles=_non_negative_int(value.get("wait_cycles"), field=f"wait_cycles for {task_id}"),
+            budget_cost=max(
+                1,
+                _non_negative_int(value.get("budget_cost"), field=f"budget_cost for {task_id}", default=1),
+            ),
+            resources=tuple(sorted(set(resources))),
+            queue_position=_non_negative_int(
+                value.get("queue_position"), field=f"queue_position for {task_id}"
+            ),
+            retry_count=_non_negative_int(value.get("retry_count"), field=f"retry_count for {task_id}"),
+            retry_after=retry_after,
+        )
+
+    @classmethod
+    def from_contract(cls, contract: Mapping[str, Any], *, queue_position: int = 0) -> "AdmissionCandidate":
+        normalized = normalize_task_contract(dict(contract)).payload
+        claims = normalized.get("resource_claims", [])
+        return cls.from_mapping(
+            {
+                "task_id": normalized.get("task_id") or normalized.get("id"),
+                "priority": contract.get("priority", 0),
+                "critical_path": contract.get("critical_path", contract.get("critical_path_length", 0)),
+                "wait_cycles": contract.get("wait_cycles", 0),
+                "budget_cost": contract.get("budget_cost", 1),
+                "resource_claims": claims,
+                "queue_position": contract.get("queue_position", queue_position),
+                "retry_count": contract.get("retry_count", 0),
+                "retry_after": contract.get("retry_after"),
+            }
+        )
+
+    @property
+    def starvation_risk(self) -> bool:
+        return False
+
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "priority": self.priority,
+            "critical_path": self.critical_path,
+            "wait_cycles": self.wait_cycles,
+            "budget_cost": self.budget_cost,
+            "resources": list(self.resources),
+            "queue_position": self.queue_position,
+            "retry_count": self.retry_count,
+            "retry_after": self.retry_after,
+        }
+
+
+@dataclass(frozen=True)
+class WorkerAttempt:
+    """Observed execution state; constructing one never claims a lease."""
+
+    task_id: str
+    worker_id: str
+    lease_id: str
+    attempt: int
+    acquired_at: int
+    lease_expires_at: int
+    last_heartbeat_at: int
+    status: str = "running"
+    resources: tuple[str, ...] = ()
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "WorkerAttempt":
+        task_id = _text(value.get("task_id"))
+        worker_id = _text(value.get("worker_id"))
+        lease_id = _text(value.get("lease_id"))
+        if not task_id or not worker_id or not lease_id:
+            raise ValueError("worker pool attempts require task_id, worker_id, and lease_id")
+        status = _text(value.get("status")) or "running"
+        if status not in VALID_ATTEMPT_STATUSES:
+            raise ValueError(f"worker pool attempt status is unsupported: {status}")
+        return cls(
+            task_id=task_id,
+            worker_id=worker_id,
+            lease_id=lease_id,
+            attempt=_positive_int(value.get("attempt"), field=f"attempt for {task_id}"),
+            acquired_at=_non_negative_int(value.get("acquired_at"), field=f"acquired_at for {task_id}"),
+            lease_expires_at=_positive_int(
+                value.get("lease_expires_at"), field=f"lease_expires_at for {task_id}"
+            ),
+            last_heartbeat_at=_non_negative_int(
+                value.get("last_heartbeat_at"), field=f"last_heartbeat_at for {task_id}"
+            ),
+            status=status,
+            resources=_sorted_names(value.get("resources", []), field=f"resources for {task_id}"),
+        )
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "worker_id": self.worker_id,
+            "lease_id": self.lease_id,
+            "attempt": self.attempt,
+            "acquired_at": self.acquired_at,
+            "lease_expires_at": self.lease_expires_at,
+            "last_heartbeat_at": self.last_heartbeat_at,
+            "status": self.status,
+            "resources": list(self.resources),
+        }
+
+
+@dataclass(frozen=True)
+class RecoveryProposal:
+    task_id: str
+    worker_id: str
+    lease_id: str
+    action: str
+    reason: str
+    safe_to_retry: bool
+    retry_after: int | None
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "worker_id": self.worker_id,
+            "lease_id": self.lease_id,
+            "action": self.action,
+            "reason": self.reason,
+            "safe_to_retry": self.safe_to_retry,
+            "retry_after": self.retry_after,
+        }
+
+
+@dataclass(frozen=True)
+class AdmissionDecision:
+    task_id: str
+    action: str
+    reason: str
+    blockers: tuple[str, ...]
+    starvation_risk: bool
+    attempt: int | None = None
+    lease_id: str | None = None
+    lease_expires_at: int | None = None
+    heartbeat_deadline: int | None = None
+    retry_after: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.action not in VALID_DECISION_ACTIONS:
+            raise ValueError(f"worker pool decision action is unsupported: {self.action}")
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "action": self.action,
+            "reason": self.reason,
+            "blockers": list(self.blockers),
+            "starvation_risk": self.starvation_risk,
+            "attempt": self.attempt,
+            "lease_id": self.lease_id,
+            "lease_expires_at": self.lease_expires_at,
+            "heartbeat_deadline": self.heartbeat_deadline,
+            "retry_after": self.retry_after,
+        }
+
+
+@dataclass(frozen=True)
+class WorkerPoolPlan:
+    decisions: tuple[AdmissionDecision, ...]
+    recovery_proposals: tuple[RecoveryProposal, ...]
+    admitted_task_ids: tuple[str, ...]
+    worker_slots_used: int
+    resource_slots_used: tuple[tuple[str, int], ...]
+    policy: WorkerPoolPolicy
+    frontier_sha256: str
+    plan_sha256: str
+    mutation_performed: bool = False
+    dispatch_performed: bool = False
+
+    @property
+    def queued_task_ids(self) -> tuple[str, ...]:
+        return tuple(item.task_id for item in self.decisions if item.action == "queued")
+
+    @property
+    def blocked_task_ids(self) -> tuple[str, ...]:
+        return tuple(item.task_id for item in self.decisions if item.action == "blocked")
+
+    @property
+    def stale_task_ids(self) -> tuple[str, ...]:
+        return tuple(item.task_id for item in self.decisions if item.action == "recover")
+
+    def decision_for(self, task_id: str) -> AdmissionDecision:
+        for item in self.decisions:
+            if item.task_id == task_id:
+                return item
+        raise KeyError(task_id)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "interface_version": WORKER_POOL_INTERFACE_VERSION,
+            "decisions": [item.canonical_payload for item in self.decisions],
+            "recovery_proposals": [item.canonical_payload for item in self.recovery_proposals],
+            "admitted_task_ids": list(self.admitted_task_ids),
+            "worker_slots_used": self.worker_slots_used,
+            "resource_slots_used": [
+                {"name": name, "used": used} for name, used in self.resource_slots_used
+            ],
+            "policy": self.policy.canonical_payload,
+            "frontier_sha256": self.frontier_sha256,
+            "plan_sha256": self.plan_sha256,
+            "mutation_performed": self.mutation_performed,
+            "dispatch_performed": self.dispatch_performed,
+        }
+
+
+def _priority(value: object) -> int:
+    if isinstance(value, bool):
+        raise ValueError("worker pool priority cannot be boolean")
+    if isinstance(value, int) and value >= 0:
+        return value
+    names = {"low": 1, "normal": 2, "high": 3, "urgent": 4, "critical": 4}
+    name = _text(value).lower()
+    if name in names:
+        return names[name]
+    if value is None:
+        return 0
+    raise ValueError(f"worker pool priority is unsupported: {value}")
+
+
+def _frontier_candidates(
+    frontier: SchedulerPlan | Iterable[Mapping[str, Any]],
+    contracts: Iterable[Mapping[str, Any]] | None,
+) -> tuple[AdmissionCandidate, ...]:
+    if isinstance(frontier, SchedulerPlan):
+        if contracts is None:
+            raise ValueError("worker pool scheduler plans require contracts")
+        contracts_by_id = {}
+        for contract in contracts:
+            candidate = AdmissionCandidate.from_contract(contract, queue_position=len(contracts_by_id))
+            if candidate.task_id in contracts_by_id:
+                raise ValueError(f"worker pool contracts have duplicate task_id: {candidate.task_id}")
+            contracts_by_id[candidate.task_id] = candidate
+        result: list[AdmissionCandidate] = []
+        for decision in frontier.decisions:
+            if not decision.selected:
+                continue
+            candidate = contracts_by_id.get(decision.task_id)
+            if candidate is None:
+                raise ValueError(f"worker pool frontier task is missing a contract: {decision.task_id}")
+            result.append(
+                AdmissionCandidate(
+                    task_id=candidate.task_id,
+                    priority=decision.priority,
+                    critical_path=decision.critical_path,
+                    wait_cycles=decision.wait_cycles,
+                    budget_cost=decision.budget_cost,
+                    resources=candidate.resources,
+                    queue_position=candidate.queue_position,
+                    retry_count=candidate.retry_count,
+                    retry_after=candidate.retry_after,
+                )
+            )
+        return tuple(result)
+    if contracts is not None:
+        raise ValueError("worker pool iterable frontiers cannot also receive contracts")
+    return tuple(AdmissionCandidate.from_mapping(value) for value in frontier)
+
+
+def _frontier_digest(frontier: SchedulerPlan | Iterable[Mapping[str, Any]], candidates: tuple[AdmissionCandidate, ...]) -> str:
+    if isinstance(frontier, SchedulerPlan):
+        return frontier.plan_sha256
+    return canonical_payload_sha256({"candidates": [item.canonical_payload() for item in sorted(candidates, key=lambda x: x.task_id)]})
+
+
+def _retry_after(candidate: AdmissionCandidate, *, now: int, policy: WorkerPoolPolicy) -> int | None:
+    if candidate.retry_after is not None:
+        return candidate.retry_after
+    if candidate.retry_count <= 0 or policy.backoff_base_seconds == 0:
+        return None
+    delay = min(
+        policy.backoff_max_seconds,
+        policy.backoff_base_seconds * (2 ** min(candidate.retry_count - 1, 20)),
+    )
+    return now + delay
+
+
+def _stale_reason(attempt: WorkerAttempt, *, now: int, policy: WorkerPoolPolicy) -> str | None:
+    if attempt.status != "running":
+        return None
+    if now >= attempt.lease_expires_at:
+        return "lease_expired"
+    if now - attempt.last_heartbeat_at > policy.heartbeat_timeout_seconds:
+        return "heartbeat_timeout"
+    return None
+
+
+def _lease_id(frontier_sha256: str, candidate: AdmissionCandidate, *, attempt: int) -> str:
+    digest = canonical_payload_sha256(
+        {
+            "interface_version": WORKER_POOL_INTERFACE_VERSION,
+            "frontier_sha256": frontier_sha256,
+            "task_id": candidate.task_id,
+            "attempt": attempt,
+        }
+    )
+    return digest[:16]
+
+
+def _decision(
+    candidate: AdmissionCandidate,
+    action: str,
+    reason: str,
+    blockers: Iterable[str],
+    *,
+    policy: WorkerPoolPolicy,
+    now: int,
+    attempt: int | None = None,
+    lease_id: str | None = None,
+    retry_after: int | None = None,
+) -> AdmissionDecision:
+    return AdmissionDecision(
+        task_id=candidate.task_id,
+        action=action,
+        reason=reason,
+        blockers=tuple(sorted(set(blockers))),
+        starvation_risk=candidate.wait_cycles >= policy.starvation_threshold,
+        attempt=attempt,
+        lease_id=lease_id,
+        lease_expires_at=(now + policy.lease_ttl_seconds) if action == "admit" else None,
+        heartbeat_deadline=(now + policy.heartbeat_timeout_seconds) if action == "admit" else None,
+        retry_after=retry_after,
+    )
+
+
+def plan_worker_admission(
+    frontier: SchedulerPlan | Iterable[Mapping[str, Any]],
+    *,
+    policy: WorkerPoolPolicy,
+    now: int,
+    contracts: Iterable[Mapping[str, Any]] | None = None,
+    active_attempts: Iterable[WorkerAttempt | Mapping[str, Any]] = (),
+) -> WorkerPoolPlan:
+    """Return a bounded, replay-stable admission and recovery proposal."""
+
+    now = _non_negative_int(now, field="now")
+    candidates = _frontier_candidates(frontier, contracts)
+    by_task: dict[str, AdmissionCandidate] = {}
+    for candidate in candidates:
+        if candidate.task_id in by_task:
+            raise ValueError(f"worker pool frontier has duplicate task_id: {candidate.task_id}")
+        by_task[candidate.task_id] = candidate
+    attempts = tuple(
+        item if isinstance(item, WorkerAttempt) else WorkerAttempt.from_mapping(item)
+        for item in active_attempts
+    )
+    attempts_by_task: dict[str, list[WorkerAttempt]] = {}
+    seen_leases: set[str] = set()
+    duplicate_tasks: set[str] = set()
+    duplicate_leases: set[str] = set()
+    for attempt in attempts:
+        if attempt.lease_id in seen_leases:
+            duplicate_leases.add(attempt.lease_id)
+        seen_leases.add(attempt.lease_id)
+        attempts_by_task.setdefault(attempt.task_id, []).append(attempt)
+    duplicate_tasks = {task_id for task_id, items in attempts_by_task.items() if len(items) > 1}
+    frontier_sha256 = _frontier_digest(frontier, candidates)
+    recovery: list[RecoveryProposal] = []
+    decisions: dict[str, AdmissionDecision] = {}
+    worker_slots_used = 0
+    resource_slots: dict[str, int] = {}
+
+    for attempt in attempts:
+        if attempt.status == "running":
+            worker_slots_used += 1
+            for resource in attempt.resources:
+                resource_slots[resource] = resource_slots.get(resource, 0) + 1
+        stale_reason = _stale_reason(attempt, now=now, policy=policy)
+        if stale_reason:
+            retry_after = now if attempt.attempt <= policy.retry_budget else None
+            recovery.append(
+                RecoveryProposal(
+                    task_id=attempt.task_id,
+                    worker_id=attempt.worker_id,
+                    lease_id=attempt.lease_id,
+                    action="reclaim_lease",
+                    reason=stale_reason,
+                    safe_to_retry=attempt.attempt <= policy.retry_budget,
+                    retry_after=retry_after,
+                )
+            )
+            candidate = by_task.get(attempt.task_id) or AdmissionCandidate(
+                task_id=attempt.task_id,
+                priority=0,
+                critical_path=0,
+                wait_cycles=0,
+                budget_cost=1,
+                resources=attempt.resources,
+                retry_count=attempt.attempt,
+            )
+            decisions[attempt.task_id] = _decision(
+                candidate,
+                "recover",
+                stale_reason,
+                (f"lease:{attempt.lease_id}", "capacity_recovery_pending"),
+                policy=policy,
+                now=now,
+                attempt=attempt.attempt,
+                retry_after=retry_after,
+            )
+        elif attempt.task_id in by_task:
+            candidate = by_task[attempt.task_id]
+            decisions[attempt.task_id] = _decision(
+                candidate,
+                "already_running",
+                "active_attempt",
+                (f"lease:{attempt.lease_id}",),
+                policy=policy,
+                now=now,
+                attempt=attempt.attempt,
+            )
+
+    for task_id in sorted(attempts_by_task):
+        task_attempts = attempts_by_task[task_id]
+        duplicate_lease_for_task = any(item.lease_id in duplicate_leases for item in task_attempts)
+        if task_id not in by_task or (len(task_attempts) < 2 and not duplicate_lease_for_task):
+            continue
+        candidate = by_task[task_id]
+        lease_blockers = tuple(sorted({f"lease:{item.lease_id}" for item in task_attempts}))
+        stale = any(_stale_reason(item, now=now, policy=policy) for item in task_attempts)
+        decisions[task_id] = _decision(
+            candidate,
+            "recover" if stale else "blocked",
+            "duplicate_claim",
+            lease_blockers + (("capacity_recovery_pending",) if stale else ()),
+            policy=policy,
+            now=now,
+            attempt=candidate.retry_count + 1,
+        )
+
+    ranked = sorted(
+        candidates,
+        key=lambda item: (
+            -(1 if item.wait_cycles >= policy.starvation_threshold else 0),
+            -item.priority,
+            -item.critical_path,
+            -item.wait_cycles,
+            item.queue_position,
+            item.task_id,
+        ),
+    )
+    admitted: list[str] = []
+    for candidate in ranked:
+        if candidate.task_id in decisions:
+            continue
+        blockers: list[str] = []
+        retry_after = _retry_after(candidate, now=now, policy=policy)
+        if candidate.retry_count > policy.retry_budget:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "blocked",
+                "retry_budget_exhausted",
+                (f"retry_budget:{policy.retry_budget}",),
+                policy=policy,
+                now=now,
+                attempt=candidate.retry_count + 1,
+            )
+            continue
+        if retry_after is not None and retry_after > now:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "queued",
+                "retry_backoff",
+                (f"retry_after:{retry_after}",),
+                policy=policy,
+                now=now,
+                attempt=candidate.retry_count + 1,
+                retry_after=retry_after,
+            )
+            continue
+        if candidate.task_id in duplicate_tasks or any(
+            attempt.lease_id in duplicate_leases for attempt in attempts_by_task.get(candidate.task_id, [])
+        ):
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "blocked",
+                "duplicate_claim",
+                tuple(
+                    sorted(
+                        {f"lease:{attempt.lease_id}" for attempt in attempts_by_task[candidate.task_id]}
+                        | {f"duplicate_lease:{lease_id}" for lease_id in duplicate_leases}
+                    )
+                ),
+                policy=policy,
+                now=now,
+                attempt=candidate.retry_count + 1,
+            )
+            continue
+        if worker_slots_used >= policy.max_workers:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "queued",
+                "worker_capacity",
+                (f"workers:{worker_slots_used}/{policy.max_workers}",),
+                policy=policy,
+                now=now,
+                attempt=candidate.retry_count + 1,
+            )
+            continue
+        for resource in candidate.resources:
+            capacity = policy.capacity_for(resource)
+            used = resource_slots.get(resource, 0)
+            if used + 1 > capacity:
+                blockers.append(f"resource:{resource}:{used}/{capacity}")
+        if blockers:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "queued",
+                "resource_capacity",
+                blockers,
+                policy=policy,
+                now=now,
+                attempt=candidate.retry_count + 1,
+            )
+            continue
+        attempt_number = candidate.retry_count + 1
+        lease_id = _lease_id(frontier_sha256, candidate, attempt=attempt_number)
+        decisions[candidate.task_id] = _decision(
+            candidate,
+            "admit",
+            "capacity_available",
+            (),
+            policy=policy,
+            now=now,
+            attempt=attempt_number,
+            lease_id=lease_id,
+        )
+        admitted.append(candidate.task_id)
+        worker_slots_used += 1
+        for resource in candidate.resources:
+            resource_slots[resource] = resource_slots.get(resource, 0) + 1
+
+    resource_slots_used = tuple(sorted(resource_slots.items()))
+    ordered_decisions = tuple(decisions[task_id] for task_id in sorted(decisions))
+    recovery = sorted(recovery, key=lambda item: (item.task_id, item.lease_id))
+    payload = {
+        "interface_version": WORKER_POOL_INTERFACE_VERSION,
+        "decisions": [item.canonical_payload for item in ordered_decisions],
+        "recovery_proposals": [item.canonical_payload for item in recovery],
+        "admitted_task_ids": admitted,
+        "worker_slots_used": worker_slots_used,
+        "resource_slots_used": [{"name": name, "used": used} for name, used in resource_slots_used],
+        "policy": policy.canonical_payload,
+        "frontier_sha256": frontier_sha256,
+        "mutation_performed": False,
+        "dispatch_performed": False,
+    }
+    return WorkerPoolPlan(
+        decisions=ordered_decisions,
+        recovery_proposals=tuple(recovery),
+        admitted_task_ids=tuple(admitted),
+        worker_slots_used=worker_slots_used,
+        resource_slots_used=resource_slots_used,
+        policy=policy,
+        frontier_sha256=frontier_sha256,
+        plan_sha256=canonical_payload_sha256(payload),
+    )
+
+
+__all__ = [
+    "AdmissionCandidate",
+    "AdmissionDecision",
+    "RecoveryProposal",
+    "WORKER_POOL_INTERFACE_VERSION",
+    "WorkerAttempt",
+    "WorkerPoolPlan",
+    "WorkerPoolPolicy",
+    "plan_worker_admission",
+]
