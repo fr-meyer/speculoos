@@ -1,0 +1,559 @@
+"""Policy-gated Workboard dispatch and evidence reconciliation planning.
+
+Speculoos owns the task frontier and worker-pool admission. Workboard is a
+subordinate operational surface. This module converts an admitted plan plus
+replaceable card/workspace mappings and observed attempts into deterministic
+proposals. It never calls Workboard during planning; application is a separate,
+explicitly confirmed adapter boundary.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
+
+from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
+from .worker_pool import AdmissionCandidate, WorkerPoolPlan
+
+WORKBOARD_DISPATCH_INTERFACE_VERSION = "1"
+WORKBOARD_DISPATCH_ACTION = "workboard_dispatch_reconcile"
+_VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
+_VALID_PROOF_STATUSES = {"missing", "pending", "passed", "failed"}
+_VALID_OPERATION_ACTIONS = {"dispatch", "reconcile", "blocked", "noop"}
+_SAFE_ID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:-")
+
+
+def _text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _non_negative_int(value: object, *, field: str, default: int = 0) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"Workboard dispatch {field} must be a non-negative integer")
+    return value
+
+
+def _safe_external_id(value: object, *, field: str) -> str:
+    text = _text(value)
+    if not text or len(text) > 256 or not all(char in _SAFE_ID_CHARS for char in text):
+        raise ValueError(f"Workboard dispatch {field} is unsafe")
+    return text
+
+
+def _safe_task_id(value: object, *, field: str = "task_id") -> str:
+    text = _text(value)
+    if not TASK_ID_RE.fullmatch(text):
+        raise ValueError(f"Workboard dispatch {field} must be a path-safe id")
+    return text
+
+
+def _workspace_path(value: object) -> str:
+    text = _text(value)
+    if not text.startswith("/") or "\x00" in text:
+        raise ValueError("Workboard dispatch workspace must be an absolute path")
+    parts = text.split("/")
+    if ".." in parts:
+        raise ValueError("Workboard dispatch workspace must not contain parent traversal")
+    return text.rstrip("/") or "/"
+
+
+@dataclass(frozen=True)
+class WorkboardDispatchPolicy:
+    max_dispatch: int
+    allow_dispatch: bool = False
+    require_existing_workspace: bool = True
+    heartbeat_timeout_seconds: int = 120
+    require_proof_for_closeout: bool = True
+
+    def __post_init__(self) -> None:
+        if isinstance(self.max_dispatch, bool) or not isinstance(self.max_dispatch, int) or self.max_dispatch < 1:
+            raise ValueError("Workboard dispatch max_dispatch must be positive")
+        if isinstance(self.heartbeat_timeout_seconds, bool) or not isinstance(self.heartbeat_timeout_seconds, int) or self.heartbeat_timeout_seconds < 1:
+            raise ValueError("Workboard dispatch heartbeat_timeout_seconds must be positive")
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "max_dispatch": self.max_dispatch,
+            "allow_dispatch": self.allow_dispatch,
+            "require_existing_workspace": self.require_existing_workspace,
+            "heartbeat_timeout_seconds": self.heartbeat_timeout_seconds,
+            "require_proof_for_closeout": self.require_proof_for_closeout,
+        }
+
+
+@dataclass(frozen=True)
+class WorkboardCardMapping:
+    task_id: str
+    card_id: str
+    idempotency_key: str
+    contract_sha256: str
+    workspace: str
+    workspace_owner: str = "speculoos"
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "WorkboardCardMapping":
+        task_id = _safe_task_id(value.get("task_id"))
+        card_id = _safe_external_id(value.get("card_id") or value.get("id"), field="card_id")
+        key = _text(value.get("idempotency_key"))
+        if not key or len(key) > 512:
+            raise ValueError(f"Workboard dispatch idempotency_key is required for {task_id}")
+        digest = _text(value.get("contract_sha256"))
+        if not HEX_SHA256_RE.fullmatch(digest):
+            raise ValueError(f"Workboard dispatch contract_sha256 is invalid for {task_id}")
+        owner = _safe_external_id(value.get("workspace_owner") or "speculoos", field="workspace_owner")
+        raw_workspace = _text(value.get("workspace"))
+        workspace = _workspace_path(raw_workspace) if raw_workspace else ""
+        return cls(
+            task_id=task_id,
+            card_id=card_id,
+            idempotency_key=key,
+            contract_sha256=digest,
+            workspace=workspace,
+            workspace_owner=owner,
+        )
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "card_id": self.card_id,
+            "idempotency_key": self.idempotency_key,
+            "contract_sha256": self.contract_sha256,
+            "workspace": self.workspace,
+            "workspace_owner": self.workspace_owner,
+        }
+
+
+@dataclass(frozen=True)
+class ObservedWorkboardAttempt:
+    task_id: str
+    card_id: str
+    attempt_id: str
+    worker_id: str
+    lease_id: str
+    status: str
+    session_id: str | None
+    started_at: int
+    last_heartbeat_at: int
+    proof_status: str
+    closeout_status: str | None
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "ObservedWorkboardAttempt":
+        task_id = _safe_task_id(value.get("task_id"))
+        status = _text(value.get("status")) or "running"
+        if status not in _VALID_ATTEMPT_STATUSES:
+            raise ValueError(f"Workboard dispatch attempt status is unsupported: {status}")
+        proof_status = _text(value.get("proof_status")) or "missing"
+        if proof_status not in _VALID_PROOF_STATUSES:
+            raise ValueError(f"Workboard dispatch proof status is unsupported: {proof_status}")
+        closeout = _text(value.get("closeout_status")) or None
+        if closeout is not None and closeout not in {"pending", "ready", "blocked", "closed"}:
+            raise ValueError(f"Workboard dispatch closeout status is unsupported: {closeout}")
+        return cls(
+            task_id=task_id,
+            card_id=_safe_external_id(value.get("card_id"), field="attempt card_id"),
+            attempt_id=_safe_external_id(value.get("attempt_id"), field="attempt_id"),
+            worker_id=_safe_external_id(value.get("worker_id"), field="worker_id"),
+            lease_id=_safe_external_id(value.get("lease_id"), field="lease_id"),
+            status=status,
+            session_id=(
+                _safe_external_id(value.get("session_id"), field="session_id")
+                if _text(value.get("session_id"))
+                else None
+            ),
+            started_at=_non_negative_int(value.get("started_at"), field="started_at"),
+            last_heartbeat_at=_non_negative_int(
+                value.get("last_heartbeat_at"), field="last_heartbeat_at"
+            ),
+            proof_status=proof_status,
+            closeout_status=closeout,
+        )
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "card_id": self.card_id,
+            "attempt_id": self.attempt_id,
+            "worker_id": self.worker_id,
+            "lease_id": self.lease_id,
+            "status": self.status,
+            "session_id": self.session_id,
+            "started_at": self.started_at,
+            "last_heartbeat_at": self.last_heartbeat_at,
+            "proof_status": self.proof_status,
+            "closeout_status": self.closeout_status,
+        }
+
+
+@dataclass(frozen=True)
+class DispatchOperation:
+    task_id: str
+    action: str
+    reason: str
+    blockers: tuple[str, ...]
+    card_id: str | None = None
+    attempt_id: str | None = None
+    idempotency_key: str | None = None
+    payload: dict[str, Any] | None = None
+
+    def __post_init__(self) -> None:
+        if self.action not in _VALID_OPERATION_ACTIONS:
+            raise ValueError(f"Workboard dispatch operation action is unsupported: {self.action}")
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "action": self.action,
+            "reason": self.reason,
+            "blockers": list(self.blockers),
+            "card_id": self.card_id,
+            "attempt_id": self.attempt_id,
+            "idempotency_key": self.idempotency_key,
+            "payload": self.payload,
+        }
+
+
+@dataclass(frozen=True)
+class WorkboardDispatchPlan:
+    operations: tuple[DispatchOperation, ...]
+    policy: WorkboardDispatchPolicy
+    frontier_sha256: str
+    plan_sha256: str
+    dispatch_allowed: bool
+    mutation_performed: bool = False
+    dispatch_performed: bool = False
+
+    @property
+    def dispatches(self) -> tuple[DispatchOperation, ...]:
+        return tuple(item for item in self.operations if item.action == "dispatch")
+
+    @property
+    def blocked(self) -> tuple[DispatchOperation, ...]:
+        return tuple(item for item in self.operations if item.action == "blocked")
+
+    @property
+    def reconciliations(self) -> tuple[DispatchOperation, ...]:
+        return tuple(item for item in self.operations if item.action == "reconcile")
+
+    def operation_for(self, task_id: str) -> DispatchOperation:
+        for item in self.operations:
+            if item.task_id == task_id:
+                return item
+        raise KeyError(task_id)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
+            "operations": [item.canonical_payload for item in self.operations],
+            "policy": self.policy.canonical_payload,
+            "frontier_sha256": self.frontier_sha256,
+            "plan_sha256": self.plan_sha256,
+            "dispatch_allowed": self.dispatch_allowed,
+            "mutation_performed": self.mutation_performed,
+            "dispatch_performed": self.dispatch_performed,
+        }
+
+
+@dataclass(frozen=True)
+class DispatchResult:
+    dispatched_attempt_ids: tuple[str, ...]
+    reconciled_attempt_ids: tuple[str, ...]
+    mutation_performed: bool
+    dispatch_performed: bool
+    policy_digest: str
+    plan_sha256: str
+
+
+@runtime_checkable
+class WorkboardDispatchWriter(Protocol):
+    """Explicit external boundary; planning never receives this writer."""
+
+    def dispatch_card(self, payload: Mapping[str, Any]) -> str:
+        ...
+
+    def reconcile_attempt(self, attempt_id: str, payload: Mapping[str, Any]) -> None:
+        ...
+
+
+def _policy_digest(policy_authority: object) -> str:
+    digest = _text(
+        policy_authority.get("policy_digest")
+        if isinstance(policy_authority, Mapping)
+        else getattr(policy_authority, "policy_digest", None)
+    )
+    if not HEX_SHA256_RE.fullmatch(digest):
+        raise PermissionError("Workboard dispatch policy authority must expose a lowercase SHA-256 policy_digest")
+    return digest
+
+
+def _policy_allows(policy_authority: object) -> bool:
+    allows = getattr(policy_authority, "allows_action", None)
+    if callable(allows):
+        return bool(allows(WORKBOARD_DISPATCH_ACTION))
+    if isinstance(policy_authority, Mapping):
+        actions = policy_authority.get("allowed_actions", [])
+        return isinstance(actions, list) and WORKBOARD_DISPATCH_ACTION in actions
+    return False
+
+
+def _candidate_ids(plan: WorkerPoolPlan) -> tuple[str, ...]:
+    return tuple(plan.admitted_task_ids)
+
+
+def plan_workboard_dispatch(
+    pool_plan: WorkerPoolPlan,
+    *,
+    card_mappings: Iterable[WorkboardCardMapping | Mapping[str, Any]],
+    observed_attempts: Iterable[ObservedWorkboardAttempt | Mapping[str, Any]] = (),
+    policy: WorkboardDispatchPolicy,
+    now: int,
+) -> WorkboardDispatchPlan:
+    """Build dispatch/reconciliation proposals without any Workboard call."""
+
+    now = _non_negative_int(now, field="now")
+    mappings = tuple(
+        item if isinstance(item, WorkboardCardMapping) else WorkboardCardMapping.from_mapping(item)
+        for item in card_mappings
+    )
+    by_task: dict[str, WorkboardCardMapping] = {}
+    by_card: dict[str, WorkboardCardMapping] = {}
+    for mapping in mappings:
+        if mapping.task_id in by_task:
+            raise ValueError(f"Workboard dispatch has duplicate task mapping: {mapping.task_id}")
+        if mapping.card_id in by_card:
+            raise ValueError(f"Workboard dispatch has duplicate card mapping: {mapping.card_id}")
+        by_task[mapping.task_id] = mapping
+        by_card[mapping.card_id] = mapping
+    attempts = tuple(
+        item if isinstance(item, ObservedWorkboardAttempt) else ObservedWorkboardAttempt.from_mapping(item)
+        for item in observed_attempts
+    )
+    by_task_attempts: dict[str, list[ObservedWorkboardAttempt]] = {}
+    by_attempt_id: dict[str, ObservedWorkboardAttempt] = {}
+    for attempt in attempts:
+        if attempt.attempt_id in by_attempt_id:
+            raise ValueError(f"Workboard dispatch has duplicate attempt_id: {attempt.attempt_id}")
+        by_attempt_id[attempt.attempt_id] = attempt
+        by_task_attempts.setdefault(attempt.task_id, []).append(attempt)
+
+    operations: list[DispatchOperation] = []
+    dispatched = 0
+    for task_id in sorted(set(_candidate_ids(pool_plan)) | set(by_task_attempts)):
+        mapping = by_task.get(task_id)
+        task_attempts = sorted(by_task_attempts.get(task_id, []), key=lambda item: item.attempt_id)
+        if mapping is None:
+            operations.append(
+                DispatchOperation(task_id, "blocked", "missing_card_mapping", ("card_mapping_required",))
+            )
+            continue
+        mismatched_cards = tuple(
+            sorted({attempt.card_id for attempt in task_attempts if attempt.card_id != mapping.card_id})
+        )
+        if mismatched_cards:
+            operations.append(
+                DispatchOperation(
+                    task_id,
+                    "blocked",
+                    "card_identity_mismatch",
+                    tuple([f"expected_card:{mapping.card_id}"] + [f"observed_card:{item}" for item in mismatched_cards]),
+                    card_id=mapping.card_id,
+                )
+            )
+            continue
+        if len(task_attempts) > 1:
+            operations.append(
+                DispatchOperation(
+                    task_id,
+                    "blocked",
+                    "duplicate_attempt",
+                    tuple(f"attempt:{item.attempt_id}" for item in task_attempts),
+                    card_id=mapping.card_id,
+                )
+            )
+            continue
+        current = task_attempts[-1] if task_attempts else None
+        if current is not None:
+            if current.status == "running" and now - current.last_heartbeat_at > policy.heartbeat_timeout_seconds:
+                operations.append(
+                    DispatchOperation(
+                        task_id,
+                        "reconcile",
+                        "stale_attempt",
+                        (f"heartbeat_timeout:{policy.heartbeat_timeout_seconds}",),
+                        card_id=mapping.card_id,
+                        attempt_id=current.attempt_id,
+                        idempotency_key=mapping.idempotency_key,
+                        payload={"desired_status": "failed", "reason": "stale_heartbeat"},
+                    )
+                )
+            elif current.status == "completed":
+                if policy.require_proof_for_closeout and current.proof_status != "passed":
+                    reason = "proof_missing" if current.proof_status in {"missing", "pending"} else "proof_failed"
+                    operations.append(
+                        DispatchOperation(
+                            task_id,
+                            "blocked",
+                            reason,
+                            (f"proof_status:{current.proof_status}",),
+                            card_id=mapping.card_id,
+                            attempt_id=current.attempt_id,
+                        )
+                    )
+                elif current.closeout_status != "closed":
+                    operations.append(
+                        DispatchOperation(
+                            task_id,
+                            "reconcile",
+                            "closeout_ready",
+                            ("closeout_pending",),
+                            card_id=mapping.card_id,
+                            attempt_id=current.attempt_id,
+                            idempotency_key=mapping.idempotency_key,
+                            payload={"desired_status": "completed", "closeout_status": "closed"},
+                        )
+                    )
+                else:
+                    operations.append(
+                        DispatchOperation(task_id, "noop", "closeout_current", (), card_id=mapping.card_id, attempt_id=current.attempt_id)
+                    )
+            elif current.status in {"failed", "cancelled"}:
+                operations.append(
+                    DispatchOperation(
+                        task_id,
+                        "reconcile",
+                        "terminal_attempt",
+                        (f"attempt_status:{current.status}",),
+                        card_id=mapping.card_id,
+                        attempt_id=current.attempt_id,
+                        idempotency_key=mapping.idempotency_key,
+                        payload={"desired_status": current.status},
+                    )
+                )
+            elif task_id not in pool_plan.admitted_task_ids:
+                operations.append(
+                    DispatchOperation(task_id, "noop", "attempt_observed_not_admitted", (), card_id=mapping.card_id, attempt_id=current.attempt_id)
+                )
+            else:
+                operations.append(
+                    DispatchOperation(task_id, "reconcile", "attempt_running", (), card_id=mapping.card_id, attempt_id=current.attempt_id, idempotency_key=mapping.idempotency_key)
+                )
+            continue
+        if task_id not in pool_plan.admitted_task_ids:
+            continue
+        if dispatched >= policy.max_dispatch:
+            operations.append(
+                DispatchOperation(
+                    task_id,
+                    "blocked",
+                    "dispatch_capacity",
+                    (f"dispatches:{dispatched}/{policy.max_dispatch}",),
+                    card_id=mapping.card_id,
+                )
+            )
+            continue
+        blockers: list[str] = []
+        if not mapping.workspace or (policy.require_existing_workspace and mapping.workspace_owner != "speculoos"):
+            blockers.append("existing_workspace_required")
+        if not policy.allow_dispatch:
+            blockers.append("policy_dispatch_denied")
+        if blockers:
+            operations.append(
+                DispatchOperation(task_id, "blocked", "dispatch_gate", blockers, card_id=mapping.card_id, idempotency_key=mapping.idempotency_key)
+            )
+            continue
+        operations.append(
+            DispatchOperation(
+                task_id,
+                "dispatch",
+                "admitted_and_gated",
+                (),
+                card_id=mapping.card_id,
+                idempotency_key=mapping.idempotency_key,
+                payload={
+                    "task_id": task_id,
+                    "card_id": mapping.card_id,
+                    "workspace": mapping.workspace,
+                    "workspace_owner": mapping.workspace_owner,
+                    "contract_sha256": mapping.contract_sha256,
+                    "idempotency_key": mapping.idempotency_key,
+                },
+            )
+        )
+        dispatched += 1
+
+    operations = sorted(operations, key=lambda item: (item.task_id, item.attempt_id or "", item.action))
+    canonical = [item.canonical_payload for item in operations]
+    payload = {
+        "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
+        "operations": canonical,
+        "policy": policy.canonical_payload,
+        "frontier_sha256": pool_plan.frontier_sha256,
+        "dispatch_allowed": policy.allow_dispatch,
+        "mutation_performed": False,
+        "dispatch_performed": False,
+    }
+    return WorkboardDispatchPlan(
+        operations=tuple(operations),
+        policy=policy,
+        frontier_sha256=pool_plan.frontier_sha256,
+        plan_sha256=canonical_payload_sha256(payload),
+        dispatch_allowed=policy.allow_dispatch,
+    )
+
+
+def apply_workboard_dispatch(
+    plan: WorkboardDispatchPlan,
+    *,
+    writer: WorkboardDispatchWriter,
+    policy_authority: object,
+    confirm: bool = False,
+) -> DispatchResult:
+    """Apply dispatch/reconciliation only after explicit policy confirmation."""
+
+    if not confirm:
+        raise PermissionError("Workboard dispatch requires explicit confirmation")
+    policy_digest = _policy_digest(policy_authority)
+    if not _policy_allows(policy_authority):
+        raise PermissionError("policy authority does not allow Workboard dispatch")
+    if not plan.dispatch_allowed:
+        raise PermissionError("dispatch plan is policy-disabled")
+    if not isinstance(writer, WorkboardDispatchWriter):
+        raise TypeError("writer must implement dispatch_card/reconcile_attempt")
+    dispatched: list[str] = []
+    reconciled: list[str] = []
+    for operation in plan.operations:
+        if operation.action == "dispatch":
+            attempt_id = writer.dispatch_card(operation.payload or {})
+            _safe_external_id(attempt_id, field="writer attempt_id")
+            dispatched.append(attempt_id)
+        elif operation.action == "reconcile":
+            if not operation.attempt_id:
+                raise RuntimeError("reconciliation operation has no attempt_id")
+            writer.reconcile_attempt(operation.attempt_id, operation.payload or {})
+            reconciled.append(operation.attempt_id)
+        elif operation.action in {"blocked", "noop"}:
+            continue
+        else:
+            raise RuntimeError(f"unsupported Workboard dispatch operation: {operation.action}")
+    return DispatchResult(tuple(dispatched), tuple(reconciled), True, bool(dispatched), policy_digest, plan.plan_sha256)
+
+
+__all__ = [
+    "DispatchOperation",
+    "DispatchResult",
+    "ObservedWorkboardAttempt",
+    "WORKBOARD_DISPATCH_ACTION",
+    "WORKBOARD_DISPATCH_INTERFACE_VERSION",
+    "WorkboardCardMapping",
+    "WorkboardDispatchPlan",
+    "WorkboardDispatchPolicy",
+    "WorkboardDispatchWriter",
+    "apply_workboard_dispatch",
+    "plan_workboard_dispatch",
+]

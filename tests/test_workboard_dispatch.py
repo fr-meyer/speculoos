@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import unittest
+
+from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
+from speculoos.workboard_dispatch import (
+    WorkboardCardMapping,
+    WorkboardDispatchPolicy,
+    apply_workboard_dispatch,
+    plan_workboard_dispatch,
+)
+
+
+class FakeWriter:
+    def __init__(self) -> None:
+        self.dispatched: list[dict[str, object]] = []
+        self.reconciled: list[tuple[str, dict[str, object]]] = []
+
+    def dispatch_card(self, payload: dict[str, object]) -> str:
+        self.dispatched.append(payload)
+        return "attempt-new"
+
+    def reconcile_attempt(self, attempt_id: str, payload: dict[str, object]) -> None:
+        self.reconciled.append((attempt_id, payload))
+
+
+class WorkboardDispatchTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.pool = plan_worker_admission(
+            [{"task_id": "task-a", "priority": 3, "queue_position": 1}],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        self.mapping = {
+            "task_id": "task-a",
+            "card_id": "card-a",
+            "idempotency_key": "workboard-sync-key-a",
+            "contract_sha256": "a" * 64,
+            "workspace": "/tmp/speculoos/task-a",
+            "workspace_owner": "speculoos",
+        }
+
+    def attempt(
+        self,
+        *,
+        status: str = "running",
+        proof_status: str = "missing",
+        closeout_status: str | None = None,
+        last_heartbeat_at: int = 100,
+        attempt_id: str = "attempt-a",
+    ) -> dict[str, object]:
+        return {
+            "task_id": "task-a",
+            "card_id": "card-a",
+            "attempt_id": attempt_id,
+            "worker_id": "worker-a",
+            "lease_id": "lease-a",
+            "status": status,
+            "session_id": "session-a",
+            "started_at": 100,
+            "last_heartbeat_at": last_heartbeat_at,
+            "proof_status": proof_status,
+            "closeout_status": closeout_status,
+        }
+
+    def test_dispatch_is_policy_gated_and_replay_stable(self) -> None:
+        gated = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1),
+            now=100,
+        )
+        self.assertEqual(gated.operation_for("task-a").action, "blocked")
+        self.assertIn("policy_dispatch_denied", gated.operation_for("task-a").blockers)
+        self.assertFalse(gated.dispatch_performed)
+
+        allowed_policy = WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True)
+        first = plan_workboard_dispatch(self.pool, card_mappings=[self.mapping], policy=allowed_policy, now=100)
+        second = plan_workboard_dispatch(self.pool, card_mappings=[self.mapping], policy=allowed_policy, now=100)
+        self.assertEqual(first.plan_sha256, second.plan_sha256)
+        self.assertEqual(first.dispatches[0].idempotency_key, "workboard-sync-key-a")
+        self.assertEqual(first.dispatches[0].payload["workspace"], "/tmp/speculoos/task-a")
+
+    def test_missing_card_and_workspace_are_explicit(self) -> None:
+        missing_card = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        self.assertEqual(missing_card.operation_for("task-a").reason, "missing_card_mapping")
+
+        no_workspace = {**self.mapping, "workspace": ""}
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[no_workspace],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        self.assertEqual(plan.operation_for("task-a").reason, "dispatch_gate")
+        self.assertIn("existing_workspace_required", plan.operation_for("task-a").blockers)
+
+    def test_running_and_stale_attempts_reconcile_without_dispatch(self) -> None:
+        running = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt()],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True, heartbeat_timeout_seconds=20),
+            now=110,
+        )
+        self.assertEqual(running.operation_for("task-a").reason, "attempt_running")
+        self.assertEqual(len(running.dispatches), 0)
+
+        stale = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(last_heartbeat_at=50)],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True, heartbeat_timeout_seconds=20),
+            now=110,
+        )
+        self.assertEqual(stale.operation_for("task-a").reason, "stale_attempt")
+        self.assertEqual(stale.operation_for("task-a").payload["desired_status"], "failed")
+
+    def test_proof_and_closeout_gates_are_explicit(self) -> None:
+        missing = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(status="completed", proof_status="missing")],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(missing.operation_for("task-a").reason, "proof_missing")
+
+        failed = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(status="completed", proof_status="failed")],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(failed.operation_for("task-a").reason, "proof_failed")
+
+        closeout = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(status="completed", proof_status="passed", closeout_status="ready")],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(closeout.operation_for("task-a").reason, "closeout_ready")
+
+    def test_duplicate_attempts_and_card_identity_drift_fail_closed(self) -> None:
+        duplicate = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(attempt_id="attempt-a"), self.attempt(attempt_id="attempt-b")],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(duplicate.operation_for("task-a").reason, "duplicate_attempt")
+        self.assertIn("attempt:attempt-b", duplicate.operation_for("task-a").blockers)
+
+        drift = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[{**self.attempt(), "card_id": "card-other"}],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(drift.operation_for("task-a").reason, "card_identity_mismatch")
+
+    def test_apply_requires_confirmation_and_policy_authority(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        with self.assertRaises(PermissionError):
+            apply_workboard_dispatch(plan, writer=writer, policy_authority=authority, confirm=False)
+        result = apply_workboard_dispatch(plan, writer=writer, policy_authority=authority, confirm=True)
+        self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
+        self.assertTrue(result.dispatch_performed)
+        self.assertEqual(writer.dispatched[0]["card_id"], "card-a")
+
+        denied = {"policy_digest": "b" * 64, "allowed_actions": []}
+        with self.assertRaises(PermissionError):
+            apply_workboard_dispatch(plan, writer=FakeWriter(), policy_authority=denied, confirm=True)
+
+    def test_invalid_mapping_and_policy_fail_closed(self) -> None:
+        with self.assertRaisesRegex(ValueError, "contract_sha256"):
+            WorkboardCardMapping.from_mapping({**self.mapping, "contract_sha256": "bad"})
+        with self.assertRaisesRegex(ValueError, "max_dispatch"):
+            WorkboardDispatchPolicy(max_dispatch=0)
+        with self.assertRaisesRegex(ValueError, "workspace"):
+            WorkboardCardMapping.from_mapping({**self.mapping, "workspace": "/tmp/../unsafe"})
+
+
+if __name__ == "__main__":
+    unittest.main()

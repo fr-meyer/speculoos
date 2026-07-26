@@ -115,6 +115,7 @@ test surfaces.
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | ready frontier scheduler | `speculoos ritournelle ready-frontier --json` (planned CLI surface) | deterministic dependency/conflict/resource/budget selection with explicit starvation and blocker reasons; no dispatch |
 | worker-pool admission/backpressure | `speculoos ritournelle worker-pool --json` (planned CLI surface) | deterministic capacity/queue/lease/heartbeat/retry/recovery proposal; no worker launch, lease mutation, or Workboard dispatch |
+| Workboard dispatch/reconciliation | `speculoos ritournelle workboard-dispatch --json` (planned CLI surface) | policy/confirmation-gated dispatch plus claim/session/attempt/heartbeat/proof/closeout reconciliation proposals; no implicit worker launch |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |
 | local Plancha task apply | `speculoos plancha-apply --task <id> --title <title> --apply --json` | explicit local Vibe SQLite project/repo/task write; no GitHub or repo metadata writes |
