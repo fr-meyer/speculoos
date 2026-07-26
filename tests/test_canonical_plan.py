@@ -72,12 +72,12 @@ class CanonicalPlanValidationTests(unittest.TestCase):
     def _dump(self, path: Path, payload: dict[str, Any]) -> None:
         (self.test_repo / path).write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
-    def test_missing_publication_metadata_fails_closed(self) -> None:
+    def test_external_expected_head_authorizes_missing_publication_metadata(self) -> None:
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)
         report = self._run(paths)
-        self.assertEqual(report["status"], "blocked")
-        self.assertIn("publication metadata must provide at least one authoritative full head SHA", report["blockers"])
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        self.assertTrue(any(check["name"] == "publication_metadata_consistency" and "external --expected-head authority" in check["detail"] for check in report["checks"]))
 
     def test_stale_expected_head_fails_closed(self) -> None:
         temp, paths = self._bundle()
@@ -229,8 +229,7 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         read_bytes_impl = Path.read_bytes
         with mock.patch("pathlib.Path.read_bytes", autospec=True, side_effect=read_bytes_impl) as read_bytes:
             report = self._run(paths)
-        self.assertEqual(report["status"], "blocked")
-        self.assertIn("publication metadata must provide at least one authoritative full head SHA", report["blockers"])
+        self.assertEqual(report["status"], "ok", report["blockers"])
         self.assertEqual(read_bytes.call_count, len(paths))
 
     def test_fact_hash_read_error_fails_closed(self) -> None:

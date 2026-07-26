@@ -384,21 +384,27 @@ def validate_canonical_plan(
             blockers.append("canonical task metadata must declare both source artifact paths")
 
     head_values = _metadata_heads([("manifest", loaded["manifest"] or {}), ("task", loaded["task"] or {}), ("surface", loaded["surface"] or {})])
-    if not head_values:
-        blockers.append("publication metadata must provide at least one authoritative full head SHA")
+    metadata_blockers: list[str] = []
+    exact_external_head = bool(expected_head and _SHA_RE.fullmatch(expected_head) and actual_head == expected_head.lower())
+    metadata_detail = str(len(head_values))
+    if not head_values and exact_external_head:
+        metadata_detail = "external --expected-head authority; no embedded head_sha"
+    elif not head_values:
+        metadata_blockers.append("publication metadata must provide a head SHA or a valid exact --expected-head")
     invalid_head_values = [(path, value) for path, value in head_values if not _SHA_RE.fullmatch(value)]
     if invalid_head_values:
-        blockers.append("publication metadata contains invalid head_sha values: " + ", ".join(path for path, _ in invalid_head_values))
+        metadata_blockers.append("publication metadata contains invalid head_sha values: " + ", ".join(path for path, _ in invalid_head_values))
     manifest_surfaces = (loaded["manifest"] or {}).get("surfaces") if loaded["manifest"] else None
     if "surfaces" in (loaded["manifest"] or {}) and not isinstance(manifest_surfaces, dict):
-        blockers.append("manifest.surfaces must be a mapping")
+        metadata_blockers.append("manifest.surfaces must be a mapping")
     elif isinstance(manifest_surfaces, dict) and "github_pull_request" in manifest_surfaces and not isinstance(manifest_surfaces["github_pull_request"], dict):
-        blockers.append("manifest.surfaces.github_pull_request must be a mapping")
+        metadata_blockers.append("manifest.surfaces.github_pull_request must be a mapping")
     if len({value for _, value in head_values}) > 1:
-        blockers.append("publication metadata contains conflicting head_sha values")
+        metadata_blockers.append("publication metadata contains conflicting head_sha values")
     if actual_head and any(value != actual_head.lower() for _, value in head_values):
-        blockers.append("publication metadata head_sha is stale relative to checked-out HEAD")
-    checks.append(_check("publication_metadata_consistency", "passed" if not any("publication metadata" in item for item in blockers) else "blocked", str(len(head_values))))
+        metadata_blockers.append("publication metadata head_sha is stale relative to checked-out HEAD")
+    blockers.extend(metadata_blockers)
+    checks.append(_check("publication_metadata_consistency", "blocked" if metadata_blockers else "passed", metadata_detail))
 
     private_hits: list[str] = []
     for label, payload in loaded.items():
