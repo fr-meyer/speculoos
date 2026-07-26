@@ -37,6 +37,27 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(report.state.completed, {"first", "second"})
         self.assertEqual(len(report.state.history), 2)
 
+    def test_blocked_dependency_cannot_authorize_dependent_lane(self) -> None:
+        report = run_supervisor(
+            [TaskLane("dependency"), TaskLane("dependent", dependencies=("dependency",))],
+            results={"dependency": "failed"},
+        )
+        self.assertEqual(report.stop_reason, "blocked")
+        self.assertEqual(report.state.completed, frozenset())
+        self.assertEqual(report.state.blocked, {"dependency"})
+        self.assertNotIn("dependent", report.dispatched_task_ids)
+
+    def test_read_write_conflict_is_not_dispatched_in_same_cycle(self) -> None:
+        report = run_supervisor(
+            [
+                TaskLane("reader", read_paths=("src/shared.py",)),
+                TaskLane("writer", write_paths=("src/shared.py",)),
+            ],
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+        )
+        self.assertEqual(report.state.completed, {"reader"})
+        self.assertIn("read_write_conflict:writer", report.skipped_conflicts)
+
     def test_write_conflict_is_not_dispatched_in_same_cycle(self) -> None:
         lanes = [TaskLane("first", write_paths=("src/shared.py",)), TaskLane("second", write_paths=("src/shared.py",))]
         report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=2, max_steps=1))

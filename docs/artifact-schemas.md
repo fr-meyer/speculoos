@@ -2091,3 +2091,8 @@ The no-write `ritournelle run` surface emits a bounded supervisor report with
 lanes, attempts, leases, steps, external-call count, elapsed budget, lease
 renewals, event ids, and replay history. `external_call_performed` and
 `mutation_performed` must remain false for this planning-only surface.
+Dependency readiness requires successful completion; blocked or unknown
+dependencies never authorize a dependent lane. Reservations reject both
+write/write and read/write path overlap. Exact-head reconciliation blocks when
+the expected, local, or observed head is missing or mismatched rather than
+assuming an absent value is safe.
