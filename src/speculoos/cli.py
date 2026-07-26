@@ -12,6 +12,7 @@ from .auth_status import auth_command
 from .auto_merge_execute import auto_merge_execute_command
 from .branch_cleanup_execute import branch_cleanup_execute_command
 from .boussole import BOUSSOLE_STEPS, boussole_command
+from .canonical_plan import canonical_command
 from .closeout_evidence import closeout_evidence_command
 from .compagnonnage import COMPAGNONNAGE_MODES, compagnonnage_command
 from .croquis import croquis_command
@@ -180,6 +181,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     artifact_validate_parser.add_argument("--file", dest="artifact_file", required=True)
     artifact_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+    canonical_parser = subparsers.add_parser(
+        "canonical",
+        help="Validate the canonical Fresque/Feuilleton plan bundle fail-closed.",
+    )
+    canonical_subparsers = canonical_parser.add_subparsers(dest="canonical_command")
+    canonical_validate_parser = canonical_subparsers.add_parser(
+        "validate",
+        help="Check exact-head provenance, contract parity, DAG ordering, and public-data safety.",
+    )
+    add_common_repo_options(canonical_validate_parser)
+    canonical_validate_parser.add_argument("--expected-head", required=True, help="Exact checked-out HEAD SHA.")
+    canonical_validate_parser.add_argument("--fresque-file")
+    canonical_validate_parser.add_argument("--feuilleton-file")
+    canonical_validate_parser.add_argument("--croquis-file")
+    canonical_validate_parser.add_argument("--task-file")
+    canonical_validate_parser.add_argument("--manifest-file")
+    canonical_validate_parser.add_argument("--surface-file")
+    canonical_validate_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
     fresque_parser = subparsers.add_parser(
         "fresque",
@@ -2928,6 +2948,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return validate_command(args)
     if args.command == "artifact":
         return artifact_command(args)
+    if args.command == "canonical":
+        if args.canonical_command != "validate":
+            parser.error("canonical command needs a subcommand such as validate")
+        return canonical_command(args)
     if args.command == "fresque":
         return fresque_command(args)
     if args.command == "croquis":

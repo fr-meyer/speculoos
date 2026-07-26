@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from speculoos.canonical_plan import validate_canonical_plan
+
+
+class CanonicalPlanValidationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repo = Path(__file__).resolve().parents[1]
+        self.head = subprocess.run(
+            ["git", "-C", str(self.repo), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    def _bundle(self) -> tuple[tempfile.TemporaryDirectory[str], dict[str, Path]]:
+        temp = tempfile.TemporaryDirectory(dir=self.repo)
+        root = Path(temp.name)
+        paths: dict[str, Path] = {}
+        for label, source in {
+            "fresque": ".speculoos/fresques/speculoos-autonomous-project-loop.yaml",
+            "feuilleton": ".speculoos/feuilletons/speculoos-autonomous-project-loop.yaml",
+            "croquis": ".speculoos/croquis/autonomy-parallel-plan-v2.yaml",
+            "task": ".speculoos/tasks/autonomy-parallel-plan-v2.yaml",
+            "manifest": ".speculoos/manifest.yaml",
+            "surface": ".speculoos/surfaces/github.yaml",
+        }.items():
+            target = root / f"{label}.yaml"
+            shutil.copy2(self.repo / source, target)
+            paths[label] = target.relative_to(self.repo)
+        return temp, paths
+
+    def _run(self, paths: dict[str, Path], **overrides: Any) -> dict[str, Any]:
+        kwargs = {f"{key}_file": str(path) for key, path in paths.items()}
+        kwargs.update(overrides)
+        return validate_canonical_plan(self.repo, expected_head=self.head, **kwargs)
+
+    def _load(self, path: Path) -> dict[str, Any]:
+        return yaml.safe_load((self.repo / path).read_text(encoding="utf-8"))
+
+    def _dump(self, path: Path, payload: dict[str, Any]) -> None:
+        (self.repo / path).write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+
+    def test_canonical_bundle_passes_at_exact_checked_out_head(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        report = self._run(paths)
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        self.assertTrue(any(check["name"] == "lifecycle_order" and check["status"] == "passed" for check in report["checks"]))
+
+    def test_stale_expected_head_fails_closed(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        report = validate_canonical_plan(
+            self.repo,
+            expected_head="0" * 40,
+            **{f"{key}_file": str(path) for key, path in paths.items()},
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(any("--expected-head" in blocker or "HEAD does not match" in blocker for blocker in report["blockers"]))
+
+    def test_dependency_parity_divergence_is_blocked(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["feuilleton"])
+        payload["episodes"][1]["dependencies"] = ["missing-episode"]
+        self._dump(paths["feuilleton"], payload)
+        report = self._run(paths)
+        self.assertIn("Fresque and Feuilleton dependency edges diverge", report["blockers"])
+
+    def test_lifecycle_prerequisite_cannot_be_removed(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["fresque"])
+        integration = next(item for item in payload["tasks"] if item["id"] == "integration-closeout-advance-v1")
+        integration["depends_on"] = [item for item in integration["depends_on"] if item != "reprise-execute-v1"]
+        self._dump(paths["fresque"], payload)
+        report = self._run(paths)
+        self.assertTrue(any("lifecycle ordering" in blocker for blocker in report["blockers"]))
+
+    def test_public_data_scan_rejects_host_paths(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["croquis"])
+        payload["read_paths"] = ["/home/private/transcript.txt"]
+        self._dump(paths["croquis"], payload)
+        report = self._run(paths)
+        self.assertTrue(any("canonical artifacts contain private-path" in blocker for blocker in report["blockers"]))
+
+    def test_publication_metadata_head_mismatch_is_blocked(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["manifest"])
+        payload["surfaces"]["github_pull_request"]["head_sha"] = "1" * 40
+        self._dump(paths["manifest"], payload)
+        report = self._run(paths)
+        self.assertTrue(any("publication metadata head_sha is stale" in blocker for blocker in report["blockers"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
