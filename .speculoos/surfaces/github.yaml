@@ -31,18 +31,6 @@ last_closeout_task:
   reviewed_head_sha: b8c0513efc4c5a483409f84385c93b3c29aacd3e
   merge_commit: 9844a5437062d91c4215a5c608bd41dec27590b6
   branch_deleted: false
-last_closeout_task:
-  id: pr-299-pr-297-closeout-metadata
-  issue: null
-  pull_request: 297
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
-  branch: speculoos/pr-297-role-model-tmux-runtime
-  status: merged
-  project_status: Done
-  reviewed_head_sha: 800f89b947b3f0782ebfd57659cb78e7bc6e8b5c
-  merge_commit: 1f4d692262021eeb86e6e8ada38ea531817d8058
 pull_request: 306
 notes:
   - Container gh is intentionally not the GitHub write path.
