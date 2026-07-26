@@ -52,6 +52,15 @@ class TaskContractTests(unittest.TestCase):
         errors = validate_task_contract_claims({"task_id": "v02", "schema_version": "0.2"})
         self.assertIn("task contract v0.2 claims are incomplete", " ".join(errors))
 
+    def test_unknown_schema_version_is_rejected(self) -> None:
+        errors = validate_task_contract_claims({"task_id": "future", "schema_version": "0.3"})
+        self.assertIn("schema_version", errors[0])
+
+    def test_v01_cannot_smuggle_v02_claims(self) -> None:
+        payload = {"task_id": "legacy", "schema_version": "0.1", "read_paths": []}
+        errors = validate_task_contract_claims(payload)
+        self.assertIn("schema 0.1", errors[0])
+
     def test_partial_v2_claims_fail_with_explicit_migration_gate(self) -> None:
         errors = validate_task_contract_claims({"task_id": "partial", "read_paths": []})
         self.assertEqual(len(errors), 1)

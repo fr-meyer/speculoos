@@ -70,6 +70,19 @@ class DecompositionPlannerTests(unittest.TestCase):
         self.assertEqual(plan.decision_for("a").reason, "dependency_cycle")
         self.assertEqual(plan.decision_for("b").reason, "dependency_cycle")
 
+    def test_cycle_descendant_is_blocked_by_cycle_not_classified_as_cycle(self) -> None:
+        plan = plan_ready_frontier(
+            [
+                self.contract("a", dependencies=["b"]),
+                self.contract("b", dependencies=["a"]),
+                self.contract("descendant", dependencies=["a"]),
+            ]
+        )
+        self.assertEqual(plan.decision_for("a").reason, "dependency_cycle")
+        self.assertEqual(plan.decision_for("b").reason, "dependency_cycle")
+        self.assertEqual(plan.decision_for("descendant").blockers, ("cycle:a",))
+        self.assertNotIn("cycle:descendant", plan.decision_for("descendant").blockers)
+
     def test_max_parallel_is_a_visible_serializing_reason(self) -> None:
         plan = plan_ready_frontier(
             [self.contract("b"), self.contract("a"), self.contract("c")], max_parallel=2

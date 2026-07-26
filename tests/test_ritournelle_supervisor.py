@@ -64,6 +64,18 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(report.state.completed, {"reader"})
         self.assertIn("read_write_conflict:writer", report.skipped_conflicts)
 
+    def test_hierarchical_read_write_conflict_is_not_dispatched(self) -> None:
+        report = run_supervisor(
+            [
+                TaskLane("reader", read_paths=("src/shared",)),
+                TaskLane("writer", write_paths=("src/shared/module.py",)),
+            ],
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+            results={"reader": "completed", "writer": "completed"},
+        )
+        self.assertEqual(report.state.completed, {"reader"})
+        self.assertIn("read_write_conflict:writer", report.skipped_conflicts)
+
     def test_write_conflict_is_not_dispatched_in_same_cycle(self) -> None:
         lanes = [TaskLane("first", write_paths=("src/shared.py",)), TaskLane("second", write_paths=("src/shared.py",))]
         report = run_supervisor(

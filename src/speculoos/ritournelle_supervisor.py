@@ -88,7 +88,13 @@ def _paths(values: Iterable[object]) -> tuple[str, ...]:
 
 
 def _overlap(left: Iterable[str], right: Iterable[str]) -> bool:
-    return bool(set(left) & set(right))
+    return any(
+        left_path == right_path
+        or left_path.startswith(right_path + "/")
+        or right_path.startswith(left_path + "/")
+        for left_path in left
+        for right_path in right
+    )
 
 
 @dataclass(frozen=True)
