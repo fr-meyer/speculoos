@@ -508,12 +508,8 @@ def plan_worker_admission(
     active_attempts_by_task = {
         task_id: items for task_id, items in active_attempts_by_task.items() if items
     }
-    active_leases = {item.lease_id for item in attempts if item.status == "running"}
     duplicate_tasks = {
         task_id for task_id, items in active_attempts_by_task.items() if len(items) > 1
-    }
-    duplicate_leases = {
-        lease_id for lease_id in active_leases if sum(item.lease_id == lease_id for item in attempts if item.status == "running") > 1
     }
     frontier_sha256 = _frontier_digest(frontier, candidates)
     recovery: list[RecoveryProposal] = []
@@ -639,8 +635,10 @@ def plan_worker_admission(
                 retry_after=retry_after,
             )
             continue
+        historical_task_attempts = attempts_by_task.get(candidate.task_id, [])
         if candidate.task_id in duplicate_tasks or any(
-            attempt.lease_id in duplicate_leases for attempt in active_attempts_by_task.get(candidate.task_id, [])
+            attempt.lease_id in duplicate_leases
+            for attempt in historical_task_attempts
         ):
             decisions[candidate.task_id] = _decision(
                 candidate,
@@ -648,7 +646,7 @@ def plan_worker_admission(
                 "duplicate_claim",
                 tuple(
                     sorted(
-                        {f"lease:{attempt.lease_id}" for attempt in active_attempts_by_task[candidate.task_id]}
+                        {f"lease:{attempt.lease_id}" for attempt in historical_task_attempts}
                         | {f"duplicate_lease:{lease_id}" for lease_id in duplicate_leases}
                     )
                 ),

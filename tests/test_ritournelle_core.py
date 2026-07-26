@@ -148,15 +148,14 @@ class RitournelleBoundaryTests(unittest.TestCase):
 
 class RitournelleExternalCoreTests(unittest.TestCase):
     def action(self) -> ExternalAction:
-        return ExternalAction(
-            action_id="action-a",
-            kind="pr",
-            idempotency_key="key-action-a",
+        return ExternalAction.create(
             repository="repo/project",
             project_id="project",
             task_id="task-a",
+            kind="pr",
             expected_head_sha=HEAD,
             payload_sha256=PAYLOAD,
+            action_id="action-a",
         )
 
     def test_replay_checkpoint_projects_external_state_without_mutating_input(self) -> None:

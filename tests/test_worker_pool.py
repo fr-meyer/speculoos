@@ -83,6 +83,19 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertNotEqual(decision.lease_id, first.decision_for("task-a").lease_id)
         self.assertEqual(plan.admitted_task_ids, ("task-a",))
 
+    def test_terminal_duplicate_lease_history_blocks_reuse(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=[
+                self.attempt("task-a", attempt=1, lease_id="historical", status="completed"),
+                self.attempt("task-a", attempt=2, lease_id="historical", status="completed"),
+            ],
+        )
+        self.assertEqual(plan.decision_for("task-a").action, "blocked")
+        self.assertEqual(plan.decision_for("task-a").reason, "duplicate_claim")
+
     def test_ready_frontier_plan_is_admitted_without_mutation(self) -> None:
         contracts = [
             {
