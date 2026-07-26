@@ -33,8 +33,19 @@ class RitournelleBoundaryTests(unittest.TestCase):
 
     def test_reducer_fingerprint_is_stable_for_equal_state(self) -> None:
         selected = SelectedTask("task-a", "episode-a", "a" * 64, "dev", "speculoos/task-a")
-        left = ReducerState(plan_sha256="b" * 64, selected_task=selected, completed_task_ids=["task-z"])
-        right = ReducerState(plan_sha256="b" * 64, selected_task=selected, completed_task_ids=["task-z"])
+        external = (ExternalActionState("action-a", "key-a", "pr", "pending", 1, 2, ""),)
+        left = ReducerState(
+            plan_sha256="b" * 64,
+            selected_task=selected,
+            completed_task_ids=["task-z"],
+            external_actions=external,
+        )
+        right = ReducerState(
+            plan_sha256="b" * 64,
+            selected_task=selected,
+            completed_task_ids=["task-z"],
+            external_actions=external,
+        )
         self.assertEqual(left.fingerprint(), right.fingerprint())
 
     def test_scheduler_preserves_materialized_order_and_skips_completed(self) -> None:
