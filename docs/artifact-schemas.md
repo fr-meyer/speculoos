@@ -2110,6 +2110,13 @@ The no-write `ritournelle run` surface emits a bounded supervisor report with
 lanes, attempts, leases, steps, external-call count, elapsed budget, lease
 renewals, event ids, and replay history. `external_call_performed` and
 `mutation_performed` must remain false for this planning-only surface.
+Dispatch planning without an explicit execution result is `pending`, not
+successful completion; only supplied `completed` results may authorize a
+dependent lane. Task contracts that declare schema `0.2` must include every
+parallel-execution claim field. Integration batching treats both exact and
+ancestor/descendant path relationships as conflicts, so directory claims are
+not bypassed by narrower child-path claims. Production lease ownership remains
+fail-closed for foreign owners and expired claims.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when
