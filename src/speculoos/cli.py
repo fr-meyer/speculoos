@@ -651,46 +651,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     build_default_registry(add_common_repo_options).install(subparsers)
 
-    ritournelle_run_parser = ritournelle_subparsers.add_parser(
-        "run",
-        help="Run the bounded no-write Ritournelle supervisor until exhaustion or a named gate.",
-    )
-    add_common_repo_options(ritournelle_run_parser)
-    ritournelle_run_parser.add_argument(
-        "--project",
-        "--project-id",
-        dest="project_id",
-        required=True,
-        help="Ritournelle project identity used in the machine-readable report.",
-    )
-    ritournelle_run_parser.add_argument(
-        "--policy",
-        help="Policy artifact identity recorded in the report; policy files are not written by this command.",
-    )
-    ritournelle_run_parser.add_argument(
-        "--task-id",
-        action="append",
-        default=[],
-        dest="task_ids",
-        help="Explicit ready task id for a provider-free dogfood run. Repeatable.",
-    )
-    ritournelle_run_parser.add_argument("--max-parallel", type=int, default=4)
-    ritournelle_run_parser.add_argument("--max-steps", type=int, default=100)
-    ritournelle_run_parser.add_argument("--max-attempts", type=int, default=3)
-    ritournelle_run_parser.add_argument("--max-external-calls", type=int, default=0)
-    ritournelle_run_parser.add_argument("--max-wall-time-seconds", type=int, default=3600)
-    ritournelle_run_parser.add_argument("--lease-ttl-seconds", type=int, default=300)
-    ritournelle_run_parser.add_argument(
-        "--until",
-        choices=("blocked", "exhausted"),
-        default="blocked",
-        help="Stop target recorded in the machine-readable report.",
-    )
-    ritournelle_run_parser.add_argument("--pause", action="store_true", help="Pause before selecting a lane.")
-    ritournelle_run_parser.add_argument("--cancel", action="store_true", help="Cancel before selecting a lane.")
-    ritournelle_run_parser.add_argument("--kill-switch", action="store_true", help="Fail closed before selecting a lane.")
-    ritournelle_run_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
-
     loupe_parser = subparsers.add_parser(
         "loupe",
         help="Draft or run no-write Loupe review-task artifacts.",

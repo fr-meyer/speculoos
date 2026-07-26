@@ -112,6 +112,17 @@ def build_ritournelle_registry(
             handle=ritournelle_command,
         )
     )
+    registry.register(
+        CommandSpec(
+            name="run",
+            help="Run the bounded no-write Ritournelle supervisor until exhaustion or a named gate.",
+            build=lambda parser: _build_ritournelle_run_parser(
+                parser,
+                add_common_repo_options,
+            ),
+            handle=ritournelle_command,
+        )
+    )
     return registry
 
 
@@ -236,6 +247,49 @@ def _build_ritournelle_step_parser(
         dest="confirmation",
         help="Exact step_plan_sha256 emitted by a matching dry run; required with --apply.",
     )
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
+
+def _build_ritournelle_run_parser(
+    parser: argparse.ArgumentParser,
+    add_common_repo_options: Callable[[argparse.ArgumentParser], None],
+) -> None:
+    """Build only the bounded no-write supervisor parser."""
+
+    add_common_repo_options(parser)
+    parser.add_argument(
+        "--project",
+        "--project-id",
+        dest="project_id",
+        required=True,
+        help="Ritournelle project identity used in the machine-readable report.",
+    )
+    parser.add_argument(
+        "--policy",
+        help="Policy artifact identity recorded in the report; policy files are not written by this command.",
+    )
+    parser.add_argument(
+        "--task-id",
+        action="append",
+        default=[],
+        dest="task_ids",
+        help="Explicit ready task id for a provider-free dogfood run. Repeatable.",
+    )
+    parser.add_argument("--max-parallel", type=int, default=4)
+    parser.add_argument("--max-steps", type=int, default=100)
+    parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument("--max-external-calls", type=int, default=0)
+    parser.add_argument("--max-wall-time-seconds", type=int, default=3600)
+    parser.add_argument("--lease-ttl-seconds", type=int, default=300)
+    parser.add_argument(
+        "--until",
+        choices=("blocked", "exhausted"),
+        default="blocked",
+        help="Stop target recorded in the machine-readable report.",
+    )
+    parser.add_argument("--pause", action="store_true", help="Pause before selecting a lane.")
+    parser.add_argument("--cancel", action="store_true", help="Cancel before selecting a lane.")
+    parser.add_argument("--kill-switch", action="store_true", help="Fail closed before selecting a lane.")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
 
