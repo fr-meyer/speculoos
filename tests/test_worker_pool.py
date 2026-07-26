@@ -58,7 +58,7 @@ class WorkerPoolTests(unittest.TestCase):
             "resources": resources or [],
         }
 
-    def test_terminal_attempt_does_not_block_new_admission(self) -> None:
+    def test_successful_terminal_attempt_blocks_duplicate_admission(self) -> None:
         first = plan_worker_admission(
             [self.candidate("task-a")],
             policy=WorkerPoolPolicy(max_workers=1),
@@ -78,10 +78,31 @@ class WorkerPoolTests(unittest.TestCase):
             ],
         )
         decision = plan.decision_for("task-a")
+        self.assertEqual(decision.action, "blocked")
+        self.assertEqual(decision.reason, "successful_attempt_observed")
+        self.assertEqual(plan.admitted_task_ids, ())
+
+    def test_failed_terminal_attempt_can_be_readmitted_with_new_identity(self) -> None:
+        first = plan_worker_admission(
+            [self.candidate("task-a")], policy=WorkerPoolPolicy(max_workers=1), now=100
+        )
+        plan = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    attempt=first.decision_for("task-a").attempt or 1,
+                    lease_id=first.decision_for("task-a").lease_id or "lease-1",
+                    status="failed",
+                )
+            ],
+        )
+        decision = plan.decision_for("task-a")
         self.assertEqual(decision.action, "admit")
         self.assertEqual(decision.attempt, 2)
         self.assertNotEqual(decision.lease_id, first.decision_for("task-a").lease_id)
-        self.assertEqual(plan.admitted_task_ids, ("task-a",))
 
     def test_terminal_duplicate_lease_history_blocks_reuse(self) -> None:
         plan = plan_worker_admission(
@@ -102,7 +123,7 @@ class WorkerPoolTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=1, retry_budget=2),
             now=200,
             active_attempts=[
-                self.attempt("task-a", attempt=3, lease_id="historical", status="completed"),
+                self.attempt("task-a", attempt=3, lease_id="historical", status="failed"),
             ],
         )
         self.assertEqual(plan.decision_for("task-a").action, "blocked")

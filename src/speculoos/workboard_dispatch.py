@@ -153,6 +153,12 @@ class ObservedWorkboardAttempt:
         closeout = _text(value.get("closeout_status")) or None
         if closeout is not None and closeout not in {"pending", "ready", "blocked", "closed"}:
             raise ValueError(f"Workboard dispatch closeout status is unsupported: {closeout}")
+        started_at = _non_negative_int(value.get("started_at"), field="started_at")
+        last_heartbeat_at = _non_negative_int(
+            value.get("last_heartbeat_at"), field="last_heartbeat_at"
+        )
+        if started_at > last_heartbeat_at:
+            raise ValueError("Workboard dispatch attempt timestamps are inconsistent")
         return cls(
             task_id=task_id,
             card_id=_safe_external_id(value.get("card_id"), field="attempt card_id"),
@@ -165,10 +171,8 @@ class ObservedWorkboardAttempt:
                 if _text(value.get("session_id"))
                 else None
             ),
-            started_at=_non_negative_int(value.get("started_at"), field="started_at"),
-            last_heartbeat_at=_non_negative_int(
-                value.get("last_heartbeat_at"), field="last_heartbeat_at"
-            ),
+            started_at=started_at,
+            last_heartbeat_at=last_heartbeat_at,
             proof_status=proof_status,
             closeout_status=closeout,
         )
@@ -306,6 +310,20 @@ def _candidate_ids(plan: WorkerPoolPlan) -> tuple[str, ...]:
     return tuple(plan.admitted_task_ids)
 
 
+def _plan_digest(plan: WorkboardDispatchPlan) -> str:
+    return canonical_payload_sha256(
+        {
+            "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
+            "operations": [item.canonical_payload for item in plan.operations],
+            "policy": plan.policy.canonical_payload,
+            "frontier_sha256": plan.frontier_sha256,
+            "dispatch_allowed": plan.dispatch_allowed,
+            "mutation_performed": False,
+            "dispatch_performed": False,
+        }
+    )
+
+
 def plan_workboard_dispatch(
     pool_plan: WorkerPoolPlan,
     *,
@@ -340,6 +358,13 @@ def plan_workboard_dispatch(
         item if isinstance(item, ObservedWorkboardAttempt) else ObservedWorkboardAttempt.from_mapping(item)
         for item in observed_attempts
     )
+    for attempt in attempts:
+        if attempt.status == "running" and (
+            attempt.started_at > now or attempt.last_heartbeat_at > now
+        ):
+            raise ValueError(
+                f"Workboard dispatch attempt timestamps cannot be in the future: {attempt.task_id}"
+            )
     by_task_attempts: dict[str, list[ObservedWorkboardAttempt]] = {}
     by_attempt_id: dict[str, ObservedWorkboardAttempt] = {}
     for attempt in attempts:
@@ -524,6 +549,8 @@ def apply_workboard_dispatch(
 
     if not confirm:
         raise PermissionError("Workboard dispatch requires explicit confirmation")
+    if _plan_digest(plan) != plan.plan_sha256:
+        raise RuntimeError("Workboard dispatch plan integrity mismatch")
     policy_digest = _policy_digest(policy_authority)
     if not _policy_allows(policy_authority):
         raise PermissionError("policy authority does not allow Workboard dispatch")
