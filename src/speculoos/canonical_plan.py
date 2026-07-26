@@ -58,10 +58,10 @@ def _norm(value: object) -> object:
     return _text(value) if isinstance(value, str) else value
 
 
-def _load(path: Path, label: str, blockers: list[str], checks: list[dict[str, str]]) -> dict[str, Any] | None:
+def _load(content: bytes, label: str, blockers: list[str], checks: list[dict[str, str]]) -> dict[str, Any] | None:
     try:
-        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        payload = yaml.safe_load(content.decode("utf-8"))
+    except (UnicodeError, yaml.YAMLError) as exc:
         blockers.append(f"cannot read {label}: {exc}")
         checks.append(_check(label, "blocked", str(exc)))
         return None
@@ -69,7 +69,7 @@ def _load(path: Path, label: str, blockers: list[str], checks: list[dict[str, st
         blockers.append(f"{label} must be a YAML mapping")
         checks.append(_check(label, "blocked", "not a mapping"))
         return None
-    checks.append(_check(label, "passed", str(path)))
+    checks.append(_check(label, "passed", "verified artifact snapshot"))
     return payload
 
 
@@ -87,38 +87,63 @@ def _git(repo: Path, *args: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def _verify_artifact_path(repo: Path, expected_head: str, path: Path, label: str) -> str | None:
-    """Return a blocker when a validation input is not the expected commit blob."""
+def _git_hash_bytes(repo: Path, content: bytes) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), "hash-object", "--stdin"],
+            check=False,
+            input=content,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except OSError:
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("ascii", "replace").strip()
+
+
+def _read_verified_artifact(
+    repo: Path,
+    expected_head: str,
+    path: Path,
+    label: str,
+) -> tuple[bytes | None, str | None]:
+    """Read one immutable snapshot and bind that same snapshot to expected HEAD."""
     try:
         resolved_repo = repo.resolve()
         resolved_path = path.resolve(strict=False)
         lexical_path = path.absolute()
         relative_path = resolved_path.relative_to(resolved_repo)
     except (OSError, ValueError):
-        return f"{label} path must stay inside the repository"
+        return None, f"{label} path must stay inside the repository"
     if lexical_path != resolved_path or path.is_symlink():
-        return f"{label} path must not be a symlink or path traversal"
+        return None, f"{label} path must not be a symlink or path traversal"
     if not path.is_file():
-        return f"{label} path is not a regular file"
+        return None, f"{label} path is not a regular file"
     relative = relative_path.as_posix()
     expected_blob = _git(repo, "rev-parse", f"{expected_head}:{relative}")
     expected_type = _git(repo, "cat-file", "-t", expected_blob or "")
-    actual_blob = _git(repo, "hash-object", "--", str(path))
     if not expected_blob or expected_type != "blob":
-        return f"{label} path is not a tracked blob in expected HEAD"
-    if not actual_blob or actual_blob != expected_blob:
-        return f"{label} path content does not match expected HEAD"
-    return None
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _fact_sha256(path: Path, label: str, blockers: list[str], checks: list[dict[str, str]]) -> str:
+        return None, f"{label} path is not a tracked blob in expected HEAD"
     try:
-        return _sha256(path)
+        content = path.read_bytes()
     except OSError as exc:
+        return None, f"cannot read {label}: {exc}"
+    actual_blob = _git_hash_bytes(repo, content)
+    if not actual_blob or actual_blob != expected_blob:
+        return None, f"{label} path content does not match expected HEAD"
+    return content, None
+
+
+def _sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _fact_sha256(content: bytes, label: str, blockers: list[str], checks: list[dict[str, str]]) -> str:
+    try:
+        return _sha256(content)
+    except (OSError, TypeError, ValueError) as exc:
         detail = f"cannot hash {label}: {exc}"
         blockers.append(detail)
         checks.append(_check(f"{label}_sha256", "blocked", str(exc)))
@@ -301,19 +326,20 @@ def validate_canonical_plan(
         blockers.append(f"checked-out HEAD does not match --expected-head: {actual_head or 'unknown'}")
     checks.append(_check("git_head_provenance", "passed" if actual_head and actual_head == (expected_head or '').lower() else "blocked", actual_head or "unknown"))
 
-    safe_paths: dict[str, Path] = {}
+    safe_snapshots: dict[str, bytes] = {}
     if expected_head and _SHA_RE.fullmatch(expected_head):
         for label, path in paths.items():
-            blocker = _verify_artifact_path(repo, expected_head.lower(), path, label)
+            content, blocker = _read_verified_artifact(repo, expected_head.lower(), path, label)
             if blocker:
                 blockers.append(blocker)
                 checks.append(_check(f"{label}_provenance", "blocked", blocker))
             else:
-                safe_paths[label] = path
-                checks.append(_check(f"{label}_provenance", "passed", str(path)))
+                assert content is not None
+                safe_snapshots[label] = content
+                checks.append(_check(f"{label}_provenance", "passed", "verified artifact snapshot"))
     loaded = {
-        label: _load(path, label, blockers, checks) if label in safe_paths else None
-        for label, path in paths.items()
+        label: _load(safe_snapshots[label], label, blockers, checks) if label in safe_snapshots else None
+        for label in paths
     }
     fresque, feuilleton = loaded["fresque"], loaded["feuilleton"]
 
@@ -386,8 +412,8 @@ def validate_canonical_plan(
         "feuilleton_sha256": "unavailable",
     }
     for label in ("fresque", "feuilleton"):
-        if label in safe_paths:
-            facts[f"{label}_sha256"] = _fact_sha256(safe_paths[label], label, blockers, checks)
+        if label in safe_snapshots:
+            facts[f"{label}_sha256"] = _fact_sha256(safe_snapshots[label], label, blockers, checks)
 
     return {
         "command": "canonical validate",

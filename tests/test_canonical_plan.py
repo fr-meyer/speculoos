@@ -223,6 +223,15 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertTrue(any("cannot read croquis" in blocker for blocker in report["blockers"]))
 
+    def test_verified_artifacts_use_one_snapshot_for_parse_and_hash(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        read_bytes_impl = Path.read_bytes
+        with mock.patch("pathlib.Path.read_bytes", autospec=True, side_effect=read_bytes_impl) as read_bytes:
+            report = self._run(paths)
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        self.assertEqual(read_bytes.call_count, len(paths))
+
     def test_fact_hash_read_error_fails_closed(self) -> None:
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)
