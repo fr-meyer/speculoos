@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
-from .worker_pool import AdmissionCandidate, WorkerPoolPlan
+from .worker_pool import WorkerPoolPlan
 
 WORKBOARD_DISPATCH_INTERFACE_VERSION = "1"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch_reconcile"
