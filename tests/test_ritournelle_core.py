@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import unittest
 
+from speculoos.external_reconcile import ExternalAction, ExternalJournalEvent, RemoteObservation
 from speculoos.ritournelle_core import (
     CORE_INTERFACE_VERSION,
     ActiveLease,
     ReducerState,
     SelectedTask,
+    apply_external_checkpoint,
+    plan_restart_reconciliation,
+    replay_external_journal,
 )
 from speculoos.ritournelle_execution import (
     EXECUTION_INTERFACE_VERSION,
@@ -25,6 +29,10 @@ from speculoos.ritournelle_supervisor import (
     StopPolicy,
     stop_reasons,
 )
+
+
+HEAD = "a" * 40
+PAYLOAD = "b" * 64
 
 
 class RitournelleBoundaryTests(unittest.TestCase):
@@ -124,6 +132,54 @@ class RitournelleBoundaryTests(unittest.TestCase):
         policy = StopPolicy(max_transitions=2, deadline_unix=10)
         self.assertEqual(stop_reasons(policy, transition_count=2, now=5), ["ritournelle reducer transition limit is exhausted"])
         self.assertEqual(stop_reasons(policy, transition_count=1, now=11), ["ritournelle reducer deadline has elapsed"])
+
+
+class RitournelleExternalCoreTests(unittest.TestCase):
+    def action(self) -> ExternalAction:
+        return ExternalAction(
+            action_id="action-a",
+            kind="pr",
+            idempotency_key="key-action-a",
+            repository="repo/project",
+            project_id="project",
+            task_id="task-a",
+            expected_head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+        )
+
+    def test_replay_checkpoint_projects_external_state_without_mutating_input(self) -> None:
+        action = self.action()
+        event = ExternalJournalEvent(
+            sequence=1,
+            event_id="event-1",
+            action_id=action.action_id,
+            idempotency_key=action.idempotency_key,
+            status="started",
+            attempt=1,
+            expected_head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+        )
+        checkpoint = replay_external_journal([event])
+        state = ReducerState(plan_sha256=PAYLOAD)
+        projected = apply_external_checkpoint(state, checkpoint)
+        self.assertEqual(state.external_actions, ())
+        self.assertEqual(projected.external_last_sequence, 1)
+        self.assertEqual(projected.external_actions[0].status, "pending")
+        self.assertEqual(projected.external_actions[0].attempts, 1)
+        self.assertNotEqual(state.fingerprint(), projected.fingerprint())
+
+    def test_restart_plan_is_read_only_and_uses_core_seam(self) -> None:
+        action = self.action()
+        state = ReducerState(plan_sha256="project-plan")
+        plan = plan_restart_reconciliation(
+            state,
+            [action],
+            observations=[RemoteObservation(action.idempotency_key, "pr", "completed", "pr-1", HEAD, PAYLOAD)],
+        )
+        self.assertEqual(plan.decision_for(action.action_id).action, "noop")
+        self.assertFalse(plan.mutation_performed)
+        self.assertFalse(plan.external_call_performed)
+        self.assertEqual(state.external_actions, ())
 
 
 if __name__ == "__main__":
