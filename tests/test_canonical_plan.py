@@ -120,6 +120,26 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         report = self._run(paths)
         self.assertIn("Fresque and Feuilleton dependency edges diverge", report["blockers"])
 
+    def test_feuilleton_episode_ids_must_be_unique(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["feuilleton"])
+        payload["episodes"][1]["id"] = payload["episodes"][0]["id"]
+        self._dump(paths["feuilleton"], payload)
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertIn("canonical Feuilleton episode ids must be unique and non-empty", report["blockers"])
+
+    def test_feuilleton_episode_ids_must_be_non_empty(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["feuilleton"])
+        payload["episodes"][0]["id"] = ""
+        self._dump(paths["feuilleton"], payload)
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertIn("canonical Feuilleton episode ids must be unique and non-empty", report["blockers"])
+
     def test_lifecycle_prerequisite_cannot_be_removed(self) -> None:
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)

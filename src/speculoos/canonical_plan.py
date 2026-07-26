@@ -167,7 +167,12 @@ def _scan_private(value: object, path: str = "root") -> list[str]:
     return hits
 
 
-def _task_maps(fresque: dict[str, Any], feuilleton: dict[str, Any], blockers: list[str], checks: list[dict[str, str]]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+def _task_maps(
+    fresque: dict[str, Any],
+    feuilleton: dict[str, Any],
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, str]]:
     raw_fresque_items = fresque.get("tasks", [])
     raw_episode_items = feuilleton.get("episodes", [])
     if not isinstance(raw_fresque_items, list):
@@ -186,12 +191,23 @@ def _task_maps(fresque: dict[str, Any], feuilleton: dict[str, Any], blockers: li
         blockers.append("canonical Fresque task ids must be unique and non-empty")
     if len(episodes) != len(episode_items):
         blockers.append("canonical Feuilleton task_id values must be unique and non-empty")
+    episode_ids = [_text(item.get("id")) for item in episode_items]
+    episode_ids_valid = bool(episode_ids) and all(episode_ids) and len(set(episode_ids)) == len(episode_ids)
+    if not episode_ids_valid:
+        blockers.append("canonical Feuilleton episode ids must be unique and non-empty")
+        checks.append(_check("feuilleton_episode_ids", "blocked", "unique non-empty ids required"))
+    else:
+        checks.append(_check("feuilleton_episode_ids", "passed", str(len(episode_ids))))
     if set(fresque) != set(episodes):
         blockers.append("Fresque and Feuilleton task identity sets diverge")
         checks.append(_check("contract_identity_parity", "blocked", f"fresque={len(fresque)} feuilleton={len(episodes)}"))
     else:
         checks.append(_check("contract_identity_parity", "passed", str(len(fresque))))
-    return fresque, episodes
+    episode_id_to_task = {
+        _text(item.get("id")): task_id
+        for task_id, item in episodes.items()
+    } if episode_ids_valid and len(episodes) == len(episode_items) else {}
+    return fresque, episodes, episode_id_to_task
 
 
 def _dependency_map(items: dict[str, dict[str, Any]], *, episode_ids: dict[str, str] | None = None) -> dict[str, set[str]]:
@@ -353,8 +369,7 @@ def validate_canonical_plan(
     if fresque and feuilleton:
         if _text(fresque.get("id")) != _text(feuilleton.get("id")):
             blockers.append("Fresque and Feuilleton project ids diverge")
-        fresque_tasks, feuilleton_tasks = _task_maps(fresque, feuilleton, blockers, checks)
-        episode_id_to_task = {_text(item.get("id")): task_id for task_id, item in feuilleton_tasks.items()}
+        fresque_tasks, feuilleton_tasks, episode_id_to_task = _task_maps(fresque, feuilleton, blockers, checks)
         fresque_deps = _dependency_map(fresque_tasks)
         feuilleton_deps = _dependency_map(feuilleton_tasks, episode_ids=episode_id_to_task)
         if fresque_deps != feuilleton_deps:
