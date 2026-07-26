@@ -174,7 +174,9 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         symlink = self.test_repo / "symlink.yaml"
         symlink.symlink_to(self.test_repo / paths["croquis"])
         paths["croquis"] = symlink.relative_to(self.test_repo)
-        report = self._run(paths)
+        with mock.patch("speculoos.canonical_plan._sha256", wraps=__import__("speculoos.canonical_plan", fromlist=["_sha256"])._sha256) as hashed:
+            report = self._run(paths)
+        self.assertNotIn(symlink, [call.args[0] for call in hashed.call_args_list])
         self.assertTrue(any("croquis path must not be a symlink" in blocker for blocker in report["blockers"]))
 
     def test_artifact_provenance_rejects_out_of_repository_file(self) -> None:
@@ -184,8 +186,18 @@ class CanonicalPlanValidationTests(unittest.TestCase):
             outside = Path(outside_dir) / "outside.yaml"
             shutil.copy2(self.test_repo / paths["croquis"], outside)
             paths["croquis"] = outside
-            report = self._run(paths)
+            with mock.patch("speculoos.canonical_plan._sha256", wraps=__import__("speculoos.canonical_plan", fromlist=["_sha256"])._sha256) as hashed:
+                report = self._run(paths)
+            self.assertNotIn(outside, [call.args[0] for call in hashed.call_args_list])
         self.assertTrue(any("croquis path must stay inside the repository" in blocker for blocker in report["blockers"]))
+
+    def test_fact_hash_read_error_fails_closed(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        with mock.patch("speculoos.canonical_plan._sha256", side_effect=OSError("file disappeared")):
+            report = self._run(paths)
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(any("cannot hash fresque" in blocker for blocker in report["blockers"]))
 
     def test_publication_metadata_head_mismatch_is_blocked(self) -> None:
         temp, paths = self._bundle()

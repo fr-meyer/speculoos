@@ -115,6 +115,16 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _fact_sha256(path: Path, label: str, blockers: list[str], checks: list[dict[str, str]]) -> str:
+    try:
+        return _sha256(path)
+    except OSError as exc:
+        detail = f"cannot hash {label}: {exc}"
+        blockers.append(detail)
+        checks.append(_check(f"{label}_sha256", "blocked", str(exc)))
+        return "unavailable"
+
+
 def _scan_private(value: object, path: str = "root") -> list[str]:
     hits: list[str] = []
     if isinstance(value, dict):
@@ -351,16 +361,21 @@ def validate_canonical_plan(
     else:
         checks.append(_check("public_data_scan", "passed", "no private-path or secret-like values"))
 
+    facts = {
+        "expected_head": expected_head or "missing",
+        "actual_head": actual_head or "unknown",
+        "fresque_sha256": "unavailable",
+        "feuilleton_sha256": "unavailable",
+    }
+    for label in ("fresque", "feuilleton"):
+        if label in safe_paths:
+            facts[f"{label}_sha256"] = _fact_sha256(safe_paths[label], label, blockers, checks)
+
     return {
         "command": "canonical validate",
         "repo": str(repo),
         "status": "blocked" if blockers else "ok",
-        "facts": {
-            "expected_head": expected_head or "missing",
-            "actual_head": actual_head or "unknown",
-            "fresque_sha256": _sha256(paths["fresque"]) if paths["fresque"].is_file() else "missing",
-            "feuilleton_sha256": _sha256(paths["feuilleton"]) if paths["feuilleton"].is_file() else "missing",
-        },
+        "facts": facts,
         "warnings": warnings,
         "blockers": sorted(dict.fromkeys(blockers)),
         "checks": checks,
