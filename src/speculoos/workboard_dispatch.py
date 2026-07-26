@@ -323,13 +323,19 @@ def plan_workboard_dispatch(
     )
     by_task: dict[str, WorkboardCardMapping] = {}
     by_card: dict[str, WorkboardCardMapping] = {}
+    by_idempotency: dict[str, WorkboardCardMapping] = {}
     for mapping in mappings:
         if mapping.task_id in by_task:
             raise ValueError(f"Workboard dispatch has duplicate task mapping: {mapping.task_id}")
         if mapping.card_id in by_card:
             raise ValueError(f"Workboard dispatch has duplicate card mapping: {mapping.card_id}")
+        if mapping.idempotency_key in by_idempotency:
+            raise ValueError(
+                f"Workboard dispatch has duplicate idempotency mapping: {mapping.idempotency_key}"
+            )
         by_task[mapping.task_id] = mapping
         by_card[mapping.card_id] = mapping
+        by_idempotency[mapping.idempotency_key] = mapping
     attempts = tuple(
         item if isinstance(item, ObservedWorkboardAttempt) else ObservedWorkboardAttempt.from_mapping(item)
         for item in observed_attempts

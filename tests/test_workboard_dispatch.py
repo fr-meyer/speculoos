@@ -197,6 +197,15 @@ class WorkboardDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "workspace"):
             WorkboardCardMapping.from_mapping({**self.mapping, "workspace": "/tmp/../unsafe"})
 
+        duplicate_key = {**self.mapping, "task_id": "task-b", "card_id": "card-b"}
+        with self.assertRaisesRegex(ValueError, "duplicate idempotency"):
+            plan_workboard_dispatch(
+                self.pool,
+                card_mappings=[self.mapping, duplicate_key],
+                policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+                now=100,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
