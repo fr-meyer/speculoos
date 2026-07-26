@@ -23,7 +23,8 @@
         "speculoos/exact-head-review-reconcile-v1",
         "speculoos/reprise-execute-v1",
         "speculoos/integration-closeout-advance-v1",
-        "speculoos/ritournelle-supervisor-v1"
+        "speculoos/ritournelle-supervisor-v1",
+        "speculoos/review-hardening-v1"
       ],
       "pr_actor": "franck_user_pr_author",
       "future_pr_actor": "le_commis_app",
