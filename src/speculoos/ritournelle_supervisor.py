@@ -1,22 +1,47 @@
-"""Versioned supervision stop-policy seam for bounded Ritournelle runs."""
+"""Pure, bounded Ritournelle supervisor planning.
+
+The supervisor coordinates ready task lanes but deliberately does not launch
+workers or call Git, GitHub, Workboard, or another external service. A future
+adapter may consume the machine-readable report; this module remains the
+restart-safe policy and state boundary.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any, Iterable, Mapping
+
+from .task_metadata import canonical_payload_sha256
 
 SUPERVISOR_INTERFACE_VERSION = "1"
+STOP_REASONS = frozenset(
+    {
+        "exhausted",
+        "blocked",
+        "pending",
+        "paused",
+        "cancelled",
+        "kill_switch",
+        "max_steps",
+        "max_attempts",
+        "max_external_calls",
+        "wall_time",
+        "lease_expired",
+    }
+)
+LANE_RESULTS = frozenset({"completed", "blocked", "pending", "failed"})
 
 
 @dataclass(frozen=True)
 class StopPolicy:
-    """Bounded execution limits evaluated before a journal transition."""
+    """Compatibility policy for the replay-safe reducer boundary."""
 
     max_transitions: int
     deadline_unix: int | None = None
 
 
 def stop_reasons(policy: StopPolicy, *, transition_count: int, now: int) -> list[str]:
-    """Return deterministic stop reasons for the current reducer state."""
+    """Return the legacy deterministic reducer stop reasons."""
 
     reasons: list[str] = []
     if transition_count >= policy.max_transitions:
@@ -26,4 +51,483 @@ def stop_reasons(policy: StopPolicy, *, transition_count: int, now: int) -> list
     return reasons
 
 
-__all__ = ["SUPERVISOR_INTERFACE_VERSION", "StopPolicy", "stop_reasons"]
+def _text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _safe(value: object, *, field: str, max_length: int = 512) -> str:
+    text = _text(value)
+    if (
+        not text
+        or len(text) > max_length
+        or any(char.isspace() or ord(char) < 32 for char in text)
+        or ".." in text
+        or "//" in text
+    ):
+        raise ValueError(f"ritournelle supervisor {field} is unsafe")
+    return text
+
+
+def _non_negative(value: object, *, field: str, default: int = 0) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"ritournelle supervisor {field} must be a non-negative integer")
+    return value
+
+
+def _positive(value: object, *, field: str, default: int) -> int:
+    result = _non_negative(value, field=field, default=default)
+    if result < 1:
+        raise ValueError(f"ritournelle supervisor {field} must be positive")
+    return result
+
+
+def _paths(values: Iterable[object]) -> tuple[str, ...]:
+    return tuple(sorted({_safe(value, field="path", max_length=1024) for value in values if _text(value)}))
+
+
+def _overlap(left: Iterable[str], right: Iterable[str]) -> bool:
+    return bool(set(left) & set(right))
+
+
+@dataclass(frozen=True)
+class TaskLane:
+    """Immutable ready-queue contract consumed by the supervisor."""
+
+    task_id: str
+    dependencies: tuple[str, ...] = ()
+    read_paths: tuple[str, ...] = ()
+    write_paths: tuple[str, ...] = ()
+    resource_class: str = "default"
+    priority: int = 0
+    external_actions: int = 0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "task_id", _safe(self.task_id, field="task_id"))
+        object.__setattr__(self, "dependencies", tuple(sorted({_safe(item, field="dependency") for item in self.dependencies})))
+        object.__setattr__(self, "read_paths", _paths(self.read_paths))
+        object.__setattr__(self, "write_paths", _paths(self.write_paths))
+        object.__setattr__(self, "resource_class", _safe(self.resource_class, field="resource_class"))
+        object.__setattr__(self, "priority", _non_negative(self.priority, field="priority"))
+        object.__setattr__(self, "external_actions", _non_negative(self.external_actions, field="external_actions"))
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "TaskLane":
+        if not isinstance(value, Mapping):
+            raise ValueError("ritournelle supervisor lane must be a mapping")
+        return cls(
+            task_id=_text(value.get("task_id") or value.get("id")),
+            dependencies=tuple(value.get("dependencies") or ()),
+            read_paths=tuple(value.get("read_paths") or value.get("reads") or ()),
+            write_paths=tuple(value.get("write_paths") or value.get("writes") or ()),
+            resource_class=_text(value.get("resource_class") or value.get("resource") or "default"),
+            priority=_non_negative(value.get("priority"), field="priority"),
+            external_actions=_non_negative(value.get("external_actions"), field="external_actions"),
+        )
+
+    @property
+    def identity(self) -> str:
+        return f"lane:{self.task_id}:{canonical_payload_sha256(self.canonical_payload)}"
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "dependencies": list(self.dependencies),
+            "read_paths": list(self.read_paths),
+            "write_paths": list(self.write_paths),
+            "resource_class": self.resource_class,
+            "priority": self.priority,
+            "external_actions": self.external_actions,
+        }
+
+
+@dataclass(frozen=True)
+class SupervisorPolicy:
+    max_parallel: int = 4
+    max_steps: int = 100
+    max_attempts: int = 3
+    max_external_calls: int = 0
+    max_wall_time_seconds: int = 3600
+    lease_ttl_seconds: int = 300
+    resource_limits: tuple[tuple[str, int], ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "max_parallel", _positive(self.max_parallel, field="max_parallel", default=4))
+        object.__setattr__(self, "max_steps", _positive(self.max_steps, field="max_steps", default=100))
+        object.__setattr__(self, "max_attempts", _positive(self.max_attempts, field="max_attempts", default=3))
+        object.__setattr__(self, "max_external_calls", _non_negative(self.max_external_calls, field="max_external_calls"))
+        object.__setattr__(self, "max_wall_time_seconds", _positive(self.max_wall_time_seconds, field="max_wall_time_seconds", default=3600))
+        object.__setattr__(self, "lease_ttl_seconds", _positive(self.lease_ttl_seconds, field="lease_ttl_seconds", default=300))
+        limits: list[tuple[str, int]] = []
+        for resource, limit in self.resource_limits:
+            limits.append((_safe(resource, field="resource_limit"), _positive(limit, field="resource_limit_value", default=1)))
+        object.__setattr__(self, "resource_limits", tuple(sorted(set(limits))))
+
+    @property
+    def resource_limit_map(self) -> dict[str, int]:
+        return dict(self.resource_limits)
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "max_parallel": self.max_parallel,
+            "max_steps": self.max_steps,
+            "max_attempts": self.max_attempts,
+            "max_external_calls": self.max_external_calls,
+            "max_wall_time_seconds": self.max_wall_time_seconds,
+            "lease_ttl_seconds": self.lease_ttl_seconds,
+            "resource_limits": [list(item) for item in self.resource_limits],
+        }
+
+
+@dataclass(frozen=True)
+class SupervisorState:
+    completed_task_ids: tuple[str, ...] = ()
+    blocked_task_ids: tuple[str, ...] = ()
+    attempts: tuple[tuple[str, int], ...] = ()
+    active_leases: tuple[tuple[str, str], ...] = ()
+    steps: int = 0
+    external_calls: int = 0
+    elapsed_seconds: int = 0
+    lease_renewals: int = 0
+    event_ids: tuple[str, ...] = ()
+    history: tuple[str, ...] = ()
+
+    @property
+    def completed(self) -> frozenset[str]:
+        return frozenset(self.completed_task_ids)
+
+    @property
+    def blocked(self) -> frozenset[str]:
+        return frozenset(self.blocked_task_ids)
+
+    @property
+    def attempt_map(self) -> dict[str, int]:
+        return dict(self.attempts)
+
+    @property
+    def lease_map(self) -> dict[str, str]:
+        return dict(self.active_leases)
+
+    @property
+    def fingerprint(self) -> str:
+        return canonical_payload_sha256(self.canonical_payload)
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "completed_task_ids": list(self.completed_task_ids),
+            "blocked_task_ids": list(self.blocked_task_ids),
+            "attempts": [list(item) for item in self.attempts],
+            "active_leases": [list(item) for item in self.active_leases],
+            "steps": self.steps,
+            "external_calls": self.external_calls,
+            "elapsed_seconds": self.elapsed_seconds,
+            "lease_renewals": self.lease_renewals,
+            "event_ids": list(self.event_ids),
+            "history": list(self.history),
+        }
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any] | None) -> "SupervisorState":
+        if value is None:
+            return cls()
+        if not isinstance(value, Mapping):
+            raise ValueError("ritournelle supervisor state must be a mapping")
+        completed = tuple(sorted({_safe(item, field="completed_task_id") for item in value.get("completed_task_ids", ())}))
+        blocked = tuple(sorted({_safe(item, field="blocked_task_id") for item in value.get("blocked_task_ids", ())}))
+        attempts = tuple(sorted((_safe(key, field="attempt_task_id"), _non_negative(amount, field="attempts")) for key, amount in (value.get("attempts") or {}).items()))
+        leases = tuple(sorted((_safe(key, field="lease_task_id"), _safe(token, field="lease_token")) for key, token in (value.get("active_leases") or {}).items()))
+        event_ids = tuple(sorted({_safe(item, field="event_id") for item in value.get("event_ids", ())}))
+        history = tuple(_safe(item, field="history_event", max_length=2048) for item in value.get("history", ()))
+        return cls(
+            completed_task_ids=completed,
+            blocked_task_ids=blocked,
+            attempts=attempts,
+            active_leases=leases,
+            steps=_non_negative(value.get("steps"), field="steps"),
+            external_calls=_non_negative(value.get("external_calls"), field="external_calls"),
+            elapsed_seconds=_non_negative(value.get("elapsed_seconds"), field="elapsed_seconds"),
+            lease_renewals=_non_negative(value.get("lease_renewals"), field="lease_renewals"),
+            event_ids=event_ids,
+            history=history,
+        )
+
+
+@dataclass(frozen=True)
+class SupervisorReport:
+    status: str
+    stop_reason: str
+    next_safe_action: str
+    state: SupervisorState
+    selected_task_ids: tuple[str, ...]
+    skipped_conflicts: tuple[str, ...]
+    plan_sha256: str
+    external_call_performed: bool = False
+    mutation_performed: bool = False
+
+    @property
+    def dispatched_task_ids(self) -> tuple[str, ...]:
+        return tuple(sorted(self.state.attempt_map))
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "interface_version": SUPERVISOR_INTERFACE_VERSION,
+            "status": self.status,
+            "stop_reason": self.stop_reason,
+            "next_safe_action": self.next_safe_action,
+            "state": self.state.canonical_payload,
+            "selected_task_ids": list(self.selected_task_ids),
+            "dispatched_task_ids": list(self.dispatched_task_ids),
+            "skipped_conflicts": list(self.skipped_conflicts),
+            "plan_sha256": self.plan_sha256,
+            "external_call_performed": self.external_call_performed,
+            "mutation_performed": self.mutation_performed,
+        }
+
+    def as_dict(self) -> dict[str, Any]:
+        return self.canonical_payload
+
+
+def _normalize_lanes(lanes: Iterable[TaskLane | Mapping[str, Any]]) -> tuple[TaskLane, ...]:
+    parsed = tuple(item if isinstance(item, TaskLane) else TaskLane.from_mapping(item) for item in lanes)
+    if len({item.task_id for item in parsed}) != len(parsed):
+        raise ValueError("ritournelle supervisor lanes must have unique task ids")
+    return tuple(sorted(parsed, key=lambda item: (-item.priority, item.task_id)))
+
+
+def _ready_lanes(lanes: tuple[TaskLane, ...], state: SupervisorState) -> tuple[TaskLane, ...]:
+    terminal = state.completed | state.blocked
+    return tuple(item for item in lanes if item.task_id not in terminal and set(item.dependencies) <= terminal)
+
+
+def _select_lanes(
+    lanes: tuple[TaskLane, ...],
+    state: SupervisorState,
+    policy: SupervisorPolicy,
+) -> tuple[tuple[TaskLane, ...], tuple[str, ...]]:
+    selected: list[TaskLane] = []
+    skipped: list[str] = []
+    resources: dict[str, int] = {}
+    writes: list[str] = []
+    for lane in _ready_lanes(lanes, state):
+        if len(selected) >= policy.max_parallel:
+            skipped.append(f"parallel_limit:{lane.task_id}")
+            continue
+        limit = policy.resource_limit_map.get(lane.resource_class)
+        if limit is not None and resources.get(lane.resource_class, 0) >= limit:
+            skipped.append(f"resource_limit:{lane.task_id}:{lane.resource_class}")
+            continue
+        if _overlap(writes, lane.write_paths):
+            skipped.append(f"write_conflict:{lane.task_id}")
+            continue
+        selected.append(lane)
+        writes.extend(lane.write_paths)
+        resources[lane.resource_class] = resources.get(lane.resource_class, 0) + 1
+    return tuple(selected), tuple(skipped)
+
+
+def _report(
+    *,
+    status: str,
+    reason: str,
+    next_action: str,
+    state: SupervisorState,
+    selected: tuple[str, ...],
+    skipped: tuple[str, ...],
+    lanes: tuple[TaskLane, ...],
+    policy: SupervisorPolicy,
+) -> SupervisorReport:
+    digest = canonical_payload_sha256(
+        {
+            "lanes": [item.canonical_payload for item in lanes],
+            "policy": policy.canonical_payload,
+            "state": state.canonical_payload,
+            "status": status,
+            "stop_reason": reason,
+            "next_safe_action": next_action,
+            "selected_task_ids": list(selected),
+            "skipped_conflicts": list(skipped),
+        }
+    )
+    return SupervisorReport(
+        status=status,
+        stop_reason=reason,
+        next_safe_action=next_action,
+        state=state,
+        selected_task_ids=selected,
+        skipped_conflicts=skipped,
+        plan_sha256=digest,
+        external_call_performed=False,
+        mutation_performed=False,
+    )
+
+
+def run_supervisor(
+    lanes: Iterable[TaskLane | Mapping[str, Any]],
+    *,
+    state: SupervisorState | Mapping[str, Any] | None = None,
+    policy: SupervisorPolicy = SupervisorPolicy(),
+    controls: Iterable[str] = (),
+    results: Mapping[str, str] | None = None,
+    cycle_seconds: int = 1,
+) -> SupervisorReport:
+    """Run bounded local supervisor transitions without launching any worker.
+
+    ``results`` is an optional deterministic test/adaptor input. When omitted,
+    selected lanes are treated as locally completed proposals; no external
+    action is performed. A resumed state skips completed/blocked task ids and
+    therefore cannot create a second completion event.
+    """
+
+    lane_items = _normalize_lanes(lanes)
+    current = state if isinstance(state, SupervisorState) else SupervisorState.from_mapping(state)
+    if cycle_seconds < 0:
+        raise ValueError("ritournelle supervisor cycle_seconds must be non-negative")
+    control_set = {_text(item).lower() for item in controls if _text(item)}
+    if control_set - {"pause", "cancel", "kill_switch"}:
+        raise ValueError("ritournelle supervisor control is unsupported")
+    result_map = dict(results or {})
+    last_skipped: tuple[str, ...] = ()
+    for task_id, result in result_map.items():
+        if task_id not in {item.task_id for item in lane_items}:
+            raise ValueError(f"ritournelle supervisor result references unknown task: {task_id}")
+        if result not in LANE_RESULTS:
+            raise ValueError(f"ritournelle supervisor lane result is unsupported: {result}")
+
+    if "kill_switch" in control_set:
+        return _report(status="blocked", reason="kill_switch", next_action="clear kill-switch before resuming", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
+    if "cancel" in control_set:
+        return _report(status="cancelled", reason="cancelled", next_action="start a new run after cancellation review", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
+    if "pause" in control_set:
+        return _report(status="paused", reason="paused", next_action="resume with the same state fingerprint", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
+
+    while True:
+        if current.steps >= policy.max_steps:
+            return _report(status="blocked", reason="max_steps", next_action="raise max_steps only after reviewing the state", state=current, selected=(), skipped=last_skipped, lanes=lane_items, policy=policy)
+        if current.elapsed_seconds >= policy.max_wall_time_seconds:
+            return _report(status="blocked", reason="wall_time", next_action="resume from the saved state after a bounded restart", state=current, selected=(), skipped=last_skipped, lanes=lane_items, policy=policy)
+
+        selected, skipped = _select_lanes(lane_items, current, policy)
+        last_skipped = skipped
+        if not selected:
+            ready = _ready_lanes(lane_items, current)
+            unfinished = [item for item in lane_items if item.task_id not in current.completed and item.task_id not in current.blocked]
+            if not unfinished:
+                return _report(status="ok", reason="exhausted", next_action="none", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
+            if not ready:
+                return _report(status="blocked", reason="blocked", next_action="resolve dependency or write conflict blockers", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
+            return _report(status="blocked", reason="blocked", next_action="resolve resource or write conflicts", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
+
+        attempts = current.attempt_map
+        external_delta = sum(item.external_actions for item in selected)
+        if current.external_calls + external_delta > policy.max_external_calls:
+            return _report(status="blocked", reason="max_external_calls", next_action="obtain an explicit external-call budget before resuming", state=current, selected=tuple(item.task_id for item in selected), skipped=skipped, lanes=lane_items, policy=policy)
+        if any(attempts.get(item.task_id, 0) >= policy.max_attempts for item in selected):
+            return _report(status="blocked", reason="max_attempts", next_action="inspect failed lane evidence before retrying", state=current, selected=tuple(item.task_id for item in selected), skipped=skipped, lanes=lane_items, policy=policy)
+
+        selected_ids = tuple(item.task_id for item in selected)
+        next_attempts = dict(attempts)
+        next_leases = current.lease_map
+        next_completed = set(current.completed)
+        next_blocked = set(current.blocked)
+        next_events = set(current.event_ids)
+        next_history = list(current.history)
+        for lane in selected:
+            attempt = next_attempts.get(lane.task_id, 0) + 1
+            next_attempts[lane.task_id] = attempt
+            event_id = f"{lane.identity}:attempt:{attempt}"
+            if event_id in next_events:
+                continue
+            next_events.add(event_id)
+            next_leases[lane.task_id] = f"lease:{lane.identity}:{attempt}"
+            result = result_map.get(lane.task_id, "completed")
+            next_history.append(f"{event_id}:{result}")
+            if result in {"blocked", "failed"}:
+                next_blocked.add(lane.task_id)
+                next_leases.pop(lane.task_id, None)
+            elif result == "completed":
+                next_completed.add(lane.task_id)
+                next_leases.pop(lane.task_id, None)
+
+        current = SupervisorState(
+            completed_task_ids=tuple(sorted(next_completed)),
+            blocked_task_ids=tuple(sorted(next_blocked)),
+            attempts=tuple(sorted(next_attempts.items())),
+            active_leases=tuple(sorted(next_leases.items())),
+            steps=current.steps + 1,
+            external_calls=current.external_calls + external_delta,
+            elapsed_seconds=current.elapsed_seconds + cycle_seconds,
+            lease_renewals=current.lease_renewals + len(selected),
+            event_ids=tuple(sorted(next_events)),
+            history=tuple(next_history),
+        )
+        if any(result_map.get(item.task_id, "completed") == "pending" for item in selected):
+            return _report(status="blocked", reason="pending", next_action="inspect pending lanes before the next transition", state=current, selected=selected_ids, skipped=skipped, lanes=lane_items, policy=policy)
+        if current.blocked and not current.completed >= frozenset(item.task_id for item in lane_items):
+            remaining = [item for item in lane_items if item.task_id not in current.completed and item.task_id not in current.blocked]
+            if not remaining:
+                return _report(status="blocked", reason="blocked", next_action="resolve blocked lane evidence", state=current, selected=selected_ids, skipped=skipped, lanes=lane_items, policy=policy)
+        # Continue to queue selection after every locally completed cycle.
+
+
+def collect_supervisor_run(args: Any) -> dict[str, Any]:
+    """Build a CLI report from explicit task ids; never reads or writes a repo."""
+
+    task_ids = tuple(dict.fromkeys(_safe(item, field="task_id") for item in (getattr(args, "task_ids", None) or ())))
+    lanes = tuple(TaskLane(task_id=item) for item in task_ids)
+    policy = SupervisorPolicy(
+        max_parallel=getattr(args, "max_parallel", 4),
+        max_steps=getattr(args, "max_steps", 100),
+        max_attempts=getattr(args, "max_attempts", 3),
+        max_external_calls=getattr(args, "max_external_calls", 0),
+        max_wall_time_seconds=getattr(args, "max_wall_time_seconds", 3600),
+        lease_ttl_seconds=getattr(args, "lease_ttl_seconds", 300),
+    )
+    controls = []
+    if getattr(args, "pause", False):
+        controls.append("pause")
+    if getattr(args, "cancel", False):
+        controls.append("cancel")
+    if getattr(args, "kill_switch", False):
+        controls.append("kill_switch")
+    report = run_supervisor(lanes, policy=policy, controls=controls)
+    payload = report.as_dict()
+    payload.update(
+        {
+            "command": "ritournelle run",
+            "project_id": getattr(args, "project_id", None),
+            "policy_path": getattr(args, "policy", None),
+            "until": getattr(args, "until", "blocked"),
+            "writes": False,
+            "workers_started": False,
+        }
+    )
+    return payload
+
+
+def supervisor_command(args: Any) -> int:
+    from .ritournelle import emit_report
+
+    report = collect_supervisor_run(args)
+    emit_report(report, bool(getattr(args, "json", False)))
+    return 1 if report["status"] in {"blocked", "cancelled", "paused"} else 0
+
+
+__all__ = [
+    "LANE_RESULTS",
+    "STOP_REASONS",
+    "SUPERVISOR_INTERFACE_VERSION",
+    "StopPolicy",
+    "SupervisorPolicy",
+    "stop_reasons",
+    "SupervisorReport",
+    "SupervisorState",
+    "TaskLane",
+    "collect_supervisor_run",
+    "run_supervisor",
+    "supervisor_command",
+]

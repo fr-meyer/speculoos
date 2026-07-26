@@ -161,3 +161,22 @@ The harness is provider-free and asserts `mutation_performed: false` and
 `external_call_performed: false` for every reconciliation plan. It exercises
 the completed local reconciliation head only; no GitHub, Workboard, worker,
 publish, review, or merge action is performed.
+
+## 2026-07-26 Ritournelle Supervisor Dogfood
+
+Goal: compose the local recovery/simulation seams into one bounded, machine-
+readable supervisor run without granting worker or external authority.
+
+The supervisor dogfood covers:
+
+- three independent lanes selected in one conflict-free cycle;
+- dependency completion returning to queue selection;
+- shared-write and resource-limit exclusion;
+- max-step, max-attempt, external-call, pause, cancel, and kill-switch gates;
+- pending/failed lane stop reasons with explicit next-safe actions;
+- restart from an identical state fingerprint without duplicate completion events.
+
+All reports retain `workers_started: false`, `writes: false`,
+`external_call_performed: false`, and `mutation_performed: false`. The branch is
+stacked locally on the simulation head; no publication, review, merge, or
+external service call is performed.

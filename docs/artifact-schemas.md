@@ -2101,3 +2101,12 @@ release_flow:
 
 Feature PRs target `dev`; release and promotion PRs target `main`; tags and
 releases come from `main`; worktrees are execution isolation, not review units.
+
+## Ritournelle supervisor report
+
+The no-write `ritournelle run` surface emits a bounded supervisor report with
+`status`, `stop_reason`, `next_safe_action`, `state`, `selected_task_ids`,
+`skipped_conflicts`, and `plan_sha256`. The state records completed and blocked
+lanes, attempts, leases, steps, external-call count, elapsed budget, lease
+renewals, event ids, and replay history. `external_call_performed` and
+`mutation_performed` must remain false for this planning-only surface.
