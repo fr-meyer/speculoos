@@ -29,15 +29,14 @@ class ExternalReconciliationTests(unittest.TestCase):
         head: str = HEAD,
         payload: str = PAYLOAD,
     ) -> ExternalAction:
-        return ExternalAction(
-            action_id=action_id,
-            kind=kind,
-            idempotency_key=f"key-{action_id}",
+        return ExternalAction.create(
             repository="repo/project",
             project_id="project",
             task_id="task-a",
+            kind=kind,
             expected_head_sha=head,
             payload_sha256=payload,
+            action_id=action_id,
             attempts=attempts,
         )
 
@@ -225,16 +224,14 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(plan.decision_for(action.action_id).action, "blocked")
         self.assertIn("journal_head_drift", plan.decision_for(action.action_id).blockers)
 
-        duplicate_key = self.action("action-b")
-        duplicate_key = ExternalAction(
-            action_id=duplicate_key.action_id,
-            kind=duplicate_key.kind,
-            idempotency_key=action.idempotency_key,
-            repository=duplicate_key.repository,
-            project_id=duplicate_key.project_id,
-            task_id=duplicate_key.task_id,
-            expected_head_sha=duplicate_key.expected_head_sha,
-            payload_sha256=duplicate_key.payload_sha256,
+        duplicate_key = ExternalAction.create(
+            action_id="action-b",
+            kind=action.kind,
+            repository=action.repository,
+            project_id=action.project_id,
+            task_id=action.task_id,
+            expected_head_sha=action.expected_head_sha,
+            payload_sha256=action.payload_sha256,
         )
         with self.assertRaisesRegex(ValueError, "unique idempotency"):
             self.reconcile([action, duplicate_key])
@@ -255,6 +252,18 @@ class ExternalReconciliationTests(unittest.TestCase):
         decision = plan.decision_for(action.action_id)
         self.assertEqual(decision.action, "blocked")
         self.assertIn("remote_head_missing", decision.blockers)
+
+    def test_idempotency_key_must_match_immutable_action_fields(self) -> None:
+        with self.assertRaisesRegex(ValueError, "not bound"):
+            ExternalAction.create(
+                repository="repo/project",
+                project_id="project",
+                task_id="task-a",
+                kind="pr",
+                expected_head_sha=HEAD,
+                payload_sha256=PAYLOAD,
+                idempotency_key="caller-supplied-key",
+            )
 
 
 if __name__ == "__main__":

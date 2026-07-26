@@ -170,7 +170,7 @@ class ExternalAction:
             normalized_payload = canonical_payload_sha256(payload if payload is not None else {})
         else:
             normalized_payload = _digest(payload_sha256, field="payload_sha256", allow_empty=True)
-        key = idempotency_key or make_idempotency_key(
+        derived_key = make_idempotency_key(
             normalized_repository,
             normalized_project,
             normalized_task,
@@ -178,7 +178,9 @@ class ExternalAction:
             normalized_head,
             normalized_payload,
         )
-        key = _safe(key, field="idempotency_key", max_length=1024)
+        if idempotency_key is not None and _text(idempotency_key) != derived_key:
+            raise ValueError("external reconciliation idempotency key is not bound to immutable action fields")
+        key = derived_key
         identifier = _safe(action_id or key, field="action_id")
         return cls(
             action_id=identifier,
@@ -567,6 +569,17 @@ class ReconciliationPlan:
 
 def _parse_actions(actions: Iterable[ExternalAction | Mapping[str, Any]]) -> tuple[ExternalAction, ...]:
     parsed = tuple(item if isinstance(item, ExternalAction) else ExternalAction.from_mapping(item) for item in actions)
+    for item in parsed:
+        expected_key = make_idempotency_key(
+            item.repository,
+            item.project_id,
+            item.task_id,
+            item.kind,
+            item.expected_head_sha,
+            item.payload_sha256,
+        )
+        if item.idempotency_key != expected_key:
+            raise ValueError("external reconciliation idempotency key is not bound to immutable action fields")
     if len({item.action_id for item in parsed}) != len(parsed):
         raise ValueError("external reconciliation actions must have unique action_id values")
     if len({item.idempotency_key for item in parsed}) != len(parsed):
