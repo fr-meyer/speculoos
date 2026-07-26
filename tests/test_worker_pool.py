@@ -59,13 +59,28 @@ class WorkerPoolTests(unittest.TestCase):
         }
 
     def test_terminal_attempt_does_not_block_new_admission(self) -> None:
+        first = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
         plan = plan_worker_admission(
             [self.candidate("task-a")],
             policy=WorkerPoolPolicy(max_workers=1),
             now=200,
-            active_attempts=[self.attempt("task-a", status="completed")],
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    attempt=first.decision_for("task-a").attempt or 1,
+                    lease_id=first.decision_for("task-a").lease_id or "lease-1",
+                    status="completed",
+                )
+            ],
         )
-        self.assertEqual(plan.decision_for("task-a").action, "admit")
+        decision = plan.decision_for("task-a")
+        self.assertEqual(decision.action, "admit")
+        self.assertEqual(decision.attempt, 2)
+        self.assertNotEqual(decision.lease_id, first.decision_for("task-a").lease_id)
         self.assertEqual(plan.admitted_task_ids, ("task-a",))
 
     def test_ready_frontier_plan_is_admitted_without_mutation(self) -> None:
