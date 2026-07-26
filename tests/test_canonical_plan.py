@@ -79,6 +79,26 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         self.assertEqual(report["status"], "ok", report["blockers"])
         self.assertTrue(any(check["name"] == "publication_metadata_consistency" and "external --expected-head authority" in check["detail"] for check in report["checks"]))
 
+    def test_custom_artifact_paths_match_task_metadata(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        custom_fresque = Path(".speculoos/custom/fresque.yaml")
+        custom_feuilleton = Path(".speculoos/custom/feuilleton.yaml")
+        (self.test_repo / custom_fresque).parent.mkdir(parents=True)
+        shutil.move(self.test_repo / paths["fresque"], self.test_repo / custom_fresque)
+        shutil.move(self.test_repo / paths["feuilleton"], self.test_repo / custom_feuilleton)
+        task = self._load(paths["task"])
+        task["write_paths"] = [
+            custom_fresque.as_posix(),
+            custom_feuilleton.as_posix(),
+        ]
+        self._dump(paths["task"], task)
+        paths["fresque"] = custom_fresque
+        paths["feuilleton"] = custom_feuilleton
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertEqual(report["status"], "ok", report["blockers"])
+
     def test_stale_expected_head_fails_closed(self) -> None:
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)

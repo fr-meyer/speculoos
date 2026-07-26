@@ -303,6 +303,13 @@ def _metadata_heads(payloads: list[tuple[str, dict[str, Any]]]) -> list[tuple[st
     return values
 
 
+def _repo_relative_path(repo: Path, path: Path) -> str:
+    try:
+        return path.resolve(strict=False).relative_to(repo).as_posix()
+    except (OSError, ValueError):
+        return path.as_posix()
+
+
 def validate_canonical_plan(
     repo: Path,
     *,
@@ -380,8 +387,16 @@ def validate_canonical_plan(
         if _text(loaded["task"].get("id")) != canonical_task:
             blockers.append("canonical task metadata id does not match manifest canonical_task")
         write_paths = set(_list(loaded["task"].get("write_paths")))
-        if DEFAULT_FRESQUE not in write_paths or DEFAULT_FEUILLETON not in write_paths:
-            blockers.append("canonical task metadata must declare both source artifact paths")
+        expected_write_paths = {
+            _repo_relative_path(repo, paths["fresque"]),
+            _repo_relative_path(repo, paths["feuilleton"]),
+        }
+        missing_write_paths = expected_write_paths - write_paths
+        if missing_write_paths:
+            blockers.append(
+                "canonical task metadata must declare both source artifact paths: "
+                + ", ".join(sorted(missing_write_paths))
+            )
 
     head_values = _metadata_heads([("manifest", loaded["manifest"] or {}), ("task", loaded["task"] or {}), ("surface", loaded["surface"] or {})])
     metadata_blockers: list[str] = []
