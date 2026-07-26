@@ -41,6 +41,14 @@ class ExternalReconciliationTests(unittest.TestCase):
             attempts=attempts,
         )
 
+    def reconcile(self, actions, **kwargs):
+        action_items = tuple(actions)
+        kwargs.setdefault(
+            "current_heads",
+            {item.repository: HEAD for item in action_items if isinstance(item, ExternalAction)},
+        )
+        return plan_reconciliation(action_items, **kwargs)
+
     def event(
         self,
         sequence: int,
@@ -121,7 +129,7 @@ class ExternalReconciliationTests(unittest.TestCase):
 
     def test_not_started_action_proposes_one_bounded_retry(self) -> None:
         action = self.action()
-        plan = plan_reconciliation([action], policy=ReconciliationPolicy(max_retry_attempts=2))
+        plan = self.reconcile([action], policy=ReconciliationPolicy(max_retry_attempts=2))
         decision = plan.decision_for(action.action_id)
         self.assertEqual(decision.action, "retry_proposed")
         self.assertEqual(decision.outcome, "not_started")
@@ -132,7 +140,7 @@ class ExternalReconciliationTests(unittest.TestCase):
     def test_completed_remote_is_noop_and_duplicate_replay_cannot_repeat_write(self) -> None:
         action = self.action(kind="review")
         journal = [self.event(1, action=action, status="started"), self.event(2, action=action, status="completed")]
-        plan = plan_reconciliation([action], journal_events=journal, observations=[self.observation(action, status="completed")])
+        plan = self.reconcile([action], journal_events=journal, observations=[self.observation(action, status="completed")])
         decision = plan.decision_for(action.action_id)
         self.assertEqual(decision.action, "noop")
         self.assertEqual(decision.outcome, "completed")
@@ -140,25 +148,25 @@ class ExternalReconciliationTests(unittest.TestCase):
 
     def test_pending_and_indeterminate_states_never_blindly_retry(self) -> None:
         action = self.action()
-        pending_remote = plan_reconciliation([action], observations=[self.observation(action, status="pending")])
+        pending_remote = self.reconcile([action], observations=[self.observation(action, status="pending")])
         self.assertEqual(pending_remote.decision_for(action.action_id).action, "wait")
         self.assertEqual(pending_remote.decision_for(action.action_id).outcome, "pending")
 
-        pending_journal = plan_reconciliation([action], journal_events=[self.event(1, action=action, status="started")])
+        pending_journal = self.reconcile([action], journal_events=[self.event(1, action=action, status="started")])
         self.assertEqual(pending_journal.decision_for(action.action_id).action, "inspect")
         self.assertEqual(pending_journal.decision_for(action.action_id).outcome, "indeterminate")
 
-        uncertain = plan_reconciliation([action], observations=[self.observation(action, status="indeterminate")])
+        uncertain = self.reconcile([action], observations=[self.observation(action, status="indeterminate")])
         self.assertEqual(uncertain.decision_for(action.action_id).reason, "inspect_before_retry")
         self.assertEqual(uncertain.decision_for(action.action_id).action, "inspect")
 
     def test_failed_or_stale_remote_can_only_propose_bounded_retry(self) -> None:
         action = self.action(kind="push", attempts=1)
-        failed = plan_reconciliation([action], observations=[self.observation(action, status="failed")])
+        failed = self.reconcile([action], observations=[self.observation(action, status="failed")])
         self.assertEqual(failed.decision_for(action.action_id).action, "retry_proposed")
         self.assertEqual(failed.decision_for(action.action_id).attempt, 2)
 
-        exhausted = plan_reconciliation(
+        exhausted = self.reconcile(
             [self.action(kind="push", attempts=2)],
             policy=ReconciliationPolicy(max_retry_attempts=2),
         )
@@ -166,22 +174,22 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(exhausted_decision.reason, "retry_budget_exhausted")
         self.assertEqual(exhausted_decision.action, "blocked")
 
-        stale = plan_reconciliation([self.action(kind="advancement")], observations=[self.observation(self.action(kind="advancement"), status="stale")])
+        stale = self.reconcile([self.action(kind="advancement")], observations=[self.observation(self.action(kind="advancement"), status="stale")])
         self.assertEqual(stale.decision_for("action-a").action, "retry_proposed")
 
     def test_exact_head_payload_and_duplicate_remote_state_fail_closed(self) -> None:
         action = self.action()
-        head_drift = plan_reconciliation([action], current_heads={action.repository: OTHER_HEAD})
+        head_drift = self.reconcile([action], current_heads={action.repository: OTHER_HEAD})
         self.assertEqual(head_drift.decision_for(action.action_id).action, "blocked")
         self.assertIn(f"local_head:{OTHER_HEAD}!={HEAD}", head_drift.decision_for(action.action_id).blockers)
 
-        remote_drift = plan_reconciliation([action], observations=[self.observation(action, head=OTHER_HEAD)])
+        remote_drift = self.reconcile([action], observations=[self.observation(action, head=OTHER_HEAD)])
         self.assertIn(f"remote_head:{OTHER_HEAD}!={HEAD}", remote_drift.decision_for(action.action_id).blockers)
 
-        payload_drift = plan_reconciliation([action], observations=[self.observation(action, payload=OTHER_PAYLOAD)])
+        payload_drift = self.reconcile([action], observations=[self.observation(action, payload=OTHER_PAYLOAD)])
         self.assertIn("remote_payload_drift", payload_drift.decision_for(action.action_id).blockers)
 
-        duplicate = plan_reconciliation(
+        duplicate = self.reconcile(
             [action],
             observations=[self.observation(action, remote_id="remote-1"), self.observation(action, remote_id="remote-2")],
         )
@@ -190,16 +198,16 @@ class ExternalReconciliationTests(unittest.TestCase):
 
     def test_manual_merge_cleanup_gates_and_orphan_remote_are_explicit(self) -> None:
         merge = self.action(kind="merge")
-        merge_plan = plan_reconciliation([merge], observations=[self.observation(merge, status="failed")])
+        merge_plan = self.reconcile([merge], observations=[self.observation(merge, status="failed")])
         self.assertEqual(merge_plan.decision_for(merge.action_id).action, "blocked")
         self.assertEqual(merge_plan.decision_for(merge.action_id).reason, "manual_gate_required")
 
         cleanup = self.action(kind="cleanup")
-        cleanup_plan = plan_reconciliation([cleanup], journal_events=[self.event(1, action=cleanup, status="stale")])
+        cleanup_plan = self.reconcile([cleanup], journal_events=[self.event(1, action=cleanup, status="stale")])
         self.assertEqual(cleanup_plan.decision_for(cleanup.action_id).reason, "manual_gate_required")
 
         orphan = RemoteObservation("orphan-key", "pr", "completed", "remote-orphan", HEAD, PAYLOAD)
-        orphan_plan = plan_reconciliation([], observations=[orphan])
+        orphan_plan = self.reconcile([], observations=[orphan])
         self.assertEqual(orphan_plan.blocked[0].reason, "orphan_remote_state")
 
     def test_journal_and_remote_drift_is_rejected_before_any_proposal(self) -> None:
@@ -213,7 +221,7 @@ class ExternalReconciliationTests(unittest.TestCase):
             expected_head_sha=OTHER_HEAD,
             payload_sha256=action.payload_sha256,
         )
-        plan = plan_reconciliation([action], journal_events=[drift_event])
+        plan = self.reconcile([action], journal_events=[drift_event])
         self.assertEqual(plan.decision_for(action.action_id).action, "blocked")
         self.assertIn("journal_head_drift", plan.decision_for(action.action_id).blockers)
 
@@ -229,7 +237,24 @@ class ExternalReconciliationTests(unittest.TestCase):
             payload_sha256=duplicate_key.payload_sha256,
         )
         with self.assertRaisesRegex(ValueError, "unique idempotency"):
-            plan_reconciliation([action, duplicate_key])
+            self.reconcile([action, duplicate_key])
+
+    def test_missing_current_head_blocks_even_when_remote_is_absent(self) -> None:
+        decision = plan_reconciliation([self.action()]).decision_for("action-a")
+        self.assertEqual(decision.action, "blocked")
+        self.assertIn("local_head_missing", decision.blockers)
+
+    def test_missing_remote_head_blocks_completed_remote_noop(self) -> None:
+        action = self.action()
+        observation = self.observation(action, head="")
+        plan = self.reconcile(
+            [action],
+            current_heads={action.repository: HEAD},
+            observations=[observation],
+        )
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "blocked")
+        self.assertIn("remote_head_missing", decision.blockers)
 
 
 if __name__ == "__main__":

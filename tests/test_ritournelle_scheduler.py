@@ -119,6 +119,14 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         self.assertEqual(select_next_contract([{"task_id": "task"}], []), {"task_id": "task"})
         self.assertIsNone(select_next_contract([{"task_id": "task"}], ["task"]))
 
+    def test_legacy_selector_does_not_skip_unfinished_dependencies(self) -> None:
+        contracts = [
+            {"task_id": "child", "dependencies": [{"task_id": "parent"}]},
+            {"task_id": "independent"},
+        ]
+        self.assertEqual(select_next_contract(contracts, []), contracts[1])
+        self.assertEqual(select_next_contract(contracts, ["parent"]), contracts[0])
+
     def test_invalid_policy_and_contract_values_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "max_parallel"):
             SchedulerPolicy(max_parallel=0)

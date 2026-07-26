@@ -187,6 +187,7 @@ class RitournelleExternalCoreTests(unittest.TestCase):
             state,
             [action],
             observations=[RemoteObservation(action.idempotency_key, "pr", "completed", "pr-1", HEAD, PAYLOAD)],
+            current_heads={action.repository: HEAD},
         )
         self.assertEqual(plan.decision_for(action.action_id).action, "noop")
         self.assertFalse(plan.mutation_performed)

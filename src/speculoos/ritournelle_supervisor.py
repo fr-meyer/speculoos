@@ -300,8 +300,11 @@ def _normalize_lanes(lanes: Iterable[TaskLane | Mapping[str, Any]]) -> tuple[Tas
 
 
 def _ready_lanes(lanes: tuple[TaskLane, ...], state: SupervisorState) -> tuple[TaskLane, ...]:
-    terminal = state.completed | state.blocked
-    return tuple(item for item in lanes if item.task_id not in terminal and set(item.dependencies) <= terminal)
+    # A blocked dependency is not a successful prerequisite. Treating it as
+    # terminal would allow a dependent lane to dispatch after its prerequisite
+    # failed, which is unsafe even though the supervisor is no-write today.
+    terminal = state.completed
+    return tuple(item for item in lanes if item.task_id not in (state.completed | state.blocked) and set(item.dependencies) <= terminal)
 
 
 def _select_lanes(
@@ -312,6 +315,7 @@ def _select_lanes(
     selected: list[TaskLane] = []
     skipped: list[str] = []
     resources: dict[str, int] = {}
+    reads: list[str] = []
     writes: list[str] = []
     for lane in _ready_lanes(lanes, state):
         if len(selected) >= policy.max_parallel:
@@ -324,7 +328,11 @@ def _select_lanes(
         if _overlap(writes, lane.write_paths):
             skipped.append(f"write_conflict:{lane.task_id}")
             continue
+        if _overlap(writes, lane.read_paths) or _overlap(reads, lane.write_paths):
+            skipped.append(f"read_write_conflict:{lane.task_id}")
+            continue
         selected.append(lane)
+        reads.extend(lane.read_paths)
         writes.extend(lane.write_paths)
         resources[lane.resource_class] = resources.get(lane.resource_class, 0) + 1
     return tuple(selected), tuple(skipped)
