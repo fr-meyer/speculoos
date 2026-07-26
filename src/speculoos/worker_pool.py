@@ -216,18 +216,23 @@ class WorkerAttempt:
         status = _text(value.get("status")) or "running"
         if status not in VALID_ATTEMPT_STATUSES:
             raise ValueError(f"worker pool attempt status is unsupported: {status}")
+        acquired_at = _non_negative_int(value.get("acquired_at"), field=f"acquired_at for {task_id}")
+        lease_expires_at = _positive_int(
+            value.get("lease_expires_at"), field=f"lease_expires_at for {task_id}"
+        )
+        last_heartbeat_at = _non_negative_int(
+            value.get("last_heartbeat_at"), field=f"last_heartbeat_at for {task_id}"
+        )
+        if not acquired_at <= last_heartbeat_at or lease_expires_at <= acquired_at:
+            raise ValueError(f"worker pool attempt timestamps are inconsistent for {task_id}")
         return cls(
             task_id=task_id,
             worker_id=worker_id,
             lease_id=lease_id,
             attempt=_positive_int(value.get("attempt"), field=f"attempt for {task_id}"),
-            acquired_at=_non_negative_int(value.get("acquired_at"), field=f"acquired_at for {task_id}"),
-            lease_expires_at=_positive_int(
-                value.get("lease_expires_at"), field=f"lease_expires_at for {task_id}"
-            ),
-            last_heartbeat_at=_non_negative_int(
-                value.get("last_heartbeat_at"), field=f"last_heartbeat_at for {task_id}"
-            ),
+            acquired_at=acquired_at,
+            lease_expires_at=lease_expires_at,
+            last_heartbeat_at=last_heartbeat_at,
             status=status,
             resources=_sorted_names(value.get("resources", []), field=f"resources for {task_id}"),
         )
@@ -520,8 +525,13 @@ def plan_worker_admission(
         task_id: max(item.attempt for item in items)
         for task_id, items in attempts_by_task.items()
     }
-
     for attempt in attempts:
+        if attempt.status == "running" and (
+            attempt.acquired_at > now or attempt.last_heartbeat_at > now
+        ):
+            raise ValueError(
+                f"worker pool attempt timestamps are inconsistent for {attempt.task_id}"
+            )
         if attempt.status == "running":
             worker_slots_used += 1
             for resource in attempt.resources:
@@ -591,6 +601,14 @@ def plan_worker_admission(
             attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
         )
 
+    observed_capacity_blockers: list[str] = []
+    if worker_slots_used > policy.max_workers:
+        observed_capacity_blockers.append(f"workers:{worker_slots_used}/{policy.max_workers}")
+    for resource, used in sorted(resource_slots.items()):
+        capacity = policy.capacity_for(resource)
+        if used > capacity:
+            observed_capacity_blockers.append(f"resource:{resource}:{used}/{capacity}")
+
     ranked = sorted(
         candidates,
         key=lambda item: (
@@ -612,12 +630,29 @@ def plan_worker_admission(
             historical_attempts.get(candidate.task_id, 0) + 1,
         )
         retry_after = _retry_after(candidate, now=now, policy=policy)
-        if candidate.retry_count > policy.retry_budget:
+        if (
+            candidate.retry_count > policy.retry_budget
+            or attempt_number > policy.retry_budget + 1
+        ):
             decisions[candidate.task_id] = _decision(
                 candidate,
                 "blocked",
                 "retry_budget_exhausted",
-                (f"retry_budget:{policy.retry_budget}",),
+                (
+                    f"retry_budget:{policy.retry_budget}",
+                    f"attempt:{attempt_number}",
+                ),
+                policy=policy,
+                now=now,
+                attempt=attempt_number,
+            )
+            continue
+        if observed_capacity_blockers:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "blocked",
+                "observed_capacity_exceeded",
+                tuple(observed_capacity_blockers),
                 policy=policy,
                 now=now,
                 attempt=attempt_number,

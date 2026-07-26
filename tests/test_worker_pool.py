@@ -96,6 +96,18 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(plan.decision_for("task-a").action, "blocked")
         self.assertEqual(plan.decision_for("task-a").reason, "duplicate_claim")
 
+    def test_historical_attempts_cannot_bypass_retry_budget(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1, retry_budget=2),
+            now=200,
+            active_attempts=[
+                self.attempt("task-a", attempt=3, lease_id="historical", status="completed"),
+            ],
+        )
+        self.assertEqual(plan.decision_for("task-a").action, "blocked")
+        self.assertEqual(plan.decision_for("task-a").reason, "retry_budget_exhausted")
+
     def test_ready_frontier_plan_is_admitted_without_mutation(self) -> None:
         contracts = [
             {
@@ -262,12 +274,34 @@ class WorkerPoolTests(unittest.TestCase):
                     {**self.attempt("bad"), "lease_expires_at": 0},
                 ],
             )
+        with self.assertRaisesRegex(ValueError, "timestamps are inconsistent"):
+            plan_worker_admission(
+                [self.candidate("bad-time")],
+                policy=WorkerPoolPolicy(max_workers=1),
+                now=100,
+                active_attempts=[
+                    {**self.attempt("bad-time"), "last_heartbeat_at": 500, "lease_expires_at": 400},
+                ],
+            )
         with self.assertRaisesRegex(ValueError, "duplicate task_id"):
             plan_worker_admission(
                 [self.candidate("same"), self.candidate("same")],
                 policy=WorkerPoolPolicy(max_workers=1),
                 now=100,
             )
+
+    def test_observed_capacity_overage_blocks_new_admission(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("new", resources=["gpu"])],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 1),)),
+            now=300,
+            active_attempts=[
+                self.attempt("old-a", lease_id="lease-a", resources=["gpu"]),
+                self.attempt("old-b", lease_id="lease-b", worker_id="worker-2", resources=["gpu"]),
+            ],
+        )
+        self.assertEqual(plan.decision_for("new").action, "blocked")
+        self.assertEqual(plan.decision_for("new").reason, "observed_capacity_exceeded")
 
 
 if __name__ == "__main__":
