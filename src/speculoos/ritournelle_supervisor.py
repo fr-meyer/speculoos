@@ -244,8 +244,22 @@ class SupervisorState:
             raise ValueError("ritournelle supervisor state must be a mapping")
         completed = tuple(sorted({_safe(item, field="completed_task_id") for item in value.get("completed_task_ids", ())}))
         blocked = tuple(sorted({_safe(item, field="blocked_task_id") for item in value.get("blocked_task_ids", ())}))
-        attempts = tuple(sorted((_safe(key, field="attempt_task_id"), _non_negative(amount, field="attempts")) for key, amount in (value.get("attempts") or {}).items()))
-        leases = tuple(sorted((_safe(key, field="lease_task_id"), _safe(token, field="lease_token")) for key, token in (value.get("active_leases") or {}).items()))
+        def pairs(raw: object, *, field: str) -> tuple[tuple[str, object], ...]:
+            if raw is None:
+                return ()
+            if isinstance(raw, Mapping):
+                return tuple((str(key), item) for key, item in raw.items())
+            if not isinstance(raw, (list, tuple)):
+                raise ValueError(f"ritournelle supervisor {field} must be a mapping or pair sequence")
+            result: list[tuple[str, object]] = []
+            for item in raw:
+                if not isinstance(item, (list, tuple)) or len(item) != 2:
+                    raise ValueError(f"ritournelle supervisor {field} must contain key/value pairs")
+                result.append((str(item[0]), item[1]))
+            return tuple(result)
+
+        attempts = tuple(sorted((_safe(key, field="attempt_task_id"), _non_negative(amount, field="attempts")) for key, amount in pairs(value.get("attempts"), field="attempts")))
+        leases = tuple(sorted((_safe(key, field="lease_task_id"), _safe(token, field="lease_token")) for key, token in pairs(value.get("active_leases"), field="active_leases")))
         event_ids = tuple(sorted({_safe(item, field="event_id") for item in value.get("event_ids", ())}))
         history = tuple(_safe(item, field="history_event", max_length=2048) for item in value.get("history", ()))
         return cls(

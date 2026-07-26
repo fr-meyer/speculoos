@@ -2130,7 +2130,13 @@ lanes resumed from a pending or in-progress state. External action keys are
 recomputed from repository, project, task, kind, expected head, and payload;
 caller-supplied keys that do not match that immutable identity are rejected.
 Historical duplicate lease IDs remain blocking evidence even when every
-matching attempt is terminal.
+matching attempt is terminal. Serialized supervisor state accepts the same
+canonical pair-list form emitted by reports, so restart parsing cannot silently
+lose attempts or active leases. Workboard mappings require globally unique
+idempotency identities. Worker admission rejects inconsistent or future running
+attempt timestamps, refuses new work when observed capacity already exceeds the
+policy, and applies the retry budget to historical attempt numbers as well as
+caller-reported retry counts.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when

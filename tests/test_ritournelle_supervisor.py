@@ -161,6 +161,12 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(resumed.state.history, first.state.history)
         self.assertEqual(len(resumed.state.event_ids), 2)
 
+    def test_serialized_state_round_trips_back_into_the_supervisor(self) -> None:
+        first = run_supervisor([TaskLane("lane-a")], results={"lane-a": "completed"})
+        resumed = run_supervisor([TaskLane("lane-a")], state=first.state.canonical_payload)
+        self.assertEqual(resumed.state, first.state)
+        self.assertEqual(resumed.stop_reason, "exhausted")
+
     def test_missing_execution_results_never_claim_success(self) -> None:
         report = run_supervisor([TaskLane("unexecuted")])
         self.assertEqual(report.status, "blocked")
