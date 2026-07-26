@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import unittest
+
+from speculoos.cli import build_parser
+from speculoos.ritournelle_supervisor import (
+    SupervisorPolicy,
+    SupervisorState,
+    TaskLane,
+    collect_supervisor_run,
+    run_supervisor,
+)
+
+
+class RitournelleSupervisorTests(unittest.TestCase):
+    def test_three_independent_lanes_dispatch_concurrently_and_exhaust(self) -> None:
+        lanes = [TaskLane("lane-a"), TaskLane("lane-b"), TaskLane("lane-c")]
+        report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=3))
+        self.assertEqual(report.status, "ok")
+        self.assertEqual(report.stop_reason, "exhausted")
+        self.assertEqual(report.state.completed, {"lane-a", "lane-b", "lane-c"})
+        self.assertEqual(report.state.steps, 1)
+        self.assertEqual(report.state.lease_renewals, 3)
+        self.assertEqual(report.selected_task_ids, ())
+        self.assertEqual(report.dispatched_task_ids, ("lane-a", "lane-b", "lane-c"))
+        self.assertEqual(report.state.active_leases, ())
+        self.assertFalse(report.external_call_performed)
+        self.assertFalse(report.mutation_performed)
+
+    def test_dependency_completion_returns_to_queue_selection(self) -> None:
+        report = run_supervisor(
+            [TaskLane("first"), TaskLane("second", dependencies=("first",))],
+            policy=SupervisorPolicy(max_parallel=2),
+        )
+        self.assertEqual(report.stop_reason, "exhausted")
+        self.assertEqual(report.state.steps, 2)
+        self.assertEqual(report.state.completed, {"first", "second"})
+        self.assertEqual(len(report.state.history), 2)
+
+    def test_write_conflict_is_not_dispatched_in_same_cycle(self) -> None:
+        lanes = [TaskLane("first", write_paths=("src/shared.py",)), TaskLane("second", write_paths=("src/shared.py",))]
+        report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=2, max_steps=1))
+        self.assertEqual(report.stop_reason, "max_steps")
+        self.assertEqual(report.state.completed, {"first"})
+        self.assertIn("write_conflict:second", report.skipped_conflicts)
+
+    def test_resource_limit_and_parallel_limit_are_machine_readable(self) -> None:
+        lanes = [TaskLane("a", resource_class="cpu"), TaskLane("b", resource_class="cpu")]
+        report = run_supervisor(lanes, policy=SupervisorPolicy(max_parallel=2, max_steps=1, resource_limits=(("cpu", 1),)))
+        self.assertEqual(report.stop_reason, "max_steps")
+        self.assertIn("resource_limit:b:cpu", report.skipped_conflicts)
+
+        report = run_supervisor(
+            [TaskLane("a"), TaskLane("b"), TaskLane("c")],
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+        )
+        self.assertIn("parallel_limit:c", report.skipped_conflicts)
+
+    def test_pause_cancel_and_kill_switch_stop_before_selection(self) -> None:
+        lanes = [TaskLane("lane")]
+        for control, reason, status in (
+            ("pause", "paused", "paused"),
+            ("cancel", "cancelled", "cancelled"),
+            ("kill_switch", "kill_switch", "blocked"),
+        ):
+            report = run_supervisor(lanes, controls=(control,))
+            self.assertEqual(report.stop_reason, reason)
+            self.assertEqual(report.status, status)
+            self.assertEqual(report.state.steps, 0)
+            self.assertTrue(report.next_safe_action)
+
+    def test_external_call_budget_and_attempt_budget_fail_closed(self) -> None:
+        external = run_supervisor([TaskLane("external", external_actions=1)])
+        self.assertEqual(external.stop_reason, "max_external_calls")
+        self.assertEqual(external.state.completed, frozenset())
+        self.assertFalse(external.external_call_performed)
+
+        exhausted = run_supervisor(
+            [TaskLane("retry")],
+            state=SupervisorState(attempts=(("retry", 1),)),
+            policy=SupervisorPolicy(max_attempts=1),
+        )
+        self.assertEqual(exhausted.stop_reason, "max_attempts")
+
+    def test_pending_and_failed_lane_results_stop_with_safe_next_action(self) -> None:
+        pending = run_supervisor([TaskLane("pending")], results={"pending": "pending"})
+        self.assertEqual(pending.stop_reason, "pending")
+        self.assertIn("inspect", pending.next_safe_action)
+
+        failed = run_supervisor([TaskLane("failed")], results={"failed": "failed"})
+        self.assertEqual(failed.stop_reason, "blocked")
+        self.assertIn("resolve", failed.next_safe_action)
+
+    def test_restart_is_identical_and_does_not_duplicate_completion_events(self) -> None:
+        lanes = [TaskLane("lane-a"), TaskLane("lane-b")]
+        first = run_supervisor(lanes)
+        resumed = run_supervisor(lanes, state=first.state)
+        self.assertEqual(first.plan_sha256, resumed.plan_sha256)
+        self.assertEqual(resumed.stop_reason, "exhausted")
+        self.assertEqual(resumed.state.history, first.state.history)
+        self.assertEqual(len(resumed.state.event_ids), 2)
+
+    def test_cli_run_surface_is_machine_readable_and_no_write(self) -> None:
+        args = build_parser().parse_args(
+            [
+                "ritournelle",
+                "run",
+                "--project",
+                "project-loop",
+                "--policy",
+                ".speculoos/autonomy-policy.yaml",
+                "--max-parallel",
+                "3",
+                "--task-id",
+                "lane-a",
+                "--task-id",
+                "lane-b",
+                "--json",
+            ]
+        )
+        report = collect_supervisor_run(args)
+        self.assertEqual(report["command"], "ritournelle run")
+        self.assertEqual(report["project_id"], "project-loop")
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["stop_reason"], "exhausted")
+        self.assertFalse(report["writes"])
+        self.assertFalse(report["workers_started"])
+
+    def test_duplicate_task_ids_and_unsupported_controls_fail_closed(self) -> None:
+        with self.assertRaisesRegex(ValueError, "unique task ids"):
+            run_supervisor([TaskLane("same"), TaskLane("same")])
+        with self.assertRaisesRegex(ValueError, "control is unsupported"):
+            run_supervisor([TaskLane("lane")], controls=("execute",))
+
+
+if __name__ == "__main__":
+    unittest.main()
