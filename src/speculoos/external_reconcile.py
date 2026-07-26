@@ -621,17 +621,25 @@ def plan_reconciliation(
                 blockers.append("journal_head_drift")
             if checkpoint_item.payload_sha256 and action.payload_sha256 and checkpoint_item.payload_sha256 != action.payload_sha256:
                 blockers.append("journal_payload_drift")
-        if policy.require_exact_head and action.expected_head_sha:
-            current_head = heads.get(action.repository)
-            if current_head is not None and current_head != action.expected_head_sha:
-                blockers.append(f"local_head:{current_head}!={action.expected_head_sha}")
+        if policy.require_exact_head:
+            if not action.expected_head_sha:
+                blockers.append("expected_head_missing")
+            else:
+                current_head = heads.get(action.repository)
+                if current_head is None:
+                    blockers.append("local_head_missing")
+                elif current_head != action.expected_head_sha:
+                    blockers.append(f"local_head:{current_head}!={action.expected_head_sha}")
         if len(remote_items) > 1:
             blockers.extend(f"remote:{remote_id}" for remote_id in remote_ids)
         if remote is not None:
             if remote.kind != action.kind:
                 blockers.append(f"remote_kind:{remote.kind}!={action.kind}")
-            if action.expected_head_sha and remote.head_sha and remote.head_sha != action.expected_head_sha:
-                blockers.append(f"remote_head:{remote.head_sha}!={action.expected_head_sha}")
+            if policy.require_exact_head and action.expected_head_sha:
+                if not remote.head_sha:
+                    blockers.append("remote_head_missing")
+                elif remote.head_sha != action.expected_head_sha:
+                    blockers.append(f"remote_head:{remote.head_sha}!={action.expected_head_sha}")
             if action.payload_sha256 and remote.payload_sha256 and remote.payload_sha256 != action.payload_sha256:
                 blockers.append("remote_payload_drift")
 

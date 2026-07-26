@@ -334,6 +334,19 @@ def select_next_contract(
             continue
         if requested_task_id and task_id != requested_task_id:
             continue
+        dependencies = contract.get("dependencies") or ()
+        dependency_ids: list[str] = []
+        for dependency in dependencies:
+            if isinstance(dependency, Mapping):
+                dependency_id = str(
+                    dependency.get("task_id") or dependency.get("episode_id") or ""
+                ).strip()
+            else:
+                dependency_id = str(dependency).strip()
+            if dependency_id:
+                dependency_ids.append(dependency_id)
+        if any(dependency_id not in completed for dependency_id in dependency_ids):
+            continue
         return contract
     return None
 

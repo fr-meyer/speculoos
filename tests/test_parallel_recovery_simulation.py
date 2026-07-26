@@ -70,6 +70,11 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
             expected_head_sha=HEAD,
         )
 
+    def reconcile(self, actions, **kwargs):
+        action_items = tuple(actions)
+        kwargs.setdefault("current_heads", {item.repository: HEAD for item in action_items})
+        return plan_reconciliation(action_items, **kwargs)
+
     def observation(
         self,
         action: ExternalAction,
@@ -138,7 +143,7 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
         for name in ("base_drift", "review_after_head_drift"):
             scenario = self.scenarios[name]
             action = self.action(scenario)
-            plan = plan_reconciliation(
+            plan = self.reconcile(
                 [action],
                 current_heads={REPOSITORY: scenario["current_head"]},
             )
@@ -152,7 +157,7 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
     def test_duplicate_webhook_cannot_create_duplicate_remote_action(self) -> None:
         scenario = self.scenarios["duplicate_webhook"]
         action = self.action(scenario)
-        plan = plan_reconciliation(
+        plan = self.reconcile(
             [action],
             observations=[
                 self.observation(action, remote_id=scenario["remote_ids"][0]),
@@ -168,7 +173,7 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
     def test_ambiguous_external_write_requires_inspection(self) -> None:
         scenario = self.scenarios["ambiguous_external_write"]
         action = self.action(scenario)
-        plan = plan_reconciliation(
+        plan = self.reconcile(
             [action],
             observations=[self.observation(action, status=scenario["remote_status"])],
         )
@@ -182,8 +187,8 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
         scenario = self.scenarios["restart_replay"]
         action = self.action(scenario)
         events = [self.event(action, status=scenario["journal_status"])]
-        first = plan_reconciliation([action], journal_events=events)
-        second = plan_reconciliation([action], journal_events=list(reversed(events)))
+        first = self.reconcile([action], journal_events=events)
+        second = self.reconcile([action], journal_events=list(reversed(events)))
         self.assertEqual(first.plan_sha256, second.plan_sha256)
         self.assertEqual(first.decision_for(action.action_id).action, "inspect")
         self.assertEqual(first.decision_for(action.action_id).outcome, "indeterminate")
@@ -197,7 +202,7 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
         for kind in ("push", "pr", "review", "merge", "advancement", "cleanup"):
             scenario = {"task_id": f"task-{kind}", "action_kind": kind}
             action = self.action(scenario)
-            plan = plan_reconciliation(
+            plan = self.reconcile(
                 [action],
                 observations=[
                     self.observation(action, remote_id=f"{kind}-1"),
@@ -214,7 +219,7 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
         action = self.action(scenario)
         events = [self.event(action, status="started"), self.event(action, sequence=2, status="completed")]
         remote = self.observation(action, status="completed", remote_id="pr-1")
-        plan = plan_reconciliation([action], journal_events=events, observations=[remote])
+        plan = self.reconcile([action], journal_events=events, observations=[remote])
         self.assertEqual(plan.decision_for(action.action_id).action, "noop")
         self.assertEqual(plan.decision_for(action.action_id).outcome, "completed")
         self.assertEqual(plan.retry_proposals, ())
