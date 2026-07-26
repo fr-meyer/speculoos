@@ -16,7 +16,11 @@ from .reporting import emit_report
 
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{40,64}$")
 _PRIVATE_RE = re.compile(
-    r"(?:/home/|/Users/|C:\\\\|BEGIN .*PRIVATE KEY|\b(?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]|\bgh[pousr]_)"
+    r"(?:/home/|/Users/|[A-Za-z]:\\|(?i:BEGIN .*PRIVATE KEY)|(?i:\b(?:api[_-]?key|access[_-]?token|password|secret)\s*[:=])|\bgh[pousr]_)",
+)
+_PRIVATE_KEY_RE = re.compile(
+    r"^(?:api[_-]?key|access[_-]?token|password|secret)$",
+    re.IGNORECASE,
 )
 
 DEFAULT_FRESQUE = ".speculoos/fresques/speculoos-autonomous-project-loop.yaml"
@@ -70,13 +74,16 @@ def _load(path: Path, label: str, blockers: list[str], checks: list[dict[str, st
 
 
 def _git(repo: Path, *args: str) -> str | None:
-    result = subprocess.run(
-        ["git", "-C", str(repo), *args],
-        check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+    except OSError:
+        return None
     return result.stdout.strip() if result.returncode == 0 else None
 
 
@@ -88,6 +95,10 @@ def _scan_private(value: object, path: str = "root") -> list[str]:
     hits: list[str] = []
     if isinstance(value, dict):
         for key, item in value.items():
+            key_text = str(key)
+            key_path = f"{path}.{key_text}"
+            if _PRIVATE_KEY_RE.fullmatch(key_text) or _PRIVATE_RE.search(key_text):
+                hits.append(key_path)
             hits.extend(_scan_private(item, f"{path}.{key}"))
     elif isinstance(value, list):
         for index, item in enumerate(value):

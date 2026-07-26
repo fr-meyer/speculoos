@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import yaml
 
@@ -95,6 +96,33 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         self._dump(paths["croquis"], payload)
         report = self._run(paths)
         self.assertTrue(any("canonical artifacts contain private-path" in blocker for blocker in report["blockers"]))
+
+    def test_public_data_scan_rejects_secret_keys(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["croquis"])
+        payload["publish"] = {"password": "hunter2"}
+        self._dump(paths["croquis"], payload)
+        report = self._run(paths)
+        self.assertTrue(any("croquis:root.publish.password" in blocker for blocker in report["blockers"]))
+
+    def test_public_data_scan_rejects_windows_host_paths(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["croquis"])
+        payload["read_paths"] = [r"C:\Users\Franck\transcript.txt"]
+        self._dump(paths["croquis"], payload)
+        report = self._run(paths)
+        self.assertTrue(any("croquis:root.read_paths[0]" in blocker for blocker in report["blockers"]))
+
+    def test_git_execution_error_fails_closed_without_traceback(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        with mock.patch("speculoos.canonical_plan.subprocess.run", side_effect=FileNotFoundError("git")):
+            report = self._run(paths)
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(any("checked-out HEAD does not match --expected-head: unknown" in blocker for blocker in report["blockers"]))
+        self.assertTrue(any(check["name"] == "git_head_provenance" and check["detail"] == "unknown" for check in report["checks"]))
 
     def test_publication_metadata_head_mismatch_is_blocked(self) -> None:
         temp, paths = self._bundle()
