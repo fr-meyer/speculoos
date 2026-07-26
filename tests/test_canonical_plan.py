@@ -78,6 +78,7 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         report = self._run(paths)
         self.assertEqual(report["status"], "ok", report["blockers"])
         self.assertTrue(any(check["name"] == "lifecycle_order" and check["status"] == "passed" for check in report["checks"]))
+        self.assertTrue(any(path == "validation.expected_head" for path, _ in report["facts"].get("publication_heads", [])))
 
     def test_stale_expected_head_fails_closed(self) -> None:
         temp, paths = self._bundle()
