@@ -61,7 +61,7 @@ def _norm(value: object) -> object:
 def _load(path: Path, label: str, blockers: list[str], checks: list[dict[str, str]]) -> dict[str, Any] | None:
     try:
         payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
         blockers.append(f"cannot read {label}: {exc}")
         checks.append(_check(label, "blocked", str(exc)))
         return None
@@ -143,8 +143,18 @@ def _scan_private(value: object, path: str = "root") -> list[str]:
 
 
 def _task_maps(fresque: dict[str, Any], feuilleton: dict[str, Any], blockers: list[str], checks: list[dict[str, str]]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    fresque_items = [item for item in fresque.get("tasks", []) if isinstance(item, dict)]
-    episode_items = [item for item in feuilleton.get("episodes", []) if isinstance(item, dict)]
+    raw_fresque_items = fresque.get("tasks", [])
+    raw_episode_items = feuilleton.get("episodes", [])
+    if not isinstance(raw_fresque_items, list):
+        blockers.append("canonical Fresque tasks must be a list")
+        checks.append(_check("fresque_tasks_shape", "blocked", type(raw_fresque_items).__name__))
+        raw_fresque_items = []
+    if not isinstance(raw_episode_items, list):
+        blockers.append("canonical Feuilleton episodes must be a list")
+        checks.append(_check("feuilleton_episodes_shape", "blocked", type(raw_episode_items).__name__))
+        raw_episode_items = []
+    fresque_items = [item for item in raw_fresque_items if isinstance(item, dict)]
+    episode_items = [item for item in raw_episode_items if isinstance(item, dict)]
     fresque = {_text(item.get("id")): item for item in fresque_items if _text(item.get("id"))}
     episodes = {_text(item.get("task_id")): item for item in episode_items if _text(item.get("task_id"))}
     if len(fresque) != len(fresque_items):
@@ -253,10 +263,13 @@ def _check_phase_order(deps: dict[str, set[str]], blockers: list[str], checks: l
 def _metadata_heads(payloads: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, str]]:
     values: list[tuple[str, str]] = []
     for label, payload in payloads:
+        github = payload.get("github")
+        surfaces = payload.get("surfaces")
+        github_pull_request = surfaces.get("github_pull_request") if isinstance(surfaces, dict) else None
         candidates = [
             (f"{label}.head_sha", payload.get("head_sha")),
-            (f"{label}.github.head_sha", (payload.get("github") or {}).get("head_sha") if isinstance(payload.get("github"), dict) else None),
-            (f"{label}.surfaces.github_pull_request.head_sha", (((payload.get("surfaces") or {}).get("github_pull_request") or {}).get("head_sha") if isinstance(payload.get("surfaces"), dict) else None)),
+            (f"{label}.github.head_sha", github.get("head_sha") if isinstance(github, dict) else None),
+            (f"{label}.surfaces.github_pull_request.head_sha", github_pull_request.get("head_sha") if isinstance(github_pull_request, dict) else None),
         ]
         for path, value in candidates:
             text = _text(value)
@@ -345,6 +358,11 @@ def validate_canonical_plan(
             blockers.append("canonical task metadata must declare both source artifact paths")
 
     head_values = _metadata_heads([("manifest", loaded["manifest"] or {}), ("task", loaded["task"] or {}), ("surface", loaded["surface"] or {})])
+    manifest_surfaces = (loaded["manifest"] or {}).get("surfaces") if loaded["manifest"] else None
+    if "surfaces" in (loaded["manifest"] or {}) and not isinstance(manifest_surfaces, dict):
+        blockers.append("manifest.surfaces must be a mapping")
+    elif isinstance(manifest_surfaces, dict) and "github_pull_request" in manifest_surfaces and not isinstance(manifest_surfaces["github_pull_request"], dict):
+        blockers.append("manifest.surfaces.github_pull_request must be a mapping")
     if len({value for _, value in head_values}) > 1:
         blockers.append("publication metadata contains conflicting head_sha values")
     if actual_head and any(value != actual_head.lower() for _, value in head_values):

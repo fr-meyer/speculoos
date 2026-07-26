@@ -191,6 +191,38 @@ class CanonicalPlanValidationTests(unittest.TestCase):
             self.assertNotIn(outside, [call.args[0] for call in hashed.call_args_list])
         self.assertTrue(any("croquis path must stay inside the repository" in blocker for blocker in report["blockers"]))
 
+    def test_malformed_task_collection_fails_closed(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["fresque"])
+        payload["tasks"] = 1
+        self._dump(paths["fresque"], payload)
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("canonical Fresque tasks must be a list", report["blockers"])
+
+    def test_malformed_publication_metadata_fails_closed(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["manifest"])
+        payload["surfaces"]["github_pull_request"] = []
+        self._dump(paths["manifest"], payload)
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("manifest.surfaces.github_pull_request must be a mapping", report["blockers"])
+
+    def test_invalid_utf8_fails_closed(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        target = self.test_repo / paths["croquis"]
+        target.write_bytes(b"description: \xff\n")
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertEqual(report["status"], "blocked")
+        self.assertTrue(any("cannot read croquis" in blocker for blocker in report["blockers"]))
+
     def test_fact_hash_read_error_fails_closed(self) -> None:
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)
