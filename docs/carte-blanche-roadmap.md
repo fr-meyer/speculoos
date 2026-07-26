@@ -1085,6 +1085,16 @@ Remaining implementation order:
 6. **Optional release packaging.** Cut a later release once the merged slices
    are stable and dogfood evidence is complete.
 
+## Ritournelle Supervisor Dogfood
+
+The no-write supervisor composes ready-lane selection only after the recovery
+and simulation slices. Its bounded controls are max parallelism, steps,
+attempts, external calls, wall time, lease lifetime, pause, cancel, and
+kill-switch. Each cycle returns to queue selection after local completion and
+emits a deterministic stop reason plus next safe action. External adapters,
+worker launch, publication, review, merge, and deployment remain separate
+manual or policy-gated surfaces.
+
 ## Release Policy
 
 Do not cut `v0.5.13` only for this roadmap or this reconciliation PR. Cut the

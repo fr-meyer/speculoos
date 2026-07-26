@@ -2592,6 +2592,10 @@ def ritournelle_command(args: Namespace) -> int:
         return project_init_command(args)
     if subcommand == "step":
         return reducer_step_command(args)
+    if subcommand == "run":
+        from .ritournelle_supervisor import supervisor_command
+
+        return supervisor_command(args)
     report = {
         "command": "ritournelle",
         "repo": str(Path(getattr(args, "repo", ".")).resolve()),
