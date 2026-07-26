@@ -87,6 +87,30 @@ def _git(repo: Path, *args: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def _verify_artifact_path(repo: Path, expected_head: str, path: Path, label: str) -> str | None:
+    """Return a blocker when a validation input is not the expected commit blob."""
+    try:
+        resolved_repo = repo.resolve()
+        resolved_path = path.resolve(strict=False)
+        lexical_path = path.absolute()
+        relative_path = resolved_path.relative_to(resolved_repo)
+    except (OSError, ValueError):
+        return f"{label} path must stay inside the repository"
+    if lexical_path != resolved_path or path.is_symlink():
+        return f"{label} path must not be a symlink or path traversal"
+    if not path.is_file():
+        return f"{label} path is not a regular file"
+    relative = relative_path.as_posix()
+    expected_blob = _git(repo, "rev-parse", f"{expected_head}:{relative}")
+    expected_type = _git(repo, "cat-file", "-t", expected_blob or "")
+    actual_blob = _git(repo, "hash-object", "--", str(path))
+    if not expected_blob or expected_type != "blob":
+        return f"{label} path is not a tracked blob in expected HEAD"
+    if not actual_blob or actual_blob != expected_blob:
+        return f"{label} path content does not match expected HEAD"
+    return None
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -247,15 +271,28 @@ def validate_canonical_plan(
     warnings: list[str] = []
     checks: list[dict[str, str]] = []
     paths = {"fresque": repo / fresque_file, "feuilleton": repo / feuilleton_file, "croquis": repo / croquis_file, "task": repo / task_file, "manifest": repo / manifest_file, "surface": repo / surface_file}
-    loaded = {label: _load(path, label, blockers, checks) for label, path in paths.items()}
-    fresque, feuilleton = loaded["fresque"], loaded["feuilleton"]
-
     actual_head = _git(repo, "rev-parse", "HEAD")
     if not expected_head or not _SHA_RE.fullmatch(expected_head):
         blockers.append("canonical validation needs a full --expected-head SHA")
     elif actual_head != expected_head.lower():
         blockers.append(f"checked-out HEAD does not match --expected-head: {actual_head or 'unknown'}")
     checks.append(_check("git_head_provenance", "passed" if actual_head and actual_head == (expected_head or '').lower() else "blocked", actual_head or "unknown"))
+
+    safe_paths: dict[str, Path] = {}
+    if expected_head and _SHA_RE.fullmatch(expected_head):
+        for label, path in paths.items():
+            blocker = _verify_artifact_path(repo, expected_head.lower(), path, label)
+            if blocker:
+                blockers.append(blocker)
+                checks.append(_check(f"{label}_provenance", "blocked", blocker))
+            else:
+                safe_paths[label] = path
+                checks.append(_check(f"{label}_provenance", "passed", str(path)))
+    loaded = {
+        label: _load(path, label, blockers, checks) if label in safe_paths else None
+        for label, path in paths.items()
+    }
+    fresque, feuilleton = loaded["fresque"], loaded["feuilleton"]
 
     if fresque and feuilleton:
         if _text(fresque.get("id")) != _text(feuilleton.get("id")):

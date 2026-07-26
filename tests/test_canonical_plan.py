@@ -26,6 +26,19 @@ class CanonicalPlanValidationTests(unittest.TestCase):
     def _bundle(self) -> tuple[tempfile.TemporaryDirectory[str], dict[str, Path]]:
         temp = tempfile.TemporaryDirectory(dir=self.repo)
         root = Path(temp.name)
+        shutil.copytree(self.repo / ".speculoos", root / ".speculoos")
+        subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(root), "config", "user.name", "Canonical Tests"], check=True)
+        subprocess.run(["git", "-C", str(root), "config", "user.email", "canonical-tests@example.invalid"], check=True)
+        subprocess.run(["git", "-C", str(root), "add", ".speculoos"], check=True)
+        subprocess.run(["git", "-C", str(root), "commit", "-qm", "test canonical bundle"], check=True)
+        self.test_repo = root
+        self.test_head = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
         paths: dict[str, Path] = {}
         for label, source in {
             "fresque": ".speculoos/fresques/speculoos-autonomous-project-loop.yaml",
@@ -35,21 +48,29 @@ class CanonicalPlanValidationTests(unittest.TestCase):
             "manifest": ".speculoos/manifest.yaml",
             "surface": ".speculoos/surfaces/github.yaml",
         }.items():
-            target = root / f"{label}.yaml"
-            shutil.copy2(self.repo / source, target)
-            paths[label] = target.relative_to(self.repo)
+            paths[label] = Path(source)
         return temp, paths
 
     def _run(self, paths: dict[str, Path], **overrides: Any) -> dict[str, Any]:
         kwargs = {f"{key}_file": str(path) for key, path in paths.items()}
         kwargs.update(overrides)
-        return validate_canonical_plan(self.repo, expected_head=self.head, **kwargs)
+        return validate_canonical_plan(self.test_repo, expected_head=self.test_head, **kwargs)
+
+    def _commit_test_changes(self) -> None:
+        subprocess.run(["git", "-C", str(self.test_repo), "add", ".speculoos"], check=True)
+        subprocess.run(["git", "-C", str(self.test_repo), "commit", "-qm", "test canonical mutation"], check=True)
+        self.test_head = subprocess.run(
+            ["git", "-C", str(self.test_repo), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def _load(self, path: Path) -> dict[str, Any]:
-        return yaml.safe_load((self.repo / path).read_text(encoding="utf-8"))
+        return yaml.safe_load((self.test_repo / path).read_text(encoding="utf-8"))
 
     def _dump(self, path: Path, payload: dict[str, Any]) -> None:
-        (self.repo / path).write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+        (self.test_repo / path).write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
     def test_canonical_bundle_passes_at_exact_checked_out_head(self) -> None:
         temp, paths = self._bundle()
@@ -75,6 +96,7 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         payload = self._load(paths["feuilleton"])
         payload["episodes"][1]["dependencies"] = ["missing-episode"]
         self._dump(paths["feuilleton"], payload)
+        self._commit_test_changes()
         report = self._run(paths)
         self.assertIn("Fresque and Feuilleton dependency edges diverge", report["blockers"])
 
@@ -85,6 +107,7 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         integration = next(item for item in payload["tasks"] if item["id"] == "integration-closeout-advance-v1")
         integration["depends_on"] = [item for item in integration["depends_on"] if item != "reprise-execute-v1"]
         self._dump(paths["fresque"], payload)
+        self._commit_test_changes()
         report = self._run(paths)
         self.assertTrue(any("lifecycle ordering" in blocker for blocker in report["blockers"]))
 
@@ -94,6 +117,7 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         payload = self._load(paths["croquis"])
         payload["read_paths"] = ["/home/private/transcript.txt"]
         self._dump(paths["croquis"], payload)
+        self._commit_test_changes()
         report = self._run(paths)
         self.assertTrue(any("canonical artifacts contain private-path" in blocker for blocker in report["blockers"]))
 
@@ -101,8 +125,9 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)
         payload = self._load(paths["croquis"])
-        payload["publish"] = {"password": "hunter2"}
+        payload["publish"] = {"password": "hunter2", "API_KEY": "value", "access_token": "value"}
         self._dump(paths["croquis"], payload)
+        self._commit_test_changes()
         report = self._run(paths)
         self.assertTrue(any("croquis:root.publish.password" in blocker for blocker in report["blockers"]))
 
@@ -112,6 +137,7 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         payload = self._load(paths["croquis"])
         payload["read_paths"] = [r"C:\Users\Franck\transcript.txt"]
         self._dump(paths["croquis"], payload)
+        self._commit_test_changes()
         report = self._run(paths)
         self.assertTrue(any("croquis:root.read_paths[0]" in blocker for blocker in report["blockers"]))
 
@@ -124,12 +150,50 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         self.assertTrue(any("checked-out HEAD does not match --expected-head: unknown" in blocker for blocker in report["blockers"]))
         self.assertTrue(any(check["name"] == "git_head_provenance" and check["detail"] == "unknown" for check in report["checks"]))
 
+    def test_artifact_provenance_rejects_modified_tracked_file(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        payload = self._load(paths["croquis"])
+        payload["description"] = "modified after checkout"
+        self._dump(paths["croquis"], payload)
+        report = self._run(paths)
+        self.assertTrue(any("croquis path content does not match expected HEAD" in blocker for blocker in report["blockers"]))
+
+    def test_artifact_provenance_rejects_untracked_file(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        untracked = self.test_repo / "untracked.yaml"
+        shutil.copy2(self.test_repo / paths["croquis"], untracked)
+        paths["croquis"] = untracked.relative_to(self.test_repo)
+        report = self._run(paths)
+        self.assertTrue(any("croquis path is not a tracked blob" in blocker for blocker in report["blockers"]))
+
+    def test_artifact_provenance_rejects_symlink(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        symlink = self.test_repo / "symlink.yaml"
+        symlink.symlink_to(self.test_repo / paths["croquis"])
+        paths["croquis"] = symlink.relative_to(self.test_repo)
+        report = self._run(paths)
+        self.assertTrue(any("croquis path must not be a symlink" in blocker for blocker in report["blockers"]))
+
+    def test_artifact_provenance_rejects_out_of_repository_file(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        with tempfile.TemporaryDirectory() as outside_dir:
+            outside = Path(outside_dir) / "outside.yaml"
+            shutil.copy2(self.test_repo / paths["croquis"], outside)
+            paths["croquis"] = outside
+            report = self._run(paths)
+        self.assertTrue(any("croquis path must stay inside the repository" in blocker for blocker in report["blockers"]))
+
     def test_publication_metadata_head_mismatch_is_blocked(self) -> None:
         temp, paths = self._bundle()
         self.addCleanup(temp.cleanup)
         payload = self._load(paths["manifest"])
         payload["surfaces"]["github_pull_request"]["head_sha"] = "1" * 40
         self._dump(paths["manifest"], payload)
+        self._commit_test_changes()
         report = self._run(paths)
         self.assertTrue(any("publication metadata head_sha is stale" in blocker for blocker in report["blockers"]))
 
