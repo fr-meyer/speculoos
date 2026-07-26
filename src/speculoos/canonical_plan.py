@@ -285,10 +285,8 @@ def _check_phase_order(deps: dict[str, set[str]], blockers: list[str], checks: l
         checks.append(_check("lifecycle_order", "passed", "publish -> review -> reprise -> integration"))
 
 
-def _metadata_heads(payloads: list[tuple[str, dict[str, Any]]], *, authoritative_head: str | None = None) -> list[tuple[str, str]]:
+def _metadata_heads(payloads: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, str]]:
     values: list[tuple[str, str]] = []
-    if authoritative_head:
-        values.append(("validation.expected_head", authoritative_head.lower()))
     for label, payload in payloads:
         github = payload.get("github")
         surfaces = payload.get("surfaces")
@@ -385,13 +383,12 @@ def validate_canonical_plan(
         if DEFAULT_FRESQUE not in write_paths or DEFAULT_FEUILLETON not in write_paths:
             blockers.append("canonical task metadata must declare both source artifact paths")
 
-    authoritative_head = expected_head.lower() if expected_head and _SHA_RE.fullmatch(expected_head) and actual_head == expected_head.lower() else None
-    head_values = _metadata_heads(
-        [("manifest", loaded["manifest"] or {}), ("task", loaded["task"] or {}), ("surface", loaded["surface"] or {})],
-        authoritative_head=authoritative_head,
-    )
+    head_values = _metadata_heads([("manifest", loaded["manifest"] or {}), ("task", loaded["task"] or {}), ("surface", loaded["surface"] or {})])
     if not head_values:
-        blockers.append("publication metadata must provide an authoritative full head SHA")
+        blockers.append("publication metadata must provide at least one authoritative full head SHA")
+    invalid_head_values = [(path, value) for path, value in head_values if not _SHA_RE.fullmatch(value)]
+    if invalid_head_values:
+        blockers.append("publication metadata contains invalid head_sha values: " + ", ".join(path for path, _ in invalid_head_values))
     manifest_surfaces = (loaded["manifest"] or {}).get("surfaces") if loaded["manifest"] else None
     if "surfaces" in (loaded["manifest"] or {}) and not isinstance(manifest_surfaces, dict):
         blockers.append("manifest.surfaces must be a mapping")
