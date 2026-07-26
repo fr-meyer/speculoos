@@ -2141,7 +2141,7 @@ caller-reported retry counts, and never re-admits a task after an observed
 successful attempt. Failed or cancelled attempts may be retried with a new
 monotonic identity. Workboard application recomputes the plan digest before any
 writer call, and Workboard observations reject inverted or future running
-timestamps.
+timestamps. Supervisor state persists lease expiry timestamps and releases expired leases before selecting work; missing or mismatched expiry evidence is rejected. Journal replay binds each action id to exactly one idempotency key. Worker observations with mixed statuses for one task or future terminal timestamps are blocked rather than selected.
 Dependency readiness requires successful completion; blocked or unknown
 dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when
