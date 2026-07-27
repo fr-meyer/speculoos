@@ -23,6 +23,20 @@ def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
     return {"name": name, "status": status, "detail": detail}
 
 
+def _dependency_report_blockers(
+    report: dict[str, Any],
+    *,
+    stage: str,
+    accepted_statuses: set[str],
+) -> list[str]:
+    raw_blockers = report.get("blockers")
+    blockers = [str(blocker) for blocker in raw_blockers if str(blocker).strip()] if isinstance(raw_blockers, list) else []
+    status = _safe_text(report.get("status")).lower()
+    if status not in accepted_statuses and not blockers:
+        blockers.append(f"{stage} returned non-success status without blocker details: {status or 'missing'}")
+    return blockers
+
+
 def _safe_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
@@ -201,9 +215,13 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
     post_request_facts: dict[str, Any] = {}
 
     publish_check_report = collect_publish_check(args)
-    publish_blockers = publish_check_report.get("blockers")
-    if isinstance(publish_blockers, list) and publish_blockers:
-        blockers.extend(str(blocker) for blocker in publish_blockers)
+    publish_blockers = _dependency_report_blockers(
+        publish_check_report,
+        stage="publish-check",
+        accepted_statuses={"ok"},
+    )
+    if publish_blockers:
+        blockers.extend(publish_blockers)
         checks.append(_check("publish_check", "blocked", f"{len(publish_blockers)} blocker(s)"))
     else:
         checks.append(_check("publish_check", "passed", "publish packet accepted"))
@@ -335,8 +353,13 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
         review_args.dry_run = False
         request_review_report = collect_request_review(review_args)
         request_status = _safe_text(request_review_report.get("status"))
-        if request_status not in {"requested", "ok"}:
-            blockers.extend(str(blocker) for blocker in request_review_report.get("blockers", []))
+        request_blockers = _dependency_report_blockers(
+            request_review_report,
+            stage="request-review",
+            accepted_statuses={"requested", "ok"},
+        )
+        if request_blockers:
+            blockers.extend(request_blockers)
             checks.append(_check("request_review", "blocked", request_status or "unknown"))
         else:
             checks.append(_check("request_review", "passed", request_status))
