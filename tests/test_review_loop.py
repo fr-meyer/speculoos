@@ -14,8 +14,12 @@ from speculoos.external_reconcile import (
     replay_journal,
 )
 from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_frontier
+from speculoos.task_metadata import canonical_payload_sha256
 from speculoos.workboard_dispatch import (
+    WORKBOARD_DISPATCH_INTERFACE_VERSION,
+    WorkboardDispatchPlan,
     WorkboardDispatchPolicy,
+    apply_workboard_dispatch,
     plan_workboard_dispatch,
 )
 from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
@@ -394,6 +398,173 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                 policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
                 now=100,
             )
+
+    def test_explicit_absent_observation_without_remote_head_can_retry(self) -> None:
+        action = self.external_action()
+        plan = plan_reconciliation(
+            [action],
+            current_heads={REPOSITORY: HEAD},
+            observations=[
+                RemoteObservation(
+                    idempotency_key=action.idempotency_key,
+                    kind=action.kind,
+                    status="absent",
+                    remote_id="",
+                    head_sha="",
+                    payload_sha256=PAYLOAD,
+                )
+            ],
+            policy=ReconciliationPolicy(max_retry_attempts=2),
+        )
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "retry_proposed")
+        self.assertNotIn("remote_head_missing", decision.blockers)
+
+    def test_completed_remote_observation_still_requires_remote_head(self) -> None:
+        action = self.external_action()
+        plan = plan_reconciliation(
+            [action],
+            current_heads={REPOSITORY: HEAD},
+            observations=[
+                RemoteObservation(
+                    idempotency_key=action.idempotency_key,
+                    kind=action.kind,
+                    status="completed",
+                    remote_id="remote-1",
+                    head_sha="",
+                    payload_sha256=PAYLOAD,
+                )
+            ],
+        )
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "blocked")
+        self.assertIn("remote_head_missing", decision.blockers)
+
+    def test_reconcile_only_plan_applies_when_dispatch_denied(self) -> None:
+        pool = plan_worker_admission(
+            [self.worker_candidate("task-a", priority=3, queue_position=1)],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        plan = plan_workboard_dispatch(
+            pool,
+            card_mappings=[self.workboard_mapping()],
+            observed_attempts=[
+                self.observed_workboard_attempt(
+                    "task-a",
+                    status="failed",
+                    started_at=90,
+                    last_heartbeat_at=90,
+                )
+            ],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=False),
+            now=100,
+        )
+        self.assertEqual(plan.operation_for("task-a").action, "reconcile")
+        self.assertFalse(plan.dispatch_allowed)
+
+        class ReconcileWriter:
+            def __init__(self) -> None:
+                self.reconciled: list[tuple[str, dict[str, object]]] = []
+
+            def dispatch_card(self, payload: dict[str, object]) -> str:
+                raise AssertionError("dispatch should not run for reconcile-only plan")
+
+            def reconcile_attempt(self, attempt_id: str, payload: dict[str, object]) -> None:
+                self.reconciled.append((attempt_id, payload))
+
+        writer = ReconcileWriter()
+        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        result = apply_workboard_dispatch(plan, writer=writer, policy_authority=authority, confirm=True)
+        self.assertEqual(result.reconciled_attempt_ids, ("attempt-a",))
+        self.assertEqual(result.dispatched_attempt_ids, ())
+        self.assertFalse(result.dispatch_performed)
+
+    def test_mixed_dispatch_plan_still_requires_dispatch_permission(self) -> None:
+        pool = plan_worker_admission(
+            [
+                self.worker_candidate("task-a", priority=3, queue_position=1),
+                self.worker_candidate("task-b", priority=2, queue_position=2),
+            ],
+            policy=WorkerPoolPolicy(max_workers=2),
+            now=100,
+        )
+        allowed_plan = plan_workboard_dispatch(
+            pool,
+            card_mappings=[
+                self.workboard_mapping("task-a"),
+                {
+                    **self.workboard_mapping("task-b"),
+                    "card_id": "card-b",
+                    "idempotency_key": "workboard-sync-key-b",
+                },
+            ],
+            observed_attempts=[
+                {
+                    **self.observed_workboard_attempt(
+                        "task-b",
+                        status="failed",
+                        started_at=90,
+                        last_heartbeat_at=90,
+                        attempt_id="attempt-b",
+                    ),
+                    "card_id": "card-b",
+                }
+            ],
+            policy=WorkboardDispatchPolicy(max_dispatch=2, allow_dispatch=True),
+            now=100,
+        )
+        self.assertEqual(allowed_plan.operation_for("task-a").action, "dispatch")
+        self.assertEqual(allowed_plan.operation_for("task-b").action, "reconcile")
+        denied_payload = {
+            "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
+            "operations": [item.canonical_payload for item in allowed_plan.operations],
+            "policy": allowed_plan.policy.canonical_payload,
+            "frontier_sha256": allowed_plan.frontier_sha256,
+            "dispatch_allowed": False,
+            "mutation_performed": False,
+            "dispatch_performed": False,
+        }
+        denied_plan = WorkboardDispatchPlan(
+            operations=allowed_plan.operations,
+            policy=allowed_plan.policy,
+            frontier_sha256=allowed_plan.frontier_sha256,
+            plan_sha256=canonical_payload_sha256(denied_payload),
+            dispatch_allowed=False,
+        )
+        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        with self.assertRaisesRegex(PermissionError, "policy-disabled"):
+            apply_workboard_dispatch(denied_plan, writer=object(), policy_authority=authority, confirm=True)
+
+    def test_historical_failure_backoff_blocks_zero_retry_count_candidate(self) -> None:
+        policy = WorkerPoolPolicy(max_workers=1, retry_budget=2, backoff_base_seconds=30)
+        candidate = self.worker_candidate("task-a", retry_count=0)
+        failure_evidence = [
+            self.worker_attempt(
+                "task-a",
+                status="failed",
+                lease_id="lease-failed",
+                last_heartbeat_at=970,
+            )
+        ]
+        blocked = plan_worker_admission(
+            [candidate],
+            policy=policy,
+            now=990,
+            active_attempts=failure_evidence,
+        )
+        self.assertEqual(blocked.decision_for("task-a").action, "queued")
+        self.assertEqual(blocked.decision_for("task-a").reason, "retry_backoff")
+        self.assertEqual(blocked.decision_for("task-a").retry_after, 1_000)
+
+        admitted = plan_worker_admission(
+            [candidate],
+            policy=policy,
+            now=1_030,
+            active_attempts=failure_evidence,
+        )
+        self.assertEqual(admitted.decision_for("task-a").action, "admit")
+        self.assertEqual(admitted.decision_for("task-a").attempt, 2)
 
     def test_retry_backoff_deadline_is_stable_across_replans(self) -> None:
         policy = WorkerPoolPolicy(max_workers=1, retry_budget=2, backoff_base_seconds=30)

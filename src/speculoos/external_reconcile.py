@@ -30,6 +30,7 @@ JOURNAL_STATUSES = frozenset(
 OBSERVATION_STATUSES = frozenset(
     {"absent", "pending", "completed", "failed", "stale", "indeterminate"}
 )
+REMOTE_OBJECT_STATUSES = OBSERVATION_STATUSES - {"absent"}
 OUTCOME_STATUSES = frozenset(
     {"not_started", "pending", "completed", "failed", "stale", "indeterminate"}
 )
@@ -654,7 +655,11 @@ def plan_reconciliation(
         if remote is not None:
             if remote.kind != action.kind:
                 blockers.append(f"remote_kind:{remote.kind}!={action.kind}")
-            if policy.require_exact_head and action.expected_head_sha:
+            if (
+                policy.require_exact_head
+                and action.expected_head_sha
+                and remote.status in REMOTE_OBJECT_STATUSES
+            ):
                 if not remote.head_sha:
                     blockers.append("remote_head_missing")
                 elif remote.head_sha != action.expected_head_sha:

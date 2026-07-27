@@ -424,20 +424,40 @@ def _failure_anchor_for_task(attempts: Iterable[WorkerAttempt]) -> int | None:
     return max(anchors) if anchors else None
 
 
+def _terminal_retry_count(attempts: Iterable[WorkerAttempt]) -> int:
+    terminal_attempts = [
+        attempt.attempt
+        for attempt in attempts
+        if attempt.status in {"failed", "cancelled"}
+    ]
+    return max(terminal_attempts) if terminal_attempts else 0
+
+
+def _effective_retry_count(
+    candidate: AdmissionCandidate,
+    attempts: Iterable[WorkerAttempt],
+) -> int:
+    return max(candidate.retry_count, _terminal_retry_count(attempts))
+
+
 def _retry_after(
     candidate: AdmissionCandidate,
     *,
     now: int,
     policy: WorkerPoolPolicy,
     failure_anchor: int | None = None,
+    retry_count: int | None = None,
 ) -> int | None:
     if candidate.retry_after is not None:
         return candidate.retry_after
-    if candidate.retry_count <= 0 or policy.backoff_base_seconds == 0:
+    effective_retry_count = (
+        candidate.retry_count if retry_count is None else retry_count
+    )
+    if effective_retry_count <= 0 or policy.backoff_base_seconds == 0:
         return None
     delay = min(
         policy.backoff_max_seconds,
-        policy.backoff_base_seconds * (2 ** min(candidate.retry_count - 1, 20)),
+        policy.backoff_base_seconds * (2 ** min(effective_retry_count - 1, 20)),
     )
     anchor = failure_anchor if failure_anchor is not None else now
     return anchor + delay
@@ -684,11 +704,14 @@ def plan_worker_admission(
             candidate.retry_count + 1,
             historical_attempts.get(candidate.task_id, 0) + 1,
         )
+        task_attempts = attempts_by_task.get(candidate.task_id, ())
+        effective_retry_count = _effective_retry_count(candidate, task_attempts)
         retry_after = _retry_after(
             candidate,
             now=now,
             policy=policy,
-            failure_anchor=_failure_anchor_for_task(attempts_by_task.get(candidate.task_id, ())),
+            failure_anchor=_failure_anchor_for_task(task_attempts),
+            retry_count=effective_retry_count,
         )
         if (
             candidate.retry_count > policy.retry_budget
