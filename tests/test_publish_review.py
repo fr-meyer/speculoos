@@ -124,6 +124,31 @@ class PublishReviewTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("publish-check returned non-success status", " ".join(report["blockers"]))
 
+    def test_blocks_malformed_publish_check_report_before_writes(self) -> None:
+        with patch("speculoos.publish_review.collect_publish_check", return_value=None):
+            with patch("speculoos.publish_review._run_text_command") as broker_write:
+                exit_code, report = self.run_publish_review(
+                    self.args(confirm_publish=True, confirm_request_review=True)
+                )
+        self.assertEqual(exit_code, 1)
+        broker_write.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("malformed dependency report", " ".join(report["blockers"]))
+
+    def test_blocks_invalid_publish_check_blockers_shape_before_writes(self) -> None:
+        with patch(
+            "speculoos.publish_review.collect_publish_check",
+            return_value={"status": "ok", "blockers": None, "checks": []},
+        ):
+            with patch("speculoos.publish_review._run_text_command") as broker_write:
+                exit_code, report = self.run_publish_review(
+                    self.args(confirm_publish=True, confirm_request_review=True)
+                )
+        self.assertEqual(exit_code, 1)
+        broker_write.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("invalid blockers", " ".join(report["blockers"]))
+
     def test_live_sequence_pushes_creates_requests_and_rereads_state(self) -> None:
         with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):
             with patch(

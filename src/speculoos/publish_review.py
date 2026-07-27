@@ -29,8 +29,14 @@ def _dependency_report_blockers(
     stage: str,
     accepted_statuses: set[str],
 ) -> list[str]:
+    if not isinstance(report, dict):
+        return [f"{stage} returned a malformed dependency report"]
+    if not isinstance(report.get("status"), str):
+        return [f"{stage} returned a dependency report with missing or invalid status"]
     raw_blockers = report.get("blockers")
-    blockers = [str(blocker) for blocker in raw_blockers if str(blocker).strip()] if isinstance(raw_blockers, list) else []
+    if not isinstance(raw_blockers, list):
+        return [f"{stage} returned a dependency report with missing or invalid blockers"]
+    blockers = [str(blocker) for blocker in raw_blockers if str(blocker).strip()]
     status = _safe_text(report.get("status")).lower()
     if status not in accepted_statuses and not blockers:
         blockers.append(f"{stage} returned non-success status without blocker details: {status or 'missing'}")
