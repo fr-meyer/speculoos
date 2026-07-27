@@ -552,7 +552,7 @@ def apply_workboard_dispatch(
     policy_digest = _policy_digest(policy_authority)
     if not _policy_allows(policy_authority):
         raise PermissionError("policy authority does not allow Workboard dispatch")
-    if not plan.dispatch_allowed:
+    if not plan.dispatch_allowed and plan.dispatches:
         raise PermissionError("dispatch plan is policy-disabled")
     if not isinstance(writer, WorkboardDispatchWriter):
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")
