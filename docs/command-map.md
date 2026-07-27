@@ -13,6 +13,7 @@ Detailed parity status is tracked in `docs/loop-command-parity.md`.
 | `scripts/speculoos-loop preflight` | `speculoos preflight` / `speculoos ready` | read-only; readiness gates plus current/legacy task-YAML hydration ported; explicit CLI values override metadata |
 | `scripts/speculoos-loop validate` | `speculoos validate` | local checks; task-YAML validation hydration when CLI commands are omitted, private-data scan, and commit identity ported |
 | manual PR wording gate | `speculoos publish-check` | PR body, commit message, changed-files list, exact PR-numbered or semantic task identity, release-flow wording, and publication-boundary checks |
+| canonical publish + review request | `speculoos publish-review` | runs publish-check before writes, pushes through broker `push-branch`, creates/selects a PR through broker `create-pr`/`--pr`, requests exact-head Mergeguez review, rereads broker `pr-state`, and stops before merge |
 | committed planning artifacts | `speculoos artifact validate` | read-only YAML/JSON schema and safety validation for Fresque, Croquis, Embranchements, Feuilleton, Ritournelle, Loupe, Épingles, Fil d'Ariane, and Moulinette artifacts |
 | broad-objective draft | `speculoos fresque draft` | emits a proposed Fresque artifact without writing it |
 | broad-objective critique | `speculoos fresque critique` | reads a Fresque artifact and reports weak points/questions without writing |
