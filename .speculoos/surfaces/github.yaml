@@ -18,6 +18,7 @@ project:
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
 current_task: null
+pull_request: null
 last_closeout_task:
   id: autonomy-parallel-plan-v2
   issue: null
@@ -31,7 +32,6 @@ last_closeout_task:
   reviewed_head_sha: b8c0513efc4c5a483409f84385c93b3c29aacd3e
   merge_commit: 9844a5437062d91c4215a5c608bd41dec27590b6
   branch_deleted: false
-pull_request: 306
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
