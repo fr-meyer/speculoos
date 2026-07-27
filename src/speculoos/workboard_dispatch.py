@@ -359,9 +359,7 @@ def plan_workboard_dispatch(
         for item in observed_attempts
     )
     for attempt in attempts:
-        if attempt.status == "running" and (
-            attempt.started_at > now or attempt.last_heartbeat_at > now
-        ):
+        if attempt.started_at > now or attempt.last_heartbeat_at > now:
             raise ValueError(
                 f"Workboard dispatch attempt timestamps cannot be in the future: {attempt.task_id}"
             )

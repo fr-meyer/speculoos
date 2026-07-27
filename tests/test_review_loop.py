@@ -85,6 +85,41 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             "resources": [],
         }
 
+    def observed_workboard_attempt(
+        self,
+        task_id: str,
+        *,
+        status: str = "running",
+        started_at: int = 100,
+        last_heartbeat_at: int = 100,
+        proof_status: str = "missing",
+        closeout_status: str | None = None,
+        attempt_id: str = "attempt-a",
+    ) -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "card_id": "card-a",
+            "attempt_id": attempt_id,
+            "worker_id": "worker-a",
+            "lease_id": "lease-a",
+            "status": status,
+            "session_id": "session-a",
+            "started_at": started_at,
+            "last_heartbeat_at": last_heartbeat_at,
+            "proof_status": proof_status,
+            "closeout_status": closeout_status,
+        }
+
+    def workboard_mapping(self, task_id: str = "task-a") -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "card_id": "card-a",
+            "idempotency_key": "workboard-sync-key-a",
+            "contract_sha256": "a" * 64,
+            "workspace": "/tmp/speculoos/task-a",
+            "workspace_owner": "speculoos",
+        }
+
     def contract(
         self,
         task_id: str,
@@ -294,6 +329,101 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         self.assertEqual(len(plan.recovery_proposals), 1)
         self.assertFalse(plan.recovery_proposals[0].safe_to_retry)
         self.assertIsNone(plan.recovery_proposals[0].retry_after)
+
+    def test_workboard_dispatch_rejects_future_terminal_attempt_timestamps(self) -> None:
+        pool = plan_worker_admission(
+            [self.worker_candidate("task-a", priority=3, queue_position=1)],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        policy = WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True)
+        mapping = self.workboard_mapping()
+        for status in ("completed", "failed", "cancelled", "running"):
+            with self.subTest(status=status):
+                with self.assertRaisesRegex(ValueError, "cannot be in the future"):
+                    plan_workboard_dispatch(
+                        pool,
+                        card_mappings=[mapping],
+                        observed_attempts=[
+                            self.observed_workboard_attempt(
+                                "task-a",
+                                status=status,
+                                started_at=101,
+                                last_heartbeat_at=101,
+                            )
+                        ],
+                        policy=policy,
+                        now=100,
+                    )
+                with self.assertRaisesRegex(ValueError, "cannot be in the future"):
+                    plan_workboard_dispatch(
+                        pool,
+                        card_mappings=[mapping],
+                        observed_attempts=[
+                            self.observed_workboard_attempt(
+                                "task-a",
+                                status=status,
+                                started_at=100,
+                                last_heartbeat_at=101,
+                                proof_status="passed" if status == "completed" else "missing",
+                            )
+                        ],
+                        policy=policy,
+                        now=100,
+                    )
+
+    def test_workboard_dispatch_future_completed_attempt_cannot_authorize_closeout(self) -> None:
+        pool = plan_worker_admission(
+            [self.worker_candidate("task-a", priority=3, queue_position=1)],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        with self.assertRaisesRegex(ValueError, "cannot be in the future"):
+            plan_workboard_dispatch(
+                pool,
+                card_mappings=[self.workboard_mapping()],
+                observed_attempts=[
+                    self.observed_workboard_attempt(
+                        "task-a",
+                        status="completed",
+                        started_at=100,
+                        last_heartbeat_at=101,
+                        proof_status="passed",
+                    )
+                ],
+                policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+                now=100,
+            )
+
+    def test_retry_backoff_deadline_is_stable_across_replans(self) -> None:
+        policy = WorkerPoolPolicy(max_workers=1, retry_budget=2, backoff_base_seconds=30)
+        candidate = self.worker_candidate("task-a", retry_count=1)
+        failure_evidence = [
+            self.worker_attempt(
+                "task-a",
+                status="failed",
+                lease_id="lease-failed",
+                last_heartbeat_at=970,
+            )
+        ]
+        first = plan_worker_admission(
+            [candidate],
+            policy=policy,
+            now=990,
+            active_attempts=failure_evidence,
+        )
+        self.assertEqual(first.decision_for("task-a").action, "queued")
+        self.assertEqual(first.decision_for("task-a").reason, "retry_backoff")
+        self.assertEqual(first.decision_for("task-a").retry_after, 1_000)
+
+        second = plan_worker_admission(
+            [candidate],
+            policy=policy,
+            now=1_030,
+            active_attempts=failure_evidence,
+        )
+        self.assertEqual(second.decision_for("task-a").action, "admit")
+        self.assertEqual(second.decision_for("task-a").reason, "capacity_available")
 
 
 if __name__ == "__main__":
