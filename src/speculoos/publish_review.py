@@ -74,6 +74,53 @@ def _parse_pr_number(value: object) -> str:
     return ""
 
 
+def _pr_scope_blockers(
+    payload: object,
+    *,
+    args: Namespace,
+    pr_number: str,
+    branch: str,
+    stage: str,
+    expected_head_sha: str | None = None,
+) -> list[str]:
+    if not isinstance(payload, dict):
+        return [f"{stage} returned a malformed PR state payload"]
+    expected_repo = _safe_text(getattr(args, "repo_slug", None))
+    actual_repo = _safe_text(payload.get("repo"))
+    blockers: list[str] = []
+    if expected_repo and actual_repo != expected_repo:
+        blockers.append(f"{stage} repository mismatch: expected {expected_repo}, got {actual_repo or 'missing'}")
+    actual_number = _parse_pr_number(payload.get("number"))
+    if actual_number != pr_number:
+        blockers.append(f"{stage} PR number mismatch: expected {pr_number}, got {actual_number or 'missing'}")
+    if _safe_text(payload.get("state")).lower() != "open":
+        blockers.append(f"{stage} PR is not open: {_safe_text(payload.get('state')) or 'missing'}")
+    if payload.get("draft") is not False:
+        blockers.append(f"{stage} PR draft state is not explicitly false")
+
+    base = payload.get("base") if isinstance(payload.get("base"), dict) else {}
+    head = payload.get("head") if isinstance(payload.get("head"), dict) else {}
+    for label, ref_payload in (("base", base), ("head", head)):
+        if expected_repo and _safe_text(ref_payload.get("repo")) != expected_repo:
+            blockers.append(
+                f"{stage} {label} repository mismatch: expected {expected_repo}, "
+                f"got {_safe_text(ref_payload.get('repo')) or 'missing'}"
+            )
+    if _safe_text(base.get("ref")) != _safe_text(getattr(args, "base", None)):
+        blockers.append(
+            f"{stage} PR base mismatch: expected {_safe_text(getattr(args, 'base', None))}, "
+            f"got {_safe_text(base.get('ref')) or 'missing'}"
+        )
+    if _safe_text(head.get("ref")) != branch:
+        blockers.append(f"{stage} PR head branch mismatch: expected {branch}, got {_safe_text(head.get('ref')) or 'missing'}")
+    if expected_head_sha and _safe_text(head.get("sha")).lower() != expected_head_sha.lower():
+        blockers.append(
+            f"{stage} PR head SHA mismatch: expected {expected_head_sha.lower()}, "
+            f"got {_safe_text(head.get('sha')).lower() or 'missing'}"
+        )
+    return blockers
+
+
 def _read_body(repo: Path, pr_body: str | None, blockers: list[str]) -> str:
     if not pr_body:
         blockers.append("publish-review needs --pr-body for publish-check and PR creation")
@@ -157,9 +204,9 @@ def _post_request_state(args: Namespace, pr_number: str, branch: str, expected_h
         checks.append(_check("post_request_pr_state", "blocked", "missing payload"))
         return facts, checks, warnings, blockers
 
+    checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
     base = payload.get("base") if isinstance(payload.get("base"), dict) else {}
     head = payload.get("head") if isinstance(payload.get("head"), dict) else {}
-    checks_payload = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
     base_ref = _safe_text(base.get("ref"))
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
@@ -179,21 +226,26 @@ def _post_request_state(args: Namespace, pr_number: str, branch: str, expected_h
         }
     )
     checks.append(_check("post_request_pr_state", "passed", "broker pr-state read"))
-    if base_ref != args.base:
-        blockers.append(f"post-request PR base mismatch: expected {args.base}, got {base_ref}")
-        checks.append(_check("post_request_base", "blocked", base_ref or "missing"))
+    scope_blockers = _pr_scope_blockers(
+        payload,
+        args=args,
+        pr_number=pr_number,
+        branch=branch,
+        stage="post-request",
+        expected_head_sha=expected_head_sha,
+    )
+    if scope_blockers:
+        blockers.extend(scope_blockers)
+        checks.append(_check("post_request_pr_scope", "blocked", f"{len(scope_blockers)} blocker(s)"))
     else:
-        checks.append(_check("post_request_base", "passed", base_ref))
-    if head_ref != branch:
-        blockers.append(f"post-request PR head branch mismatch: expected {branch}, got {head_ref}")
-        checks.append(_check("post_request_head_branch", "blocked", head_ref or "missing"))
-    else:
-        checks.append(_check("post_request_head_branch", "passed", head_ref))
-    if head_sha != expected_head_sha:
-        blockers.append(f"post-request PR head SHA mismatch: expected {expected_head_sha}, got {head_sha}")
-        checks.append(_check("post_request_head_sha", "blocked", head_sha or "missing"))
-    else:
-        checks.append(_check("post_request_head_sha", "passed", head_sha))
+        checks.extend(
+            [
+                _check("post_request_base", "passed", base_ref),
+                _check("post_request_head_branch", "passed", head_ref),
+                _check("post_request_head_sha", "passed", head_sha),
+                _check("post_request_pr_scope", "passed", "repo/open/non-draft/number/base/head verified"),
+            ]
+        )
     if evidence_status in {"approved", "passed", "success"}:
         checks.append(_check("mergeguez_review_completion", "passed", evidence_status))
     else:
@@ -306,6 +358,41 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
     if not getattr(args, "confirm_request_review", False):
         blockers.append("live Mergeguez request needs --confirm-request-review")
         checks.append(_check("confirm_request_review", "blocked", "missing --confirm-request-review"))
+    if blockers:
+        return {
+            "command": "publish-review",
+            "repo": str(repo),
+            "repo_slug": getattr(args, "repo_slug", None),
+            "status": "blocked",
+            "facts": facts,
+            "warnings": warnings,
+            "blockers": blockers,
+            "checks": checks,
+            "publish_check": publish_check_report,
+            "push_result": push_result,
+            "create_pr_result": create_pr_result,
+            "request_review": request_review_report,
+            "post_request_state": post_request_facts,
+        }
+
+    if pr_number:
+        pre_publish_payload, pre_publish_error = _run_broker(args, pr_number)
+        if pre_publish_error:
+            blockers.append(pre_publish_error)
+            checks.append(_check("pre_publish_pr_state", "blocked", pre_publish_error))
+        else:
+            pre_publish_blockers = _pr_scope_blockers(
+                pre_publish_payload,
+                args=args,
+                pr_number=pr_number,
+                branch=branch,
+                stage="pre-publish",
+            )
+            if pre_publish_blockers:
+                blockers.extend(pre_publish_blockers)
+                checks.append(_check("pre_publish_pr_scope", "blocked", f"{len(pre_publish_blockers)} blocker(s)"))
+            else:
+                checks.append(_check("pre_publish_pr_scope", "passed", "repo/open/non-draft/number/base/head verified"))
     if blockers:
         return {
             "command": "publish-review",

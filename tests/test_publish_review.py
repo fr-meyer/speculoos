@@ -78,10 +78,11 @@ class PublishReviewTests(unittest.TestCase):
             "repo": "fr-meyer/speculoos",
             "number": 302,
             "html_url": "https://github.com/fr-meyer/speculoos/pull/302",
+            "draft": False,
             "author": {"login": "fr-meyer", "type": "User"},
             "state": "open",
-            "base": {"ref": "dev", "sha": "c" * 40},
-            "head": {"ref": "feat/publish-review", "sha": head_sha or self.head_sha},
+            "base": {"ref": "dev", "repo": "fr-meyer/speculoos", "sha": "c" * 40},
+            "head": {"ref": "feat/publish-review", "repo": "fr-meyer/speculoos", "sha": head_sha or self.head_sha},
             "checks": {"ready": False, "combined_status": {"state": "pending", "total_count": 0}, "check_runs": [], "errors": []},
             "reviewers": {},
             "reviews": {"errors": [], "pull_request_reviews": []},
@@ -172,6 +173,43 @@ class PublishReviewTests(unittest.TestCase):
         self.assertEqual(report["facts"]["post_request_head_sha"], self.head_sha)
         self.assertEqual(broker_write.call_count, 2)
         request_review.assert_called_once()
+
+    def test_blocks_existing_pr_scope_before_push(self) -> None:
+        bad_scope = self.pr_payload()
+        bad_scope["draft"] = True
+        with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):
+            with patch("speculoos.publish_review._run_broker", return_value=(bad_scope, None)):
+                with patch("speculoos.publish_review._run_text_command") as broker_write:
+                    exit_code, report = self.run_publish_review(
+                        self.args(pr="302", confirm_publish=True, confirm_request_review=True)
+                    )
+        self.assertEqual(exit_code, 1)
+        broker_write.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("draft state", " ".join(report["blockers"]))
+
+    def test_blocks_post_request_closed_pr(self) -> None:
+        closed = self.pr_payload()
+        closed["state"] = "closed"
+        with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):
+            with patch(
+                "speculoos.publish_review._run_text_command",
+                side_effect=[
+                    ("pushed fr-meyer/speculoos:feat/publish-review", None),
+                    ("https://github.com/fr-meyer/speculoos/pull/302", None),
+                ],
+            ):
+                with patch(
+                    "speculoos.publish_review.collect_request_review",
+                    return_value={"status": "requested", "blockers": [], "checks": []},
+                ):
+                    with patch("speculoos.publish_review._run_broker", return_value=(closed, None)):
+                        exit_code, report = self.run_publish_review(
+                            self.args(confirm_publish=True, confirm_request_review=True)
+                        )
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("not open", " ".join(report["blockers"]))
 
     def test_blocks_request_review_status_without_blockers(self) -> None:
         with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):
