@@ -775,6 +775,33 @@ def plan_worker_admission(
 
     resource_slots_used = tuple(sorted(resource_slots.items()))
     ordered_decisions = tuple(decisions[task_id] for task_id in sorted(decisions))
+    unsafe_retry_tasks: set[str] = set(mixed_observation_tasks)
+    unsafe_retry_tasks.update(duplicate_tasks)
+    for task_id, items in attempts_by_task.items():
+        if any(item.lease_id in duplicate_leases for item in items):
+            unsafe_retry_tasks.add(task_id)
+    for task_id, decision in decisions.items():
+        if decision.reason in {
+            "mixed_attempt_observations",
+            "duplicate_claim",
+            "successful_attempt_observed",
+        }:
+            unsafe_retry_tasks.add(task_id)
+    if unsafe_retry_tasks:
+        recovery = [
+            RecoveryProposal(
+                task_id=item.task_id,
+                worker_id=item.worker_id,
+                lease_id=item.lease_id,
+                action=item.action,
+                reason=item.reason,
+                safe_to_retry=False,
+                retry_after=None,
+            )
+            if item.task_id in unsafe_retry_tasks
+            else item
+            for item in recovery
+        ]
     recovery = sorted(recovery, key=lambda item: (item.task_id, item.lease_id))
     payload = {
         "interface_version": WORKER_POOL_INTERFACE_VERSION,

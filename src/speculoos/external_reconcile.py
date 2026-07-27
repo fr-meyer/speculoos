@@ -649,6 +649,7 @@ def plan_reconciliation(
                 elif current_head != action.expected_head_sha:
                     blockers.append(f"local_head:{current_head}!={action.expected_head_sha}")
         if len(remote_items) > 1:
+            blockers.append("duplicate_remote_state")
             blockers.extend(f"remote:{remote_id}" for remote_id in remote_ids)
         if remote is not None:
             if remote.kind != action.kind:

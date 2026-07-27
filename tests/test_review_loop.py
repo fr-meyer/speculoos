@@ -1,0 +1,300 @@
+from __future__ import annotations
+
+import unittest
+
+from speculoos.cli import build_parser
+from speculoos.conflict_reservations import build_conflict_graph, reserve_conflict_free
+from speculoos.decomposition_planner import plan_ready_frontier
+from speculoos.external_reconcile import (
+    ExternalAction,
+    ExternalJournalEvent,
+    ReconciliationPolicy,
+    RemoteObservation,
+    plan_reconciliation,
+    replay_journal,
+)
+from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_frontier
+from speculoos.workboard_dispatch import (
+    WorkboardDispatchPolicy,
+    plan_workboard_dispatch,
+)
+from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
+
+HEAD = "a" * 40
+PAYLOAD = "b" * 64
+REPOSITORY = "repo/project"
+
+
+class ReviewLoopSafetyTests(unittest.TestCase):
+    def external_action(self, *, task_id: str = "task-a", kind: str = "review") -> ExternalAction:
+        return ExternalAction.create(
+            repository=REPOSITORY,
+            project_id="project",
+            task_id=task_id,
+            kind=kind,
+            expected_head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+        )
+
+    def remote_observation(
+        self,
+        action: ExternalAction,
+        *,
+        status: str = "failed",
+        remote_id: str = "",
+    ) -> RemoteObservation:
+        return RemoteObservation(
+            idempotency_key=action.idempotency_key,
+            kind=action.kind,
+            status=status,
+            remote_id=remote_id,
+            head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+        )
+
+    def worker_candidate(self, task_id: str, **kwargs: object) -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "priority": kwargs.get("priority", 2),
+            "critical_path": kwargs.get("critical_path", 0),
+            "wait_cycles": kwargs.get("wait_cycles", 0),
+            "queue_position": kwargs.get("queue_position", 0),
+            "retry_count": kwargs.get("retry_count", 0),
+            "resources": kwargs.get("resources", []),
+        }
+
+    def worker_attempt(
+        self,
+        task_id: str,
+        *,
+        status: str = "running",
+        lease_id: str = "lease-1",
+        attempt: int = 1,
+        lease_expires_at: int = 400,
+        last_heartbeat_at: int = 300,
+    ) -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "worker_id": "worker-1",
+            "lease_id": lease_id,
+            "attempt": attempt,
+            "acquired_at": 100,
+            "lease_expires_at": lease_expires_at,
+            "last_heartbeat_at": last_heartbeat_at,
+            "status": status,
+            "resources": [],
+        }
+
+    def contract(
+        self,
+        task_id: str,
+        *,
+        dependencies: list[str] | None = None,
+        writes: list[str] | None = None,
+        status: str = "planned",
+        priority: str = "normal",
+    ) -> dict[str, object]:
+        return {
+            "task_id": task_id,
+            "episode_id": task_id,
+            "status": status,
+            "priority": priority,
+            "dependencies": [
+                {"episode_id": dependency, "task_id": dependency}
+                for dependency in (dependencies or [])
+            ],
+            "read_paths": [],
+            "exclusive_write_paths": writes or [],
+            "generated_namespaces": [],
+            "resource_claims": [],
+            "integration_class": "parallel_frontier",
+        }
+
+    def test_duplicate_remote_observations_without_ids_block_retry(self) -> None:
+        action = self.external_action()
+        plan = plan_reconciliation(
+            [action],
+            current_heads={REPOSITORY: HEAD},
+            observations=[
+                self.remote_observation(action, remote_id=""),
+                self.remote_observation(action, remote_id=""),
+            ],
+        )
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "blocked")
+        self.assertEqual(decision.reason, "duplicate_remote_state")
+        self.assertIn("duplicate_remote_state", decision.blockers)
+        self.assertEqual(plan.retry_proposals, ())
+
+    def test_retry_idempotency_boundary_respects_max_attempts(self) -> None:
+        action = ExternalAction.create(
+            repository=REPOSITORY,
+            project_id="project",
+            task_id="task-a",
+            kind="push",
+            expected_head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+            attempts=2,
+        )
+        plan = plan_reconciliation(
+            [action],
+            current_heads={REPOSITORY: HEAD},
+            policy=ReconciliationPolicy(max_retry_attempts=2),
+        )
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "blocked")
+        self.assertEqual(decision.reason, "retry_budget_exhausted")
+        self.assertEqual(plan.retry_proposals, ())
+
+    def test_restart_replay_produces_identical_plan(self) -> None:
+        action = self.external_action()
+        events = [
+            ExternalJournalEvent(
+                sequence=1,
+                event_id="event-1",
+                action_id=action.action_id,
+                idempotency_key=action.idempotency_key,
+                status="started",
+                expected_head_sha=action.expected_head_sha,
+                payload_sha256=action.payload_sha256,
+            )
+        ]
+        first = plan_reconciliation(
+            [action],
+            journal_events=events,
+            current_heads={REPOSITORY: HEAD},
+        )
+        second = plan_reconciliation(
+            [action],
+            journal_events=list(reversed(events)),
+            current_heads={REPOSITORY: HEAD},
+        )
+        self.assertEqual(first.plan_sha256, second.plan_sha256)
+        self.assertEqual(first.decision_for(action.action_id).action, "inspect")
+        checkpoint = replay_journal(events)
+        self.assertEqual(checkpoint.latest_by_key[action.idempotency_key].outcome, "pending")
+
+    def test_lease_expiry_recovery_is_bounded_without_mutation(self) -> None:
+        plan = plan_worker_admission(
+            [self.worker_candidate("expired"), self.worker_candidate("other")],
+            policy=WorkerPoolPolicy(max_workers=2, heartbeat_timeout_seconds=50),
+            now=500,
+            active_attempts=[
+                self.worker_attempt("expired", lease_expires_at=400, last_heartbeat_at=490),
+            ],
+        )
+        self.assertEqual(plan.decision_for("expired").action, "recover")
+        self.assertEqual(plan.decision_for("expired").reason, "lease_expired")
+        self.assertTrue(plan.recovery_proposals[0].safe_to_retry)
+        self.assertFalse(plan.mutation_performed)
+        self.assertFalse(plan.dispatch_performed)
+
+    def test_dependency_cycles_block_frontier_progression(self) -> None:
+        plan = plan_ready_frontier(
+            [
+                self.contract("a", dependencies=["b"]),
+                self.contract("b", dependencies=["a"]),
+                self.contract("ready"),
+            ]
+        )
+        self.assertEqual(plan.ready_task_ids, ("ready",))
+        self.assertEqual(plan.decision_for("a").reason, "dependency_cycle")
+        self.assertEqual(plan.decision_for("b").reason, "dependency_cycle")
+
+    def test_path_ancestry_conflicts_block_parallel_reservation(self) -> None:
+        graph = build_conflict_graph(
+            [
+                self.contract("writer", writes=["src/shared"]),
+                self.contract("nested", writes=["src/shared/nested.py"]),
+            ]
+        )
+        plan = reserve_conflict_free(graph, ["writer", "nested"], max_parallel=2)
+        by_id = {decision.task_id: decision for decision in plan.decisions}
+        self.assertTrue(by_id["nested"].reserved)
+        self.assertEqual(by_id["writer"].reason, "conflict")
+        self.assertEqual(by_id["writer"].blocked_by, ("nested",))
+
+    def test_scheduler_frontier_respects_dependency_and_path_conflicts(self) -> None:
+        contracts = [
+            self.contract("blocked-child", dependencies=["parent"]),
+            self.contract("parent", status="in_progress"),
+            self.contract("low", priority="low", writes=["src/shared.py"]),
+            self.contract("high", priority="high", writes=["src/shared.py"]),
+        ]
+        plan = select_ready_frontier(contracts, policy=SchedulerPolicy(max_parallel=3))
+        self.assertEqual(plan.decision_for("blocked-child").reason, "dependency_pending")
+        self.assertEqual(plan.decision_for("low").reason, "conflict")
+        self.assertEqual(plan.decision_for("low").blockers, ("high",))
+
+    def test_cli_admit_worker_remains_compatible(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "manege",
+                "admit-worker",
+                "--task",
+                "pr-review-loop",
+                "--worker-output-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/worker-cursor.json",
+                "--session-ref-evidence",
+                "../worktrees/docs/.speculoos/manege/docs/evidence/session-cursor.json",
+            ]
+        )
+        self.assertEqual(args.command, "manege")
+        self.assertEqual(args.manege_command, "admit-worker")
+        self.assertEqual(args.task, "pr-review-loop")
+
+    def test_workboard_dispatch_requires_policy_gate(self) -> None:
+        pool = plan_worker_admission(
+            [self.worker_candidate("task-a", priority=3, queue_position=1)],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        mapping = {
+            "task_id": "task-a",
+            "card_id": "card-a",
+            "idempotency_key": "workboard-sync-key-a",
+            "contract_sha256": "a" * 64,
+            "workspace": "/tmp/speculoos/task-a",
+            "workspace_owner": "speculoos",
+        }
+        gated = plan_workboard_dispatch(
+            pool,
+            card_mappings=[mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1),
+            now=100,
+        )
+        self.assertEqual(gated.operation_for("task-a").action, "blocked")
+        self.assertIn("policy_dispatch_denied", gated.operation_for("task-a").blockers)
+
+    def test_stale_running_with_completed_observation_suppresses_safe_retry(self) -> None:
+        plan = plan_worker_admission(
+            [self.worker_candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1, heartbeat_timeout_seconds=50, retry_budget=2),
+            now=500,
+            active_attempts=[
+                self.worker_attempt(
+                    "task-a",
+                    status="running",
+                    lease_id="lease-running",
+                    lease_expires_at=400,
+                    last_heartbeat_at=490,
+                ),
+                self.worker_attempt(
+                    "task-a",
+                    status="completed",
+                    lease_id="lease-completed",
+                    attempt=1,
+                    last_heartbeat_at=150,
+                ),
+            ],
+        )
+        self.assertEqual(plan.decision_for("task-a").action, "blocked")
+        self.assertEqual(plan.decision_for("task-a").reason, "mixed_attempt_observations")
+        self.assertEqual(len(plan.recovery_proposals), 1)
+        self.assertFalse(plan.recovery_proposals[0].safe_to_retry)
+        self.assertIsNone(plan.recovery_proposals[0].retry_after)
+
+
+if __name__ == "__main__":
+    unittest.main()
