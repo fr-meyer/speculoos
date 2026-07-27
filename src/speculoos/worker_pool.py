@@ -416,7 +416,21 @@ def _frontier_digest(frontier: SchedulerPlan | Iterable[Mapping[str, Any]], cand
     return canonical_payload_sha256({"candidates": [item.canonical_payload() for item in sorted(candidates, key=lambda x: x.task_id)]})
 
 
-def _retry_after(candidate: AdmissionCandidate, *, now: int, policy: WorkerPoolPolicy) -> int | None:
+def _failure_anchor_for_task(attempts: Iterable[WorkerAttempt]) -> int | None:
+    anchors: list[int] = []
+    for attempt in attempts:
+        if attempt.status in {"failed", "cancelled"}:
+            anchors.append(attempt.last_heartbeat_at)
+    return max(anchors) if anchors else None
+
+
+def _retry_after(
+    candidate: AdmissionCandidate,
+    *,
+    now: int,
+    policy: WorkerPoolPolicy,
+    failure_anchor: int | None = None,
+) -> int | None:
     if candidate.retry_after is not None:
         return candidate.retry_after
     if candidate.retry_count <= 0 or policy.backoff_base_seconds == 0:
@@ -425,7 +439,8 @@ def _retry_after(candidate: AdmissionCandidate, *, now: int, policy: WorkerPoolP
         policy.backoff_max_seconds,
         policy.backoff_base_seconds * (2 ** min(candidate.retry_count - 1, 20)),
     )
-    return now + delay
+    anchor = failure_anchor if failure_anchor is not None else now
+    return anchor + delay
 
 
 def _stale_reason(attempt: WorkerAttempt, *, now: int, policy: WorkerPoolPolicy) -> str | None:
@@ -669,7 +684,12 @@ def plan_worker_admission(
             candidate.retry_count + 1,
             historical_attempts.get(candidate.task_id, 0) + 1,
         )
-        retry_after = _retry_after(candidate, now=now, policy=policy)
+        retry_after = _retry_after(
+            candidate,
+            now=now,
+            policy=policy,
+            failure_anchor=_failure_anchor_for_task(attempts_by_task.get(candidate.task_id, ())),
+        )
         if (
             candidate.retry_count > policy.retry_budget
             or attempt_number > policy.retry_budget + 1
