@@ -14,7 +14,7 @@ project state through this command surface.
   `review-evidence` and `merge-plan` can consume.
 - Keep model prompts, raw model output, and private runtime details out of
   committed `.speculoos` metadata.
-- Replace active Pullfrog and CodeRabbit dependencies for Speculoos review
+- Keep retired Pullfrog and CodeRabbit integrations out of Speculoos review
   gates without weakening the required-review boundary.
 
 ## Non-Goals

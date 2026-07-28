@@ -20,7 +20,7 @@ from .validation import commit_identity, metadata_closeout_residue_gate
 
 MERGE_ACTOR_ROLE = "merge_actor"
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
-REQUIRED_REVIEWER_NAMES = {"mergeguez_review", "pullfrog"}
+REQUIRED_REVIEWER_NAMES = {"mergeguez_review"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:

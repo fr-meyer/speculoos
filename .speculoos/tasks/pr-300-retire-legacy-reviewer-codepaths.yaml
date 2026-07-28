@@ -1,0 +1,82 @@
+id: pr-300-retire-legacy-reviewer-codepaths
+title: Retire legacy Pullfrog and CodeRabbit codepaths
+summary: >
+  Remove active legacy reviewer adapters, workflow templates, and runtime
+  references while keeping Mergeguez as the primary reviewer and self-managed
+  evidence as the emergency fallback.
+status: local-implementation
+branch: speculoos/pr-300-retire-legacy-reviewer-codepaths
+base_branch: dev
+post_merge_expected:
+  pull_request: 314
+  base_branch: dev
+  head_branch: speculoos/pr-300-retire-legacy-reviewer-codepaths
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
+scope:
+  - remove active Pullfrog evidence parsing and reviewer-status normalization from Speculoos runtime paths
+  - remove active CodeRabbit and Pullfrog trigger, merge-gate, and closeout handling while keeping the disabled trigger boundary explicit
+  - remove obsolete CodeRabbit workflow/template material from agent-toolkit and active OpenClaw automation references
+  - update tests, documentation, and metadata to describe Mergeguez primary review and self-managed emergency fallback
+  - preserve historical audit notes and closed task records as non-runtime history
+non_goals:
+  - adding or re-enabling any hosted third-party reviewer
+  - changing Mergeguez review behavior, broker permissions, branch protection, credentials, billing, or deployments
+  - deleting historical memory, release notes, or completed task records solely because they mention retired reviewers
+  - merging to main or publishing a release
+acceptance:
+  - no active Pullfrog or CodeRabbit reviewer key, parser, trigger, workflow, or merge-gate path remains
+  - live PR-state output exposes Mergeguez review evidence without synthesizing a Pullfrog reviewer entry
+  - Mergeguez remains the primary reviewer and self-managed remains the emergency fallback
+  - historical notes and completed task records remain readable and clearly non-runtime
+  - Speculoos tests, compile checks, metadata validation, and private-data scans pass
+  - cross-repository cleanup surfaces are recorded and linked from the execution tracker
+write_paths:
+  - .speculoos/tasks/pr-300-retire-legacy-reviewer-codepaths.yaml
+  - src/speculoos
+  - tests
+  - docs
+  - RELEASE_NOTES.md
+validation:
+  - ./.venv/bin/python -m unittest discover -s tests -q
+  - ./.venv/bin/python -m compileall -q src tests
+  - ./.venv/bin/speculoos validate --repo . --repo-slug fr-meyer/speculoos --base dev --task pr-300-retire-legacy-reviewer-codepaths --json
+  - git diff --check
+executor: openclaw
+branch_plan: >
+  Create an isolated feature branch from origin/dev, implement the bounded
+  cleanup, run the recorded gates, publish a PR to dev through the approved
+  broker, and stop before stable promotion or release publication.
+documentation_impact:
+  status: required
+  rationale: >
+    Runtime reviewer semantics, command maps, metadata examples, and cleanup
+    guidance must no longer present retired third-party paths as supported.
+private_data_scan: required
+publish_authority: >
+  Approved Mergeguez broker only; no raw git push, gh, external reviewer
+  trigger, account-level app revocation, or stable-branch promotion.
+notes:
+  - >
+    This task extends the earlier active-reviewer retirement work by removing
+    remaining runtime compatibility paths; historical records remain outside
+    the active configuration surface.
+  - >
+    Cross-repository work is coordinated through the linked OpenClaw Workboard
+    parent and child cards, with this task remaining the Speculoos source of
+    truth for the Speculoos implementation.
+  - >
+    2026-07-24 checkpoint: the feature branch exists and the main runtime
+    Pullfrog compatibility paths plus the retired-reviewer evidence tests have
+    been edited; the focused review-evidence suite passes 20 tests. Remaining
+    work was the rest of the Speculoos tests/docs, cross-repository evidence,
+    full validation, and guarded PR publication.
+  - >
+    2026-07-28 validation update: all 769 repository tests and compileall pass;
+    the active Speculoos runtime, tests, docs, and metadata use Mergeguez-primary
+    review with self-managed emergency fallback. Agent-toolkit PR #81 is open at
+    exact head f6a34ddae9adf340cc00897c2966da66371d76a3 with 0-finding Mergeguez
+    approval; cleanup PR #79 remains a separate unreviewed surface and was not
+    modified. The artifact-validator command was removed because this task YAML
+    is a task contract, not one of the artifact kinds accepted by that command.

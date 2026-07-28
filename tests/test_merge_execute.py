@@ -57,7 +57,7 @@ class MergeExecuteTests(unittest.TestCase):
                 {
                     "requirements": {
                         "required_sources": ["local_validation", "github_checks"],
-                        "reviewers": {"pullfrog": {"policy": "required", "allow_skipped": False}},
+                        "reviewers": {"mergeguez_review": {"policy": "required", "allow_skipped": False}},
                     },
                     "sources": {
                         "local_validation": {
@@ -70,10 +70,10 @@ class MergeExecuteTests(unittest.TestCase):
                             "status": "pending-live-read",
                             "summary": "checks need live read",
                         },
-                        "pullfrog": {
-                            "kind": "pullfrog",
+                        "mergeguez_review": {
+                            "kind": "mergeguez_review",
                             "status": "pending-live-read",
-                            "summary": "Pullfrog needs live read",
+                            "summary": "Mergeguez needs live read",
                         },
                     },
                 }
@@ -145,11 +145,12 @@ class MergeExecuteTests(unittest.TestCase):
             },
             "checks": {"ready": True, "combined_status": {"state": "success"}, "check_runs": [], "errors": []},
             "reviewers": {
-                "pullfrog": {
+                "mergeguez_review": {
                     "status": "approved",
-                    "summary": "Pullfrog approved.",
-                    "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/39#pullfrog",
+                    "summary": "Mergeguez approved.",
+                    "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/39#mergeguez",
                     "updated_at": "2026-06-24T01:00:00Z",
+                    "reviewed_head_sha": head_sha,
                 }
             },
             "read_only": True,

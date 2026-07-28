@@ -2261,7 +2261,7 @@ for raw in sys.stdin:
         repo = self.make_repo()
         path = self.write_artifact(repo, ".speculoos/epingles/pr-202.yaml", self.epingles_payload())
 
-        exit_code, report = self.run_request_review(repo, path, evidence_refs=[], reviewer="pullfrog")
+        exit_code, report = self.run_request_review(repo, path, evidence_refs=[], reviewer="legacy-reviewer")
 
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["status"], "blocked")

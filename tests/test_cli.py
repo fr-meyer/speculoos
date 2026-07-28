@@ -2709,8 +2709,6 @@ class CliTests(unittest.TestCase):
         args = parser.parse_args(
             [
                 "review-trigger",
-                "--reviewer",
-                "pullfrog",
                 "--method",
                 "dispatch",
                 "--pr",
@@ -2729,7 +2727,7 @@ class CliTests(unittest.TestCase):
             ]
         )
         self.assertEqual(args.command, "review-trigger")
-        self.assertEqual(args.reviewer, "pullfrog")
+        self.assertFalse(hasattr(args, "reviewer"))
         self.assertEqual(args.method, "dispatch")
         self.assertEqual(args.pr, "41")
         self.assertEqual(args.broker_repo, "speculoos")

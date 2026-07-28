@@ -136,15 +136,6 @@
       "secrets_in_repo": false,
       "attribution": "human clicks the GitHub UI action"
     },
-    "pullfrog_optional": {
-      "kind": "review_service",
-      "roles": ["review_actor"],
-      "status": "disabled_historical",
-      "credential_location": "github_actions_workflow",
-      "requires_explicit_approval": false,
-      "secrets_in_repo": false,
-      "attribution": "historical review evidence only; no active trigger authority"
-    },
     "self_managed_reviewer": {
       "kind": "review_service",
       "roles": ["review_actor"],
