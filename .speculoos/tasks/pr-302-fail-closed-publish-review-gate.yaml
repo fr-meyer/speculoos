@@ -44,9 +44,9 @@ write_paths:
   - tests/test_cli.py
   - tests/test_publish_review.py
 validation:
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/python -m unittest tests.test_publish_review tests.test_cli.CliTests.test_publish_review_arguments_are_registered tests.test_cli.CliTests.test_planner_subcommands_are_registered
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/python -m py_compile src/speculoos/publish_review.py src/speculoos/cli.py
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/python -m unittest tests.test_request_review tests.test_publish_check tests.test_publish_review
+  - PYTHONPATH=src python -m unittest tests.test_publish_review tests.test_cli.CliTests.test_publish_review_arguments_are_registered tests.test_cli.CliTests.test_planner_subcommands_are_registered
+  - PYTHONPATH=src python -m py_compile src/speculoos/publish_review.py src/speculoos/cli.py
+  - PYTHONPATH=src python -m unittest tests.test_request_review tests.test_publish_check tests.test_publish_review
 executor: openclaw-supervised
 private_data_scan: required before publication
 publish_authority: approved by Franck on 2026-07-24 for implementation, Workboard/card updates, branch publication, PR creation/update, and exact-head Mergeguez review request; merge, cleanup, stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, and destructive cleanup remain excluded
