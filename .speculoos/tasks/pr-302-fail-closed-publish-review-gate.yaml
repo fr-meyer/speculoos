@@ -1,0 +1,55 @@
+id: pr-302-fail-closed-publish-review-gate
+title: Add fail-closed publish review gate
+summary: Add one canonical publish-review command that runs publish-check, pushes through the broker, creates or selects a PR, requests exact-head Mergeguez review, and rereads live PR state before reporting.
+priority: P0
+status: in_progress
+branch: speculoos/pr-302-fail-closed-publish-review-gate
+base_branch: dev
+github:
+  pull_request: null
+  project_item: null
+  pull_request_project_item: null
+  project_status: In Progress
+  head_sha: null
+delivery_policy:
+  mode: stop_after_review
+  reason: Branch publication, PR creation/selection, and exact-head Mergeguez review request are authorized; merge remains a separate approval gate.
+scope:
+  - register `speculoos publish-review` as the canonical publish-and-request-review wrapper
+  - run publish-check before any broker write
+  - push through broker push-branch and create/select PR through broker create-pr or explicit --pr
+  - invoke request-review with exact base, head branch, and head SHA
+  - reread broker pr-state after review request and fail closed on base/head/SHA drift
+  - preserve asynchronous review semantics by reporting requested/pending without merge readiness
+non_goals:
+  - provisioning Le Commis, changing GitHub App permissions, or changing SecretRefs
+  - merging, branch cleanup, release publication, deployment, scheduler changes, or ProjectV2 writes
+  - replacing the existing publish-check or request-review primitives
+acceptance:
+  - dry-run reports the planned sequence without broker writes
+  - publish-check blockers stop before broker writes
+  - live confirmed path pushes, creates/selects PR, requests Mergeguez review, and rereads exact-head state
+  - post-request base, head branch, or head SHA drift blocks the command
+  - pending Mergeguez review is reported as pending/requested and never as merge-ready
+write_paths:
+  - .speculoos/tasks/pr-302-fail-closed-publish-review-gate.yaml
+  - README.md
+  - docs/command-map.md
+  - specs/pr-302-fail-closed-publish-review-gate/commit-message.txt
+  - specs/pr-302-fail-closed-publish-review-gate/pr-body.md
+  - specs/pr-302-fail-closed-publish-review-gate/spec.md
+  - specs/pr-302-fail-closed-publish-review-gate/tasks.md
+  - src/speculoos/cli.py
+  - src/speculoos/publish_review.py
+  - tests/test_cli.py
+  - tests/test_publish_review.py
+validation:
+  - PYTHONPATH=src .venv/bin/python -m unittest tests.test_publish_review tests.test_cli.CliTests.test_publish_review_arguments_are_registered tests.test_cli.CliTests.test_planner_subcommands_are_registered
+  - PYTHONPATH=src .venv/bin/python -m py_compile src/speculoos/publish_review.py src/speculoos/cli.py
+  - PYTHONPATH=src .venv/bin/python -m unittest tests.test_request_review tests.test_publish_check tests.test_publish_review
+executor: openclaw-supervised
+private_data_scan: required before publication
+publish_authority: approved by Franck on 2026-07-24 for implementation, Workboard/card updates, branch publication, PR creation/update, and exact-head Mergeguez review request; merge, cleanup, stable promotion, release, deployment, credentials, rulesets, app permissions, model routes, schedulers, and destructive cleanup remain excluded
+evidence:
+  - focused publish-review and CLI tests pass
+  - related publish-check and request-review tests pass
