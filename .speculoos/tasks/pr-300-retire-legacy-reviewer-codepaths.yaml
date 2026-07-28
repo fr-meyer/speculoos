@@ -7,6 +7,13 @@ summary: >
 status: local-implementation
 branch: speculoos/pr-300-retire-legacy-reviewer-codepaths
 base_branch: dev
+post_merge_expected:
+  pull_request: 314
+  base_branch: dev
+  head_branch: speculoos/pr-300-retire-legacy-reviewer-codepaths
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: false
 scope:
   - remove active Pullfrog evidence parsing and reviewer-status normalization from Speculoos runtime paths
   - remove active CodeRabbit and Pullfrog trigger, merge-gate, and closeout handling while keeping the disabled trigger boundary explicit
