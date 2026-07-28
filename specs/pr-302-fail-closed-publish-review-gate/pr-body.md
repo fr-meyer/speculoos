@@ -25,9 +25,9 @@ Adds `speculoos publish-review`, a canonical fail-closed wrapper for the current
 
 ## Validation
 
-- `PYTHONPATH=src python3 -m unittest tests.test_publish_review tests.test_cli.CliTests.test_publish_review_arguments_are_registered tests.test_cli.CliTests.test_planner_subcommands_are_registered`
-- `PYTHONPATH=src python3 -m py_compile src/speculoos/publish_review.py src/speculoos/cli.py`
-- `PYTHONPATH=src python3 -m unittest tests.test_request_review tests.test_publish_check tests.test_publish_review`
+- `PYTHONPATH=src .venv/bin/python -m unittest tests.test_publish_review tests.test_cli.CliTests.test_publish_review_arguments_are_registered tests.test_cli.CliTests.test_planner_subcommands_are_registered`
+- `PYTHONPATH=src .venv/bin/python -m py_compile src/speculoos/publish_review.py src/speculoos/cli.py`
+- `PYTHONPATH=src .venv/bin/python -m unittest tests.test_request_review tests.test_publish_check tests.test_publish_review`
 
 ## Release Flow
 
