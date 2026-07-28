@@ -2692,10 +2692,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     review_trigger_parser = subparsers.add_parser(
         "review-trigger",
-        help="Legacy reviewer trigger placeholder; active Pullfrog/CodeRabbit triggers are disabled.",
+        help="Legacy reviewer trigger placeholder; active legacy triggers are disabled.",
     )
     add_common_repo_options(review_trigger_parser)
-    review_trigger_parser.add_argument("--reviewer", choices=("pullfrog",), default=None)
     review_trigger_parser.add_argument("--method", choices=("dispatch", "comment"), default="dispatch")
     review_trigger_parser.add_argument("--pr", help="GitHub pull request number.")
     review_trigger_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
@@ -2782,7 +2781,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="validations",
         help="Validation command/result summary to record.",
     )
-    closeout_evidence_parser.add_argument("--reviewer", default="pullfrog")
+    closeout_evidence_parser.add_argument("--reviewer", default="mergeguez_review")
     closeout_evidence_parser.add_argument("--review-status")
     closeout_evidence_parser.add_argument("--review-summary")
     closeout_evidence_parser.add_argument("--review-evidence-ref")

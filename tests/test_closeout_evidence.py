@@ -46,9 +46,9 @@ class CloseoutEvidenceTests(unittest.TestCase):
                     "preflight": {
                         "review_evidence": [
                             {
-                                "name": "pullfrog",
+                                "name": "mergeguez_review",
                                 "status": "approved",
-                                "summary": "Pullfrog approved.",
+                                "summary": "Mergeguez approved.",
                                 "evidence_ref": "https://github.com/fr-meyer/speculoos/pull/65#review",
                             }
                         ]
@@ -92,7 +92,7 @@ class CloseoutEvidenceTests(unittest.TestCase):
             "metadata_only": False,
             "changed_paths": ["src/speculoos/executors.py", "tests/test_executors.py"],
             "validations": ["full tests passed"],
-            "reviewer": "pullfrog",
+            "reviewer": "mergeguez_review",
             "review_status": None,
             "review_summary": None,
             "review_evidence_ref": None,

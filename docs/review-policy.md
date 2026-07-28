@@ -8,8 +8,8 @@ reviewer owns merge authority.
 - Codex/OpenClaw remains the supervising implementation and review lane.
 - Self-managed reviewer evidence is the current required PR-review fallback
   when a third-party reviewer is unavailable or intentionally removed.
-- Hosted Pullfrog and CodeRabbit are legacy comparison sources only. They should
-  not be required, auto-triggered, or kept installed for Speculoos PR gates.
+- Pullfrog and CodeRabbit are retired reviewer integrations. They are not
+  valid policy sources, trigger targets, or merge gates for Speculoos PRs.
 - `mergeguez_review` evidence is the first-party replacement lane under
   dogfood. After three clean hosted runs, it is the primary PR-review source.
   Speculoos can consume sanitized broker PR-state summaries, PR reviews, check
@@ -62,8 +62,6 @@ Current Speculoos repository policy:
 - `self_managed`: exact-head emergency fallback when hosted
   `@mergeguez review` evidence is unavailable; fallback use should be visible as
   a warning/fallback state, not treated as the normal path
-- `pullfrog`: disabled/legacy only
-- `coderabbit`: disabled/legacy only
 - `ponytail`: optional and warn-only
 
 Primary/fallback reviewer groups use this shape:
@@ -92,16 +90,16 @@ Evidence entries should record:
 The default for `allow_skipped` should be `false`. A skipped required reviewer
 is not the same as a clean review.
 
-## Legacy Third-Party Reviewer Evidence
+## Retired Third-Party Reviewer History
 
-Speculoos still understands historical Pullfrog evidence so older task records,
-closeout reports, and merge-plan tests remain readable. That legacy reader is
-not an active dependency for new Speculoos PRs.
+Historical task records, closeout reports, release notes, and surface logs may
+mention Pullfrog or CodeRabbit. Those records remain immutable context, but the
+active Speculoos runtime does not parse, normalize, trigger, or gate on either
+reviewer. New metadata must use `mergeguez_review` or `self_managed` only.
 
-Do not add a new Pullfrog workflow, manually trigger hosted Pullfrog, enable
-Pullfrog billing, or treat CodeRabbit as a gate for Speculoos work. If a target
-repository already has current Pullfrog or CodeRabbit evidence, it may be
-recorded as optional legacy context, but it should not be required for merge.
+Do not add a Pullfrog or CodeRabbit workflow, trigger, billing path, app grant,
+or merge-gate entry. Any account-level app revocation remains an owner action
+outside the Speculoos broker surface.
 
 Mergeguez review output is exposed as a first-class reviewer source named
 `mergeguez_review`, replacing the need for hosted reviewer apps once dogfooded.
@@ -194,10 +192,9 @@ clean exact-head Mergeguez evidence already exists unless `--force` is
 supplied, and posts only the broker-owned `@mergeguez review --sha <head>`
 request. It does not merge after requesting review.
 
-`review-trigger` remains only as a disabled compatibility placeholder. Active
-Pullfrog and CodeRabbit trigger paths are refused; historical Pullfrog evidence
-may still be parsed for old records, but it is not an active Speculoos review
-request lane.
+`review-trigger` remains only as a disabled compatibility placeholder. It
+accepts no retired reviewer target and never invokes a hosted reviewer. Use
+`request-review --reviewer mergeguez` for the active review-request lane.
 
 For merge planning, `review-evidence` may still show emergency fallback state
 for diagnosis, but `merge-plan --live-check` and `merge-execute` fail closed

@@ -953,8 +953,8 @@ Completed groundwork:
 2. **PR #149: publish-check.** Added the recurrent PR packet wording and
    changed-files guard.
 3. **PR #150: review-gate hardening.** Added first-class Mergeguez review
-   requests, fail-closed exact-head merge gates, and disabled active
-   Pullfrog/CodeRabbit triggers.
+   requests, fail-closed exact-head merge gates, and retired the active
+   Pullfrog/CodeRabbit trigger paths.
 4. **PR #151: initial artifact schemas.** Added read-only validation for the
    first Fresque and Embranchements artifact shapes.
 5. **PR #152: Reprise planning.** Recorded the separate fixer-lane boundary so

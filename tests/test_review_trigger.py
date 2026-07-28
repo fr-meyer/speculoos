@@ -16,7 +16,7 @@ class ReviewTriggerTests(unittest.TestCase):
             "repo": ".",
             "base": "dev",
             "repo_slug": "fr-meyer/speculoos",
-            "reviewer": "pullfrog",
+            "reviewer": None,
             "method": "dispatch",
             "pr": "41",
             "expected_base": None,
@@ -53,7 +53,7 @@ class ReviewTriggerTests(unittest.TestCase):
         exit_code, report = self.run_review_trigger(self.args(dry_run=True))
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["status"], "blocked")
-        self.assertIn("Pullfrog", report["checks"][0]["detail"])
+        self.assertIn("Legacy reviewer", report["checks"][0]["detail"])
 
 
 if __name__ == "__main__":

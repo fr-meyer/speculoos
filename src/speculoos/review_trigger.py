@@ -34,7 +34,7 @@ def collect_review_trigger(args: Namespace) -> dict[str, Any]:
         _check(
             "legacy_review_trigger",
             "blocked",
-            "Pullfrog and CodeRabbit trigger paths are disabled for active Speculoos review requests.",
+            "Legacy reviewer trigger paths are disabled; use request-review --reviewer mergeguez.",
         )
     ]
 

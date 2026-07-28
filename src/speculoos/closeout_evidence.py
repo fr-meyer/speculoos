@@ -62,9 +62,9 @@ def _review_from_merge(payload: dict[str, Any]) -> dict[str, str]:
     for source in sources:
         if not isinstance(source, dict):
             continue
-        if str(source.get("name") or source.get("kind") or "").strip() == "pullfrog":
+        if str(source.get("name") or source.get("kind") or "").strip() in {"mergeguez_review", "mergeguez"}:
             return {
-                "reviewer": "pullfrog",
+                "reviewer": "mergeguez_review",
                 "status": _safe_text(source.get("status")),
                 "summary": _safe_text(source.get("summary")),
                 "evidence_ref": _safe_text(source.get("evidence_ref")),
@@ -328,7 +328,7 @@ def closeout_evidence_command(args: Namespace) -> int:
         "changed_paths": explicit_changed_paths,
         "validations": validations,
         "review": {
-            "reviewer": _safe_text(getattr(args, "reviewer", None)) or review_data.get("reviewer", "pullfrog"),
+            "reviewer": _safe_text(getattr(args, "reviewer", None)) or review_data.get("reviewer", "mergeguez_review"),
             "status": review_status,
             "summary": review_summary,
             "evidence_ref": review_ref,

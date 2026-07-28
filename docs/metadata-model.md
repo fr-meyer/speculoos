@@ -89,16 +89,13 @@ source list:
       "self_managed": {
         "policy": "optional"
       },
-      "pullfrog": {
-        "policy": "disabled",
-        "allow_skipped": false
-      }
     },
     "reviewer_groups": {
       "required_pr_review": {
         "policy": "required",
-        "any_of": ["self_managed"],
-        "summary": "Self-managed reviewer evidence must pass for the exact PR head."
+        "primary": ["mergeguez_review"],
+        "fallback_any_of": ["self_managed"],
+        "summary": "Mergeguez review is primary; self-managed evidence is an emergency fallback."
       }
     }
   },
@@ -106,7 +103,6 @@ source list:
     "local_validation": {"status": "passed"},
     "github_checks": {"status": "pending-live-read"},
     "self_managed": {"status": "pending"},
-    "pullfrog": {"status": "disabled"}
   }
 }
 ```
@@ -134,12 +130,11 @@ back to the repository.
 readiness report. Use it before merge planning when a task needs to wait for
 GitHub checks or live reviewer surfaces without producing a merge plan yet.
 
-Historical Pullfrog evidence may still be parsed for old task records or target
-repositories that have not yet removed that workflow. New Speculoos PRs should
-not require Pullfrog or CodeRabbit. The app-bot replacement uses a first-class
-reviewer source named `mergeguez_review`, defined by
-`docs/mergeguez-pr-command-protocol.md`, instead of depending on hosted
-third-party reviewers.
+Historical Pullfrog or CodeRabbit mentions may remain in old task, release,
+and surface records, but the active runtime does not parse or gate on them. New
+Speculoos metadata uses the first-class `mergeguez_review` source, with
+`self_managed` retained only as an exact-head emergency fallback. The protocol
+is defined by `docs/mergeguez-pr-command-protocol.md`.
 
 `mergeguez_review` evidence must be exact-head evidence. The minimum normalized
 fields are reviewer kind, status, reviewed head SHA, summary, blocking finding

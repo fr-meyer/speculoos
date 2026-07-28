@@ -29,12 +29,6 @@ review_policy:
     policy: optional
     fallback_role: emergency_fallback
     evidence_source: ignored local --self-review-artifact JSON
-  legacy_pullfrog:
-    policy: disabled
-    evidence_source: historical-only
-  legacy_coderabbit:
-    policy: disabled
-    evidence_source: historical-only
   mergeguez_review:
     policy: primary
     evidence_source: broker pr-state reviewers/reviews/checks normalized by

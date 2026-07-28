@@ -22,6 +22,10 @@
 
 ## Changed
 
+- Retired active Pullfrog and CodeRabbit reviewer adapters, trigger targets,
+  metadata keys, and merge-gate paths. Historical task and release records are
+  preserved; new review evidence uses Mergeguez primary review with a
+  self-managed emergency fallback.
 - Reconciled the Carte Blanche checklist and roadmap after PRs #282 through
   #284 completed generalized run evidence, sanitized Fil d'Ariane ingestion,
   and Compagnonnage verification. Selecting another executor adapter and the
