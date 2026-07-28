@@ -94,6 +94,70 @@ class RequestReviewTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("--confirm-request", " ".join(report["blockers"]))
 
+    def test_blocks_when_manifest_review_policy_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            speculoos_dir = Path(tmp) / ".speculoos"
+            speculoos_dir.mkdir()
+            (speculoos_dir / "manifest.yaml").write_text(
+                "release_policy:\n  branch_model: feature-branch-to-dev\n",
+                encoding="utf-8",
+            )
+            with patch("speculoos.request_review._run_broker") as broker:
+                with patch("speculoos.request_review._run_mergeguez_review_request") as request:
+                    exit_code, report = self.run_request_review(
+                        self.args(repo=tmp, confirm_request=True)
+                    )
+        self.assertEqual(exit_code, 1)
+        broker.assert_not_called()
+        request.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("manifest mergeguez_review policy must remain primary", " ".join(report["blockers"]))
+
+    def test_blocks_when_live_broker_cli_is_unavailable(self) -> None:
+        exit_code, report = self.run_request_review(
+            self.args(
+                broker_command="/definitely/missing/speculoos-broker",
+                confirm_request=True,
+            )
+        )
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("failed to start", " ".join(report["blockers"]))
+
+    def test_allows_pending_mergeguez_review_request(self) -> None:
+        request_payload = {
+            "repo": "fr-meyer/speculoos",
+            "number": 41,
+            "commented": True,
+        }
+        with patch(
+            "speculoos.request_review._run_broker",
+            return_value=(self.broker_payload("pending"), None),
+        ):
+            with patch(
+                "speculoos.request_review._run_mergeguez_review_request",
+                return_value=(request_payload, None),
+            ) as request:
+                exit_code, report = self.run_request_review(self.args(confirm_request=True))
+        self.assertEqual(exit_code, 0)
+        request.assert_called_once()
+        self.assertEqual(report["status"], "requested")
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "pending")
+
+    def test_current_exact_head_review_is_not_marked_stale(self) -> None:
+        with patch(
+            "speculoos.request_review._run_broker",
+            return_value=(self.broker_payload("approved"), None),
+        ) as broker:
+            with patch("speculoos.request_review._run_mergeguez_review_request") as request:
+                exit_code, report = self.run_request_review(self.args(dry_run=True, force=True))
+        self.assertEqual(exit_code, 0)
+        broker.assert_called_once()
+        request.assert_not_called()
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["facts"]["live_mergeguez_review_status"], "approved")
+        self.assertNotIn("stale", " ".join(report["blockers"]).lower())
+
     def test_posts_mergeguez_request_when_confirmed(self) -> None:
         request_payload = {
             "repo": "fr-meyer/speculoos",
