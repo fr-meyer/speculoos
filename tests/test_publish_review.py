@@ -150,6 +150,20 @@ class PublishReviewTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("invalid blockers", " ".join(report["blockers"]))
 
+    def test_blocks_publish_check_exception_before_writes(self) -> None:
+        with patch(
+            "speculoos.publish_review.collect_publish_check",
+            side_effect=RuntimeError("malformed publish-check response"),
+        ):
+            with patch("speculoos.publish_review._run_text_command") as broker_write:
+                exit_code, report = self.run_publish_review(
+                    self.args(confirm_publish=True, confirm_request_review=True)
+                )
+        self.assertEqual(exit_code, 1)
+        broker_write.assert_not_called()
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("publish-check dependency raised RuntimeError", " ".join(report["blockers"]))
+
     def test_live_sequence_pushes_creates_requests_and_rereads_state(self) -> None:
         with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):
             with patch(
@@ -231,6 +245,30 @@ class PublishReviewTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["status"], "blocked")
         self.assertIn("request-review returned non-success status", " ".join(report["blockers"]))
+        request_review.assert_called_once()
+        post_request_state.assert_not_called()
+
+    def test_blocks_request_review_exception_after_publish(self) -> None:
+        with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):
+            with patch(
+                "speculoos.publish_review._run_text_command",
+                side_effect=[
+                    ("pushed fr-meyer/speculoos:feat/publish-review", None),
+                    ("https://github.com/fr-meyer/speculoos/pull/302", None),
+                ],
+            ) as broker_write:
+                with patch(
+                    "speculoos.publish_review.collect_request_review",
+                    side_effect=RuntimeError("malformed request-review response"),
+                ) as request_review:
+                    with patch("speculoos.publish_review._run_broker") as post_request_state:
+                        exit_code, report = self.run_publish_review(
+                            self.args(confirm_publish=True, confirm_request_review=True)
+                        )
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("request-review dependency raised RuntimeError", " ".join(report["blockers"]))
+        self.assertEqual(broker_write.call_count, 2)
         request_review.assert_called_once()
         post_request_state.assert_not_called()
 

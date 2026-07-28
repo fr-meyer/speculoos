@@ -47,6 +47,15 @@ def _safe_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
 
+def _dependency_exception_blocker(stage: str, exc: Exception) -> str:
+    try:
+        detail = str(exc).strip()
+    except Exception:
+        detail = ""
+    suffix = f": {detail[:500]}" if detail else ""
+    return f"{stage} dependency raised {type(exc).__name__}{suffix}"
+
+
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(repo), *args],
@@ -272,7 +281,14 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
     request_review_report: dict[str, Any] = {}
     post_request_facts: dict[str, Any] = {}
 
-    publish_check_report = collect_publish_check(args)
+    try:
+        publish_check_report = collect_publish_check(args)
+    except Exception as exc:
+        publish_check_report = {
+            "status": "blocked",
+            "blockers": [_dependency_exception_blocker("publish-check", exc)],
+            "checks": [],
+        }
     publish_blockers = _dependency_report_blockers(
         publish_check_report,
         stage="publish-check",
@@ -444,7 +460,14 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
         review_args.force = getattr(args, "force_review_request", False)
         review_args.confirm_request = True
         review_args.dry_run = False
-        request_review_report = collect_request_review(review_args)
+        try:
+            request_review_report = collect_request_review(review_args)
+        except Exception as exc:
+            request_review_report = {
+                "status": "blocked",
+                "blockers": [_dependency_exception_blocker("request-review", exc)],
+                "checks": [],
+            }
         request_status = _safe_text(request_review_report.get("status"))
         request_blockers = _dependency_report_blockers(
             request_review_report,
