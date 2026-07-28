@@ -2,7 +2,7 @@ id: review-gate-regression-tests
 title: Add fail-closed Mergeguez review-gate regression tests
 summary: Cover missing policy, unavailable broker, missing/pending/stale review evidence, and exact-head approval paths without live external writes.
 status: in_progress
-branch: speculoos/pr-302-review-gate-regression-tests
+branch: speculoos/pr-313-review-gate-regression-tests
 base_branch: dev
 github:
   pull_request: null
@@ -45,9 +45,9 @@ validation:
   - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/ruff check tests/test_request_review.py tests/test_review_evidence.py
   - git diff --check
 executor: openclaw-supervised
-branch_plan: local implementation branch speculoos/pr-302-review-gate-regression-tests created from origin/dev 5197785594dc179cd0c56238b36d787949af0240; stop before external publication, review, merge, cleanup, or stable promotion unless explicitly approved
+branch_plan: canonical branch speculoos/pr-313-review-gate-regression-tests, created from origin/dev 99406fe9880fc8674e293b9572952f7678e4dded; publication and review approved, while merge, cleanup, or stable promotion remain separate approval gates
 private_data_scan: required before publication
-publish_authority: not yet approved; local commit and validation only until Franck approves guarded branch/PR publication
+publish_authority: approved by Franck for guarded branch/PR publication and review; merge/cleanup remain separately gated
 evidence:
   - Workboard card a09a8bf1-69cc-4971-9eb6-83f2e27851e6 requested bounded regression coverage
-  - branch created from clean origin/dev at 5197785594dc179cd0c56238b36d787949af0240
+  - canonical branch speculoos/pr-313-review-gate-regression-tests created from origin/dev at 99406fe9880fc8674e293b9572952f7678e4dded
