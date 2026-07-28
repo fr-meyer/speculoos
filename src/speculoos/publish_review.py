@@ -169,10 +169,19 @@ def _run_text_command(command: list[str], *, stdin: str | None = None) -> tuple[
     return result.stdout.strip(), None
 
 
-def _run_push_branch(args: Namespace, branch: str) -> tuple[dict[str, str], str | None]:
+def _run_push_branch(args: Namespace, branch: str, expected_head_sha: str) -> tuple[dict[str, str], str | None]:
     broker = _broker_command(args)
     repo_alias = _broker_repo_alias(args)
-    command = [broker, "push-branch", repo_alias, branch, "--base", args.base]
+    command = [
+        broker,
+        "push-branch",
+        repo_alias,
+        branch,
+        "--base",
+        args.base,
+        "--expected-sha",
+        expected_head_sha,
+    ]
     if getattr(args, "force_with_lease", False):
         command.append("--force-with-lease")
     output, error = _run_text_command(command)
@@ -426,7 +435,7 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
             "post_request_state": post_request_facts,
         }
 
-    push_result, error = _run_push_branch(args, branch)
+    push_result, error = _run_push_branch(args, branch, expected_head_sha)
     if error:
         blockers.append(error)
         checks.append(_check("broker_push_branch", "blocked", error))

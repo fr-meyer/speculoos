@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from speculoos import publish_review
 from speculoos.publish_review import publish_review_command
 
 
@@ -96,6 +97,18 @@ class PublishReviewTests(unittest.TestCase):
         broker_write.assert_not_called()
         self.assertEqual(report["status"], "planned")
         self.assertEqual(report["facts"]["expected_head_sha"], self.head_sha)
+
+    def test_push_binds_broker_publication_to_expected_sha(self) -> None:
+        args = self.args()
+        with patch(
+            "speculoos.publish_review._run_text_command",
+            return_value=("pushed", None),
+        ) as run_command:
+            result, error = publish_review._run_push_branch(args, args.branch, self.head_sha)
+        self.assertIsNone(error)
+        self.assertEqual(result["output"], "pushed")
+        command = run_command.call_args.args[0]
+        self.assertEqual(command[-2:], ["--expected-sha", self.head_sha])
 
     def test_blocks_publish_check_before_writes(self) -> None:
         with patch(
