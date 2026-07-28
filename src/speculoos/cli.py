@@ -55,6 +55,7 @@ from .planners import (
 )
 from .preflight import preflight_command
 from .publish_check import publish_check_command
+from .publish_review import publish_review_command
 from .release_evidence import release_evidence_command
 from .request_review import request_review_command
 from .reprise import reprise_command
@@ -2258,6 +2259,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     publish_check_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    publish_review_parser = subparsers.add_parser(
+        "publish-review",
+        help="Push a branch, create or select a PR, request Mergeguez review, and reread exact-head state fail-closed.",
+    )
+    add_common_repo_options(publish_review_parser)
+    publish_review_parser.add_argument("--task", help="Task id.")
+    publish_review_parser.add_argument("--branch", help="Branch to push and review. Defaults to the checked-out branch.")
+    publish_review_parser.add_argument("--pr", help="Existing PR number or URL. Omit to create the PR.")
+    publish_review_parser.add_argument("--title", help="PR title when creating a PR.")
+    publish_review_parser.add_argument("--pr-body", help="Path to the proposed PR body markdown.")
+    publish_review_parser.add_argument("--commit-message", help="Path to the proposed commit message text.")
+    publish_review_parser.add_argument(
+        "--policy",
+        default=".speculoos/publish-policy.yaml",
+        help="Path to the publish policy YAML. Defaults to .speculoos/publish-policy.yaml.",
+    )
+    publish_review_parser.add_argument("--expected-head-sha", help="Expected branch head SHA. Defaults to the local branch head.")
+    publish_review_parser.add_argument("--broker-command", default=default_broker_command(), help="Broker command to use.")
+    publish_review_parser.add_argument("--broker-repo", help="Broker repository alias.")
+    publish_review_parser.add_argument("--broker-with-project-token", action="store_true")
+    publish_review_parser.add_argument("--as-user", action="store_true", help="Create the PR through the user-authored broker lane.")
+    publish_review_parser.add_argument("--expected-user-login", help="Expected user login when using --as-user.")
+    publish_review_parser.add_argument("--force-with-lease", action="store_true", help="Push with brokered --force-with-lease.")
+    publish_review_parser.add_argument("--force-review-request", action="store_true", help="Request review even when current clean evidence exists.")
+    publish_review_parser.add_argument("--confirm-publish", action="store_true", help="Actually push/create/select the PR through the broker.")
+    publish_review_parser.add_argument("--confirm-request-review", action="store_true", help="Actually request Mergeguez review.")
+    publish_review_parser.add_argument("--dry-run", action="store_true", help="Plan without branch push, PR creation, or review request.")
+    publish_review_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     start_parser = subparsers.add_parser("start", help="Plan a task start without writing.")
     add_common_repo_options(start_parser)
     start_parser.add_argument("--task")
@@ -3004,6 +3034,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return manege_command(args)
     if args.command == "publish-check":
         return publish_check_command(args)
+    if args.command == "publish-review":
+        return publish_review_command(args)
     if args.command == "start":
         return start_command(args)
     if args.command == "cockpit-plan":

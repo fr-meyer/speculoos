@@ -2173,10 +2173,54 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.commit_message, "tmp/commit-message.txt")
         self.assertTrue(args.json)
 
+    def test_publish_review_arguments_are_registered(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "publish-review",
+                "--repo",
+                ".",
+                "--repo-slug",
+                "fr-meyer/speculoos",
+                "--base",
+                "dev",
+                "--task",
+                "pr-302-fail-closed-publish-review-gate",
+                "--branch",
+                "speculoos/pr-302-fail-closed-publish-review-gate",
+                "--title",
+                "feat: add fail-closed publish review gate",
+                "--pr-body",
+                "tmp/pr-body.md",
+                "--commit-message",
+                "tmp/commit-message.txt",
+                "--expected-head-sha",
+                "a" * 40,
+                "--broker-command",
+                "mergeguez",
+                "--broker-repo",
+                "speculoos",
+                "--as-user",
+                "--expected-user-login",
+                "fr-meyer",
+                "--confirm-publish",
+                "--confirm-request-review",
+                "--json",
+            ]
+        )
+        self.assertEqual(args.command, "publish-review")
+        self.assertEqual(args.task, "pr-302-fail-closed-publish-review-gate")
+        self.assertEqual(args.branch, "speculoos/pr-302-fail-closed-publish-review-gate")
+        self.assertEqual(args.broker_repo, "speculoos")
+        self.assertTrue(args.as_user)
+        self.assertTrue(args.confirm_publish)
+        self.assertTrue(args.confirm_request_review)
+
     def test_planner_subcommands_are_registered(self) -> None:
         parser = build_parser()
         for command in (
             "publish-check",
+            "publish-review",
             "artifact",
             "fresque",
             "croquis",

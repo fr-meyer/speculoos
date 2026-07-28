@@ -1,0 +1,4 @@
+feat: add fail-closed publish review gate
+
+Task: pr-302-fail-closed-publish-review-gate
+Co-authored-by: mergeguez[bot] <285669409+mergeguez[bot]@users.noreply.github.com>
