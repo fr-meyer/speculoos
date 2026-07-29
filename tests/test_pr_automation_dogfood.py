@@ -1,0 +1,88 @@
+import importlib.util
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_DIR = ROOT / "fixtures" / "pr-automation-lane-07-dogfood"
+HARNESS_PATH = FIXTURE_DIR / "acceptance_harness.py"
+SCENARIO_PATH = FIXTURE_DIR / "scenario.json"
+
+
+def load_harness():
+    spec = importlib.util.spec_from_file_location("pr_automation_dogfood_harness", HARNESS_PATH)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ProviderFreeDogfoodTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.harness = load_harness()
+        cls.document = json.loads(SCENARIO_PATH.read_text(encoding="utf-8"))
+
+    def test_fixture_is_complete_and_all_cases_pass(self):
+        receipt = self.harness.run_document(self.document)
+        self.assertTrue(receipt["summary"]["all_passed"])
+        self.assertEqual(receipt["summary"]["cases"], 7)
+        self.assertEqual(receipt["summary"]["failed"], 0)
+
+    def test_duplicate_and_stale_events_are_noops(self):
+        receipt = self.harness.run_document(self.document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "duplicate-and-stale-events")
+        self.assertEqual(run["counts"]["duplicate_noops"], 1)
+        self.assertEqual(run["counts"]["stale_noops"], 1)
+        self.assertEqual(run["counts"]["accepted_events"], 1)
+        self.assertIn("cycle_1_awaiting_manual_publication", run["transitions"])
+
+    def test_fail_closed_composer_scope_and_validation_cases(self):
+        receipt = self.harness.run_document(self.document)
+        by_id = {run["case_id"]: run for run in receipt["runs"]}
+        self.assertEqual(by_id["composer-attestation-missing"]["reason"], "composer_attestation_missing")
+        self.assertEqual(by_id["composer-model-mismatch"]["reason"], "composer_model_mismatch")
+        self.assertEqual(by_id["scope-failure"]["reason"], "scope_validation_failed")
+        self.assertEqual(by_id["validation-failure"]["reason"], "validation_failed")
+        for case_id in ("composer-attestation-missing", "composer-model-mismatch", "scope-failure", "validation-failure"):
+            self.assertNotIn("cycle_1_awaiting_manual_publication", by_id[case_id]["transitions"])
+
+    def test_successful_cycle_requires_fresh_exact_head_and_manual_gate(self):
+        receipt = self.harness.run_document(self.document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "successful-bounded-cycle")
+        evidence = run["cycle_results"][0]["evidence"]
+        self.assertEqual(run["status"], "awaiting_manual_publication")
+        self.assertEqual(evidence["fresh_exact_head"], "2" * 40)
+        self.assertTrue(receipt["summary"]["manual_gate_required"])
+        self.assertFalse(receipt["summary"]["merge_attempted"])
+
+    def test_exhaustion_is_explicit_and_bounded(self):
+        receipt = self.harness.run_document(self.document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "cycle-exhaustion")
+        self.assertEqual(run["status"], "exhausted")
+        self.assertEqual(run["reason"], "max_cycles_exhausted")
+        self.assertEqual(len(run["cycle_results"]), 2)
+        self.assertIn("cycle_budget_exhausted", run["transitions"])
+
+    def test_external_action_counters_are_zero(self):
+        receipt = self.harness.run_document(self.document)
+        self.assertTrue(all(value == 0 for value in receipt["external_actions"].values()))
+        self.assertFalse(receipt["policy"]["merge_allowed"])
+        self.assertFalse(receipt["policy"]["live_writes_allowed"])
+
+    def test_cli_emits_deterministic_json_and_success_exit(self):
+        command = [sys.executable, str(HARNESS_PATH), "--scenario", str(SCENARIO_PATH), "--json"]
+        first = subprocess.run(command, check=False, capture_output=True, text=True)
+        second = subprocess.run(command, check=False, capture_output=True, text=True)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(first.stdout, second.stdout)
+        parsed = json.loads(first.stdout)
+        self.assertTrue(parsed["summary"]["all_passed"])
+        self.assertEqual(first.stderr, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

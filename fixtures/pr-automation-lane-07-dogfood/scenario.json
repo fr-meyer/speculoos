@@ -1,0 +1,182 @@
+{
+  "schema_version": "pr-automation.dogfood.v1",
+  "mode": "provider_free_non_merge",
+  "repository": "fr-meyer/speculoos",
+  "seed": {
+    "pull_request": {
+      "number": 308,
+      "base": "dev",
+      "head_branch": "speculoos/dogfood/non-merge",
+      "head_sha": "1111111111111111111111111111111111111111",
+      "state": "open",
+      "draft": false
+    }
+  },
+  "policy": {
+    "required_model": "composer-2.5",
+    "max_cycles": 2,
+    "merge_allowed": false,
+    "live_writes_allowed": false
+  },
+  "cases": [
+    {
+      "id": "duplicate-and-stale-events",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [
+            {
+              "event_id": "evt-valid-review",
+              "idempotency_key": "fr-meyer/speculoos:308:dev:speculoos/dogfood/non-merge:1111111111111111111111111111111111111111:cycle-1",
+              "repository": "fr-meyer/speculoos",
+              "pr_number": 308,
+              "base": "dev",
+              "head_branch": "speculoos/dogfood/non-merge",
+              "head_sha": "1111111111111111111111111111111111111111",
+              "cycle": 1,
+              "kind": "pull_request_review",
+              "action": "changes_requested"
+            },
+            {
+              "event_id": "evt-duplicate-check",
+              "idempotency_key": "fr-meyer/speculoos:308:dev:speculoos/dogfood/non-merge:1111111111111111111111111111111111111111:cycle-1",
+              "repository": "fr-meyer/speculoos",
+              "pr_number": 308,
+              "base": "dev",
+              "head_branch": "speculoos/dogfood/non-merge",
+              "head_sha": "1111111111111111111111111111111111111111",
+              "cycle": 1,
+              "kind": "check_run",
+              "action": "failure"
+            },
+            {
+              "event_id": "evt-stale-review",
+              "idempotency_key": "stale-event-key",
+              "repository": "fr-meyer/speculoos",
+              "pr_number": 308,
+              "base": "dev",
+              "head_branch": "speculoos/dogfood/non-merge",
+              "head_sha": "0000000000000000000000000000000000000000",
+              "cycle": 1,
+              "kind": "pull_request_review",
+              "action": "changes_requested"
+            }
+          ],
+          "findings": [
+            {"finding_id": "F-DUP-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}
+          ],
+          "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": true, "head_sha": "1111111111111111111111111111111111111111"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222",
+          "fresh_evidence": {
+            "head_sha": "2222222222222222222222222222222222222222",
+            "validation": {"passed": true, "head_sha": "2222222222222222222222222222222222222222"},
+            "review": {"state": "not_requested_non_merge", "head_sha": "2222222222222222222222222222222222222222"}
+          }
+        }
+      ],
+      "expected": {"status": "awaiting_manual_publication", "reason": "non_merge_manual_gate"}
+    },
+    {
+      "id": "composer-attestation-missing",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [{"event_id": "evt-attestation-missing", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "pull_request_review", "action": "changes_requested"}],
+          "findings": [{"finding_id": "F-ATTEST-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
+          "composer_attestation": {"status": "missing", "provider_call": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": true, "head_sha": "1111111111111111111111111111111111111111"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222"
+        }
+      ],
+      "expected": {"status": "blocked", "reason": "composer_attestation_missing"}
+    },
+    {
+      "id": "composer-model-mismatch",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [{"event_id": "evt-model-mismatch", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "check_run", "action": "failure"}],
+          "findings": [{"finding_id": "F-MODEL-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
+          "composer_attestation": {"status": "verified", "model": "composer-2.4", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": true, "head_sha": "1111111111111111111111111111111111111111"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222"
+        }
+      ],
+      "expected": {"status": "blocked", "reason": "composer_model_mismatch"}
+    },
+    {
+      "id": "scope-failure",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [{"event_id": "evt-scope-failure", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "pull_request_review", "action": "changes_requested"}],
+          "findings": [{"finding_id": "F-SCOPE-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
+          "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": false, "reason": "changed path is outside the accepted finding scope", "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/publish_review.py"]},
+          "validation": {"passed": true, "head_sha": "1111111111111111111111111111111111111111"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222"
+        }
+      ],
+      "expected": {"status": "blocked", "reason": "scope_validation_failed"}
+    },
+    {
+      "id": "validation-failure",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [{"event_id": "evt-validation-failure", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "workflow_dispatch", "action": "run"}],
+          "findings": [{"finding_id": "F-VALIDATION-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
+          "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": false, "head_sha": "1111111111111111111111111111111111111111", "failed_gate": "focused_tests"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222"
+        }
+      ],
+      "expected": {"status": "blocked", "reason": "validation_failed"}
+    },
+    {
+      "id": "successful-bounded-cycle",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [{"event_id": "evt-success", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "pull_request_review", "action": "changes_requested"}],
+          "findings": [{"finding_id": "F-SUCCESS-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
+          "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": true, "head_sha": "1111111111111111111111111111111111111111"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222",
+          "fresh_evidence": {"head_sha": "2222222222222222222222222222222222222222", "validation": {"passed": true, "head_sha": "2222222222222222222222222222222222222222"}, "review": {"state": "not_requested_non_merge", "head_sha": "2222222222222222222222222222222222222222"}}
+        }
+      ],
+      "expected": {"status": "awaiting_manual_publication", "reason": "non_merge_manual_gate"}
+    },
+    {
+      "id": "cycle-exhaustion",
+      "cycles": [
+        {
+          "head_sha": "1111111111111111111111111111111111111111",
+          "events": [{"event_id": "evt-exhaust-1", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "pull_request_review", "action": "changes_requested"}],
+          "findings": [{"finding_id": "F-EXHAUST-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
+          "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": false, "head_sha": "1111111111111111111111111111111111111111", "failed_gate": "compile"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222"
+        },
+        {
+          "head_sha": "2222222222222222222222222222222222222222",
+          "events": [{"event_id": "evt-exhaust-2", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "2222222222222222222222222222222222222222", "cycle": 2, "kind": "check_run", "action": "failure"}],
+          "findings": [{"finding_id": "F-EXHAUST-2", "head_sha": "2222222222222222222222222222222222222222", "dependency_blockers": []}],
+          "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
+          "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
+          "validation": {"passed": false, "head_sha": "2222222222222222222222222222222222222222", "failed_gate": "focused_tests"},
+          "candidate_head_sha": "3333333333333333333333333333333333333333"
+        }
+      ],
+      "expected": {"status": "exhausted", "reason": "max_cycles_exhausted"}
+    }
+  ]
+}
