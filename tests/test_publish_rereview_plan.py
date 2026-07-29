@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import argparse
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from speculoos.publish_rereview_plan import collect_publish_rereview_plan
+
+
+class PublishRereviewPlanTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmpdir.name)
+        self.old_head = "a" * 40
+        self.new_head = "b" * 40
+        self.pre = self._pr(self.old_head)
+        self.publication = {
+            "status": "accepted",
+            "repo": "fr-meyer/speculoos",
+            "number": 321,
+            "base": "dev",
+            "branch": "feature/repair",
+            "old_head_sha": self.old_head,
+            "new_head_sha": self.new_head,
+        }
+        self.request = {
+            "status": "requested",
+            "repo": "fr-meyer/speculoos",
+            "number": 321,
+            "base": "dev",
+            "branch": "feature/repair",
+            "expected_head_sha": self.new_head,
+            "reviewer": "mergeguez",
+            "requested": True,
+        }
+        self.post = self._pr(self.new_head)
+        self.post["mergeguez_review"] = {"status": "pending", "reviewed_head_sha": self.new_head}
+
+    def tearDown(self) -> None:
+        self.tmpdir.cleanup()
+
+    def _write(self, name: str, value: object) -> str:
+        path = self.root / name
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return str(path)
+
+    def _args(self, **overrides: object) -> argparse.Namespace:
+        values = {
+            "repo": str(self.root),
+            "repo_slug": "fr-meyer/speculoos",
+            "base": "dev",
+            "branch": "feature/repair",
+            "pr": "321",
+            "pre_state": self._write("pre.json", self.pre),
+            "publication_receipt": self._write("publication.json", self.publication),
+            "review_request_receipt": self._write("request.json", self.request),
+            "post_state": self._write("post.json", self.post),
+            "expected_old_head_sha": None,
+        }
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def _pr(self, head_sha: str) -> dict[str, object]:
+        return {
+            "repo": "fr-meyer/speculoos",
+            "number": 321,
+            "state": "open",
+            "draft": False,
+            "base": {"repo": "fr-meyer/speculoos", "ref": "dev"},
+            "head": {"repo": "fr-meyer/speculoos", "ref": "feature/repair", "sha": head_sha},
+        }
+
+    def test_plans_without_writes_and_requires_manual_approval(self) -> None:
+        report = collect_publish_rereview_plan(self._args())
+        self.assertEqual(report["status"], "planned")
+        self.assertEqual(report["facts"]["fresh_head_sha"], self.new_head)
+        self.assertEqual(report["facts"]["writes_performed"], [])
+        self.assertTrue(report["manual_approval"]["required"])
+        self.assertEqual(report["review_request_proposal"]["expected_head_sha"], self.new_head)
+
+    def test_blocks_pre_publish_head_drift(self) -> None:
+        pre = self._pr("c" * 40)
+        report = collect_publish_rereview_plan(self._args(pre_state=self._write("drift.json", pre)))
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("publication old head mismatch", " ".join(report["blockers"]))
+
+    def test_blocks_publication_without_fresh_head(self) -> None:
+        publication = dict(self.publication)
+        publication["new_head_sha"] = self.old_head
+        report = collect_publish_rereview_plan(
+            self._args(publication_receipt=self._write("same.json", publication))
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("fresh head", " ".join(report["blockers"]))
+
+    def test_blocks_count_only_or_missing_request_evidence(self) -> None:
+        request = dict(self.request)
+        request.pop("requested")
+        report = collect_publish_rereview_plan(
+            self._args(review_request_receipt=self._write("count-only.json", request))
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("explicit request evidence", " ".join(report["blockers"]))
+
+    def test_blocks_post_request_stale_review_head(self) -> None:
+        post = self._pr(self.new_head)
+        post["mergeguez_review"] = {"status": "pending", "reviewed_head_sha": self.old_head}
+        report = collect_publish_rereview_plan(self._args(post_state=self._write("stale.json", post)))
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("reviewed head is stale", " ".join(report["blockers"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
