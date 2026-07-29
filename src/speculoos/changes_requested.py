@@ -1,0 +1,221 @@
+"""Provider-free changes-requested event envelope and admission reducer."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any, Mapping
+
+EVENT_SCHEMA = "speculoos.changes-requested/v1"
+MAX_CYCLES = 2
+SHA_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,200}$")
+REASONS = {"changes_requested", "mergeguez_check_failed", "workflow_dispatch"}
+
+
+def _text(value: object) -> str:
+    return str(value).strip() if value is not None else ""
+
+
+def _sha(value: object) -> str:
+    text = _text(value)
+    return text.lower() if SHA_RE.fullmatch(text) else ""
+
+
+def _positive_int(value: object) -> int | None:
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+def _mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _first(*values: object) -> object:
+    for value in values:
+        if value is not None and _text(value):
+            return value
+    return None
+
+
+def _event_kind(event: Mapping[str, Any]) -> str:
+    return _text(_first(event.get("kind"), event.get("event"), event.get("event_name"))).lower()
+
+
+def _repo(event: Mapping[str, Any], pr: Mapping[str, Any]) -> str:
+    return _text(_first(event.get("repository"), event.get("repo"), pr.get("repository")))
+
+
+def _pull_request(event: Mapping[str, Any], pr: Mapping[str, Any]) -> int | None:
+    return _positive_int(_first(event.get("pr_number"), event.get("number"), pr.get("number")))
+
+
+def _head_sha(event: Mapping[str, Any], pr: Mapping[str, Any]) -> str:
+    head = _mapping(pr.get("head"))
+    return _sha(_first(event.get("head_sha"), event.get("sha"), head.get("sha")))
+
+
+def _branch(event: Mapping[str, Any], pr: Mapping[str, Any]) -> tuple[str, str]:
+    head = _mapping(pr.get("head"))
+    base = _mapping(pr.get("base"))
+    return (
+        _text(_first(event.get("head_branch"), event.get("branch"), head.get("ref"))),
+        _text(_first(event.get("base_branch"), base.get("ref"))),
+    )
+
+
+def _reason(event: Mapping[str, Any], kind: str) -> str:
+    review = _mapping(event.get("review"))
+    check = _mapping(event.get("check_run"))
+    if kind == "pull_request_review":
+        state = _text(_first(event.get("review_state"), review.get("state"))).lower()
+        return "changes_requested" if state in {"changes_requested", "changes-requested"} else ""
+    if kind == "check_run":
+        name = _text(_first(event.get("check_name"), check.get("name"), event.get("name"))).lower()
+        conclusion = _text(_first(event.get("conclusion"), check.get("conclusion"))).lower()
+        return "mergeguez_check_failed" if "mergeguez" in name and conclusion == "failure" else ""
+    if kind == "workflow_dispatch":
+        inputs = _mapping(event.get("inputs"))
+        reason = _text(_first(event.get("reason"), inputs.get("reason"))).lower()
+        return "workflow_dispatch" if reason in {"changes_requested", "changes-requested", "manual"} else ""
+    return ""
+
+
+def _event_id(event: Mapping[str, Any]) -> str:
+    supplied = _text(event.get("event_id"))
+    if supplied and len(supplied) <= 200 and "\n" not in supplied:
+        return supplied
+    return ""
+
+
+def _correlation_key(repository: str, pull_request: int, head_sha: str, cycle: int, reason: str) -> str:
+    return f"{repository}#{pull_request}:{head_sha}:cycle-{cycle}:{reason}"
+
+
+def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any]:
+    """Build a sanitized, provider-neutral event envelope.
+
+    The result is either ``status=accepted`` with a complete identity or a
+    fail-closed ``status=rejected`` result containing reason codes only.
+    """
+
+    if not isinstance(event, Mapping):
+        return {"schema": EVENT_SCHEMA, "status": "rejected", "reason_code": "malformed_event"}
+    kind = _event_kind(event)
+    pr_payload = _mapping(event.get("pull_request"))
+    repository = _repo(event, pr_payload)
+    pull_request = _pull_request(event, pr_payload)
+    head_sha = _head_sha(event, pr_payload)
+    head_branch, base_branch = _branch(event, pr_payload)
+    reason = _reason(event, kind)
+    current_head_sha = _sha(_first(event.get("current_head_sha"), event.get("observed_head_sha")))
+    inputs = _mapping(event.get("inputs"))
+    cycle_value = inputs.get("cycle") if kind == "workflow_dispatch" else _first(event.get("cycle"), inputs.get("cycle"))
+    cycle = _positive_int(cycle_value) or 1
+    blockers: list[str] = []
+
+    if kind not in {"pull_request_review", "check_run", "workflow_dispatch"}:
+        blockers.append("unsupported_event_kind")
+    if not REPO_RE.fullmatch(repository):
+        blockers.append("missing_or_invalid_repository")
+    if pull_request is None:
+        blockers.append("missing_pull_request_number")
+    if not head_sha:
+        blockers.append("missing_exact_head_sha")
+    if not BRANCH_RE.fullmatch(head_branch):
+        blockers.append("missing_or_invalid_head_branch")
+    if not BRANCH_RE.fullmatch(base_branch):
+        blockers.append("missing_or_invalid_base_branch")
+    if not reason:
+        blockers.append("event_is_not_changes_requested")
+    if cycle > MAX_CYCLES:
+        blockers.append("cycle_budget_exhausted")
+    if current_head_sha and current_head_sha != head_sha:
+        blockers.append("stale_head")
+
+    if blockers:
+        return {
+            "schema": EVENT_SCHEMA,
+            "status": "rejected",
+            "reason_code": sorted(set(blockers))[0],
+            "blockers": sorted(set(blockers)),
+        }
+
+    envelope = {
+        "schema": EVENT_SCHEMA,
+        "status": "accepted",
+        "event_id": _event_id(event),
+        "kind": kind,
+        "reason": reason,
+        "repository": repository,
+        "pull_request": pull_request,
+        "base_branch": base_branch,
+        "head_branch": head_branch,
+        "head_sha": head_sha,
+        "cycle": cycle,
+    }
+    envelope["correlation_key"] = _correlation_key(repository, pull_request, head_sha, cycle, reason)
+    if not envelope["event_id"]:
+        canonical = json.dumps(envelope, sort_keys=True, separators=(",", ":"))
+        envelope["event_id"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return envelope
+
+
+def reduce_changes_requested_event(
+    state: Mapping[str, Any] | None,
+    event: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Admit at most one run per PR/head/cycle/reason.
+
+    State is a small JSON object suitable for a durable reducer journal. The
+    input state is never mutated, and duplicate/stale/exhausted events are
+    explicit no-ops.
+    """
+
+    normalized = normalize_changes_requested_event(event)
+    if normalized.get("status") != "accepted":
+        return {"status": "rejected", "reason_code": normalized.get("reason_code"), "event": normalized, "state": dict(state or {})}
+
+    current = _mapping(state)
+    seen = {str(item) for item in current.get("seen_keys", []) if _text(item)}
+    active = {str(item) for item in current.get("active_keys", []) if _text(item)}
+    latest_heads = {str(key): _text(value).lower() for key, value in _mapping(current.get("latest_heads")).items() if _text(value)}
+    cycles = {str(key): int(value) for key, value in _mapping(current.get("cycles")).items() if str(value).isdigit()}
+    key = str(normalized["correlation_key"])
+    identity = f"{normalized['repository']}#{normalized['pull_request']}"
+    previous_cycle = cycles.get(identity, 0)
+
+    next_state = {
+        "seen_keys": sorted(seen),
+        "active_keys": sorted(active),
+        "latest_heads": latest_heads,
+        "cycles": cycles,
+    }
+    if key in seen or key in active:
+        return {"status": "noop", "reason_code": "duplicate_event", "event": normalized, "state": next_state}
+    if normalized["cycle"] <= previous_cycle:
+        return {"status": "noop", "reason_code": "stale_cycle", "event": normalized, "state": next_state}
+    previous_head = latest_heads.get(identity)
+    if previous_head and previous_head != normalized["head_sha"] and normalized["cycle"] <= previous_cycle:
+        return {"status": "noop", "reason_code": "stale_head", "event": normalized, "state": next_state}
+    if normalized["cycle"] > MAX_CYCLES:
+        return {"status": "blocked", "reason_code": "cycle_budget_exhausted", "event": normalized, "state": next_state}
+
+    seen.add(key)
+    active.add(key)
+    latest_heads[identity] = normalized["head_sha"]
+    cycles[identity] = normalized["cycle"]
+    next_state.update(
+        {
+            "seen_keys": sorted(seen),
+            "active_keys": sorted(active),
+            "latest_heads": latest_heads,
+            "cycles": cycles,
+        }
+    )
+    return {"status": "admitted", "reason_code": "new_cycle", "event": normalized, "state": next_state}
