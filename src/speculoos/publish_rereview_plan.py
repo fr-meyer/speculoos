@@ -20,7 +20,8 @@ SCHEMA = "speculoos.publish-rereview-plan/v1"
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 REPO_RE = re.compile(r"^[^/\s]+/[^/\s]+$")
 PR_RE = re.compile(r"^[1-9][0-9]*$")
-WRITE_STATUSES = {"accepted", "ok", "published", "pushed", "requested", "success"}
+PUBLICATION_STATUSES = {"published", "pushed"}
+REVIEW_REQUEST_STATUSES = {"accepted", "ok", "requested", "success"}
 REVIEW_STATUSES = {"approved", "passed", "pending", "queued", "requested", "running", "success"}
 
 
@@ -98,6 +99,7 @@ def _receipt_scope_blockers(
     branch: str,
     pr_number: str,
     expected_head_sha: str,
+    success_statuses: set[str],
 ) -> list[str]:
     if not isinstance(payload, dict):
         return [f"{stage} receipt is missing or malformed"]
@@ -121,7 +123,7 @@ def _receipt_scope_blockers(
     if actual_sha != expected_head_sha:
         blockers.append(f"{stage} exact head mismatch: expected {expected_head_sha}, got {actual_sha or 'missing'}")
     status = _text(payload.get("status")).lower()
-    if status not in WRITE_STATUSES:
+    if status not in success_statuses:
         blockers.append(f"{stage} did not explicitly succeed: {status or 'missing'}")
     return blockers
 
@@ -216,8 +218,9 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         branch=branch,
         pr_number=requested_pr,
         expected_head_sha=new_head,
+        success_statuses=PUBLICATION_STATUSES,
     ) if new_head else ["publication receipt has no valid fresh head SHA"]
-    if publication_status not in WRITE_STATUSES:
+    if publication_status not in PUBLICATION_STATUSES:
         publication_blockers.append(f"publication did not explicitly succeed: {publication_status or 'missing'}")
     receipt_old_head = _sha(publication.get("old_head_sha") or publication.get("previous_head_sha"))
     if receipt_old_head != expected_old_head:
@@ -246,6 +249,7 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         branch=branch,
         pr_number=requested_pr,
         expected_head_sha=new_head,
+        success_statuses=REVIEW_REQUEST_STATUSES,
     ) if new_head else ["review-request cannot bind without a fresh head"]
     reviewer = _text(request_receipt.get("reviewer")).lower()
     if reviewer != "mergeguez":

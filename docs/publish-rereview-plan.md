@@ -3,7 +3,7 @@
 `publish-rereview-plan` is a provider-free, no-write planner for one bounded repair cycle. It consumes four sanitized JSON receipts:
 
 1. **Pre-publish PR state** — verifies the repository, open/non-draft PR, base branch, head branch, and exact current head.
-2. **Publication receipt** — binds the guarded publication to the old exact head and records a different fresh head.
+2. **Publication receipt** — binds the guarded publication to the old exact head, records a different fresh head, and uses a terminal `published` or `pushed` status. Queued/acknowledged statuses such as `accepted` are rejected.
 3. **Review-request receipt** — binds the proposed Mergeguez request to the fresh head and requires explicit request evidence.
 4. **Post-request PR state** — verifies the same PR scope, fresh head, and an actionable Mergeguez status.
 
