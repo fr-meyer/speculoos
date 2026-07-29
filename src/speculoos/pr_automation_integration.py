@@ -47,6 +47,9 @@ def _status(record: Mapping[str, Any]) -> str:
 def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, blockers: list[str]) -> dict[str, Any]:
     status = _status(record)
     all_passed = record.get("all_passed") is True or _mapping(record.get("summary")).get("all_passed") is True
+    lane_identity = _text(record.get("lane") or record.get("lane_id"))
+    if lane_identity != lane:
+        blockers.append(f"{lane}:lane_identity_mismatch")
     allowed_statuses = {
         "accepted",
         "admitted",
@@ -66,10 +69,15 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
     if status in {"blocked", "rejected"} and not all_passed:
         blockers.append(f"{lane}:unexpected_fail_closed_status")
 
+    bound_head = ""
     for key in ("head_sha", "expected_head_sha", "fresh_head_sha", "reviewed_head_sha"):
         value = _text(record.get(key))
         if value and _safe_sha(value) != expected_head_sha:
             blockers.append(f"{lane}:stale_or_mismatched_{key}")
+        if not bound_head and value:
+            bound_head = _safe_sha(value)
+    if not bound_head:
+        blockers.append(f"{lane}:missing_exact_head_binding")
 
     if record.get("publication_allowed") is True or record.get("write_permitted") is True:
         blockers.append(f"{lane}:publication_or_write_permission_leaked")
@@ -80,13 +88,12 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
     if counters and any(value not in (0, False, None) for value in counters.values()):
         blockers.append(f"{lane}:external_action_counter_nonzero")
 
-    summary: dict[str, Any] = {"status": status, "all_passed": all_passed}
+    summary: dict[str, Any] = {"lane": lane, "status": status, "all_passed": all_passed}
     reason = _text(record.get("reason_code") or record.get("reason"))
     if reason:
         summary["reason_code"] = _safe_code(reason)
-    head = _safe_sha(record.get("head_sha") or record.get("expected_head_sha"))
-    if head:
-        summary["head_sha"] = head
+    if bound_head:
+        summary["head_sha"] = bound_head
     for key in ("scope_digest", "correlation_key"):
         value = _text(record.get(key))
         if value and len(value) <= 128 and "\n" not in value:

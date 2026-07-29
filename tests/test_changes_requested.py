@@ -62,6 +62,16 @@ class ChangesRequestedTests(unittest.TestCase):
         envelope = normalize_changes_requested_event(review_event(current_head_sha="b" * 40))
         self.assertEqual(envelope["reason_code"], "stale_head")
 
+    def test_rejects_malformed_observed_head(self) -> None:
+        envelope = normalize_changes_requested_event(review_event(observed_head_sha="not-a-sha"))
+        self.assertEqual(envelope["reason_code"], "invalid_observed_head")
+
+    def test_rejects_missing_cycle_instead_of_defaulting(self) -> None:
+        event = review_event()
+        event.pop("cycle")
+        envelope = normalize_changes_requested_event(event)
+        self.assertEqual(envelope["reason_code"], "missing_or_invalid_cycle")
+
     def test_duplicate_event_is_a_noop(self) -> None:
         first = reduce_changes_requested_event({}, review_event())
         second = reduce_changes_requested_event(first["state"], review_event())
@@ -82,6 +92,14 @@ class ChangesRequestedTests(unittest.TestCase):
         self.assertEqual(envelope["reason_code"], "cycle_budget_exhausted")
         result = reduce_changes_requested_event({}, review_event(cycle=3))
         self.assertEqual(result["status"], "rejected")
+
+    def test_same_head_cannot_be_reused_for_a_new_cycle(self) -> None:
+        first = reduce_changes_requested_event({}, review_event())
+        result = reduce_changes_requested_event(
+            first["state"], review_event(event_id="review-2", cycle=2)
+        )
+        self.assertEqual(result["status"], "noop")
+        self.assertEqual(result["reason_code"], "same_head_reuse")
 
 
 if __name__ == "__main__":

@@ -113,10 +113,21 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
     head_sha = _head_sha(event, pr_payload)
     head_branch, base_branch = _branch(event, pr_payload)
     reason = _reason(event, kind)
-    current_head_sha = _sha(_first(event.get("current_head_sha"), event.get("observed_head_sha")))
+    observed_heads: list[str] = []
+    observed_head_invalid = False
+    for field in ("current_head_sha", "observed_head_sha"):
+        value = _text(event.get(field))
+        if not value:
+            continue
+        normalized = _sha(value)
+        if not normalized:
+            observed_head_invalid = True
+        else:
+            observed_heads.append(normalized)
+    current_head_sha = observed_heads[0] if observed_heads else ""
     inputs = _mapping(event.get("inputs"))
     cycle_value = inputs.get("cycle") if kind == "workflow_dispatch" else _first(event.get("cycle"), inputs.get("cycle"))
-    cycle = _positive_int(cycle_value) or 1
+    cycle = _positive_int(cycle_value)
     blockers: list[str] = []
 
     if kind not in {"pull_request_review", "check_run", "workflow_dispatch"}:
@@ -133,8 +144,14 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
         blockers.append("missing_or_invalid_base_branch")
     if not reason:
         blockers.append("event_is_not_changes_requested")
-    if cycle > MAX_CYCLES:
+    if cycle is None:
+        blockers.append("missing_or_invalid_cycle")
+    elif cycle > MAX_CYCLES:
         blockers.append("cycle_budget_exhausted")
+    if observed_head_invalid:
+        blockers.append("invalid_observed_head")
+    if len(set(observed_heads)) > 1:
+        blockers.append("conflicting_observed_head")
     if current_head_sha and current_head_sha != head_sha:
         blockers.append("stale_head")
 
@@ -146,6 +163,7 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
             "blockers": sorted(set(blockers)),
         }
 
+    assert cycle is not None
     envelope = {
         "schema": EVENT_SCHEMA,
         "status": "accepted",
@@ -201,6 +219,8 @@ def reduce_changes_requested_event(
     if normalized["cycle"] <= previous_cycle:
         return {"status": "noop", "reason_code": "stale_cycle", "event": normalized, "state": next_state}
     previous_head = latest_heads.get(identity)
+    if previous_head == normalized["head_sha"]:
+        return {"status": "noop", "reason_code": "same_head_reuse", "event": normalized, "state": next_state}
     if previous_head and previous_head != normalized["head_sha"] and normalized["cycle"] <= previous_cycle:
         return {"status": "noop", "reason_code": "stale_head", "event": normalized, "state": next_state}
     if normalized["cycle"] > MAX_CYCLES:

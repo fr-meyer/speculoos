@@ -22,6 +22,12 @@ already-sanitized lane receipts and the exact repository, PR number, and head
 SHA. The result is `speculoos.pr-automation-integration/v1` and is safe to
 serialize as a local run receipt.
 
+Each receipt must include `lane` (or `lane_id`) equal to its key and an exact
+head binding (`head_sha`, `expected_head_sha`, `fresh_head_sha`, or
+`reviewed_head_sha`) equal to the integration head. Status-only receipts and
+invalid path/head values are rejected rather than silently narrowed or
+inferred.
+
 The composer fails closed when a lane is missing, stale, ambiguous, exposes a
 write/provider permission, reports non-zero external-action counters, or
 requests a cycle above two. Intentional blocked/rejected cases are accepted

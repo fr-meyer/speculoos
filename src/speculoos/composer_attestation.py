@@ -29,15 +29,18 @@ def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
-def _paths(value: object) -> list[str]:
+def _paths(value: object) -> tuple[list[str], bool]:
     if not isinstance(value, list):
-        return []
+        return [], value is not None
     result: list[str] = []
+    invalid = False
     for item in value:
         path = _text(item).replace("\\", "/")
         if SAFE_PATH_RE.fullmatch(path) and not path.startswith(("/", "../")) and ".." not in path.split("/"):
             result.append(path)
-    return sorted(set(result))
+        else:
+            invalid = True
+    return sorted(set(result)), invalid
 
 
 def _digest(value: Mapping[str, Any]) -> str:
@@ -100,7 +103,9 @@ def build_worker_envelope(
         blockers.append("prompt_missing_or_too_large")
     if SECRET_RE.search(text):
         blockers.append("prompt_contains_secret_like_material")
-    allowed_paths = _paths(scope.get("allowed_paths"))
+    allowed_paths, invalid_allowed_paths = _paths(scope.get("allowed_paths"))
+    if invalid_allowed_paths:
+        blockers.append("allowed_scope_contains_invalid_path")
     if not allowed_paths:
         blockers.append("allowed_scope_missing")
     ids = sorted({_text(item) for item in finding_ids if _text(item)})
@@ -139,8 +144,12 @@ def validate_worker_receipt(
     for key in ("head_sha", "scope_digest", "envelope_digest"):
         if _text(record.get(key)) != _text(envelope.get(key)):
             blockers.append(f"worker_receipt_{key}_mismatch")
-    changed = _paths(record.get("changed_files"))
-    allowed = _paths(envelope.get("allowed_paths"))
+    changed, invalid_changed_paths = _paths(record.get("changed_files"))
+    allowed, invalid_allowed_paths = _paths(envelope.get("allowed_paths"))
+    if invalid_changed_paths:
+        blockers.append("worker_receipt_contains_invalid_path")
+    if invalid_allowed_paths:
+        blockers.append("worker_envelope_contains_invalid_path")
     outside = [path for path in changed if not any(path == root or path.startswith(f"{root.rstrip('/')}/") for root in allowed)]
     if outside:
         blockers.append("worker_receipt_scope_expanded")

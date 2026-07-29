@@ -11,11 +11,19 @@ HEAD = "a" * 40
 
 def receipts() -> dict[str, dict[str, object]]:
     result = {
-        lane: {"status": "passed", "head_sha": HEAD, "provider_invoked": False, "write_permitted": False}
+        lane: {
+            "lane": lane,
+            "status": "passed",
+            "head_sha": HEAD,
+            "provider_invoked": False,
+            "write_permitted": False,
+        }
         for lane in REQUIRED_LANES
     }
     result["cycle_ledger"].update({"max_cycles": 2, "status": "completed"})
     result["dogfood"] = {
+        "lane": "dogfood",
+        "head_sha": HEAD,
         "status": "completed",
         "summary": {"all_passed": True},
         "external_actions": {"provider": 0, "broker": 0, "github": 0, "notifications": 0},
@@ -62,8 +70,19 @@ class IntegrationReceiptTests(unittest.TestCase):
 
     def test_intentional_fail_closed_cases_are_allowed_only_in_a_passing_harness(self) -> None:
         source = receipts()
-        source["cycle_ledger"] = {"status": "exhausted", "max_cycles": 2, "reason": "cycle-budget-exhausted"}
-        source["dogfood"] = {"status": "blocked", "summary": {"all_passed": True}}
+        source["cycle_ledger"] = {
+            "lane": "cycle_ledger",
+            "head_sha": HEAD,
+            "status": "exhausted",
+            "max_cycles": 2,
+            "reason": "cycle-budget-exhausted",
+        }
+        source["dogfood"] = {
+            "lane": "dogfood",
+            "head_sha": HEAD,
+            "status": "blocked",
+            "summary": {"all_passed": True},
+        }
         receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
 
         self.assertEqual(receipt["status"], "passed")
@@ -78,6 +97,16 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertNotIn("secret-prompt", serialized)
         self.assertNotIn("secret-token", serialized)
         self.assertNotIn("/private/host", serialized)
+
+    def test_status_only_or_mislabeled_lane_receipts_fail_closed(self) -> None:
+        source = receipts()
+        source["composer_attestation"].pop("head_sha")
+        source["repair_scope_validation"]["lane"] = "publish_rereview"
+        receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("composer_attestation:missing_exact_head_binding", receipt["blockers"])
+        self.assertIn("repair_scope_validation:lane_identity_mismatch", receipt["blockers"])
 
 
 if __name__ == "__main__":
