@@ -248,8 +248,8 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         expected_head_sha=new_head,
     ) if new_head else ["review-request cannot bind without a fresh head"]
     reviewer = _text(request_receipt.get("reviewer")).lower()
-    if reviewer and reviewer != "mergeguez":
-        request_blockers.append("review-request reviewer must be Mergeguez")
+    if reviewer != "mergeguez":
+        request_blockers.append("review-request reviewer must explicitly be Mergeguez")
     if not (
         request_receipt.get("requested") is True
         or _text(request_receipt.get("request_id"))
@@ -277,7 +277,9 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         or review_payload.get("head_sha")
         or post_state.get("reviewed_head_sha")
     )
-    if reviewed_head and new_head and reviewed_head != new_head:
+    if not reviewed_head:
+        post_blockers.append("post-request review evidence is missing an exact reviewed head SHA")
+    elif new_head and reviewed_head != new_head:
         post_blockers.append(f"post-request reviewed head is stale: expected {new_head}, got {reviewed_head}")
     blockers.extend(post_blockers)
     checks.append(_check("post_request_readback", "blocked" if post_blockers else "passed", "; ".join(post_blockers) or f"fresh head read back; review status {post_status}"))

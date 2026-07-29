@@ -104,12 +104,30 @@ class PublishRereviewPlanTests(unittest.TestCase):
         self.assertEqual(report["status"], "blocked")
         self.assertIn("explicit request evidence", " ".join(report["blockers"]))
 
+    def test_blocks_missing_mergeguez_reviewer(self) -> None:
+        request = dict(self.request)
+        request.pop("reviewer")
+        report = collect_publish_rereview_plan(
+            self._args(review_request_receipt=self._write("missing-reviewer.json", request))
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("must explicitly be Mergeguez", " ".join(report["blockers"]))
+
     def test_blocks_post_request_stale_review_head(self) -> None:
         post = self._pr(self.new_head)
         post["mergeguez_review"] = {"status": "pending", "reviewed_head_sha": self.old_head}
         report = collect_publish_rereview_plan(self._args(post_state=self._write("stale.json", post)))
         self.assertEqual(report["status"], "blocked")
         self.assertIn("reviewed head is stale", " ".join(report["blockers"]))
+
+    def test_blocks_post_request_missing_reviewed_head(self) -> None:
+        post = self._pr(self.new_head)
+        post["mergeguez_review"] = {"status": "pending"}
+        report = collect_publish_rereview_plan(
+            self._args(post_state=self._write("missing-reviewed-head.json", post))
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("missing an exact reviewed head SHA", " ".join(report["blockers"]))
 
 
 if __name__ == "__main__":
