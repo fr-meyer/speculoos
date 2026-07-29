@@ -17,7 +17,7 @@ class PublishRereviewPlanTests(unittest.TestCase):
         self.new_head = "b" * 40
         self.pre = self._pr(self.old_head)
         self.publication = {
-            "status": "accepted",
+            "status": "published",
             "repo": "fr-meyer/speculoos",
             "number": 321,
             "base": "dev",
@@ -94,6 +94,15 @@ class PublishRereviewPlanTests(unittest.TestCase):
         )
         self.assertEqual(report["status"], "blocked")
         self.assertIn("fresh head", " ".join(report["blockers"]))
+
+    def test_blocks_nonterminal_publication_status(self) -> None:
+        publication = dict(self.publication)
+        publication["status"] = "accepted"
+        report = collect_publish_rereview_plan(
+            self._args(publication_receipt=self._write("accepted.json", publication))
+        )
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("publication did not explicitly succeed", " ".join(report["blockers"]))
 
     def test_blocks_count_only_or_missing_request_evidence(self) -> None:
         request = dict(self.request)
