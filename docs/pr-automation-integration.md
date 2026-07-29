@@ -1,0 +1,48 @@
+# Provider-free PR automation integration
+
+This worktree composes the seven local lane contracts without invoking a
+provider, worker, broker, GitHub, or notification channel. Each lane keeps its
+own JSON boundary; the integration layer only validates the presence and
+safety of the bounded receipt summaries.
+
+## Required lanes
+
+The receipt requires:
+
+1. `event_idempotency`
+2. `mergeguez_readback`
+3. `composer_attestation`
+4. `repair_scope_validation`
+5. `publish_rereview`
+6. `cycle_ledger`
+7. `dogfood`
+
+Use `speculoos.pr_automation_integration.compose_integration_receipt` with
+already-sanitized lane receipts and the exact repository, PR number, and head
+SHA. The result is `speculoos.pr-automation-integration/v1` and is safe to
+serialize as a local run receipt.
+
+The composer fails closed when a lane is missing, stale, ambiguous, exposes a
+write/provider permission, reports non-zero external-action counters, or
+requests a cycle above two. Intentional blocked/rejected cases are accepted
+only when the dogfood harness reports `all_passed=true`.
+
+## Local validation
+
+From the integration worktree:
+
+```text
+PYTHONPATH=src python -m unittest tests.test_pr_automation_integration tests.test_pr_automation_dogfood -v
+PYTHONPATH=src python -m unittest discover -s tests -q
+```
+
+The full suite is a local gate only. It does not authorize a commit, push, PR,
+review request, merge, deployment, endpoint, notification, or parent status
+change.
+
+## Manual gates after local integration
+
+A passing local receipt is not live evidence. Before any external action,
+separately verify the repository, branch, base, exact head, permissions,
+approval scope, and current broker state. Live publication and re-review remain
+explicit approval-gated operations; merge remains a separate manual gate.

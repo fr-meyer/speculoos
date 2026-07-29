@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import copy
+import unittest
+
+from speculoos.pr_automation_integration import REQUIRED_LANES, compose_integration_receipt
+
+
+HEAD = "a" * 40
+
+
+def receipts() -> dict[str, dict[str, object]]:
+    result = {
+        lane: {"status": "passed", "head_sha": HEAD, "provider_invoked": False, "write_permitted": False}
+        for lane in REQUIRED_LANES
+    }
+    result["cycle_ledger"].update({"max_cycles": 2, "status": "completed"})
+    result["dogfood"] = {
+        "status": "completed",
+        "summary": {"all_passed": True},
+        "external_actions": {"provider": 0, "broker": 0, "github": 0, "notifications": 0},
+    }
+    return result
+
+
+class IntegrationReceiptTests(unittest.TestCase):
+    def test_composes_all_lanes_into_no_write_receipt(self) -> None:
+        source = receipts()
+        before = copy.deepcopy(source)
+        receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
+
+        self.assertEqual(receipt["status"], "passed")
+        self.assertEqual(set(receipt["lanes"]), set(REQUIRED_LANES))
+        self.assertFalse(receipt["provider_invoked"])
+        self.assertFalse(receipt["write_permitted"])
+        self.assertFalse(receipt["publication_allowed"])
+        self.assertEqual(receipt["external_actions"], {"provider": 0, "broker": 0, "github": 0, "notifications": 0})
+        self.assertEqual(source, before)
+
+    def test_missing_lane_and_stale_head_fail_closed(self) -> None:
+        source = receipts()
+        del source["mergeguez_readback"]
+        source["composer_attestation"]["head_sha"] = "b" * 40
+        receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("integration:missing_lane:mergeguez_readback", receipt["blockers"])
+        self.assertIn("composer_attestation:stale_or_mismatched_head_sha", receipt["blockers"])
+
+    def test_external_permission_and_cycle_four_are_never_composed(self) -> None:
+        source = receipts()
+        source["publish_rereview"]["publication_allowed"] = True
+        source["cycle_ledger"]["requested_cycle"] = 4
+        source["dogfood"] = {"status": "completed", "summary": {"all_passed": True}, "external_actions": {"github": 1}}
+        receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("publish_rereview:publication_or_write_permission_leaked", receipt["blockers"])
+        self.assertIn("cycle_ledger:out_of_scope_cycle_requested", receipt["blockers"])
+        self.assertIn("dogfood:external_action_counter_nonzero", receipt["blockers"])
+        self.assertFalse(receipt["parent_unblock_allowed"])
+
+    def test_intentional_fail_closed_cases_are_allowed_only_in_a_passing_harness(self) -> None:
+        source = receipts()
+        source["cycle_ledger"] = {"status": "exhausted", "max_cycles": 2, "reason": "cycle-budget-exhausted"}
+        source["dogfood"] = {"status": "blocked", "summary": {"all_passed": True}}
+        receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
+
+        self.assertEqual(receipt["status"], "passed")
+        self.assertEqual(receipt["lanes"]["cycle_ledger"]["reason_code"], "cycle_budget_exhausted")
+
+    def test_raw_lane_material_is_not_copied_into_receipt(self) -> None:
+        source = receipts()
+        source["event_idempotency"].update({"stdout": "secret-prompt", "token": "secret-token", "path": "/private/host"})
+        receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
+        serialized = str(receipt)
+
+        self.assertNotIn("secret-prompt", serialized)
+        self.assertNotIn("secret-token", serialized)
+        self.assertNotIn("/private/host", serialized)
+
+
+if __name__ == "__main__":
+    unittest.main()
