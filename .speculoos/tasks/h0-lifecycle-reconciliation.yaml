@@ -1,0 +1,63 @@
+id: h0-lifecycle-reconciliation
+title: Metadata closeout for the autonomy baseline and stale delivery state
+summary: >
+  Close the repository-local lifecycle gap left after PRs 306 and 315 merged,
+  preserve the post-PR-314 review policy, and record the exact release and
+  external-access boundaries that gate the autonomy train.
+status: self_finalizing_closeout
+branch: speculoos/pr-h0-lifecycle-reconciliation
+base_branch: dev
+delivery_policy:
+  mode: stop_after_review
+  reason: >
+    Publish this metadata-only closeout for exact-head review; merge and remote
+    duplicate-PR closeout remain separate gates.
+scope:
+  - clear stale PR 306 active-task and pull-request metadata while preserving its immutable merge and Project evidence
+  - record PR 315 as the canonical merged review-gate regression suite and PR 313 as its superseded duplicate
+  - preserve Mergeguez as the primary reviewer and self-managed evidence only as the emergency fallback
+  - record the main/dev release ancestry boundary without introducing a topology-only backmerge
+  - keep unavailable GitHub Project and OpenClaw readback gates explicit rather than inventing remote evidence
+non_goals:
+  - changing product behavior or review-gate runtime semantics
+  - closing or mutating GitHub pull requests before this exact metadata head is reviewed and merged
+  - changing OAuth scopes, OpenClaw credentials, Project items, Workboard cards, rulesets, releases, or stable branches
+acceptance:
+  - manifest and GitHub active-task surfaces are idle and select parallel-module-boundaries-v1 next
+  - PR 306 records exact-head approval, merge commit, Project Done, and retained branch truthfully
+  - PR 315 records exact-head approval, merge commit, and deleted branch without inventing a Project item or status
+  - no Pullfrog or CodeRabbit runtime policy is reintroduced
+  - main-only commits are recorded as promotion topology and current dev remains the next release candidate source
+  - missing read:project and operator.read capabilities remain named access gates
+write_paths:
+  - .speculoos/manifest.yaml
+  - .speculoos/surfaces/github.yaml
+  - .speculoos/tasks/autonomy-parallel-plan-v2.yaml
+  - .speculoos/tasks/review-gate-regression-tests.yaml
+  - .speculoos/tasks/h0-lifecycle-reconciliation.yaml
+validation:
+  - python -m unittest tests.test_request_review tests.test_review_evidence -q
+  - python -m compileall -q src tests
+  - speculoos status --repo . --json
+  - speculoos validate --repo . --base dev --task h0-lifecycle-reconciliation --validation "git diff --check" --json
+  - git diff --check
+documentation_impact:
+  status: none
+  rationale: >
+    This task changes lifecycle and audit metadata only; PR 306 already carried
+    the public autonomy planning documentation.
+private_data_scan: required before publication
+publish_authority: >
+  A user-authored PR targeting dev may be published after local validation;
+  exact-head Mergeguez review and a separate merge gate remain mandatory.
+evidence:
+  - PR 306 exact head b8c0513efc4c5a483409f84385c93b3c29aacd3e merged as 9844a5437062d91c4215a5c608bd41dec27590b6; Project item PVTI_lAHOAZY4Cs4BbaXvzg0ClTI is recorded Done and its source branch remains
+  - PR 315 exact head bda36d4a6b52e5602a49b43474a696f3477f9762 merged as d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1; its source branch is absent
+  - PR 313 and PR 315 have byte-identical review-gate test blobs; PR 313 is superseded by the canonical merged delivery
+  - origin/main 8156bc20fc7563941c17514eb551e894ce29c89b and release source b4007be50de199fb791e3c5f2e58eb3f49da0da9 share tree e44d1f6c42fd80a1c256556b23025ce0787ee592
+  - origin/dev 9411ce7caa640dff538c5470ae3f823feaab60f2 is the post-v0.7 candidate source; the ten main-only commits are promotion topology and require no backmerge
+  - GitHub Project 4 readback is gated by missing read:project; no PR 315 Project item or status is asserted
+  - OpenClaw Workboard and Franck memory readback are gated by missing operator.read; no remote card or memory evidence is asserted
+notes:
+  - This record is self-finalizing metadata; active surfaces are intentionally idle in the same change.
+  - After this exact head merges, PR 313 and stale PR 309 may close as superseded through their separately verified GitHub closeout sequence.
