@@ -7,6 +7,22 @@ summary: >
 status: self_finalizing_closeout
 branch: speculoos/pr-h0-lifecycle-reconciliation
 base_branch: dev
+github:
+  issue: null
+  pull_request: 322
+  project_item: null
+  pull_request_project_item: null
+  project_status: null
+  opening_head_sha: 3eae94e86eccc9b48afd237104cf8232df94a2e4
+  head_sha: null
+  head_sha_source: Live PR #322 exact-head readback is required by review and merge gates; committed metadata does not self-reference its changing head
+post_merge_expected:
+  pull_request: 322
+  base_branch: dev
+  head_branch: speculoos/pr-h0-lifecycle-reconciliation
+  head_sha: merge-plan-exact-head
+  merge_actor: mergeguez_dev_merge
+  delete_branch_after_merge: true
 delivery_policy:
   mode: stop_after_review
   reason: >
@@ -46,11 +62,12 @@ documentation_impact:
   rationale: >
     This task changes lifecycle and audit metadata only; PR 306 already carried
     the public autonomy planning documentation.
-private_data_scan: required before publication
+private_data_scan: passed before PR #322 publication
 publish_authority: >
   A user-authored PR targeting dev may be published after local validation;
   exact-head Mergeguez review and a separate merge gate remain mandatory.
 evidence:
+  - PR 322 opened as the user-authored H0 metadata closeout from initial head 3eae94e86eccc9b48afd237104cf8232df94a2e4; exact-head review is required after this PR-identity update
   - PR 306 exact head b8c0513efc4c5a483409f84385c93b3c29aacd3e merged as 9844a5437062d91c4215a5c608bd41dec27590b6; Project item PVTI_lAHOAZY4Cs4BbaXvzg0ClTI is recorded Done and its source branch remains
   - PR 315 exact head bda36d4a6b52e5602a49b43474a696f3477f9762 merged as d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1; its source branch is absent
   - PR 313 and PR 315 have byte-identical review-gate test blobs; PR 313 is superseded by the canonical merged delivery
