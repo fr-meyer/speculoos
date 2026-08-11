@@ -11,7 +11,7 @@ import subprocess
 import time
 from argparse import Namespace
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
@@ -24,6 +24,11 @@ except ImportError:  # pragma: no cover - unavailable on non-POSIX platforms
 
 from .artifacts import ID_RE, is_safe_branch_alias, validate_artifact
 from .reporting import emit_report
+from .ritournelle_core import ActiveLease, ReducerState, SelectedTask
+from .ritournelle_execution import propose_lease_transition
+from .ritournelle_integration import binding_for_task
+from .ritournelle_scheduler import select_next_contract
+from .ritournelle_supervisor import StopPolicy, stop_reasons
 from .status import collect_status
 from .task_metadata import (
     RITOURNELLE_TASK_KIND,
@@ -1565,73 +1570,6 @@ def project_init_command(args: Namespace) -> int:
     return 1 if report["blockers"] else 0
 
 
-@dataclass(frozen=True)
-class SelectedTask:
-    """One immutable task binding selected by the reducer."""
-
-    task_id: str
-    episode_id: str
-    contract_sha256: str
-    base_branch: str
-    head_branch: str
-
-
-@dataclass(frozen=True)
-class ActiveLease:
-    """One reducer lease binding a caller-supplied coordination label to one task."""
-
-    lease_id: str
-    owner: str
-    expires_at: int
-    task_id: str
-
-
-@dataclass
-class ReducerState:
-    """Replayed reducer state reconstructed from the append-only journal."""
-
-    plan_sha256: str = ""
-    paused: bool = False
-    cancelled: bool = False
-    manual_gate: str | None = None
-    selected_task: SelectedTask | None = None
-    completed_task_ids: list[str] = field(default_factory=list)
-    lease_released_task_id: str | None = None
-    lease: ActiveLease | None = None
-    transition_count: int = 0
-    last_sequence: int = 0
-    stop_reason: str | None = None
-
-    def fingerprint(self) -> str:
-        payload: dict[str, Any] = {
-            "plan_sha256": self.plan_sha256,
-            "paused": self.paused,
-            "cancelled": self.cancelled,
-            "manual_gate": self.manual_gate,
-            "completed_task_ids": self.completed_task_ids,
-            "lease_released_task_id": self.lease_released_task_id,
-            "transition_count": self.transition_count,
-            "last_sequence": self.last_sequence,
-            "stop_reason": self.stop_reason,
-        }
-        if self.selected_task is not None:
-            payload["selected_task"] = {
-                "task_id": self.selected_task.task_id,
-                "episode_id": self.selected_task.episode_id,
-                "contract_sha256": self.selected_task.contract_sha256,
-                "base_branch": self.selected_task.base_branch,
-                "head_branch": self.selected_task.head_branch,
-            }
-        if self.lease is not None:
-            payload["lease"] = {
-                "lease_id": self.lease.lease_id,
-                "owner": self.lease.owner,
-                "expires_at": self.lease.expires_at,
-                "task_id": self.lease.task_id,
-            }
-        return canonical_payload_sha256(payload)
-
-
 def _is_sha256_digest(value: object) -> bool:
     text = _text(value)
     return len(text) == 64 and all(character in "0123456789abcdef" for character in text)
@@ -1978,19 +1916,7 @@ def _propose_automatic_transition(
         contracts = envelope.get("task_contracts")
         if not isinstance(contracts, list) or not contracts:
             return None
-        first = next(
-            (
-                contract
-                for contract in contracts
-                if isinstance(contract, dict)
-                and _text(contract.get("task_id")) not in state.completed_task_ids
-                and (
-                    not requested_task_id
-                    or _text(contract.get("task_id")) == requested_task_id
-                )
-            ),
-            None,
-        )
+        first = select_next_contract(contracts, state.completed_task_ids, requested_task_id)
         if first is None:
             if requested_task_id:
                 blockers.append(
@@ -2011,33 +1937,16 @@ def _propose_automatic_transition(
             "event": "task_selected",
             **summary,
         }
-    if state.lease is None and state.lease_released_task_id == state.selected_task.task_id:
+    transition = propose_lease_transition(
+        state,
+        plan_sha256=state.plan_sha256,
+        owner=owner,
+        now=now,
+        lease_ttl_seconds=lease_ttl_seconds,
+    )
+    if transition is None and state.lease is None and state.lease_released_task_id == state.selected_task.task_id:
         blockers.append("ritournelle task awaits explicit --complete-task after lease release")
-        return None
-    if state.lease is None:
-        lease_binding = canonical_payload_sha256(
-            {
-                "plan_sha256": state.plan_sha256,
-                "task_id": state.selected_task.task_id,
-                "owner": owner,
-                "transition_sequence": state.transition_count + 1,
-            }
-        )
-        return {
-            "event": "lease_acquired",
-            "lease_id": lease_binding[:16],
-            "owner": owner,
-            "expires_at": now + lease_ttl_seconds,
-            "task_id": state.selected_task.task_id,
-        }
-    if state.lease.owner == owner and state.lease.expires_at > now:
-        return {
-            "event": "lease_released",
-            "lease_id": state.lease.lease_id,
-            "owner": state.lease.owner,
-            "reason": "step_complete",
-        }
-    return None
+    return transition
 
 
 def _reconstruct_anchored_plan(
@@ -2208,11 +2117,17 @@ def _reducer_stop_reasons(
     max_transitions = int(
         DEFAULT_MAX_TRANSITIONS if raw_max_transitions is None else raw_max_transitions
     )
-    if state.transition_count >= max_transitions:
-        blockers.append("ritournelle reducer transition limit is exhausted")
     deadline = getattr(args, "deadline_unix", None)
-    if isinstance(deadline, int) and now > deadline:
-        blockers.append("ritournelle reducer deadline has elapsed")
+    blockers.extend(
+        stop_reasons(
+            StopPolicy(
+                max_transitions=max_transitions,
+                deadline_unix=deadline if isinstance(deadline, int) else None,
+            ),
+            transition_count=state.transition_count,
+            now=now,
+        )
+    )
     if state.lease is not None and state.lease.expires_at <= now:
         blockers.append("ritournelle reducer lease has expired")
     elif (
@@ -2243,8 +2158,9 @@ def _load_task_contract_summary(
     ):
         blockers.append("selected task contract summary is malformed or path-unsafe")
         return {}
-    head_branch = f"speculoos/{task_id}"
-    base_branch = "dev"
+    integration = binding_for_task(task_id)
+    head_branch = integration.head_branch
+    base_branch = integration.base_branch
     contract_path = repo / path
     current = repo
     for part in PurePosixPath(path).parts:
@@ -2426,6 +2342,8 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
         input_blockers.append("ritournelle step --now-unix must be non-negative")
     if lease_ttl_seconds <= 0:
         input_blockers.append("ritournelle step --lease-ttl-seconds must be greater than zero")
+    if not ID_RE.fullmatch(owner):
+        input_blockers.append("ritournelle step --lease-owner must be a slug-safe coordination label")
     facts.update(
         {
             "ritournelle_mode": "apply" if apply else "dry-run",
