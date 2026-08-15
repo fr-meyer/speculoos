@@ -104,8 +104,9 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
             [self.contract("serial", integration_class="serial_train"), self.contract("parallel")],
             policy=SchedulerPolicy(max_parallel=2),
         )
-        self.assertEqual(serial.selected_task_ids, ("parallel",))
-        self.assertEqual(serial.decision_for("serial").reason, "serial_frontier")
+        self.assertEqual(serial.selected_task_ids, ("serial",))
+        self.assertEqual(serial.decision_for("parallel").reason, "serial_frontier")
+        self.assertEqual(serial.decision_for("parallel").blockers, ("serial",))
         gate = select_ready_frontier(
             [self.contract("gate", integration_class="manual_gate")],
             policy=SchedulerPolicy(max_parallel=1),

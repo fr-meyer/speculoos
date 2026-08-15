@@ -443,7 +443,6 @@ def _effective_retry_count(
 def _retry_after(
     candidate: AdmissionCandidate,
     *,
-    now: int,
     policy: WorkerPoolPolicy,
     failure_anchor: int | None = None,
     retry_count: int | None = None,
@@ -455,12 +454,13 @@ def _retry_after(
     )
     if effective_retry_count <= 0 or policy.backoff_base_seconds == 0:
         return None
+    if failure_anchor is None:
+        return None
     delay = min(
         policy.backoff_max_seconds,
         policy.backoff_base_seconds * (2 ** min(effective_retry_count - 1, 20)),
     )
-    anchor = failure_anchor if failure_anchor is not None else now
-    return anchor + delay
+    return failure_anchor + delay
 
 
 def _stale_reason(attempt: WorkerAttempt, *, now: int, policy: WorkerPoolPolicy) -> str | None:
@@ -706,11 +706,17 @@ def plan_worker_admission(
         )
         task_attempts = attempts_by_task.get(candidate.task_id, ())
         effective_retry_count = _effective_retry_count(candidate, task_attempts)
+        failure_anchor = _failure_anchor_for_task(task_attempts)
+        retry_anchor_missing = (
+            effective_retry_count > 0
+            and policy.backoff_base_seconds > 0
+            and candidate.retry_after is None
+            and failure_anchor is None
+        )
         retry_after = _retry_after(
             candidate,
-            now=now,
             policy=policy,
-            failure_anchor=_failure_anchor_for_task(task_attempts),
+            failure_anchor=failure_anchor,
             retry_count=effective_retry_count,
         )
         if (
@@ -736,6 +742,20 @@ def plan_worker_admission(
                 "blocked",
                 "observed_capacity_exceeded",
                 tuple(observed_capacity_blockers),
+                policy=policy,
+                now=now,
+                attempt=attempt_number,
+            )
+            continue
+        if retry_anchor_missing:
+            decisions[candidate.task_id] = _decision(
+                candidate,
+                "blocked",
+                "retry_anchor_missing",
+                (
+                    f"retry_count:{effective_retry_count}",
+                    "retry_after_or_failure_timestamp_required",
+                ),
                 policy=policy,
                 now=now,
                 attempt=attempt_number,

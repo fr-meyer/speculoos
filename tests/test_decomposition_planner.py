@@ -97,9 +97,11 @@ class DecompositionPlannerTests(unittest.TestCase):
                 self.contract("parallel"),
             ]
         )
-        self.assertEqual(plan.ready_task_ids, ("parallel",))
-        self.assertEqual(plan.decision_for("serial").reason, "serial_frontier")
-        self.assertEqual(plan.decision_for("serial").blockers, ("parallel",))
+        replay = plan_ready_frontier(list(reversed(plan.tasks)))
+        self.assertEqual(plan.ready_task_ids, ("serial",))
+        self.assertEqual(plan.decision_for("parallel").reason, "serial_frontier")
+        self.assertEqual(plan.decision_for("parallel").blockers, ("serial",))
+        self.assertEqual(plan.plan_sha256, replay.plan_sha256)
 
     def test_manual_gate_requires_explicit_policy_and_is_stable(self) -> None:
         contracts = [self.contract("gate", integration_class="manual_gate")]
@@ -109,14 +111,27 @@ class DecompositionPlannerTests(unittest.TestCase):
         self.assertEqual(allowed.ready_task_ids, ("gate",))
         self.assertNotEqual(blocked.plan_sha256, allowed.plan_sha256)
 
+    def test_allowed_manual_gate_occupies_frontier_alone(self) -> None:
+        plan = plan_ready_frontier(
+            [
+                self.contract("a-parallel"),
+                self.contract("z-gate", integration_class="manual_gate"),
+            ],
+            allow_manual_gate=True,
+        )
+        self.assertEqual(plan.ready_task_ids, ("z-gate",))
+        self.assertEqual(plan.decision_for("a-parallel").reason, "serial_frontier")
+        self.assertEqual(plan.decision_for("a-parallel").blockers, ("z-gate",))
+
     def test_serial_policy_and_replay_digest_are_deterministic(self) -> None:
         contracts = [self.contract("a"), self.contract("b")]
         first = plan_ready_frontier(contracts, serial_only_task_ids=["b"])
         second = plan_ready_frontier(list(reversed(contracts)), serial_only_task_ids=["b"])
         self.assertEqual(first.graph_sha256, second.graph_sha256)
         self.assertEqual(first.plan_sha256, second.plan_sha256)
-        self.assertEqual(first.ready_task_ids, ("a",))
-        self.assertEqual(first.decision_for("b").reason, "serial_frontier")
+        self.assertEqual(first.ready_task_ids, ("b",))
+        self.assertEqual(first.decision_for("a").reason, "serial_frontier")
+        self.assertEqual(first.decision_for("a").blockers, ("b",))
 
     def test_duplicate_and_invalid_limits_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "unique task_id"):

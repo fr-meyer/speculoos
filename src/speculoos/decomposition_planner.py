@@ -211,6 +211,21 @@ def plan_ready_frontier(
     graph_payload = {"tasks": [task.canonical_payload for task in task_list]}
     graph_sha256 = canonical_payload_sha256(graph_payload)
 
+    preferred_serial_task_id = next(
+        (
+            task.task_id
+            for task in task_list
+            if (
+                task.task_id in serial_policy
+                or task.integration_class in {"serial_train", "manual_gate"}
+            )
+            and task.status not in TERMINAL_SUCCESS_STATUSES
+            and task.status not in TERMINAL_NON_SUCCESS_STATUSES
+            and (task.integration_class != "manual_gate" or allow_manual_gate)
+            and not _dependency_blockers(task, tasks, cycles)
+        ),
+        None,
+    )
     decisions: list[FrontierDecision] = []
     selected: list[str] = []
     serial_selected = False
@@ -236,6 +251,18 @@ def plan_ready_frontier(
             task.task_id in serial_policy
             or task.integration_class in {"serial_train", "manual_gate"}
         )
+        if preferred_serial_task_id is not None:
+            if task.task_id == preferred_serial_task_id:
+                selected.append(task.task_id)
+                serial_selected = True
+                decisions.append(FrontierDecision(task.task_id, task.status, True, "ready"))
+            else:
+                decisions.append(
+                    FrontierDecision(
+                        task.task_id, task.status, False, "serial_frontier", (preferred_serial_task_id,)
+                    )
+                )
+            continue
         if serial_selected:
             decisions.append(
                 FrontierDecision(task.task_id, task.status, False, "serial_frontier", (selected[0],))

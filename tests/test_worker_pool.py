@@ -255,8 +255,9 @@ class WorkerPoolTests(unittest.TestCase):
     def test_retry_backoff_and_retry_budget_are_explicit(self) -> None:
         plan = plan_worker_admission(
             [
-                self.candidate("backoff", retry_count=1),
+                self.candidate("backoff", retry_count=1, retry_after=1_030),
                 self.candidate("exhausted", retry_count=3),
+                self.candidate("missing-anchor", retry_count=1),
                 self.candidate("ready", retry_count=1, retry_after=900),
             ],
             policy=WorkerPoolPolicy(max_workers=3, retry_budget=2, backoff_base_seconds=30),
@@ -265,7 +266,44 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(plan.decision_for("backoff").reason, "retry_backoff")
         self.assertEqual(plan.decision_for("backoff").retry_after, 1_030)
         self.assertEqual(plan.decision_for("exhausted").reason, "retry_budget_exhausted")
+        self.assertEqual(plan.decision_for("missing-anchor").action, "blocked")
+        self.assertEqual(plan.decision_for("missing-anchor").reason, "retry_anchor_missing")
         self.assertEqual(plan.decision_for("ready").action, "admit")
+
+        replay = plan_worker_admission(
+            [self.candidate("backoff", retry_count=1, retry_after=1_030)],
+            policy=WorkerPoolPolicy(max_workers=1, retry_budget=2, backoff_base_seconds=30),
+            now=1_030,
+        )
+        self.assertEqual(replay.decision_for("backoff").action, "admit")
+
+    def test_retry_backoff_uses_observed_failure_timestamp_as_fixed_anchor(self) -> None:
+        candidate = self.candidate("failed-once")
+        failed_attempt = self.attempt(
+            "failed-once",
+            status="failed",
+            last_heartbeat_at=1_000,
+        )
+        policy = WorkerPoolPolicy(
+            max_workers=1,
+            retry_budget=2,
+            backoff_base_seconds=30,
+        )
+        waiting = plan_worker_admission(
+            [candidate],
+            policy=policy,
+            now=1_020,
+            active_attempts=[failed_attempt],
+        )
+        self.assertEqual(waiting.decision_for("failed-once").reason, "retry_backoff")
+        self.assertEqual(waiting.decision_for("failed-once").retry_after, 1_030)
+        ready = plan_worker_admission(
+            [candidate],
+            policy=policy,
+            now=1_030,
+            active_attempts=[failed_attempt],
+        )
+        self.assertEqual(ready.decision_for("failed-once").action, "admit")
 
     def test_duplicate_claims_fail_closed(self) -> None:
         plan = plan_worker_admission(

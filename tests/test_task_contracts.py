@@ -76,6 +76,19 @@ class TaskContractTests(unittest.TestCase):
         self.assertTrue(any("resource_claims" in error for error in errors))
         self.assertTrue(any("integration_class" in error for error in errors))
 
+    def test_duplicate_resource_names_are_rejected_before_scheduling(self) -> None:
+        for modes in (("shared", "shared"), ("shared", "exclusive")):
+            with self.subTest(modes=modes):
+                payload = self.v2_contract()
+                payload["resource_claims"] = [
+                    {"name": "same-resource", "mode": modes[0]},
+                    {"name": "same-resource", "mode": modes[1]},
+                ]
+                errors = validate_task_contract_claims(payload)
+                self.assertTrue(
+                    any("duplicates resource name: same-resource" in error for error in errors)
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

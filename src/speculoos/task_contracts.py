@@ -183,10 +183,19 @@ def validate_task_contract_claims(payload: dict[str, Any]) -> tuple[str, ...]:
     if not isinstance(resources, list):
         errors.append("task contract resource_claims must be a list")
     else:
+        seen_resource_names: set[str] = set()
         for index, item in enumerate(resources):
             if not isinstance(item, dict) or not _safe_namespace(item.get("name")):
                 errors.append(f"task contract resource_claims[{index}].name must be a safe namespace id")
-            elif item.get("mode") not in RESOURCE_CLAIM_MODES:
+                continue
+            name = item["name"]
+            if name in seen_resource_names:
+                errors.append(
+                    "task contract resource_claims must have unique resource names; "
+                    f"resource_claims[{index}] duplicates resource name: {name}"
+                )
+            seen_resource_names.add(name)
+            if item.get("mode") not in RESOURCE_CLAIM_MODES:
                 errors.append(f"task contract resource_claims[{index}].mode must be exclusive or shared")
     if payload["integration_class"] not in INTEGRATION_CLASSES:
         errors.append("task contract integration_class is not supported")
