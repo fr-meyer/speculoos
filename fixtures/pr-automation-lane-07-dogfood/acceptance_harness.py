@@ -350,6 +350,7 @@ def _run_case(case: dict[str, Any], *, root: dict[str, Any]) -> dict[str, Any]:
     seen_keys: set[str] = set()
     transitions = ["seeded"]
     cycle_results: list[dict[str, Any]] = []
+    evaluated_failed_cycles = 0
     for cycle_number, cycle in enumerate(case["cycles"], start=1):
         cycle_head = _sha(cycle.get("head_sha", current_head), field=f"{case['id']}.cycle.head_sha")
         if cycle_head != current_head:
@@ -377,6 +378,7 @@ def _run_case(case: dict[str, Any], *, root: dict[str, Any]) -> dict[str, Any]:
         if reason:
             result = {"cycle": cycle_number, "status": "blocked", "reason": reason, "events": decisions, "evidence": evidence}
             cycle_results.append(result)
+            evaluated_failed_cycles += 1
             if cycle_number < len(case["cycles"]):
                 next_head = _validated_fresh_head(cycle, current_head=cycle_head)
                 if not next_head:
@@ -394,7 +396,7 @@ def _run_case(case: dict[str, Any], *, root: dict[str, Any]) -> dict[str, Any]:
     if any(result["status"] == "awaiting_manual_publication" for result in cycle_results):
         status = "awaiting_manual_publication"
         reason = "non_merge_manual_gate"
-    elif len(cycle_results) >= root["policy"]["max_cycles"] and len(case["cycles"]) >= root["policy"]["max_cycles"]:
+    elif evaluated_failed_cycles == root["policy"]["max_cycles"]:
         status = "exhausted"
         reason = "max_cycles_exhausted"
         transitions.append("cycle_budget_exhausted")
@@ -417,6 +419,7 @@ def _run_case(case: dict[str, Any], *, root: dict[str, Any]) -> dict[str, Any]:
             "duplicate_noops": sum(dec["decision"] == "duplicate_noop" for result in cycle_results for dec in result.get("events", [])),
             "stale_noops": sum(dec["decision"] == "stale_noop" for result in cycle_results for dec in result.get("events", [])),
             "accepted_events": sum(dec["decision"] == "accepted" for result in cycle_results for dec in result.get("events", [])),
+            "evaluated_failed_cycles": evaluated_failed_cycles,
         },
         "assertions": assertions,
         "passed": all(assertion["passed"] for assertion in assertions),

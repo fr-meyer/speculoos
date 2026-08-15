@@ -211,8 +211,43 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
         self.assertEqual(len(run["cycle_results"]), 2)
         self.assertEqual(run["cycle_results"][0]["reason"], "validation_failed")
         self.assertEqual(run["cycle_results"][0]["next_head_sha"], "2" * 40)
+        self.assertEqual(run["counts"]["evaluated_failed_cycles"], 2)
         self.assertIn("cycle_1_head_transition_validated", run["transitions"])
         self.assertIn("cycle_budget_exhausted", run["transitions"])
+
+    def test_unadmitted_final_cycle_cannot_exhaust_budget(self):
+        document = copy.deepcopy(self.document)
+        case = next(item for item in document["cases"] if item["id"] == "cycle-exhaustion")
+        case["cycles"][1]["events"][0]["head_sha"] = "3" * 40
+        case["expected"] = {"status": "blocked", "reason": "no_admitted_event"}
+
+        receipt = self.harness.run_document(document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "cycle-exhaustion")
+
+        self.assertEqual(run["status"], "blocked")
+        self.assertEqual(run["reason"], "no_admitted_event")
+        self.assertEqual(len(run["cycle_results"]), 2)
+        self.assertEqual(run["cycle_results"][1]["reason"], "no_admitted_event")
+        self.assertEqual(run["counts"]["evaluated_failed_cycles"], 1)
+        self.assertNotIn("cycle_budget_exhausted", run["transitions"])
+        self.assertIn("blocked_fail_closed", run["transitions"])
+
+    def test_head_chain_drift_cannot_exhaust_budget(self):
+        document = copy.deepcopy(self.document)
+        case = next(item for item in document["cases"] if item["id"] == "cycle-exhaustion")
+        case["cycles"][1]["head_sha"] = "3" * 40
+        case["expected"] = {"status": "blocked", "reason": "head_chain_drift"}
+
+        receipt = self.harness.run_document(document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "cycle-exhaustion")
+
+        self.assertEqual(run["status"], "blocked")
+        self.assertEqual(run["reason"], "head_chain_drift")
+        self.assertEqual(len(run["cycle_results"]), 2)
+        self.assertEqual(run["cycle_results"][1]["reason"], "head_chain_drift")
+        self.assertEqual(run["counts"]["evaluated_failed_cycles"], 1)
+        self.assertNotIn("cycle_budget_exhausted", run["transitions"])
+        self.assertIn("blocked_fail_closed", run["transitions"])
 
     def test_failed_cycle_cannot_advance_without_fresh_head_evidence(self):
         document = copy.deepcopy(self.document)
