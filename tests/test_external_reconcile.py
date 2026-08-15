@@ -179,6 +179,48 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(decision.observed_status, "absent")
         self.assertFalse(plan.external_call_performed)
 
+    def test_completed_journal_is_terminal_for_every_remote_outcome(self) -> None:
+        action = self.action(kind="review")
+        journal = [
+            self.event(1, action=action, status="started"),
+            self.event(2, action=action, status="completed"),
+        ]
+        for status in ("absent", "failed", "stale", "pending", "indeterminate", "completed"):
+            with self.subTest(status=status):
+                if status == "absent":
+                    observation = RemoteObservation(
+                        idempotency_key=action.idempotency_key,
+                        kind=action.kind,
+                        status=status,
+                        remote_id="",
+                        head_sha="",
+                        payload_sha256=PAYLOAD,
+                    )
+                else:
+                    observation = self.observation(action, status=status)
+                plan = self.reconcile(
+                    [action],
+                    journal_events=journal,
+                    observations=[observation],
+                )
+                decision = plan.decision_for(action.action_id)
+                if status == "completed":
+                    self.assertEqual(decision.action, "noop")
+                    self.assertEqual(decision.reason, "remote_acknowledged")
+                    self.assertEqual(decision.outcome, "completed")
+                else:
+                    self.assertEqual(decision.action, "inspect")
+                    self.assertEqual(decision.outcome, "indeterminate")
+                    expected_reason = (
+                        "journal_completed_without_remote_ack"
+                        if status == "absent"
+                        else "journal_completed_remote_conflict"
+                    )
+                    self.assertEqual(decision.reason, expected_reason)
+                    self.assertEqual(decision.observed_status, status)
+                self.assertEqual(plan.retry_proposals, ())
+                self.assertFalse(plan.external_call_performed)
+
     def test_pending_and_indeterminate_states_never_blindly_retry(self) -> None:
         action = self.action()
         pending_remote = self.reconcile([action], observations=[self.observation(action, status="pending")])

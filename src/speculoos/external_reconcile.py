@@ -707,6 +707,34 @@ def plan_reconciliation(
         effective_outcome = remote.status if remote is not None and remote.status != "absent" else journal_outcome
         remote_absent = remote is None or remote.status == "absent"
 
+        if checkpoint_item is not None and checkpoint_item.status == "completed":
+            conflict_blockers = ["inspect_remote_before_retry"]
+            if not remote_absent:
+                conflict_blockers.append(
+                    f"remote_status_conflicts_with_completed_journal:{observed_status}"
+                )
+            decisions.append(
+                ReconciliationDecision(
+                    action.action_id,
+                    action.idempotency_key,
+                    action.kind,
+                    "inspect",
+                    "indeterminate",
+                    (
+                        "journal_completed_without_remote_ack"
+                        if remote_absent
+                        else "journal_completed_remote_conflict"
+                    ),
+                    blockers=tuple(conflict_blockers),
+                    attempt=attempts,
+                    remote_ids=remote_ids,
+                    observed_status=observed_status,
+                    expected_head_sha=action.expected_head_sha,
+                    observed_head_sha=observed_head,
+                )
+            )
+            continue
+
         if remote is not None and remote.status == "pending":
             decisions.append(
                 ReconciliationDecision(
@@ -740,23 +768,6 @@ def plan_reconciliation(
                     observed_status=remote.status,
                     expected_head_sha=action.expected_head_sha,
                     observed_head_sha=remote.head_sha,
-                )
-            )
-            continue
-
-        if checkpoint_item is not None and checkpoint_item.status == "completed" and remote_absent:
-            decisions.append(
-                ReconciliationDecision(
-                    action.action_id,
-                    action.idempotency_key,
-                    action.kind,
-                    "inspect",
-                    "indeterminate",
-                    "journal_completed_without_remote_ack",
-                    blockers=("inspect_remote_before_retry",),
-                    attempt=attempts,
-                    observed_status="absent",
-                    expected_head_sha=action.expected_head_sha,
                 )
             )
             continue
