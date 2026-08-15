@@ -115,11 +115,12 @@ class ExternalReconciliationTests(unittest.TestCase):
         action = self.action()
         events = [self.event(1, action=action, status="started"), self.event(2, action=action, status="completed")]
         left = replay_journal(events)
-        right = replay_journal(reversed(events))
-        self.assertEqual(left, right)
+        self.assertEqual(left, replay_journal(tuple(events)))
         self.assertEqual(left.last_sequence, 2)
         self.assertEqual(left.latest_by_key[action.idempotency_key].outcome, "completed")
         self.assertEqual(left.latest_by_key[action.idempotency_key].attempts, 0)
+        with self.assertRaisesRegex(ValueError, "supplied order"):
+            replay_journal(reversed(events))
 
         with self.assertRaisesRegex(ValueError, "contiguous"):
             replay_journal([self.event(2, action=action)])

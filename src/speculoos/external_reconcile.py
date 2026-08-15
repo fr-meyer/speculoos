@@ -363,15 +363,14 @@ def replay_journal(events: Iterable[ExternalJournalEvent | Mapping[str, Any]]) -
     """Replay and strictly validate a journal without performing I/O."""
 
     parsed = tuple(item if isinstance(item, ExternalJournalEvent) else ExternalJournalEvent.from_mapping(item) for item in events)
-    ordered = tuple(sorted(parsed, key=lambda item: item.sequence))
     seen_sequences: set[int] = set()
     seen_event_ids: set[str] = set()
     latest: dict[str, ReplayedAction] = {}
     action_for_key: dict[str, str] = {}
     key_for_action: dict[str, str] = {}
-    for expected_sequence, event in enumerate(ordered, start=1):
+    for expected_sequence, event in enumerate(parsed, start=1):
         if event.sequence != expected_sequence:
-            raise ValueError("external reconciliation journal sequence must be contiguous")
+            raise ValueError("external reconciliation journal sequence must be contiguous in supplied order")
         if event.sequence in seen_sequences or event.event_id in seen_event_ids:
             raise ValueError("external reconciliation journal sequence and event ids must be unique")
         seen_sequences.add(event.sequence)
@@ -414,10 +413,10 @@ def replay_journal(events: Iterable[ExternalJournalEvent | Mapping[str, Any]]) -
             payload_sha256=event.payload_sha256 or (previous.payload_sha256 if previous is not None else ""),
         )
     actions = tuple(sorted(latest.values(), key=lambda item: (item.idempotency_key, item.action_id)))
-    digest = canonical_payload_sha256([item.canonical_payload for item in ordered])
+    digest = canonical_payload_sha256([item.canonical_payload for item in parsed])
     return ReplayCheckpoint(
-        last_sequence=ordered[-1].sequence if ordered else 0,
-        event_count=len(ordered),
+        last_sequence=parsed[-1].sequence if parsed else 0,
+        event_count=len(parsed),
         journal_sha256=digest,
         actions=actions,
     )
