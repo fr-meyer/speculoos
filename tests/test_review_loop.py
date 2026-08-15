@@ -516,6 +516,10 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         )
         self.assertEqual(allowed_plan.operation_for("task-a").action, "dispatch")
         self.assertEqual(allowed_plan.operation_for("task-b").action, "reconcile")
+        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        with self.assertRaisesRegex(PermissionError, "workboard_dispatch"):
+            apply_workboard_dispatch(allowed_plan, writer=object(), policy_authority=authority, confirm=True)
+
         denied_payload = {
             "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
             "operations": [item.canonical_payload for item in allowed_plan.operations],
@@ -532,7 +536,6 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             plan_sha256=canonical_payload_sha256(denied_payload),
             dispatch_allowed=False,
         )
-        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
         with self.assertRaisesRegex(PermissionError, "policy-disabled"):
             apply_workboard_dispatch(denied_plan, writer=object(), policy_authority=authority, confirm=True)
 

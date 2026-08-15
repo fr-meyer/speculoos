@@ -21,9 +21,10 @@ observed Workboard attempts. The result is replay-stable and includes:
 
 Planning never calls Workboard or starts a worker. The optional
 `apply_workboard_dispatch` adapter is a separate boundary requiring an
-explicit confirmation, a policy authority that allows the exact
-`workboard_dispatch_reconcile` action, and a writer implementing only the
-scoped dispatch/reconcile methods. It must not be used as a substitute for
+explicit confirmation, a policy authority that allows the exact action for
+every proposed mutation (`workboard_dispatch` for a new attempt and
+`workboard_dispatch_reconcile` for an existing-attempt reconciliation), and
+a writer implementing only the scoped methods. It must not be used as a substitute for
 Speculoos status or closeout verification.
 
 Existing worktrees are required by default. Workboard-managed worktree

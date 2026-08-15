@@ -196,10 +196,15 @@ class WorkboardDispatchTests(unittest.TestCase):
             now=100,
         )
         writer = FakeWriter()
-        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        reconcile_only = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
         with self.assertRaises(PermissionError):
-            apply_workboard_dispatch(plan, writer=writer, policy_authority=authority, confirm=False)
-        result = apply_workboard_dispatch(plan, writer=writer, policy_authority=authority, confirm=True)
+            apply_workboard_dispatch(plan, writer=writer, policy_authority=reconcile_only, confirm=False)
+        with self.assertRaisesRegex(PermissionError, "workboard_dispatch"):
+            apply_workboard_dispatch(plan, writer=writer, policy_authority=reconcile_only, confirm=True)
+        self.assertEqual(writer.dispatched, [])
+
+        dispatch_authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch"]}
+        result = apply_workboard_dispatch(plan, writer=writer, policy_authority=dispatch_authority, confirm=True)
         self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
         self.assertTrue(result.dispatch_performed)
         self.assertEqual(writer.dispatched[0]["card_id"], "card-a")
@@ -224,7 +229,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             dispatch_allowed=plan.dispatch_allowed,
         )
         with self.assertRaisesRegex(RuntimeError, "integrity mismatch"):
-            apply_workboard_dispatch(tampered, writer=FakeWriter(), policy_authority=authority, confirm=True)
+            apply_workboard_dispatch(tampered, writer=FakeWriter(), policy_authority=dispatch_authority, confirm=True)
 
         denied = {"policy_digest": "b" * 64, "allowed_actions": []}
         with self.assertRaises(PermissionError):

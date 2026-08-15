@@ -706,6 +706,7 @@ def plan_reconciliation(
 
         journal_outcome = checkpoint_item.outcome if checkpoint_item is not None else "not_started"
         effective_outcome = remote.status if remote is not None and remote.status != "absent" else journal_outcome
+        remote_absent = remote is None or remote.status == "absent"
 
         if remote is not None and remote.status == "pending":
             decisions.append(
@@ -744,7 +745,7 @@ def plan_reconciliation(
             )
             continue
 
-        if checkpoint_item is not None and checkpoint_item.status == "completed" and remote is None:
+        if checkpoint_item is not None and checkpoint_item.status == "completed" and remote_absent:
             decisions.append(
                 ReconciliationDecision(
                     action.action_id,
@@ -761,7 +762,7 @@ def plan_reconciliation(
             )
             continue
 
-        if checkpoint_item is not None and checkpoint_item.status in {"started", "pending"} and remote is None:
+        if checkpoint_item is not None and checkpoint_item.status in {"started", "pending"} and remote_absent:
             decisions.append(
                 ReconciliationDecision(
                     action.action_id,

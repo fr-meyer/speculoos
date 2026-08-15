@@ -16,7 +16,8 @@ from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
 
 WORKBOARD_DISPATCH_INTERFACE_VERSION = "1"
-WORKBOARD_DISPATCH_ACTION = "workboard_dispatch_reconcile"
+WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
+WORKBOARD_RECONCILE_ACTION = "workboard_dispatch_reconcile"
 _VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 _VALID_PROOF_STATUSES = {"missing", "pending", "passed", "failed"}
 _VALID_OPERATION_ACTIONS = {"dispatch", "reconcile", "blocked", "noop"}
@@ -296,13 +297,13 @@ def _policy_digest(policy_authority: object) -> str:
     return digest
 
 
-def _policy_allows(policy_authority: object) -> bool:
+def _policy_allows(policy_authority: object, action: str) -> bool:
     allows = getattr(policy_authority, "allows_action", None)
     if callable(allows):
-        return bool(allows(WORKBOARD_DISPATCH_ACTION))
+        return bool(allows(action))
     if isinstance(policy_authority, Mapping):
         actions = policy_authority.get("allowed_actions", [])
-        return isinstance(actions, list) and WORKBOARD_DISPATCH_ACTION in actions
+        return isinstance(actions, list) and action in actions
     return False
 
 
@@ -550,10 +551,16 @@ def apply_workboard_dispatch(
     if _plan_digest(plan) != plan.plan_sha256:
         raise RuntimeError("Workboard dispatch plan integrity mismatch")
     policy_digest = _policy_digest(policy_authority)
-    if not _policy_allows(policy_authority):
-        raise PermissionError("policy authority does not allow Workboard dispatch")
     if not plan.dispatch_allowed and plan.dispatches:
         raise PermissionError("dispatch plan is policy-disabled")
+    required_actions = {
+        WORKBOARD_DISPATCH_ACTION if operation.action == "dispatch" else WORKBOARD_RECONCILE_ACTION
+        for operation in plan.operations
+        if operation.action in {"dispatch", "reconcile"}
+    }
+    for action in sorted(required_actions):
+        if not _policy_allows(policy_authority, action):
+            raise PermissionError(f"policy authority does not allow Workboard action: {action}")
     if not isinstance(writer, WorkboardDispatchWriter):
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")
     dispatched: list[str] = []
@@ -580,6 +587,7 @@ __all__ = [
     "DispatchResult",
     "ObservedWorkboardAttempt",
     "WORKBOARD_DISPATCH_ACTION",
+    "WORKBOARD_RECONCILE_ACTION",
     "WORKBOARD_DISPATCH_INTERFACE_VERSION",
     "WorkboardCardMapping",
     "WorkboardDispatchPlan",

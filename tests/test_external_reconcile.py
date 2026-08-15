@@ -158,6 +158,26 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(decision.outcome, "completed")
         self.assertEqual(plan.as_dict()["mutation_performed"], False)
 
+    def test_completed_journal_with_explicit_absent_requires_inspection(self) -> None:
+        action = self.action(kind="review")
+        journal = [self.event(1, action=action, status="started"), self.event(2, action=action, status="completed")]
+        observation = RemoteObservation(
+            idempotency_key=action.idempotency_key,
+            kind=action.kind,
+            status="absent",
+            remote_id="",
+            head_sha="",
+            payload_sha256=PAYLOAD,
+        )
+        plan = self.reconcile([action], journal_events=journal, observations=[observation])
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "inspect")
+        self.assertEqual(decision.outcome, "indeterminate")
+        self.assertEqual(decision.reason, "journal_completed_without_remote_ack")
+        self.assertIn("inspect_remote_before_retry", decision.blockers)
+        self.assertEqual(decision.observed_status, "absent")
+        self.assertFalse(plan.external_call_performed)
+
     def test_pending_and_indeterminate_states_never_blindly_retry(self) -> None:
         action = self.action()
         pending_remote = self.reconcile([action], observations=[self.observation(action, status="pending")])
@@ -167,6 +187,20 @@ class ExternalReconciliationTests(unittest.TestCase):
         pending_journal = self.reconcile([action], journal_events=[self.event(1, action=action, status="started")])
         self.assertEqual(pending_journal.decision_for(action.action_id).action, "inspect")
         self.assertEqual(pending_journal.decision_for(action.action_id).outcome, "indeterminate")
+
+        absent = RemoteObservation(
+            idempotency_key=action.idempotency_key,
+            kind=action.kind,
+            status="absent",
+            remote_id="",
+            head_sha="",
+            payload_sha256=PAYLOAD,
+        )
+        pending_absent = self.reconcile(
+            [action], journal_events=[self.event(1, action=action, status="started")], observations=[absent]
+        )
+        self.assertEqual(pending_absent.decision_for(action.action_id).action, "inspect")
+        self.assertEqual(pending_absent.decision_for(action.action_id).reason, "journal_pending_without_remote_observation")
 
         uncertain = self.reconcile([action], observations=[self.observation(action, status="indeterminate")])
         self.assertEqual(uncertain.decision_for(action.action_id).reason, "inspect_before_retry")
