@@ -145,6 +145,28 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(resumed.stop_reason, "blocked")
         self.assertNotIn("pending", resumed.selected_task_ids)
 
+    def test_pending_lease_expires_after_observed_time_on_restart(self) -> None:
+        lane = TaskLane("pending")
+        policy = SupervisorPolicy(lease_ttl_seconds=10)
+        first = run_supervisor([lane], policy=policy, results={lane.task_id: "pending"})
+        self.assertEqual(first.state.elapsed_seconds, 1)
+        self.assertEqual(first.state.lease_expirations, ((lane.task_id, 10),))
+
+        resumed = run_supervisor(
+            [lane],
+            state=first.state.canonical_payload,
+            policy=policy,
+            results={lane.task_id: "completed"},
+            observed_elapsed_seconds=10,
+        )
+        self.assertEqual(resumed.stop_reason, "exhausted")
+        self.assertEqual(resumed.state.completed, {lane.task_id})
+        self.assertEqual(resumed.state.attempt_map[lane.task_id], 2)
+        self.assertEqual(resumed.state.active_leases, ())
+
+        with self.assertRaisesRegex(ValueError, "cannot regress"):
+            run_supervisor([lane], state=first.state, observed_elapsed_seconds=0)
+
     def test_in_progress_lane_cannot_be_selected_again(self) -> None:
         state = SupervisorState(
             active_leases=(("running", "lease:running:1"),),

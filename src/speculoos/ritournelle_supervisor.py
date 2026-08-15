@@ -8,7 +8,7 @@ restart-safe policy and state boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping
 
 from .task_metadata import canonical_payload_sha256
@@ -438,6 +438,7 @@ def run_supervisor(
     controls: Iterable[str] = (),
     results: Mapping[str, str] | None = None,
     cycle_seconds: int = 1,
+    observed_elapsed_seconds: int | None = None,
 ) -> SupervisorReport:
     """Run bounded local supervisor transitions without launching any worker.
 
@@ -445,12 +446,25 @@ def run_supervisor(
     selected lanes are treated as locally completed proposals; no external
     action is performed. A resumed state skips completed/blocked task ids and
     therefore cannot create a second completion event.
+
+    ``observed_elapsed_seconds`` is an optional caller-supplied monotonic clock
+    observation. Resumed adapters use it to expire saved leases without any
+    hidden wall-clock read inside this pure planner.
     """
 
     lane_items = _normalize_lanes(lanes)
     current = state if isinstance(state, SupervisorState) else SupervisorState.from_mapping(state)
     if cycle_seconds < 0:
         raise ValueError("ritournelle supervisor cycle_seconds must be non-negative")
+    observed_elapsed = (
+        current.elapsed_seconds
+        if observed_elapsed_seconds is None
+        else _non_negative(observed_elapsed_seconds, field="observed_elapsed_seconds")
+    )
+    if observed_elapsed < current.elapsed_seconds:
+        raise ValueError("ritournelle supervisor observed_elapsed_seconds cannot regress")
+    if observed_elapsed != current.elapsed_seconds:
+        current = replace(current, elapsed_seconds=observed_elapsed)
     control_set = {_text(item).lower() for item in controls if _text(item)}
     if control_set - {"pause", "cancel", "kill_switch"}:
         raise ValueError("ritournelle supervisor control is unsupported")
