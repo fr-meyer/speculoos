@@ -25,6 +25,7 @@ def receipts() -> dict[str, dict[str, object]]:
             "repository": REPOSITORY,
             "pull_request": PULL_REQUEST,
             "head_sha": HEAD,
+            "blockers": [],
             "provider_invoked": False,
             "write_permitted": False,
         }
@@ -39,6 +40,7 @@ def receipts() -> dict[str, dict[str, object]]:
         "head_sha": HEAD,
         "status": "completed",
         "summary": {"all_passed": True},
+        "blockers": [],
         "external_actions": {"provider": 0, "broker": 0, "github": 0, "notifications": 0},
     }
     return result
@@ -316,6 +318,27 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["status"], "blocked")
         self.assertIn("composer_attestation:missing_exact_head_binding", receipt["blockers"])
         self.assertIn("repair_scope_validation:lane_identity_mismatch", receipt["blockers"])
+
+    def test_common_envelope_blockers_must_be_an_empty_list(self) -> None:
+        source = receipts()
+        source["composer_attestation"]["blockers"] = ["validation_failed"]
+        source["repair_scope_validation"]["blockers"] = "not-a-list"
+
+        receipt = compose_integration_receipt(
+            source,
+            repository=REPOSITORY,
+            pull_request=PULL_REQUEST,
+            head_sha=HEAD,
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn(
+            "composer_attestation:adapter_common_envelope_has_blockers", receipt["blockers"]
+        )
+        self.assertIn(
+            "repair_scope_validation:adapter_common_envelope_blockers_malformed",
+            receipt["blockers"],
+        )
 
 
 if __name__ == "__main__":

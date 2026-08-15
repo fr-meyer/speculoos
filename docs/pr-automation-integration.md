@@ -36,9 +36,10 @@ include canonical `repository` and positive
 integer `pull_request` fields equal to the integration identity, `lane` (or
 `lane_id`) equal to its key, and an exact head binding (`head_sha`,
 `expected_head_sha`, `fresh_head_sha`, or `reviewed_head_sha`) equal to the
-integration head. Status-only receipts, unsupported producer schemas,
-cross-repository or cross-PR evidence, and invalid path/head values are rejected
-rather than silently narrowed or inferred.
+integration head. Its `blockers` field must be an explicit empty list.
+Status-only receipts, unsupported producer schemas, malformed or non-empty
+blockers, cross-repository or cross-PR evidence, and invalid path/head values
+are rejected rather than silently narrowed or inferred.
 
 Successful receipt statuses are lane-specific: `event_idempotency` accepts
 `accepted`, `admitted`, or `passed`; `mergeguez_readback` accepts `ok` or

@@ -100,6 +100,15 @@ class CycleLedgerTests(unittest.TestCase):
         with self.assertRaises(TerminalStateError):
             ledger.claim("lease-two", now=103)
 
+    def test_budget_units_require_a_non_boolean_positive_integer(self) -> None:
+        for units in (True, False, 1.0, "1", None):
+            with self.subTest(units=units):
+                ledger = self.ledger()
+                ledger.claim("lease-one", now=100)
+                with self.assertRaisesRegex(CycleLedgerError, "positive integer"):
+                    ledger.reserve_budget("lease-one", units, now=101)
+                self.assertEqual(ledger.snapshot()["budget"]["spent_units"], 0)
+
     def test_non_retryable_failure_and_terminal_protection(self) -> None:
         ledger = self.ledger()
         ledger.claim("lease-one", now=100)

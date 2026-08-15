@@ -301,8 +301,8 @@ class CycleLedger:
         """Reserve budget units before provider work begins."""
 
         self._require_lease(lease_id, now=now)
-        if units < 1:
-            raise CycleLedgerError("budget units must be positive")
+        if isinstance(units, bool) or not isinstance(units, int) or units < 1:
+            raise CycleLedgerError("budget units must be a positive integer")
         proposed = self.budget_spent + units
         if proposed > self.policy.max_budget_units:
             self._terminal(

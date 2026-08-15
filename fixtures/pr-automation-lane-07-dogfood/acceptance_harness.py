@@ -334,7 +334,11 @@ def _validated_fresh_head(cycle: dict[str, Any], *, current_head: str) -> str:
         or validation.get("head_sha") != candidate
     ):
         return ""
-    if not isinstance(review, dict) or review.get("head_sha") != candidate:
+    if (
+        not isinstance(review, dict)
+        or review.get("head_sha") != candidate
+        or review.get("state") != "not_requested_non_merge"
+    ):
         return ""
     return candidate
 

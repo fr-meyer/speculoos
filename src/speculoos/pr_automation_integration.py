@@ -85,6 +85,11 @@ def _adapt_lane_receipt(
         adapter_blockers = []
         if _text(record.get("schema")) != LANE_ENVELOPE_SCHEMA:
             adapter_blockers.append("unsupported_common_envelope_schema")
+        common_blockers = record.get("blockers")
+        if not isinstance(common_blockers, list):
+            adapter_blockers.append("common_envelope_blockers_malformed")
+        elif common_blockers:
+            adapter_blockers.append("common_envelope_has_blockers")
         return dict(record), adapter_blockers
 
     adapted: dict[str, Any] = {"lane": lane}
