@@ -352,7 +352,7 @@ def reduce_changes_requested_event(
             "status": "rejected",
             "reason_code": normalized.get("reason_code"),
             "event": normalized,
-            "state": dict(state or {}),
+            "state": current,
         }
 
     seen = set(current["seen_keys"])

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 
 from speculoos.changes_requested import normalize_changes_requested_event, reduce_changes_requested_event
@@ -142,6 +143,31 @@ class ChangesRequestedTests(unittest.TestCase):
                     set(result["state"]),
                     {"seen_keys", "active_keys", "latest_heads", "cycles"},
                 )
+
+    def test_rejected_event_returns_only_sanitized_json_safe_state(self) -> None:
+        state: dict[str, object] = {
+            "seen_keys": [" seen "],
+            "active_keys": [],
+            "latest_heads": {},
+            "cycles": {},
+            "secret": {"token": object()},
+        }
+        result = reduce_changes_requested_event(
+            state, review_event(review={"state": "approved"})
+        )
+
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(
+            result["state"],
+            {
+                "seen_keys": ["seen"],
+                "active_keys": [],
+                "latest_heads": {},
+                "cycles": {},
+            },
+        )
+        self.assertNotIn("secret", result["state"])
+        json.dumps(result)
 
     def test_duplicate_event_is_a_noop(self) -> None:
         first = reduce_changes_requested_event({}, review_event())
