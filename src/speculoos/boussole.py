@@ -673,7 +673,7 @@ def _load_evidence(
     shape_findings = _structured_value_findings(payload, "boussole_evidence")
     if shape_findings:
         blockers.append(
-            "Boussole evidence contains unsupported or overly nested values at: "
+            "Boussole evidence JSON is too deeply nested or complex, or contains unsupported values at: "
             + ", ".join(shape_findings)
         )
         checks.append(_check("boussole_evidence_shape", "blocked", ", ".join(shape_findings)))
