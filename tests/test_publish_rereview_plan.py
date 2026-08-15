@@ -92,6 +92,7 @@ class PublishRereviewPlanTests(unittest.TestCase):
             self._args(publication_receipt=self._write("both-heads.json", publication))
         )
 
+        self.assertEqual(report["blockers"], [])
         self.assertEqual(report["status"], "completed")
         self.assertEqual(report["facts"]["fresh_head_sha"], self.new_head)
         self.assertEqual(report["publication_evidence"]["status"], "verified_completed")

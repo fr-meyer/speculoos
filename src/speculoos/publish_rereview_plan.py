@@ -124,7 +124,7 @@ def _receipt_scope_blockers(
     pr_number: str,
     expected_head_sha: str,
     success_statuses: set[str],
-    head_sha_fields: tuple[str, ...] = ("expected_head_sha", "head_sha", "new_head_sha"),
+    head_sha_fields: tuple[str, ...],
 ) -> list[str]:
     if not isinstance(payload, dict):
         return [f"{stage} receipt is missing or malformed"]
@@ -247,6 +247,7 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         pr_number=requested_pr,
         expected_head_sha=new_head,
         success_statuses=PUBLICATION_STATUSES,
+        # expected_head_sha is the pre-publication binding, never the fresh head.
         head_sha_fields=("new_head_sha", "head_sha", "fresh_head_sha"),
     ) if new_head else ["publication receipt has no valid fresh head SHA"]
     if publication_status not in PUBLICATION_STATUSES:
@@ -283,6 +284,7 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         pr_number=requested_pr,
         expected_head_sha=new_head,
         success_statuses=REVIEW_REQUEST_STATUSES,
+        head_sha_fields=("expected_head_sha", "head_sha", "new_head_sha"),
     ) if new_head else ["review-request cannot bind without a fresh head"]
     reviewer = _text(request_receipt.get("reviewer")).lower()
     if reviewer != "mergeguez":
