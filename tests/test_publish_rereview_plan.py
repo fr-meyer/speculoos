@@ -84,6 +84,29 @@ class PublishRereviewPlanTests(unittest.TestCase):
         self.assertNotIn("publication_proposal", report)
         self.assertNotIn("review_request_proposal", report)
 
+    def test_verifies_separate_old_and_new_publication_head_bindings(self) -> None:
+        publication = dict(self.publication)
+        publication["expected_head_sha"] = self.old_head
+
+        report = collect_publish_rereview_plan(
+            self._args(publication_receipt=self._write("both-heads.json", publication))
+        )
+
+        self.assertEqual(report["status"], "completed")
+        self.assertEqual(report["facts"]["fresh_head_sha"], self.new_head)
+        self.assertEqual(report["publication_evidence"]["status"], "verified_completed")
+
+    def test_blocks_conflicting_publication_old_head_bindings(self) -> None:
+        publication = dict(self.publication)
+        publication["expected_head_sha"] = "c" * 40
+
+        report = collect_publish_rereview_plan(
+            self._args(publication_receipt=self._write("conflicting-heads.json", publication))
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("publication old head mismatch", " ".join(report["blockers"]))
+
     def test_blocks_noncanonical_repository_slug(self) -> None:
         report = collect_publish_rereview_plan(self._args(repo_slug="owner/.."))
 

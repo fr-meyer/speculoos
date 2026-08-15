@@ -90,6 +90,30 @@ def _stage_blockers(
     return blockers
 
 
+def _receipt_sha_blockers(
+    payload: dict[str, Any],
+    *,
+    stage: str,
+    label: str,
+    expected_sha: str,
+    fields: tuple[str, ...],
+) -> list[str]:
+    supplied = [(field, payload.get(field)) for field in fields if field in payload]
+    if not supplied:
+        return [f"{stage} {label} mismatch: expected {expected_sha}, got missing"]
+
+    blockers: list[str] = []
+    for field, raw_value in supplied:
+        actual_sha = _sha(raw_value)
+        if not actual_sha:
+            blockers.append(f"{stage} {label} field {field} is missing or malformed")
+        elif actual_sha != expected_sha:
+            blockers.append(
+                f"{stage} {label} mismatch for {field}: expected {expected_sha}, got {actual_sha}"
+            )
+    return blockers
+
+
 def _receipt_scope_blockers(
     payload: object,
     *,
@@ -100,6 +124,7 @@ def _receipt_scope_blockers(
     pr_number: str,
     expected_head_sha: str,
     success_statuses: set[str],
+    head_sha_fields: tuple[str, ...] = ("expected_head_sha", "head_sha", "new_head_sha"),
 ) -> list[str]:
     if not isinstance(payload, dict):
         return [f"{stage} receipt is missing or malformed"]
@@ -115,13 +140,15 @@ def _receipt_scope_blockers(
     actual_number = _pr_number(payload.get("number", payload.get("pr")))
     if actual_number != pr_number:
         blockers.append(f"{stage} PR number mismatch: expected {pr_number}, got {actual_number or 'missing'}")
-    actual_sha = _sha(
-        payload.get("expected_head_sha")
-        or payload.get("head_sha")
-        or payload.get("new_head_sha")
+    blockers.extend(
+        _receipt_sha_blockers(
+            payload,
+            stage=stage,
+            label="exact head",
+            expected_sha=expected_head_sha,
+            fields=head_sha_fields,
+        )
     )
-    if actual_sha != expected_head_sha:
-        blockers.append(f"{stage} exact head mismatch: expected {expected_head_sha}, got {actual_sha or 'missing'}")
     status = _text(payload.get("status")).lower()
     if status not in success_statuses:
         blockers.append(f"{stage} did not explicitly succeed: {status or 'missing'}")
@@ -220,14 +247,19 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         pr_number=requested_pr,
         expected_head_sha=new_head,
         success_statuses=PUBLICATION_STATUSES,
+        head_sha_fields=("new_head_sha", "head_sha", "fresh_head_sha"),
     ) if new_head else ["publication receipt has no valid fresh head SHA"]
     if publication_status not in PUBLICATION_STATUSES:
         publication_blockers.append(f"publication did not explicitly succeed: {publication_status or 'missing'}")
-    receipt_old_head = _sha(publication.get("old_head_sha") or publication.get("previous_head_sha"))
-    if receipt_old_head != expected_old_head:
-        publication_blockers.append(
-            f"publication old head mismatch: expected {expected_old_head or 'missing'}, got {receipt_old_head or 'missing'}"
+    publication_blockers.extend(
+        _receipt_sha_blockers(
+            publication,
+            stage="publication",
+            label="old head",
+            expected_sha=expected_old_head,
+            fields=("expected_head_sha", "old_head_sha", "previous_head_sha"),
         )
+    )
     if new_head and expected_old_head and new_head == expected_old_head:
         publication_blockers.append("publication did not produce a fresh head")
     blockers.extend(publication_blockers)
