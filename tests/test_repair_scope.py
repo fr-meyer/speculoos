@@ -85,6 +85,24 @@ class RepairScopeTests(unittest.TestCase):
         self.assertEqual(receipt["manual_gate"]["status"], "required")
         self.assertEqual(receipt["publication"]["allowed"], False)
 
+    def test_blocked_scope_remains_blocked_when_all_gate_receipts_pass(self) -> None:
+        scope = collect_repair_scope(payload(findings=[]))
+        gates = {
+            name: {"status": "passed", "head_sha": HEAD, "exit_code": 0}
+            for name in ("diff", "metadata", "compile", "tests")
+        }
+        gates["metadata"]["task_id"] = scope["metadata"]["task_id"]
+        gates["scope"] = {
+            "status": "passed",
+            "head_sha": HEAD,
+            "scope_digest": scope["scope_digest"],
+        }
+
+        receipt = collect_repair_validation(scope, gates)
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("repair scope is not valid", receipt["blockers"])
+
     def test_exact_manual_approval_makes_publication_eligible_but_not_merge(self) -> None:
         scope = collect_repair_scope(payload())
         gates = {

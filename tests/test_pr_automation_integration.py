@@ -88,6 +88,19 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["status"], "passed")
         self.assertEqual(receipt["lanes"]["cycle_ledger"]["reason_code"], "cycle_budget_exhausted")
 
+    def test_all_passed_does_not_admit_an_unknown_lane_status(self) -> None:
+        source = receipts()
+        source["dogfood"].update(
+            {"status": "future-success-state", "summary": {"all_passed": True}}
+        )
+
+        receipt = compose_integration_receipt(
+            source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("dogfood:lane_receipt_not_passed", receipt["blockers"])
+
     def test_raw_lane_material_is_not_copied_into_receipt(self) -> None:
         source = receipts()
         source["event_idempotency"].update({"stdout": "secret-prompt", "token": "secret-token", "path": "/private/host"})

@@ -64,7 +64,7 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
         "recovered",
         "rejected",  # Rejection is valid only when the lane's harness says all cases passed.
     }
-    if status not in allowed_statuses and not all_passed:
+    if status not in allowed_statuses:
         blockers.append(f"{lane}:lane_receipt_not_passed")
     if status in {"blocked", "rejected"} and not all_passed:
         blockers.append(f"{lane}:unexpected_fail_closed_status")

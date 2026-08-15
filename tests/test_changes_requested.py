@@ -87,6 +87,13 @@ class ChangesRequestedTests(unittest.TestCase):
         self.assertEqual(second["status"], "admitted")
         self.assertEqual(second["event"]["cycle"], 2)
 
+    def test_cycle_two_cannot_be_the_first_admitted_cycle(self) -> None:
+        result = reduce_changes_requested_event(
+            {}, review_event(event_id="review-2", cycle=2, head_sha="b" * 40)
+        )
+        self.assertEqual(result["status"], "noop")
+        self.assertEqual(result["reason_code"], "nonsequential_cycle")
+
     def test_cycle_three_is_rejected_before_admission(self) -> None:
         envelope = normalize_changes_requested_event(review_event(cycle=3))
         self.assertEqual(envelope["reason_code"], "cycle_budget_exhausted")

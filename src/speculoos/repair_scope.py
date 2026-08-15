@@ -285,6 +285,7 @@ def collect_repair_validation(
         }
         blockers.extend(gate_blockers)
 
+    local_blockers = list(blockers)
     approval = _as_mapping(manual_gate)
     if approval is None or approval.get("approved") is not True:
         blockers.append("manual publication approval is required before any publish/re-review action")
@@ -305,8 +306,13 @@ def collect_repair_validation(
             "publication_allowed": not blockers,
         }
 
-    local_status = "passed" if not any(gate_report[name]["blockers"] for name in REQUIRED_GATES) else "blocked"
-    status = "ready_for_publication" if not blockers else ("manual_gate_required" if local_status == "passed" else "blocked")
+    local_status = "blocked" if local_blockers else "passed"
+    if not blockers:
+        status = "ready_for_publication"
+    elif local_status == "blocked" or manual_report["status"] == "rejected":
+        status = "blocked"
+    else:
+        status = "manual_gate_required"
     return {
         "schema": RECEIPT_SCHEMA,
         "status": status,

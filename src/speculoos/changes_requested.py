@@ -218,6 +218,8 @@ def reduce_changes_requested_event(
         return {"status": "noop", "reason_code": "duplicate_event", "event": normalized, "state": next_state}
     if normalized["cycle"] <= previous_cycle:
         return {"status": "noop", "reason_code": "stale_cycle", "event": normalized, "state": next_state}
+    if normalized["cycle"] != previous_cycle + 1:
+        return {"status": "noop", "reason_code": "nonsequential_cycle", "event": normalized, "state": next_state}
     previous_head = latest_heads.get(identity)
     if previous_head == normalized["head_sha"]:
         return {"status": "noop", "reason_code": "same_head_reuse", "event": normalized, "state": next_state}
