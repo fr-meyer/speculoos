@@ -54,6 +54,92 @@ def _required(mapping: dict[str, Any], key: str, expected: type) -> Any:
     return value
 
 
+def _nonempty_string(mapping: dict[str, Any], key: str, *, field: str) -> str:
+    value = mapping.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ContractError(f"{field} must be a non-empty string")
+    return value
+
+
+def _positive_integer(mapping: dict[str, Any], key: str, *, field: str) -> int:
+    value = mapping.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ContractError(f"{field} must be a positive integer")
+    return value
+
+
+def _object_list(mapping: dict[str, Any], key: str, *, field: str) -> list[dict[str, Any]]:
+    values = mapping.get(key)
+    if not isinstance(values, list):
+        raise ContractError(f"{field} must be a list")
+    for index, value in enumerate(values):
+        if not isinstance(value, dict):
+            raise ContractError(f"{field}[{index}] must be an object")
+    return values
+
+
+def _string_list(mapping: dict[str, Any], key: str, *, field: str) -> list[str]:
+    values = mapping.get(key)
+    if not isinstance(values, list):
+        raise ContractError(f"{field} must be a list")
+    for index, value in enumerate(values):
+        if not isinstance(value, str) or not value.strip():
+            raise ContractError(f"{field}[{index}] must be a non-empty string")
+    return values
+
+
+def _validate_cycle(cycle: dict[str, Any], *, field: str) -> None:
+    _sha(cycle.get("head_sha"), field=f"{field}.head_sha")
+    _sha(cycle.get("candidate_head_sha"), field=f"{field}.candidate_head_sha")
+
+    for event_index, event in enumerate(_object_list(cycle, "events", field=f"{field}.events")):
+        event_field = f"{field}.events[{event_index}]"
+        for key in ("event_id", "repository", "base", "head_branch", "kind", "action"):
+            _nonempty_string(event, key, field=f"{event_field}.{key}")
+        _sha(event.get("head_sha"), field=f"{event_field}.head_sha")
+        _positive_integer(event, "pr_number", field=f"{event_field}.pr_number")
+        _positive_integer(event, "cycle", field=f"{event_field}.cycle")
+
+    for finding_index, finding in enumerate(_object_list(cycle, "findings", field=f"{field}.findings")):
+        finding_field = f"{field}.findings[{finding_index}]"
+        _nonempty_string(finding, "finding_id", field=f"{finding_field}.finding_id")
+        _sha(finding.get("head_sha"), field=f"{finding_field}.head_sha")
+        _string_list(finding, "dependency_blockers", field=f"{finding_field}.dependency_blockers")
+
+    attestation = _required(cycle, "composer_attestation", dict)
+    _nonempty_string(attestation, "status", field=f"{field}.composer_attestation.status")
+    if "model" in attestation:
+        _nonempty_string(attestation, "model", field=f"{field}.composer_attestation.model")
+    for key in ("provider_call", "commit", "push", "merge"):
+        if key in attestation and not isinstance(attestation[key], bool):
+            raise ContractError(f"{field}.composer_attestation.{key} must be a boolean")
+
+    scope = _required(cycle, "scope_check", dict)
+    if not isinstance(scope.get("passed"), bool):
+        raise ContractError(f"{field}.scope_check.passed must be a boolean")
+    _string_list(scope, "allowed_paths", field=f"{field}.scope_check.allowed_paths")
+    _string_list(scope, "changed_paths", field=f"{field}.scope_check.changed_paths")
+
+    validation = _required(cycle, "validation", dict)
+    if not isinstance(validation.get("passed"), bool):
+        raise ContractError(f"{field}.validation.passed must be a boolean")
+    _sha(validation.get("head_sha"), field=f"{field}.validation.head_sha")
+    if "failed_gate" in validation:
+        _nonempty_string(validation, "failed_gate", field=f"{field}.validation.failed_gate")
+
+    if "fresh_evidence" not in cycle:
+        return
+    fresh = _required(cycle, "fresh_evidence", dict)
+    _sha(fresh.get("head_sha"), field=f"{field}.fresh_evidence.head_sha")
+    fresh_validation = _required(fresh, "validation", dict)
+    if not isinstance(fresh_validation.get("passed"), bool):
+        raise ContractError(f"{field}.fresh_evidence.validation.passed must be a boolean")
+    _sha(fresh_validation.get("head_sha"), field=f"{field}.fresh_evidence.validation.head_sha")
+    fresh_review = _required(fresh, "review", dict)
+    _nonempty_string(fresh_review, "state", field=f"{field}.fresh_evidence.review.state")
+    _sha(fresh_review.get("head_sha"), field=f"{field}.fresh_evidence.review.head_sha")
+
+
 def _identity(root: dict[str, Any], pr: dict[str, Any], head_sha: str, cycle: int) -> str:
     return ":".join(
         (
@@ -77,10 +163,9 @@ def _validate_root(document: dict[str, Any]) -> None:
         raise ContractError("repository must be an owner/name slug")
     seed = _required(document, "seed", dict)
     pr = _required(seed, "pull_request", dict)
-    if not isinstance(pr.get("number"), int) or pr["number"] <= 0:
-        raise ContractError("seed.pull_request.number must be positive")
+    _positive_integer(pr, "number", field="seed.pull_request.number")
     for field in ("base", "head_branch"):
-        _required(pr, field, str)
+        _nonempty_string(pr, field, field=f"seed.pull_request.{field}")
     _sha(pr.get("head_sha"), field="seed.pull_request.head_sha")
     if pr.get("state") != "open" or pr.get("draft") is not False:
         raise ContractError("dogfood PR must be open and non-draft")
@@ -101,16 +186,21 @@ def _validate_root(document: dict[str, Any]) -> None:
     for case in cases:
         if not isinstance(case, dict):
             raise ContractError("each case must be an object")
-        case_id = _required(case, "id", str)
+        case_id = _nonempty_string(case, "id", field="case.id")
         if case_id in case_ids:
             raise ContractError(f"duplicate case id: {case_id}")
         case_ids.add(case_id)
         cycles = _required(case, "cycles", list)
         if not cycles or len(cycles) > max_cycles:
             raise ContractError(f"case {case_id} has an invalid cycle count")
+        for cycle_index, cycle in enumerate(cycles, start=1):
+            if not isinstance(cycle, dict):
+                raise ContractError(f"case {case_id}.cycles[{cycle_index - 1}] must be an object")
+            _validate_cycle(cycle, field=f"case {case_id}.cycle[{cycle_index}]")
         expected = _required(case, "expected", dict)
         if expected.get("status") not in {"blocked", "awaiting_manual_publication", "exhausted"}:
             raise ContractError(f"case {case_id} has an invalid expected status")
+        _nonempty_string(expected, "reason", field=f"case {case_id}.expected.reason")
 
 
 def _event_decision(

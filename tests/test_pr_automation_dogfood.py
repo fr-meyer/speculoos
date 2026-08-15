@@ -3,6 +3,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -27,6 +28,13 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
         cls.harness = load_harness()
         cls.document = json.loads(SCENARIO_PATH.read_text(encoding="utf-8"))
 
+    def run_cli_document(self, document):
+        with tempfile.TemporaryDirectory() as directory:
+            scenario = Path(directory) / "scenario.json"
+            scenario.write_text(json.dumps(document), encoding="utf-8")
+            command = [sys.executable, str(HARNESS_PATH), "--scenario", str(scenario), "--json"]
+            return subprocess.run(command, check=False, capture_output=True, text=True)
+
     def test_fixture_is_complete_and_all_cases_pass(self):
         receipt = self.harness.run_document(self.document)
         self.assertTrue(receipt["summary"]["all_passed"])
@@ -39,6 +47,34 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
 
         with self.assertRaisesRegex(self.harness.ContractError, "between 1 and 2"):
             self.harness.run_document(document)
+
+    def test_cli_rejects_malformed_nested_contracts_without_tracebacks(self):
+        malformed_cycle = copy.deepcopy(self.document)
+        malformed_cycle["cases"][0]["cycles"] = [None]
+
+        malformed_event = copy.deepcopy(self.document)
+        malformed_event["cases"][0]["cycles"][0]["events"] = [None]
+
+        malformed_finding = copy.deepcopy(self.document)
+        malformed_finding["cases"][0]["cycles"][0]["findings"] = [None]
+
+        malformed_path = copy.deepcopy(self.document)
+        malformed_path["cases"][0]["cycles"][0]["scope_check"]["allowed_paths"] = [{}]
+
+        cases = (
+            ("cycle", malformed_cycle, "cycles[0] must be an object"),
+            ("event", malformed_event, "events[0] must be an object"),
+            ("finding", malformed_finding, "findings[0] must be an object"),
+            ("path", malformed_path, "allowed_paths[0] must be a non-empty string"),
+        )
+        for label, document, expected_error in cases:
+            with self.subTest(label=label):
+                completed = self.run_cli_document(document)
+                self.assertEqual(completed.returncode, 2)
+                self.assertEqual(completed.stderr, "")
+                receipt = json.loads(completed.stdout)
+                self.assertEqual(receipt["status"], "invalid_contract")
+                self.assertIn(expected_error, receipt["error"])
 
     def test_duplicate_and_stale_events_are_noops(self):
         receipt = self.harness.run_document(self.document)
