@@ -68,9 +68,10 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
             ],
             policy=SchedulerPolicy(max_parallel=3),
         )
-        self.assertEqual(plan.selected_task_ids, ("parent",))
+        self.assertEqual(plan.selected_task_ids, ())
         self.assertEqual(plan.decision_for("child").reason, "dependency_pending")
         self.assertEqual(plan.decision_for("missing").reason, "unknown_dependency")
+        self.assertEqual(plan.decision_for("parent").reason, "task_status:in_progress")
 
     def test_conflict_winner_is_priority_ordered(self) -> None:
         plan = select_ready_frontier(

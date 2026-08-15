@@ -47,6 +47,16 @@ class DecompositionPlannerTests(unittest.TestCase):
         )
         self.assertEqual(plan.ready_task_ids, ("next",))
 
+    def test_in_progress_task_cannot_reenter_ready_frontier(self) -> None:
+        plan = plan_ready_frontier(
+            [
+                self.contract("active", status="in_progress"),
+                self.contract("ready"),
+            ]
+        )
+        self.assertEqual(plan.ready_task_ids, ("ready",))
+        self.assertEqual(plan.decision_for("active").reason, "task_status:in_progress")
+
     def test_unknown_and_failed_dependencies_are_explained(self) -> None:
         plan = plan_ready_frontier(
             [

@@ -15,7 +15,8 @@ from .task_metadata import TASK_ID_RE, canonical_payload_sha256
 
 TERMINAL_SUCCESS_STATUSES = {"completed"}
 TERMINAL_NON_SUCCESS_STATUSES = {"blocked", "skipped"}
-PENDING_STATUSES = {"planned", "ready", "in_progress"}
+SELECTABLE_STATUSES = {"planned", "ready"}
+PENDING_STATUSES = SELECTABLE_STATUSES | {"in_progress"}
 VALID_STATUSES = TERMINAL_SUCCESS_STATUSES | TERMINAL_NON_SUCCESS_STATUSES | PENDING_STATUSES
 
 
@@ -219,8 +220,7 @@ def plan_ready_frontier(
                 task.task_id in serial_policy
                 or task.integration_class in {"serial_train", "manual_gate"}
             )
-            and task.status not in TERMINAL_SUCCESS_STATUSES
-            and task.status not in TERMINAL_NON_SUCCESS_STATUSES
+            and task.status in SELECTABLE_STATUSES
             and (task.integration_class != "manual_gate" or allow_manual_gate)
             and not _dependency_blockers(task, tasks, cycles)
         ),
@@ -241,6 +241,11 @@ def plan_ready_frontier(
             continue
         if task.status in TERMINAL_NON_SUCCESS_STATUSES:
             decisions.append(FrontierDecision(task.task_id, task.status, False, f"task_status:{task.status}"))
+            continue
+        if task.status not in SELECTABLE_STATUSES:
+            decisions.append(
+                FrontierDecision(task.task_id, task.status, False, f"task_status:{task.status}")
+            )
             continue
         if task.integration_class == "manual_gate" and not allow_manual_gate:
             decisions.append(
@@ -312,6 +317,7 @@ __all__ = [
     "FrontierDecision",
     "FrontierPlan",
     "PENDING_STATUSES",
+    "SELECTABLE_STATUSES",
     "PlannedTask",
     "TERMINAL_NON_SUCCESS_STATUSES",
     "TERMINAL_SUCCESS_STATUSES",
