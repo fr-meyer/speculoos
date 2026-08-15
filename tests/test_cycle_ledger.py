@@ -116,6 +116,19 @@ class CycleLedgerTests(unittest.TestCase):
 
         self.assertEqual(replayed.snapshot(), original)
 
+    def test_second_cycle_transition_round_trips_immediately(self) -> None:
+        ledger = self.ledger()
+        ledger.claim("lease-one", now=101)
+
+        entered_second_cycle = ledger.review_changes_requested("lease-one", now=102)
+        replayed = CycleLedger.replay(ledger.run_key, ledger.events, ledger.policy)
+
+        self.assertEqual(
+            [event["event"] for event in entered_second_cycle["events"][-2:]],
+            ["review_changes_requested", "cycle_started"],
+        )
+        self.assertEqual(replayed.snapshot(), entered_second_cycle)
+
     def test_replay_rejects_policy_and_transition_violations(self) -> None:
         cycle = self.ledger()
         bad_cycle = [copy.deepcopy(event) for event in cycle.events]

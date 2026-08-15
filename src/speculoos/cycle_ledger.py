@@ -191,7 +191,7 @@ class CycleLedger:
         return tuple(dict(event) for event in self._events)
 
     def start_cycle(self, cycle: int, *, now: int) -> dict[str, Any]:
-        """Start exactly the next cycle, failing closed beyond the budget."""
+        """Start the initial cycle, failing closed beyond the bounded policy."""
 
         self._ensure_mutable()
         if cycle > self.policy.max_cycles:
@@ -205,6 +205,8 @@ class CycleLedger:
             raise CycleBudgetExceeded("requested cycle is outside the bounded cycle budget")
         if cycle != self.cycle + 1:
             raise CycleLedgerError(f"expected cycle {self.cycle + 1}, received {cycle}")
+        if self.cycle:
+            raise CycleLedgerError("later cycles must be entered through review_changes_requested")
         self.cycle = cycle
         self.attempt_in_cycle = 0
         self.next_retry_at = None
@@ -315,7 +317,6 @@ class CycleLedger:
 
         self._require_lease(lease_id, now=now)
         next_cycle = self.cycle + 1
-        self._clear_lease()
         if next_cycle > self.policy.max_cycles:
             self._terminal(
                 "exhausted",
@@ -325,8 +326,19 @@ class CycleLedger:
                 requested_cycle=next_cycle,
             )
             return self.snapshot()
-        self.start_cycle(next_cycle, now=now)
-        self._record("review_changes_requested", now=now, cycle=self.cycle, requested_cycle=next_cycle)
+        self._record(
+            "review_changes_requested",
+            now=now,
+            cycle=self.cycle,
+            requested_cycle=next_cycle,
+        )
+        self.cycle = next_cycle
+        self.attempt_in_cycle = 0
+        self.next_retry_at = None
+        self.reason_code = None
+        self.status = "ready"
+        self._clear_lease()
+        self._record("cycle_started", now=now, cycle=next_cycle)
         return self.snapshot()
 
     def complete(self, lease_id: str, *, now: int, evidence: object | None = None) -> dict[str, Any]:
@@ -461,6 +473,7 @@ class CycleLedger:
             cycle = _event_int(event, "cycle", minimum=1)
             if cycle != self.cycle + 1 or cycle > self.policy.max_cycles:
                 raise CycleLedgerError("cycle_started violates the bounded sequential cycle policy")
+            previous = self._events[-1] if self._events else {}
             if cycle == 1:
                 if self._events or self.cycle != 0 or self.status != "ready" or self.attempts_total != 0:
                     raise CycleLedgerError("initial cycle_started is not the first ledger transition")
@@ -469,8 +482,12 @@ class CycleLedger:
                 or self._lease_digest is None
                 or self._lease_expires_at is None
                 or at >= self._lease_expires_at
+                or previous.get("event") != "review_changes_requested"
+                or previous.get("cycle") != self.cycle
+                or previous.get("requested_cycle") != cycle
+                or previous.get("at") != at
             ):
-                raise CycleLedgerError("later cycle_started is not backed by a live claimed attempt")
+                raise CycleLedgerError("later cycle_started is not paired with a live review request")
             self.cycle = cycle
             self.attempt_in_cycle = 0
             self.status = "ready"
@@ -549,21 +566,16 @@ class CycleLedger:
         elif name == "review_changes_requested":
             cycle = _event_int(event, "cycle", minimum=1)
             requested_cycle = _event_int(event, "requested_cycle", minimum=1)
-            previous = self._events[-1] if self._events else {}
             if (
-                self.status != "ready"
+                self.status != "claimed"
+                or self._lease_digest is None
+                or self._lease_expires_at is None
+                or at >= self._lease_expires_at
                 or cycle != self.cycle
-                or requested_cycle != self.cycle
-                or self.cycle <= 1
-                or previous.get("event") != "cycle_started"
-                or previous.get("cycle") != self.cycle
-                or previous.get("at") != at
+                or requested_cycle != self.cycle + 1
+                or requested_cycle > self.policy.max_cycles
             ):
-                raise CycleLedgerError("review_changes_requested is not paired with the next cycle transition")
-            self.status = "ready"
-            self.attempt_in_cycle = 0
-            self.next_retry_at = None
-            self.reason_code = None
+                raise CycleLedgerError("review_changes_requested is not backed by a live bounded claim")
         elif name == "lease_recovered":
             cycle = _event_int(event, "cycle", minimum=1)
             attempt = _event_int(event, "attempt_in_cycle", minimum=1)
