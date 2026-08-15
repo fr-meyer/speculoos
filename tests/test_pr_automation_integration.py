@@ -46,6 +46,29 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["external_actions"], {"provider": 0, "broker": 0, "github": 0, "notifications": 0})
         self.assertEqual(source, before)
 
+    def test_lane_specific_success_statuses_compose(self) -> None:
+        source = receipts()
+        source["event_idempotency"]["status"] = "admitted"
+        source["mergeguez_readback"]["status"] = "ok"
+        source["composer_attestation"]["status"] = "accepted"
+        source["repair_scope_validation"]["status"] = "manual_gate_required"
+        source["publish_rereview"]["status"] = "completed"
+        source["cycle_ledger"]["status"] = "completed"
+        source["dogfood"]["status"] = "awaiting_manual_publication"
+
+        receipt = compose_integration_receipt(
+            source,
+            repository="fr-meyer/speculoos",
+            pull_request=314,
+            head_sha=HEAD,
+        )
+
+        self.assertEqual(receipt["status"], "passed")
+        self.assertEqual(
+            {lane: summary["status"] for lane, summary in receipt["lanes"].items()},
+            {lane: source[lane]["status"] for lane in REQUIRED_LANES},
+        )
+
     def test_missing_lane_and_stale_head_fail_closed(self) -> None:
         source = receipts()
         del source["mergeguez_readback"]
@@ -71,13 +94,6 @@ class IntegrationReceiptTests(unittest.TestCase):
 
     def test_intentional_fail_closed_cases_are_allowed_only_in_a_passing_harness(self) -> None:
         source = receipts()
-        source["cycle_ledger"] = {
-            "lane": "cycle_ledger",
-            "head_sha": HEAD,
-            "status": "exhausted",
-            "max_cycles": 2,
-            "reason": "cycle-budget-exhausted",
-        }
         source["dogfood"] = {
             "lane": "dogfood",
             "head_sha": HEAD,
@@ -87,7 +103,31 @@ class IntegrationReceiptTests(unittest.TestCase):
         receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
 
         self.assertEqual(receipt["status"], "passed")
-        self.assertEqual(receipt["lanes"]["cycle_ledger"]["reason_code"], "cycle_budget_exhausted")
+
+    def test_terminal_or_nonexecuted_statuses_never_satisfy_a_required_lane(self) -> None:
+        for status in ("exhausted", "noop", "recovered"):
+            with self.subTest(status=status):
+                source = receipts()
+                source["cycle_ledger"] = {
+                    "lane": "cycle_ledger",
+                    "head_sha": HEAD,
+                    "status": status,
+                    "max_cycles": 2,
+                    "reason": f"cycle-{status}",
+                }
+
+                receipt = compose_integration_receipt(
+                    source,
+                    repository="fr-meyer/speculoos",
+                    pull_request=314,
+                    head_sha=HEAD,
+                )
+
+                self.assertEqual(receipt["status"], "blocked")
+                self.assertIn(
+                    "cycle_ledger:lane_receipt_not_passed",
+                    receipt["blockers"],
+                )
 
     def test_all_passed_does_not_admit_an_unknown_lane_status(self) -> None:
         source = receipts()

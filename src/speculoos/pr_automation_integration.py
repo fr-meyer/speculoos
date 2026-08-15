@@ -21,6 +21,15 @@ REQUIRED_LANES = (
     "cycle_ledger",
     "dogfood",
 )
+_SUCCESS_STATUSES_BY_LANE = {
+    "event_idempotency": frozenset({"accepted", "admitted", "passed"}),
+    "mergeguez_readback": frozenset({"ok", "passed"}),
+    "composer_attestation": frozenset({"accepted", "attested", "passed"}),
+    "repair_scope_validation": frozenset({"manual_gate_required", "passed"}),
+    "publish_rereview": frozenset({"completed", "passed"}),
+    "cycle_ledger": frozenset({"completed", "passed"}),
+    "dogfood": frozenset({"awaiting_manual_publication", "completed", "manual_gate_required", "passed"}),
+}
 _SHA_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -60,24 +69,12 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
     lane_identity = _text(record.get("lane") or record.get("lane_id"))
     if lane_identity != lane:
         blockers.append(f"{lane}:lane_identity_mismatch")
-    allowed_statuses = {
-        "accepted",
-        "admitted",
-        "awaiting_manual_publication",
-        "blocked",  # A lane may report an intentional fail-closed case in a passing harness.
-        "completed",
-        "exhausted",
-        "manual_gate_required",
-        "noop",
-        "passed",
-        "ready_for_publication",
-        "recovered",
-        "rejected",  # Rejection is valid only when the lane's harness says all cases passed.
-    }
-    if status not in allowed_statuses:
-        blockers.append(f"{lane}:lane_receipt_not_passed")
     if status in {"blocked", "rejected"} and not (lane == "dogfood" and all_passed):
         blockers.append(f"{lane}:unexpected_fail_closed_status")
+    elif status not in _SUCCESS_STATUSES_BY_LANE[lane] and not (
+        lane == "dogfood" and status in {"blocked", "rejected"} and all_passed
+    ):
+        blockers.append(f"{lane}:lane_receipt_not_passed")
 
     bound_head = ""
     for key in ("head_sha", "expected_head_sha", "fresh_head_sha", "reviewed_head_sha"):

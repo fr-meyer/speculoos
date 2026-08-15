@@ -139,7 +139,10 @@ def validate_worker_receipt(
     record = _mapping(receipt)
     if _text(envelope.get("status")) != "ready":
         blockers.append("worker_envelope_not_ready")
-    if _text(record.get("status")) not in {"succeeded", "failed"}:
+    receipt_status = _text(record.get("status"))
+    if receipt_status == "failed":
+        blockers.append("worker_receipt_reported_failure")
+    elif receipt_status != "succeeded":
         blockers.append("worker_receipt_status_invalid")
     for key in ("head_sha", "scope_digest", "envelope_digest"):
         if _text(record.get(key)) != _text(envelope.get(key)):

@@ -77,6 +77,24 @@ class ComposerAttestationTests(unittest.TestCase):
         self.assertEqual(receipt["status"], "accepted")
         self.assertEqual(receipt["publication_allowed"], False)
 
+    def test_failed_worker_receipt_cannot_be_accepted(self) -> None:
+        envelope = build_worker_envelope(
+            scope=scope(), finding_ids=["MG-1"], prompt="Fix it.", attestation=attestation()
+        )
+        receipt = validate_worker_receipt(
+            {
+                "status": "failed",
+                "head_sha": HEAD,
+                "scope_digest": SCOPE,
+                "envelope_digest": envelope["envelope_digest"],
+                "changed_files": ["src/speculoos/x.py"],
+                "capabilities": ["read", "edit"],
+            },
+            envelope=envelope,
+        )
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("worker_receipt_reported_failure", receipt["blockers"])
+
     def test_receipt_rejects_scope_expansion_and_write_capability(self) -> None:
         envelope = build_worker_envelope(
             scope=scope(), finding_ids=["MG-1"], prompt="Fix it.", attestation=attestation()

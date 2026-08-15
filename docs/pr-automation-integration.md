@@ -28,6 +28,15 @@ head binding (`head_sha`, `expected_head_sha`, `fresh_head_sha`, or
 invalid path/head values are rejected rather than silently narrowed or
 inferred.
 
+Successful receipt statuses are lane-specific: `event_idempotency` accepts
+`accepted`, `admitted`, or `passed`; `mergeguez_readback` accepts `ok` or
+`passed`; `composer_attestation` accepts `accepted`, `attested`, or `passed`;
+`repair_scope_validation` accepts `manual_gate_required` or `passed`;
+`publish_rereview` and `cycle_ledger` accept `completed` or `passed`; and
+`dogfood` accepts `awaiting_manual_publication`, `completed`,
+`manual_gate_required`, or `passed`. Terminal or non-executed statuses such as
+`exhausted`, `noop`, and `recovered` never satisfy a required lane.
+
 The composer fails closed when a lane is missing, stale, ambiguous, exposes a
 write/provider permission, reports non-zero external-action counters, or
 requests a cycle above two. A blocked/rejected receipt is accepted only for the
