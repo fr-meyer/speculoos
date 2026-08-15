@@ -549,7 +549,7 @@ class ReviewEvidenceTests(unittest.TestCase):
     def test_reviewer_group_blocks_when_review_request_is_missing(self) -> None:
         repo = self.make_repo(
             reviewer_group=True,
-            include_pullfrog=False,
+            include_mergeguez_source=False,
             include_self_managed=False,
         )
         exit_code, report = self.run_review_evidence(repo)

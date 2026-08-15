@@ -1,18 +1,21 @@
 id: review-gate-regression-tests
 title: Add fail-closed Mergeguez review-gate regression tests
 summary: Cover missing policy, unavailable broker, missing/pending/stale review evidence, and exact-head approval paths without live external writes.
-status: in_progress
+status: merged
 branch: speculoos/pr-313-review-gate-regression-tests
 base_branch: dev
 github:
-  pull_request: null
+  pull_request: 315
   project_item: null
   pull_request_project_item: null
   project_status: null
   head_sha: null
+  reviewed_head_sha: bda36d4a6b52e5602a49b43474a696f3477f9762
+  merge_commit: d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1
+  branch_deleted: true
 delivery_policy:
   mode: stop_after_review
-  reason: Tests may be published for exact-head review, but merge/cleanup require separate operator approval.
+  reason: PR #315 was approved at its exact head and merged through the separately authorized Mergeguez dev-merge gate.
 scope:
   - add regression coverage for missing manifest Mergeguez review policy
   - add regression coverage for unavailable live review broker/CLI
@@ -45,9 +48,11 @@ validation:
   - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/ruff check tests/test_request_review.py tests/test_review_evidence.py
   - git diff --check
 executor: openclaw-supervised
-branch_plan: canonical branch speculoos/pr-313-review-gate-regression-tests, created from origin/dev 99406fe9880fc8674e293b9572952f7678e4dded; publication and review approved, while merge, cleanup, or stable promotion remain separate approval gates
+branch_plan: PR #315 is the canonical delivery from branch speculoos/pr-313-review-gate-regression-tests; exact head bda36d4a6b52e5602a49b43474a696f3477f9762 merged as d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1 and the remote branch is absent
 private_data_scan: required before publication
-publish_authority: approved by Franck for guarded branch/PR publication and review; merge/cleanup remain separately gated
+publish_authority: consumed by canonical PR #315; no further publication is required for this task
 evidence:
-  - Workboard card a09a8bf1-69cc-4971-9eb6-83f2e27851e6 requested bounded regression coverage
-  - canonical branch speculoos/pr-313-review-gate-regression-tests created from origin/dev at 99406fe9880fc8674e293b9572952f7678e4dded
+  - Workboard card a09a8bf1-69cc-4971-9eb6-83f2e27851e6 is the recorded originating request; PR #315 is the repo-local completion evidence and live Workboard linkage was not re-read
+  - PR #315 merged the canonical regression suite as d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1 after exact-head approval of bda36d4a6b52e5602a49b43474a696f3477f9762
+  - PR #313 is superseded by PR #315; the two test blobs are byte-identical and the canonical versions are already on dev
+  - Live Project #4 readback was unavailable because the authenticated GitHub token lacks read:project; no Project item id is invented for PR #315

@@ -17,30 +17,21 @@ project:
     status: Done
     item_id: PVTI_lAHOAZY4Cs4BbaXvzgwiuQA
     content_url: https://github.com/fr-meyer/speculoos/pull/1
-current_task:
+current_task: null
+last_closeout_task:
   id: autonomy-parallel-plan-v2
+  issue: null
   pull_request: 306
   project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
+  issue_project_item: null
   pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzg0ClTI
   branch: speculoos/pr-next-autonomy-parallel-plan-v2
-  status: In Review
-  project_status: In Progress
-  head_sha: null
-  head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; no self-referential SHA is committed
-  publication_gate: published; exact-head review requested; merge remains separately authorized
-last_closeout_task:
-  id: pr-299-pr-297-closeout-metadata
-  issue: null
-  pull_request: 297
-  project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
-  issue_project_item: null
-  pull_request_project_item: PVTI_lAHOAZY4Cs4BbaXvzgzpvK8
-  branch: speculoos/pr-297-role-model-tmux-runtime
   status: merged
   project_status: Done
-  reviewed_head_sha: 800f89b947b3f0782ebfd57659cb78e7bc6e8b5c
-  merge_commit: 1f4d692262021eeb86e6e8ada38ea531817d8058
-pull_request: 306
+  reviewed_head_sha: b8c0513efc4c5a483409f84385c93b3c29aacd3e
+  merge_commit: 9844a5437062d91c4215a5c608bd41dec27590b6
+  branch_deleted: false
+pull_request: null
 notes:
   - Container gh is intentionally not the GitHub write path.
   - Repo bootstrap used the constrained Mergeguez broker.
@@ -280,3 +271,6 @@ notes:
     9de63b18b16a36b6e9897c4dfe2118e54b1b3baa.
   - 2026-07-01 PR-139 closes v0.5.11 release metadata after publication.
   - 2026-07-01 PR #139 opened from speculoos/pr-139-v0-5-11-release-closeout and linked to Project #4 item PVTI_lAHOAZY4Cs4BbaXvzgxZpRs with Status In Progress.
+  - 2026-07-25 PR #306 merged to dev with merge commit 9844a5437062d91c4215a5c608bd41dec27590b6 after Mergeguez approved exact head b8c0513efc4c5a483409f84385c93b3c29aacd3e; Project item PVTI_lAHOAZY4Cs4BbaXvzg0ClTI is recorded Done and the source branch remains present.
+  - 2026-07-28 PR #315 merged the canonical review-gate regression suite to dev with merge commit d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1 after Mergeguez approved exact head bda36d4a6b52e5602a49b43474a696f3477f9762; the source branch is absent.
+  - 2026-08-11 PR #313 is superseded by PR #315; its regression-test blobs are identical to the versions already merged on dev.
