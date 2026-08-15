@@ -427,11 +427,16 @@ def plan_workboard_dispatch(
             )
     by_task_attempts: dict[str, list[ObservedWorkboardAttempt]] = {}
     by_attempt_id: dict[str, ObservedWorkboardAttempt] = {}
+    attempts_by_lease: dict[str, list[ObservedWorkboardAttempt]] = {}
     for attempt in attempts:
         if attempt.attempt_id in by_attempt_id:
             raise ValueError(f"Workboard dispatch has duplicate attempt_id: {attempt.attempt_id}")
         by_attempt_id[attempt.attempt_id] = attempt
         by_task_attempts.setdefault(attempt.task_id, []).append(attempt)
+        attempts_by_lease.setdefault(attempt.lease_id, []).append(attempt)
+    duplicate_leases = {
+        lease_id for lease_id, lease_attempts in attempts_by_lease.items() if len(lease_attempts) > 1
+    }
     admitted_contracts = dict(pool_plan.admitted_contract_sha256)
 
     operations: list[DispatchOperation] = []
@@ -441,6 +446,20 @@ def plan_workboard_dispatch(
         task_attempts = sorted(
             by_task_attempts.get(task_id, []), key=lambda item: (item.attempt, item.started_at, item.attempt_id)
         )
+        task_duplicate_leases = tuple(
+            sorted({item.lease_id for item in task_attempts if item.lease_id in duplicate_leases})
+        )
+        if task_duplicate_leases:
+            operations.append(
+                DispatchOperation(
+                    task_id,
+                    "blocked",
+                    "duplicate_lease",
+                    tuple(f"duplicate_lease:{lease_id}" for lease_id in task_duplicate_leases),
+                    card_id=mapping.card_id if mapping is not None else None,
+                )
+            )
+            continue
         if mapping is None:
             operations.append(
                 DispatchOperation(task_id, "blocked", "missing_card_mapping", ("card_mapping_required",))
@@ -493,8 +512,6 @@ def plan_workboard_dispatch(
                 history_blockers.append(
                     f"overlapping_attempts:{prior_attempt.attempt_id}:{next_attempt.attempt_id}"
                 )
-            if next_attempt.lease_id == prior_attempt.lease_id:
-                history_blockers.append(f"reused_lease:{next_attempt.lease_id}")
         if history_blockers:
             operations.append(
                 DispatchOperation(

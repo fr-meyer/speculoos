@@ -193,7 +193,13 @@ class WorkboardDispatchTests(unittest.TestCase):
         duplicate = plan_workboard_dispatch(
             self.pool,
             card_mappings=[self.mapping],
-            observed_attempts=[self.attempt(attempt_id="attempt-a"), self.attempt(attempt_id="attempt-b")],
+            observed_attempts=[
+                self.attempt(attempt_id="attempt-a"),
+                {
+                    **self.attempt(attempt_id="attempt-b"),
+                    "lease_id": "lease-b",
+                },
+            ],
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
             now=110,
         )
@@ -226,6 +232,90 @@ class WorkboardDispatchTests(unittest.TestCase):
                 policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
                 now=110,
             )
+
+    def test_global_and_non_adjacent_lease_reuse_fail_closed(self) -> None:
+        pool = plan_worker_admission(
+            [
+                {
+                    "task_id": "task-a",
+                    "priority": 3,
+                    "queue_position": 1,
+                },
+                {
+                    "task_id": "task-b",
+                    "priority": 2,
+                    "queue_position": 2,
+                },
+            ],
+            policy=WorkerPoolPolicy(max_workers=2),
+            now=100,
+        )
+        mappings = [
+            {
+                **self.mapping,
+                "contract_sha256": pool.contract_sha256_for("task-a"),
+            },
+            {
+                **self.mapping,
+                "task_id": "task-b",
+                "card_id": "card-b",
+                "idempotency_key": "workboard-sync-key-b",
+                "contract_sha256": pool.contract_sha256_for("task-b"),
+            },
+        ]
+        cross_task = plan_workboard_dispatch(
+            pool,
+            card_mappings=mappings,
+            observed_attempts=[
+                {
+                    **self.attempt(attempt_id="attempt-a"),
+                    "lease_id": "lease-shared",
+                },
+                {
+                    **self.attempt(attempt_id="attempt-b"),
+                    "task_id": "task-b",
+                    "card_id": "card-b",
+                    "worker_id": "worker-b",
+                    "lease_id": "lease-shared",
+                },
+            ],
+            policy=WorkboardDispatchPolicy(max_dispatch=2, allow_dispatch=True),
+            now=110,
+        )
+        for task_id in ("task-a", "task-b"):
+            operation = cross_task.operation_for(task_id)
+            self.assertEqual(operation.reason, "duplicate_lease")
+            self.assertIn("duplicate_lease:lease-shared", operation.blockers)
+
+        non_adjacent = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[
+                {
+                    **self.attempt(
+                        status="failed", attempt=1, attempt_id="attempt-a", started_at=10, last_heartbeat_at=20
+                    ),
+                    "lease_id": "lease-reused",
+                },
+                {
+                    **self.attempt(
+                        status="cancelled", attempt=2, attempt_id="attempt-b", started_at=30, last_heartbeat_at=40
+                    ),
+                    "lease_id": "lease-middle",
+                },
+                {
+                    **self.attempt(
+                        attempt=3, attempt_id="attempt-c", started_at=50, last_heartbeat_at=60
+                    ),
+                    "lease_id": "lease-reused",
+                },
+            ],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        operation = non_adjacent.operation_for("task-a")
+        self.assertEqual(operation.reason, "duplicate_lease")
+        self.assertIn("duplicate_lease:lease-reused", operation.blockers)
 
     def test_sequential_terminal_history_uses_latest_attempt(self) -> None:
         prior = {

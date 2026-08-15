@@ -601,10 +601,26 @@ def plan_worker_admission(
     duplicate_tasks = {
         task_id for task_id, items in active_attempts_by_task.items() if len(items) > 1
     }
-    mixed_observation_tasks = {
-        task_id for task_id, items in attempts_by_task.items()
-        if len({item.status for item in items}) > 1
-    }
+    conflicting_observation_tasks: set[str] = set()
+    for task_id, task_attempts in attempts_by_task.items():
+        ordered_attempts = sorted(
+            task_attempts,
+            key=lambda item: (item.attempt, item.acquired_at, item.lease_id),
+        )
+        if len({item.attempt for item in ordered_attempts}) != len(ordered_attempts):
+            conflicting_observation_tasks.add(task_id)
+            continue
+        for prior_attempt, next_attempt in zip(ordered_attempts, ordered_attempts[1:]):
+            if (
+                prior_attempt.status not in {"failed", "cancelled"}
+                or next_attempt.acquired_at < prior_attempt.last_heartbeat_at
+            ):
+                conflicting_observation_tasks.add(task_id)
+                break
+    conflicting_observation_tasks.difference_update(duplicate_tasks)
+    for task_id, task_attempts in attempts_by_task.items():
+        if any(attempt.lease_id in duplicate_leases for attempt in task_attempts):
+            conflicting_observation_tasks.discard(task_id)
     frontier_sha256 = _frontier_digest(frontier, candidates)
     recovery: list[RecoveryProposal] = []
     decisions: dict[str, AdmissionDecision] = {}
@@ -703,7 +719,7 @@ def plan_worker_admission(
             attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
         )
 
-    for task_id in sorted(mixed_observation_tasks & by_task.keys()):
+    for task_id in sorted(conflicting_observation_tasks & by_task.keys()):
         candidate = by_task[task_id]
         decisions[task_id] = _decision(
             candidate,
@@ -738,7 +754,7 @@ def plan_worker_admission(
     for candidate in ranked:
         if candidate.task_id in decisions:
             continue
-        if candidate.task_id in mixed_observation_tasks:
+        if candidate.task_id in conflicting_observation_tasks:
             decisions[candidate.task_id] = _decision(
                 candidate,
                 "blocked",
@@ -888,7 +904,7 @@ def plan_worker_admission(
 
     resource_slots_used = tuple(sorted(resource_slots.items()))
     ordered_decisions = tuple(decisions[task_id] for task_id in sorted(decisions))
-    unsafe_retry_tasks: set[str] = set(mixed_observation_tasks)
+    unsafe_retry_tasks: set[str] = set(conflicting_observation_tasks)
     unsafe_retry_tasks.update(duplicate_tasks)
     for task_id, items in attempts_by_task.items():
         if any(item.lease_id in duplicate_leases for item in items):

@@ -108,6 +108,38 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(decision.attempt, 2)
         self.assertNotEqual(decision.lease_id, first.decision_for("task-a").lease_id)
 
+    def test_sequential_unsuccessful_history_can_be_readmitted(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1, retry_budget=2),
+            now=500,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    attempt=1,
+                    lease_id="lease-1",
+                    acquired_at=100,
+                    last_heartbeat_at=150,
+                    status="failed",
+                ),
+                self.attempt(
+                    "task-a",
+                    worker_id="worker-2",
+                    attempt=2,
+                    lease_id="lease-2",
+                    acquired_at=200,
+                    lease_expires_at=500,
+                    last_heartbeat_at=250,
+                    status="cancelled",
+                ),
+            ],
+        )
+        decision = plan.decision_for("task-a")
+        self.assertEqual(decision.action, "admit")
+        self.assertEqual(decision.reason, "capacity_available")
+        self.assertEqual(decision.attempt, 3)
+        self.assertEqual(plan.admitted_task_ids, ("task-a",))
+
     def test_terminal_duplicate_lease_history_blocks_reuse(self) -> None:
         plan = plan_worker_admission(
             [self.candidate("task-a")],
