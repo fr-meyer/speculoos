@@ -430,13 +430,70 @@ def _report(
     )
 
 
+def _reconcile_active_results(
+    lanes: tuple[TaskLane, ...],
+    state: SupervisorState,
+    result_statuses: Mapping[str, str],
+    result_evidence: Mapping[str, tuple[int, str]],
+) -> SupervisorState:
+    active_result_ids = sorted(set(state.lease_map) & set(result_evidence))
+    if not active_result_ids:
+        return state
+
+    lanes_by_id = {lane.task_id: lane for lane in lanes}
+    attempts = state.attempt_map
+    leases = state.lease_map
+    expirations = state.lease_expiry_map
+    completed = set(state.completed)
+    blocked = set(state.blocked)
+    history = list(state.history)
+    for task_id in active_result_ids:
+        observed_attempt, observed_lease = result_evidence[task_id]
+        expected_attempt = attempts.get(task_id)
+        expected_lease = leases.get(task_id)
+        if (
+            expected_attempt is None
+            or observed_attempt != expected_attempt
+            or not observed_lease
+            or observed_lease != expected_lease
+        ):
+            raise ValueError(
+                f"ritournelle supervisor active result identity mismatch for {task_id}"
+            )
+        result = result_statuses[task_id]
+        if result == "pending":
+            continue
+        if result == "completed":
+            completed.add(task_id)
+        else:
+            blocked.add(task_id)
+        leases.pop(task_id, None)
+        expirations.pop(task_id, None)
+        event_id = f"{lanes_by_id[task_id].identity}:attempt:{expected_attempt}"
+        history.append(f"{event_id}:reconciled:{result}")
+
+    return SupervisorState(
+        completed_task_ids=tuple(sorted(completed)),
+        blocked_task_ids=tuple(sorted(blocked)),
+        attempts=state.attempts,
+        active_leases=tuple(sorted(leases.items())),
+        lease_expirations=tuple(sorted(expirations.items())),
+        steps=state.steps,
+        external_calls=state.external_calls,
+        elapsed_seconds=state.elapsed_seconds,
+        lease_renewals=state.lease_renewals,
+        event_ids=state.event_ids,
+        history=tuple(history),
+    )
+
+
 def run_supervisor(
     lanes: Iterable[TaskLane | Mapping[str, Any]],
     *,
     state: SupervisorState | Mapping[str, Any] | None = None,
     policy: SupervisorPolicy = SupervisorPolicy(),
     controls: Iterable[str] = (),
-    results: Mapping[str, str] | None = None,
+    results: Mapping[str, str | Mapping[str, Any]] | None = None,
     cycle_seconds: int = 1,
     observed_elapsed_seconds: int | None = None,
 ) -> SupervisorReport:
@@ -469,12 +526,23 @@ def run_supervisor(
     if control_set - {"pause", "cancel", "kill_switch"}:
         raise ValueError("ritournelle supervisor control is unsupported")
     result_map = dict(results or {})
+    result_statuses: dict[str, str] = {}
+    result_evidence: dict[str, tuple[int, str]] = {}
     last_skipped: tuple[str, ...] = ()
     for task_id, result in result_map.items():
         if task_id not in {item.task_id for item in lane_items}:
             raise ValueError(f"ritournelle supervisor result references unknown task: {task_id}")
-        if result not in LANE_RESULTS:
-            raise ValueError(f"ritournelle supervisor lane result is unsupported: {result}")
+        if isinstance(result, Mapping):
+            status = _text(result.get("status") or result.get("result"))
+            result_evidence[task_id] = (
+                _non_negative(result.get("attempt"), field=f"result attempt for {task_id}"),
+                _text(result.get("lease_id")),
+            )
+        else:
+            status = _text(result)
+        if status not in LANE_RESULTS:
+            raise ValueError(f"ritournelle supervisor lane result is unsupported: {status}")
+        result_statuses[task_id] = status
 
     if "kill_switch" in control_set:
         return _report(status="blocked", reason="kill_switch", next_action="clear kill-switch before resuming", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
@@ -482,6 +550,8 @@ def run_supervisor(
         return _report(status="cancelled", reason="cancelled", next_action="start a new run after cancellation review", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
     if "pause" in control_set:
         return _report(status="paused", reason="paused", next_action="resume with the same state fingerprint", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
+
+    current = _reconcile_active_results(lane_items, current, result_statuses, result_evidence)
 
     while True:
         expired_tasks = {
@@ -547,7 +617,7 @@ def run_supervisor(
             # must provide an explicit result for every dispatched lane;
             # absent evidence remains pending and therefore never authorizes
             # dependent work or a successful terminal report.
-            result = result_map.get(lane.task_id, "pending")
+            result = result_statuses.get(lane.task_id, "pending")
             next_history.append(f"{event_id}:{result}")
             if result in {"blocked", "failed"}:
                 next_blocked.add(lane.task_id)
@@ -571,7 +641,7 @@ def run_supervisor(
             event_ids=tuple(sorted(next_events)),
             history=tuple(next_history),
         )
-        if any(result_map.get(item.task_id, "pending") == "pending" for item in selected):
+        if any(result_statuses.get(item.task_id, "pending") == "pending" for item in selected):
             return _report(status="blocked", reason="pending", next_action="inspect pending lanes before the next transition", state=current, selected=selected_ids, skipped=skipped, lanes=lane_items, policy=policy)
         if current.blocked and not current.completed >= frozenset(item.task_id for item in lane_items):
             remaining = [item for item in lane_items if item.task_id not in current.completed and item.task_id not in current.blocked]

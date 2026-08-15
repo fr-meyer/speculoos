@@ -36,7 +36,6 @@ class WorkboardDispatchTests(unittest.TestCase):
                     "task_id": "task-a",
                     "priority": 3,
                     "queue_position": 1,
-                    "contract_sha256": "a" * 64,
                 }
             ],
             policy=WorkerPoolPolicy(max_workers=1),
@@ -46,7 +45,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             "task_id": "task-a",
             "card_id": "card-a",
             "idempotency_key": "workboard-sync-key-a",
-            "contract_sha256": "a" * 64,
+            "contract_sha256": self.pool.contract_sha256_for("task-a"),
             "workspace": "/tmp/speculoos/task-a",
             "workspace_owner": "speculoos",
         }
@@ -284,7 +283,9 @@ class WorkboardDispatchTests(unittest.TestCase):
         )
         operation = plan.operation_for("task-a")
         self.assertEqual(operation.reason, "contract_identity_mismatch")
-        self.assertIn("expected_contract:" + "a" * 64, operation.blockers)
+        self.assertIn(
+            "expected_contract:" + self.pool.contract_sha256_for("task-a"), operation.blockers
+        )
         self.assertEqual(plan.dispatches, ())
 
     def test_apply_requires_confirmation_and_policy_authority(self) -> None:

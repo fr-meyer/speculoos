@@ -5,6 +5,7 @@ import unittest
 from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_frontier
 from speculoos.worker_pool import (
     AdmissionCandidate,
+    WorkerAttempt,
     WorkerPoolPolicy,
     plan_worker_admission,
 )
@@ -347,6 +348,38 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertEqual(plan.admitted_task_ids, ("first",))
         self.assertEqual(plan.decision_for("later").reason, "worker_capacity")
+
+    def test_candidate_digest_is_bound_to_admission_claims(self) -> None:
+        candidate = self.candidate("bound", resources=["cpu"])
+        baseline = AdmissionCandidate.from_mapping(candidate)
+        same = AdmissionCandidate.from_mapping(
+            {**candidate, "contract_sha256": baseline.contract_sha256}
+        )
+        self.assertEqual(same.contract_sha256, baseline.contract_sha256)
+
+        with self.assertRaisesRegex(ValueError, "not bound to admission claims"):
+            AdmissionCandidate.from_mapping(
+                {
+                    **candidate,
+                    "resources": ["gpu"],
+                    "contract_sha256": baseline.contract_sha256,
+                }
+            )
+
+    def test_preconstructed_worker_attempts_enforce_invariants(self) -> None:
+        valid = self.attempt("direct")
+        attempt = WorkerAttempt(**valid)
+        self.assertEqual(attempt.resources, ())
+
+        for overrides, message in (
+            ({"status": "unknown"}, "status is unsupported"),
+            ({"attempt": 0}, "attempt for direct must be a positive integer"),
+            ({"task_id": ""}, "require task_id"),
+            ({"acquired_at": 500}, "timestamps are inconsistent"),
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaisesRegex(ValueError, message):
+                    WorkerAttempt(**{**valid, **overrides})
 
     def test_invalid_observations_and_policy_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "max_workers"):

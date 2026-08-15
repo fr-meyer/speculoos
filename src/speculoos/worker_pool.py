@@ -137,6 +137,7 @@ class AdmissionCandidate:
         retry_after = value.get("retry_after")
         if retry_after is not None:
             retry_after = _non_negative_int(retry_after, field=f"retry_after for {task_id}")
+        supplied_contract_sha256 = _text(value.get("contract_sha256"))
         candidate = cls(
             task_id=task_id,
             priority=_priority(value.get("priority")),
@@ -155,23 +156,22 @@ class AdmissionCandidate:
             ),
             retry_count=_non_negative_int(value.get("retry_count"), field=f"retry_count for {task_id}"),
             retry_after=retry_after,
-            contract_sha256=_text(value.get("contract_sha256")),
         )
-        if candidate.contract_sha256 and not HEX_SHA256_RE.fullmatch(candidate.contract_sha256):
+        derived_contract_sha256 = canonical_payload_sha256(candidate.canonical_payload())
+        if supplied_contract_sha256 and not HEX_SHA256_RE.fullmatch(supplied_contract_sha256):
             raise ValueError(f"worker pool contract_sha256 is invalid for {task_id}")
-        if candidate.contract_sha256:
-            return candidate
-        return replace(
-            candidate,
-            contract_sha256=canonical_payload_sha256(candidate.canonical_payload()),
-        )
+        if supplied_contract_sha256 and supplied_contract_sha256 != derived_contract_sha256:
+            raise ValueError(
+                f"worker pool contract_sha256 is not bound to admission claims for {task_id}"
+            )
+        return replace(candidate, contract_sha256=derived_contract_sha256)
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any], *, queue_position: int = 0) -> "AdmissionCandidate":
         normalization = normalize_parallel_task_contract(dict(contract))
         normalized = normalization.payload
         claims = normalized.get("resource_claims", [])
-        return cls.from_mapping(
+        candidate = cls.from_mapping(
             {
                 "task_id": normalized.get("task_id") or normalized.get("id"),
                 "priority": contract.get("priority", 0),
@@ -182,9 +182,9 @@ class AdmissionCandidate:
                 "queue_position": contract.get("queue_position", queue_position),
                 "retry_count": contract.get("retry_count", 0),
                 "retry_after": contract.get("retry_after"),
-                "contract_sha256": normalization.normalized_sha256,
             }
         )
+        return replace(candidate, contract_sha256=normalization.normalized_sha256)
 
     @property
     def starvation_risk(self) -> bool:
@@ -218,6 +218,31 @@ class WorkerAttempt:
     last_heartbeat_at: int
     status: str = "running"
     resources: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        task_id = _text(self.task_id)
+        worker_id = _text(self.worker_id)
+        lease_id = _text(self.lease_id)
+        if not task_id or not worker_id or not lease_id:
+            raise ValueError("worker pool attempts require task_id, worker_id, and lease_id")
+        status = _text(self.status) or "running"
+        if status not in VALID_ATTEMPT_STATUSES:
+            raise ValueError(f"worker pool attempt status is unsupported: {status}")
+        attempt = _positive_int(self.attempt, field=f"attempt for {task_id}")
+        acquired_at = _non_negative_int(self.acquired_at, field=f"acquired_at for {task_id}")
+        lease_expires_at = _positive_int(self.lease_expires_at, field=f"lease_expires_at for {task_id}")
+        last_heartbeat_at = _non_negative_int(self.last_heartbeat_at, field=f"last_heartbeat_at for {task_id}")
+        if not acquired_at <= last_heartbeat_at or lease_expires_at <= acquired_at:
+            raise ValueError(f"worker pool attempt timestamps are inconsistent for {task_id}")
+        object.__setattr__(self, "task_id", task_id)
+        object.__setattr__(self, "worker_id", worker_id)
+        object.__setattr__(self, "lease_id", lease_id)
+        object.__setattr__(self, "attempt", attempt)
+        object.__setattr__(self, "acquired_at", acquired_at)
+        object.__setattr__(self, "lease_expires_at", lease_expires_at)
+        object.__setattr__(self, "last_heartbeat_at", last_heartbeat_at)
+        object.__setattr__(self, "status", status)
+        object.__setattr__(self, "resources", _sorted_names(self.resources, field=f"resources for {task_id}"))
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "WorkerAttempt":

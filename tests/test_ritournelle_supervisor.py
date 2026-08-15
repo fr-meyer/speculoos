@@ -145,6 +145,39 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(resumed.stop_reason, "blocked")
         self.assertNotIn("pending", resumed.selected_task_ids)
 
+    def test_active_lease_consumes_exact_terminal_result_on_restart(self) -> None:
+        lane = TaskLane("pending")
+        first = run_supervisor([lane], results={lane.task_id: "pending"})
+        lease_id = first.state.lease_map[lane.task_id]
+        exact_result = {
+            "status": "completed",
+            "attempt": 1,
+            "lease_id": lease_id,
+        }
+        resumed = run_supervisor(
+            [lane],
+            state=first.state.canonical_payload,
+            results={lane.task_id: exact_result},
+        )
+        self.assertEqual(resumed.stop_reason, "exhausted")
+        self.assertEqual(resumed.state.completed, {lane.task_id})
+        self.assertEqual(resumed.state.attempt_map[lane.task_id], 1)
+        self.assertEqual(resumed.state.active_leases, ())
+        self.assertEqual(resumed.state.steps, first.state.steps)
+        self.assertTrue(resumed.state.history[-1].endswith(":reconciled:completed"))
+
+        for bad_result in (
+            {**exact_result, "attempt": 2},
+            {**exact_result, "lease_id": "lease:wrong:1"},
+        ):
+            with self.subTest(bad_result=bad_result):
+                with self.assertRaisesRegex(ValueError, "active result identity mismatch"):
+                    run_supervisor(
+                        [lane],
+                        state=first.state.canonical_payload,
+                        results={lane.task_id: bad_result},
+                    )
+
     def test_pending_lease_expires_after_observed_time_on_restart(self) -> None:
         lane = TaskLane("pending")
         policy = SupervisorPolicy(lease_ttl_seconds=10)

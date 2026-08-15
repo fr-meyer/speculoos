@@ -66,7 +66,6 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             "wait_cycles": kwargs.get("wait_cycles", 0),
             "queue_position": kwargs.get("queue_position", 0),
             "retry_count": kwargs.get("retry_count", 0),
-            "contract_sha256": kwargs.get("contract_sha256", "a" * 64),
             "resources": kwargs.get("resources", []),
         }
 
@@ -119,12 +118,14 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             "closeout_status": closeout_status,
         }
 
-    def workboard_mapping(self, task_id: str = "task-a") -> dict[str, object]:
+    def workboard_mapping(
+        self, task_id: str = "task-a", *, contract_sha256: str
+    ) -> dict[str, object]:
         return {
             "task_id": task_id,
             "card_id": "card-a",
             "idempotency_key": "workboard-sync-key-a",
-            "contract_sha256": "a" * 64,
+            "contract_sha256": contract_sha256,
             "workspace": "/tmp/speculoos/task-a",
             "workspace_owner": "speculoos",
         }
@@ -298,7 +299,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             "task_id": "task-a",
             "card_id": "card-a",
             "idempotency_key": "workboard-sync-key-a",
-            "contract_sha256": "a" * 64,
+            "contract_sha256": pool.contract_sha256_for("task-a"),
             "workspace": "/tmp/speculoos/task-a",
             "workspace_owner": "speculoos",
         }
@@ -346,7 +347,9 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             now=100,
         )
         policy = WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True)
-        mapping = self.workboard_mapping()
+        mapping = self.workboard_mapping(
+            contract_sha256=pool.contract_sha256_for("task-a")
+        )
         for status in ("completed", "failed", "cancelled", "running"):
             with self.subTest(status=status):
                 with self.assertRaisesRegex(ValueError, "cannot be in the future"):
@@ -390,7 +393,11 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot be in the future"):
             plan_workboard_dispatch(
                 pool,
-                card_mappings=[self.workboard_mapping()],
+                card_mappings=[
+                    self.workboard_mapping(
+                        contract_sha256=pool.contract_sha256_for("task-a")
+                    )
+                ],
                 observed_attempts=[
                     self.observed_workboard_attempt(
                         "task-a",
@@ -453,7 +460,11 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         )
         plan = plan_workboard_dispatch(
             pool,
-            card_mappings=[self.workboard_mapping()],
+            card_mappings=[
+                self.workboard_mapping(
+                    contract_sha256=pool.contract_sha256_for("task-a")
+                )
+            ],
             observed_attempts=[
                 self.observed_workboard_attempt(
                     "task-a",
@@ -506,9 +517,15 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         allowed_plan = plan_workboard_dispatch(
             pool,
             card_mappings=[
-                self.workboard_mapping("task-a"),
+                self.workboard_mapping(
+                    "task-a",
+                    contract_sha256=pool.contract_sha256_for("task-a"),
+                ),
                 {
-                    **self.workboard_mapping("task-b"),
+                    **self.workboard_mapping(
+                        "task-b",
+                        contract_sha256=pool.contract_sha256_for("task-b"),
+                    ),
                     "card_id": "card-b",
                     "idempotency_key": "workboard-sync-key-b",
                 },
