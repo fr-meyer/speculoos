@@ -54,6 +54,11 @@ class TaskClaims:
     resource_claims: tuple[ResourceClaim, ...]
     integration_class: str
 
+    def __post_init__(self) -> None:
+        resource_names = [item.name for item in self.resource_claims]
+        if len(resource_names) != len(set(resource_names)):
+            raise ValueError("task claims must have unique resource names")
+
     @classmethod
     def from_contract(cls, contract: dict[str, Any]) -> "TaskClaims":
         errors = validate_task_contract_claims(contract)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from speculoos.conflict_reservations import (
+    ResourceClaim,
     TaskClaims,
     build_conflict_graph,
     reserve_conflict_free,
@@ -64,6 +65,35 @@ class ConflictReservationTests(unittest.TestCase):
         self.assertEqual(graph.neighbors("one"), ("three",))
         self.assertEqual(graph.neighbors("two"), ("three",))
         self.assertEqual(graph.conflicts[0].kind, "resource")
+
+    def test_duplicate_resource_names_fail_closed_before_comparison(self) -> None:
+        duplicate_claims = [
+            {"name": "python", "mode": "exclusive"},
+            {"name": "python", "mode": "shared"},
+        ]
+        with self.assertRaisesRegex(ValueError, "unique resource names"):
+            build_conflict_graph(
+                [
+                    self.contract("one", resources=duplicate_claims),
+                    self.contract(
+                        "two",
+                        resources=[{"name": "python", "mode": "shared"}],
+                    ),
+                ]
+            )
+
+        with self.assertRaisesRegex(ValueError, "unique resource names"):
+            TaskClaims(
+                task_id="one",
+                read_paths=(),
+                exclusive_write_paths=(),
+                generated_namespaces=(),
+                resource_claims=(
+                    ResourceClaim("python", "exclusive"),
+                    ResourceClaim("python", "shared"),
+                ),
+                integration_class="parallel_frontier",
+            )
 
     def test_graph_and_reservation_digests_are_replay_stable(self) -> None:
         contracts = [
