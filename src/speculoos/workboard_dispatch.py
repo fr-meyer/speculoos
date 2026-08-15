@@ -579,7 +579,14 @@ def apply_workboard_dispatch(
             continue
         else:
             raise RuntimeError(f"unsupported Workboard dispatch operation: {operation.action}")
-    return DispatchResult(tuple(dispatched), tuple(reconciled), True, bool(dispatched), policy_digest, plan.plan_sha256)
+    return DispatchResult(
+        tuple(dispatched),
+        tuple(reconciled),
+        bool(dispatched or reconciled),
+        bool(dispatched),
+        policy_digest,
+        plan.plan_sha256,
+    )
 
 
 __all__ = [

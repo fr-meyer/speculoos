@@ -190,6 +190,25 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 {"active_leases": [["lane-a", "lease-1"], ["lane-a", "lease-2"]]}
             )
 
+    def test_serialized_state_rejects_terminal_tasks_with_active_leases(self) -> None:
+        for terminal_field in ("completed_task_ids", "blocked_task_ids"):
+            with self.subTest(terminal_field=terminal_field):
+                with self.assertRaisesRegex(ValueError, "cannot lease a terminal task"):
+                    SupervisorState.from_mapping(
+                        {
+                            terminal_field: ["lane-a"],
+                            "active_leases": [["lane-a", "lease:lane-a:1"]],
+                            "lease_expirations": [["lane-a", 100]],
+                        }
+                    )
+
+        with self.assertRaisesRegex(ValueError, "cannot lease a terminal task"):
+            SupervisorState(
+                completed_task_ids=("lane-a",),
+                active_leases=(("lane-a", "lease:lane-a:1"),),
+                lease_expirations=(("lane-a", 100),),
+            )
+
     def test_missing_execution_results_never_claim_success(self) -> None:
         report = run_supervisor([TaskLane("unexecuted")])
         self.assertEqual(report.status, "blocked")

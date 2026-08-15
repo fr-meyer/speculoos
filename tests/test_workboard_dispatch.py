@@ -235,6 +235,42 @@ class WorkboardDispatchTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             apply_workboard_dispatch(plan, writer=FakeWriter(), policy_authority=denied, confirm=True)
 
+    def test_empty_and_blocked_apply_report_no_mutation(self) -> None:
+        authority = {"policy_digest": "b" * 64, "allowed_actions": []}
+
+        empty_pool = plan_worker_admission([], policy=WorkerPoolPolicy(max_workers=1), now=100)
+        empty_plan = plan_workboard_dispatch(
+            empty_pool,
+            card_mappings=[],
+            policy=WorkboardDispatchPolicy(max_dispatch=1),
+            now=100,
+        )
+        empty_writer = FakeWriter()
+        empty_result = apply_workboard_dispatch(
+            empty_plan, writer=empty_writer, policy_authority=authority, confirm=True
+        )
+        self.assertEqual(empty_plan.operations, ())
+        self.assertFalse(empty_result.mutation_performed)
+        self.assertFalse(empty_result.dispatch_performed)
+        self.assertEqual(empty_writer.dispatched, [])
+        self.assertEqual(empty_writer.reconciled, [])
+
+        blocked_plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1),
+            now=100,
+        )
+        blocked_writer = FakeWriter()
+        blocked_result = apply_workboard_dispatch(
+            blocked_plan, writer=blocked_writer, policy_authority=authority, confirm=True
+        )
+        self.assertEqual(blocked_plan.operation_for("task-a").action, "blocked")
+        self.assertFalse(blocked_result.mutation_performed)
+        self.assertFalse(blocked_result.dispatch_performed)
+        self.assertEqual(blocked_writer.dispatched, [])
+        self.assertEqual(blocked_writer.reconciled, [])
+
     def test_invalid_mapping_and_policy_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "contract_sha256"):
             WorkboardCardMapping.from_mapping({**self.mapping, "contract_sha256": "bad"})

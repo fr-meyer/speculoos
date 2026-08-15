@@ -205,8 +205,11 @@ class SupervisorState:
     def __post_init__(self) -> None:
         lease_tasks = {task_id for task_id, _ in self.active_leases}
         expiry_tasks = {task_id for task_id, _ in self.lease_expirations}
+        terminal_tasks = set(self.completed_task_ids) | set(self.blocked_task_ids)
         if lease_tasks != expiry_tasks:
             raise ValueError("ritournelle supervisor lease expirations must match active leases")
+        if lease_tasks & terminal_tasks:
+            raise ValueError("ritournelle supervisor state cannot lease a terminal task")
         for _, expiry in self.lease_expirations:
             _non_negative(expiry, field="lease_expiration")
 
@@ -277,11 +280,12 @@ class SupervisorState:
         attempts = tuple(sorted((_safe(key, field="attempt_task_id"), _non_negative(amount, field="attempts")) for key, amount in pairs(value.get("attempts"), field="attempts")))
         leases = tuple(sorted((_safe(key, field="lease_task_id"), _safe(token, field="lease_token")) for key, token in pairs(value.get("active_leases"), field="active_leases")))
         expirations = tuple(sorted((_safe(key, field="lease_expiry_task_id"), _non_negative(expiry, field="lease_expiration")) for key, expiry in pairs(value.get("lease_expirations"), field="lease_expirations")))
-        if {key for key, _ in leases} != {key for key, _ in expirations}:
+        lease_tasks = {key for key, _ in leases}
+        if lease_tasks != {key for key, _ in expirations}:
             raise ValueError("ritournelle supervisor lease expirations must match active leases")
         if set(completed) & set(blocked):
             raise ValueError("ritournelle supervisor state cannot mark a task completed and blocked")
-        if set(leases) and ({key for key, _ in leases} & (set(completed) | set(blocked))):
+        if lease_tasks & (set(completed) | set(blocked)):
             raise ValueError("ritournelle supervisor state cannot lease a terminal task")
         event_ids = tuple(sorted({_safe(item, field="event_id") for item in value.get("event_ids", ())}))
         history = tuple(_safe(item, field="history_event", max_length=2048) for item in value.get("history", ()))
