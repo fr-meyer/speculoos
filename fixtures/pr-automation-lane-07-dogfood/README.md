@@ -27,7 +27,8 @@ boundary.
 - changed path outside the accepted finding scope;
 - failed validation gate;
 - successful cycle with fresh exact-head validation/review evidence;
-- two failed cycles ending in explicit budget exhaustion.
+- two failed cycles with an explicitly validated intervening head transition,
+  ending in explicit budget exhaustion.
 
 The Composer receipt is a local policy fixture, not a provider invocation.
 Successful cases stop at `awaiting_manual_publication`; the fixture never

@@ -209,7 +209,40 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
         self.assertEqual(run["status"], "exhausted")
         self.assertEqual(run["reason"], "max_cycles_exhausted")
         self.assertEqual(len(run["cycle_results"]), 2)
+        self.assertEqual(run["cycle_results"][0]["reason"], "live_review_request_forbidden")
+        self.assertEqual(run["cycle_results"][0]["next_head_sha"], "2" * 40)
+        self.assertIn("cycle_1_head_transition_validated", run["transitions"])
         self.assertIn("cycle_budget_exhausted", run["transitions"])
+
+    def test_failed_cycle_cannot_advance_without_fresh_head_evidence(self):
+        document = copy.deepcopy(self.document)
+        case = next(item for item in document["cases"] if item["id"] == "cycle-exhaustion")
+        case["cycles"][0].pop("fresh_evidence")
+        case["expected"] = {"status": "blocked", "reason": "fresh_exact_head_evidence_missing"}
+
+        receipt = self.harness.run_document(document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "cycle-exhaustion")
+
+        self.assertEqual(run["status"], "blocked")
+        self.assertEqual(run["reason"], "fresh_exact_head_evidence_missing")
+        self.assertEqual(len(run["cycle_results"]), 1)
+        self.assertIn("cycle_1_head_transition_unproven", run["transitions"])
+        self.assertNotIn("cycle_2_admitted", run["transitions"])
+
+    def test_stale_fresh_review_cannot_advance_head(self):
+        document = copy.deepcopy(self.document)
+        case = next(item for item in document["cases"] if item["id"] == "cycle-exhaustion")
+        case["cycles"][0]["fresh_evidence"]["review"]["head_sha"] = "3" * 40
+        case["expected"] = {"status": "blocked", "reason": "fresh_review_evidence_stale_head"}
+
+        receipt = self.harness.run_document(document)
+        run = next(item for item in receipt["runs"] if item["case_id"] == "cycle-exhaustion")
+
+        self.assertEqual(run["status"], "blocked")
+        self.assertEqual(run["reason"], "fresh_review_evidence_stale_head")
+        self.assertEqual(len(run["cycle_results"]), 1)
+        self.assertIn("cycle_1_head_transition_unproven", run["transitions"])
+        self.assertNotIn("cycle_2_admitted", run["transitions"])
 
     def test_external_action_counters_are_zero(self):
         receipt = self.harness.run_document(self.document)

@@ -249,6 +249,8 @@ def validate_worker_receipt(
         blockers.append("worker_receipt_pull_request_mismatch")
     changed, invalid_changed_paths = _paths(record.get("changed_files"))
     allowed, invalid_allowed_paths = _paths(envelope.get("allowed_paths"))
+    if receipt_status == "succeeded" and not changed:
+        blockers.append("worker_receipt_changed_files_missing")
     if invalid_changed_paths:
         blockers.append("worker_receipt_contains_invalid_path")
     if invalid_allowed_paths:

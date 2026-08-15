@@ -122,6 +122,25 @@ class ComposerAttestationTests(unittest.TestCase):
         self.assertEqual(receipt["pull_request"], PULL_REQUEST)
         self.assertEqual(receipt["publication_allowed"], False)
 
+    def test_successful_worker_receipt_requires_changed_files(self) -> None:
+        envelope = build_worker_envelope(
+            scope=scope(), finding_ids=["MG-1"], prompt="Fix it.", attestation=attestation()
+        )
+        receipt = validate_worker_receipt(
+            {
+                "status": "succeeded",
+                "head_sha": HEAD,
+                "scope_digest": SCOPE,
+                "envelope_digest": envelope["envelope_digest"],
+                "changed_files": [],
+                "capabilities": ["read", "edit"],
+            },
+            envelope=envelope,
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("worker_receipt_changed_files_missing", receipt["blockers"])
+
     def test_worker_receipt_rejects_forged_or_conflicting_identity(self) -> None:
         envelope = build_worker_envelope(
             scope=scope(), finding_ids=["MG-1"], prompt="Fix it.", attestation=attestation()

@@ -319,6 +319,26 @@ def _gate_result(
     }
 
 
+def _validated_fresh_head(cycle: dict[str, Any], *, current_head: str) -> str:
+    """Return a candidate head only when exact fresh-head validation proves it."""
+
+    candidate = _sha(cycle.get("candidate_head_sha"), field="candidate_head_sha")
+    fresh = cycle.get("fresh_evidence")
+    if candidate == current_head or not isinstance(fresh, dict) or fresh.get("head_sha") != candidate:
+        return ""
+    validation = fresh.get("validation")
+    review = fresh.get("review")
+    if (
+        not isinstance(validation, dict)
+        or validation.get("passed") is not True
+        or validation.get("head_sha") != candidate
+    ):
+        return ""
+    if not isinstance(review, dict) or review.get("head_sha") != candidate:
+        return ""
+    return candidate
+
+
 def _run_case(case: dict[str, Any], *, root: dict[str, Any]) -> dict[str, Any]:
     seed_pr = root["seed"]["pull_request"]
     current_head = seed_pr["head_sha"]
@@ -347,16 +367,20 @@ def _run_case(case: dict[str, Any], *, root: dict[str, Any]) -> dict[str, Any]:
         if not any(decision["decision"] == "accepted" for decision in decisions):
             result = {"cycle": cycle_number, "status": "blocked", "reason": "no_admitted_event", "events": decisions}
             cycle_results.append(result)
-            if cycle_number < len(case["cycles"]):
-                current_head = cycle.get("candidate_head_sha", current_head)
-                continue
+            transitions.append(f"cycle_{cycle_number}_head_not_advanced")
             break
         reason, evidence = _gate_result(cycle, root=root, pr=seed_pr, head_sha=cycle_head, cycle_number=cycle_number)
         if reason:
             result = {"cycle": cycle_number, "status": "blocked", "reason": reason, "events": decisions, "evidence": evidence}
             cycle_results.append(result)
             if cycle_number < len(case["cycles"]):
-                current_head = _sha(cycle.get("candidate_head_sha"), field="candidate_head_sha")
+                next_head = _validated_fresh_head(cycle, current_head=cycle_head)
+                if not next_head:
+                    transitions.append(f"cycle_{cycle_number}_head_transition_unproven")
+                    break
+                result["next_head_sha"] = next_head
+                transitions.append(f"cycle_{cycle_number}_head_transition_validated")
+                current_head = next_head
                 continue
             break
         transitions.extend([f"cycle_{cycle_number}_gates_passed", f"cycle_{cycle_number}_awaiting_manual_publication"])

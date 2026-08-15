@@ -163,8 +163,9 @@
           "findings": [{"finding_id": "F-EXHAUST-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
           "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
           "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},
-          "validation": {"passed": false, "head_sha": "1111111111111111111111111111111111111111", "failed_gate": "compile"},
-          "candidate_head_sha": "2222222222222222222222222222222222222222"
+          "validation": {"passed": true, "head_sha": "1111111111111111111111111111111111111111"},
+          "candidate_head_sha": "2222222222222222222222222222222222222222",
+          "fresh_evidence": {"head_sha": "2222222222222222222222222222222222222222", "validation": {"passed": true, "head_sha": "2222222222222222222222222222222222222222"}, "review": {"state": "requested_live", "head_sha": "2222222222222222222222222222222222222222"}}
         },
         {
           "head_sha": "2222222222222222222222222222222222222222",
