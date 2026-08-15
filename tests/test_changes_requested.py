@@ -95,6 +95,13 @@ class ChangesRequestedTests(unittest.TestCase):
                 self.assertEqual(envelope["status"], "rejected")
                 self.assertIn(blocker, envelope["blockers"])
 
+    def test_rejects_noncanonical_repository_slugs(self) -> None:
+        for repository in ("owner/repo/extra", "/repo", "owner/../repo", "owner/.."):
+            with self.subTest(repository=repository):
+                envelope = normalize_changes_requested_event(review_event(repository=repository))
+                self.assertEqual(envelope["status"], "rejected")
+                self.assertIn("invalid_supplied_repository", envelope["blockers"])
+
     def test_rejects_malformed_duplicate_identity(self) -> None:
         envelope = normalize_changes_requested_event(review_event(pr_number="not-a-number"))
         self.assertEqual(envelope["status"], "rejected")

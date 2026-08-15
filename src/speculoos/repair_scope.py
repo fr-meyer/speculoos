@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 RECEIPT_SCHEMA = "speculoos.repair-validation/v1"
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 ACTIVE_FINDING_STATUSES = {
     "changes_requested",
@@ -167,10 +168,11 @@ def collect_repair_scope(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     blockers: list[str] = []
     repository = _text(payload.get("repository"))
-    if not repository or "/" not in repository or any(ch.isspace() for ch in repository):
+    repository_parts = repository.split("/")
+    if not REPO_RE.fullmatch(repository) or any(part in {".", ".."} for part in repository_parts):
         blockers.append("repository must be a canonical owner/repository slug")
     pull_request = payload.get("pull_request")
-    if not isinstance(pull_request, int) or pull_request <= 0:
+    if isinstance(pull_request, bool) or not isinstance(pull_request, int) or pull_request <= 0:
         blockers.append("pull_request must be a positive integer")
     expected_head_sha = _sha(payload.get("head_sha"))
     if not expected_head_sha:

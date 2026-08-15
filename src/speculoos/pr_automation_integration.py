@@ -129,9 +129,10 @@ def compose_integration_receipt(
     blockers: list[str] = []
     normalized_repo = _text(repository)
     normalized_head = _safe_sha(head_sha)
-    if not _REPO_RE.fullmatch(normalized_repo):
+    repository_parts = normalized_repo.split("/")
+    if not _REPO_RE.fullmatch(normalized_repo) or any(part in {".", ".."} for part in repository_parts):
         blockers.append("integration:invalid_repository")
-    if not isinstance(pull_request, int) or pull_request < 1:
+    if isinstance(pull_request, bool) or not isinstance(pull_request, int) or pull_request < 1:
         blockers.append("integration:invalid_pull_request")
     if not normalized_head:
         blockers.append("integration:missing_exact_head_sha")
@@ -151,11 +152,16 @@ def compose_integration_receipt(
 
     ledger = _mapping(lane_map.get("cycle_ledger"))
     max_cycles = ledger.get("max_cycles")
-    if max_cycles is not None and (not isinstance(max_cycles, int) or max_cycles > 2 or max_cycles < 1):
+    if max_cycles is not None and (
+        isinstance(max_cycles, bool) or not isinstance(max_cycles, int) or max_cycles > 2 or max_cycles < 1
+    ):
         blockers.append("cycle_ledger:cycle_budget_must_be_between_one_and_two")
     requested_cycle = ledger.get("requested_cycle")
-    if isinstance(requested_cycle, int) and requested_cycle > 2:
-        blockers.append("cycle_ledger:out_of_scope_cycle_requested")
+    if requested_cycle is not None:
+        if isinstance(requested_cycle, bool) or not isinstance(requested_cycle, int) or requested_cycle < 1:
+            blockers.append("cycle_ledger:requested_cycle_must_be_between_one_and_two")
+        elif requested_cycle > 2:
+            blockers.append("cycle_ledger:out_of_scope_cycle_requested")
 
     dogfood = _mapping(lane_map.get("dogfood"))
     dogfood_summary = _mapping(dogfood.get("summary"))

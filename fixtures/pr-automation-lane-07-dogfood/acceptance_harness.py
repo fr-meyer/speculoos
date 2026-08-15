@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 
 SCHEMA_VERSION = "pr-automation.dogfood.v1"
+REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 ALLOWED_EVENT_KINDS = {
     ("pull_request_review", "changes_requested"),
     ("check_run", "failure"),
@@ -68,6 +70,15 @@ def _positive_integer(mapping: dict[str, Any], key: str, *, field: str) -> int:
     return value
 
 
+def _repository_slug(value: object, *, field: str) -> str:
+    if not isinstance(value, str) or not REPOSITORY_RE.fullmatch(value):
+        raise ContractError(f"{field} must be a canonical owner/repository slug")
+    owner, repository = value.split("/", 1)
+    if owner in {".", ".."} or repository in {".", ".."}:
+        raise ContractError(f"{field} must be a canonical owner/repository slug")
+    return value
+
+
 def _object_list(mapping: dict[str, Any], key: str, *, field: str) -> list[dict[str, Any]]:
     values = mapping.get(key)
     if not isinstance(values, list):
@@ -94,8 +105,9 @@ def _validate_cycle(cycle: dict[str, Any], *, field: str) -> None:
 
     for event_index, event in enumerate(_object_list(cycle, "events", field=f"{field}.events")):
         event_field = f"{field}.events[{event_index}]"
-        for key in ("event_id", "repository", "base", "head_branch", "kind", "action"):
+        for key in ("event_id", "base", "head_branch", "kind", "action"):
             _nonempty_string(event, key, field=f"{event_field}.{key}")
+        _repository_slug(event.get("repository"), field=f"{event_field}.repository")
         _sha(event.get("head_sha"), field=f"{event_field}.head_sha")
         _positive_integer(event, "pr_number", field=f"{event_field}.pr_number")
         _positive_integer(event, "cycle", field=f"{event_field}.cycle")
@@ -158,9 +170,7 @@ def _validate_root(document: dict[str, Any]) -> None:
         raise ContractError("unsupported schema_version")
     if document.get("mode") != "provider_free_non_merge":
         raise ContractError("mode must be provider_free_non_merge")
-    repository = _required(document, "repository", str)
-    if "/" not in repository or repository.startswith("/"):
-        raise ContractError("repository must be an owner/name slug")
+    _repository_slug(document.get("repository"), field="repository")
     seed = _required(document, "seed", dict)
     pr = _required(seed, "pull_request", dict)
     _positive_integer(pr, "number", field="seed.pull_request.number")

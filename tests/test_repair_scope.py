@@ -39,6 +39,20 @@ class RepairScopeTests(unittest.TestCase):
         self.assertEqual(len(report["scope_digest"]), 64)
         self.assertEqual(report["blockers"], [])
 
+    def test_rejects_noncanonical_repository_slugs(self) -> None:
+        for repository in ("owner/repo/extra", "/repo", "owner/../repo", "owner/.."):
+            with self.subTest(repository=repository):
+                report = collect_repair_scope(payload(repository=repository))
+                self.assertEqual(report["status"], "blocked")
+                self.assertIn(
+                    "repository must be a canonical owner/repository slug", report["blockers"]
+                )
+
+    def test_rejects_boolean_pull_request_identity(self) -> None:
+        report = collect_repair_scope(payload(pull_request=True))
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("pull_request must be a positive integer", report["blockers"])
+
     def test_rejects_absent_findings(self) -> None:
         report = collect_repair_scope(payload(findings=[]))
         self.assertEqual(report["status"], "blocked")

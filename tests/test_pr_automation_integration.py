@@ -79,6 +79,46 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertIn("integration:missing_lane:mergeguez_readback", receipt["blockers"])
         self.assertIn("composer_attestation:stale_or_mismatched_head_sha", receipt["blockers"])
 
+    def test_boolean_pull_request_identity_fails_closed(self) -> None:
+        receipt = compose_integration_receipt(
+            receipts(), repository="fr-meyer/speculoos", pull_request=True, head_sha=HEAD
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("integration:invalid_pull_request", receipt["blockers"])
+
+    def test_noncanonical_repository_and_boolean_cycles_fail_closed(self) -> None:
+        for repository in ("owner/repo/extra", "/repo", "owner/../repo", "owner/.."):
+            with self.subTest(repository=repository):
+                receipt = compose_integration_receipt(
+                    receipts(), repository=repository, pull_request=314, head_sha=HEAD
+                )
+                self.assertEqual(receipt["status"], "blocked")
+                self.assertIn("integration:invalid_repository", receipt["blockers"])
+
+        max_cycle_source = receipts()
+        max_cycle_source["cycle_ledger"]["max_cycles"] = True
+        max_cycle_receipt = compose_integration_receipt(
+            max_cycle_source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD
+        )
+        self.assertIn(
+            "cycle_ledger:cycle_budget_must_be_between_one_and_two",
+            max_cycle_receipt["blockers"],
+        )
+
+        requested_cycle_source = receipts()
+        requested_cycle_source["cycle_ledger"]["requested_cycle"] = True
+        requested_cycle_receipt = compose_integration_receipt(
+            requested_cycle_source,
+            repository="fr-meyer/speculoos",
+            pull_request=314,
+            head_sha=HEAD,
+        )
+        self.assertIn(
+            "cycle_ledger:requested_cycle_must_be_between_one_and_two",
+            requested_cycle_receipt["blockers"],
+        )
+
     def test_external_permission_and_cycle_four_are_never_composed(self) -> None:
         source = receipts()
         source["publish_rereview"]["publication_allowed"] = True

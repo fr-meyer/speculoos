@@ -25,7 +25,16 @@ def attestation(**overrides: object) -> dict[str, object]:
 
 
 def scope() -> dict[str, object]:
-    return {"head_sha": HEAD, "scope_digest": SCOPE, "allowed_paths": ["src/speculoos", "tests"]}
+    return {
+        "status": "scoped",
+        "blockers": [],
+        "head_sha": HEAD,
+        "scope_digest": SCOPE,
+        "allowed_paths": ["src/speculoos", "tests"],
+        "findings": [
+            {"id": "MG-1", "status": "changes_requested", "head_sha": HEAD, "path": "src/speculoos/x.py"}
+        ],
+    }
 
 
 class ComposerAttestationTests(unittest.TestCase):
@@ -65,6 +74,20 @@ class ComposerAttestationTests(unittest.TestCase):
         self.assertEqual(envelope["selector"], "composer-2.5")
         self.assertEqual(envelope["capabilities"]["push"], False)
         self.assertEqual(len(envelope["envelope_digest"]), 64)
+
+    def test_worker_envelope_requires_exact_unique_scope_finding_ids(self) -> None:
+        cases = (
+            (["MG-UNKNOWN"], "finding_ids_do_not_match_repair_scope"),
+            ([], "finding_ids_missing"),
+            (["MG-1", "MG-1"], "finding_ids_duplicate"),
+        )
+        for finding_ids, blocker in cases:
+            with self.subTest(finding_ids=finding_ids):
+                envelope = build_worker_envelope(
+                    scope=scope(), finding_ids=finding_ids, prompt="Fix it.", attestation=attestation()
+                )
+                self.assertEqual(envelope["status"], "blocked")
+                self.assertIn(blocker, envelope["blockers"])
 
     def test_secret_like_prompt_is_rejected(self) -> None:
         envelope = build_worker_envelope(

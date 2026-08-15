@@ -24,6 +24,14 @@ def _sha(value: object) -> str:
     return text.lower() if SHA_RE.fullmatch(text) else ""
 
 
+def _repository_slug(value: object) -> str:
+    text = _text(value)
+    if not REPO_RE.fullmatch(text):
+        return ""
+    owner, repository = text.split("/", 1)
+    return text if owner not in {".", ".."} and repository not in {".", ".."} else ""
+
+
 def _positive_int(value: object) -> int | None:
     try:
         number = int(str(value).strip())
@@ -144,7 +152,7 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
             ("repo" in event, event.get("repo")),
             ("repository" in pr_payload, pr_payload.get("repository")),
         ),
-        lambda value: _text(value) if REPO_RE.fullmatch(_text(value)) else "",
+        _repository_slug,
     )
     pull_request_values, invalid_pull_request = _identity_values(
         (
@@ -213,7 +221,7 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
 
     if kind not in {"pull_request_review", "check_run", "workflow_dispatch"}:
         blockers.append("unsupported_event_kind")
-    if not REPO_RE.fullmatch(repository):
+    if not _repository_slug(repository):
         blockers.append("missing_or_invalid_repository")
     if pull_request is None:
         blockers.append("missing_pull_request_number")

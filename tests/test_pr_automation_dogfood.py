@@ -76,6 +76,26 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
                 self.assertEqual(receipt["status"], "invalid_contract")
                 self.assertIn(expected_error, receipt["error"])
 
+    def test_cli_rejects_noncanonical_repository_identities(self):
+        malformed_root = copy.deepcopy(self.document)
+        malformed_root["repository"] = "owner/repo/extra"
+
+        malformed_event = copy.deepcopy(self.document)
+        malformed_event["cases"][0]["cycles"][0]["events"][0]["repository"] = "owner/.."
+
+        for label, document, field in (
+            ("root", malformed_root, "repository"),
+            ("event", malformed_event, ".repository"),
+        ):
+            with self.subTest(label=label):
+                completed = self.run_cli_document(document)
+                self.assertEqual(completed.returncode, 2)
+                self.assertEqual(completed.stderr, "")
+                receipt = json.loads(completed.stdout)
+                self.assertEqual(receipt["status"], "invalid_contract")
+                self.assertIn(field, receipt["error"])
+                self.assertIn("canonical owner/repository slug", receipt["error"])
+
     def test_duplicate_and_stale_events_are_noops(self):
         receipt = self.harness.run_document(self.document)
         run = next(item for item in receipt["runs"] if item["case_id"] == "duplicate-and-stale-events")

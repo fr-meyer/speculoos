@@ -84,6 +84,15 @@ class PublishRereviewPlanTests(unittest.TestCase):
         self.assertNotIn("publication_proposal", report)
         self.assertNotIn("review_request_proposal", report)
 
+    def test_blocks_noncanonical_repository_slug(self) -> None:
+        report = collect_publish_rereview_plan(self._args(repo_slug="owner/.."))
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn(
+            "a valid --repo-slug or pre-publish repository is required",
+            report["blockers"],
+        )
+
     def test_blocks_pre_publish_head_drift(self) -> None:
         pre = self._pr("c" * 40)
         report = collect_publish_rereview_plan(self._args(pre_state=self._write("drift.json", pre)))

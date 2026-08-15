@@ -18,7 +18,7 @@ from .reporting import emit_report
 
 SCHEMA = "speculoos.publish-rereview-plan/v1"
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
-REPO_RE = re.compile(r"^[^/\s]+/[^/\s]+$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 PR_RE = re.compile(r"^[1-9][0-9]*$")
 PUBLICATION_STATUSES = {"published", "pushed"}
 REVIEW_REQUEST_STATUSES = {"completed", "succeeded", "success"}
@@ -175,7 +175,8 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         branch = _text(_mapping(pre_state.get("head")).get("ref"))
     if not requested_pr:
         requested_pr = _pr_number(pre_state.get("number", pre_state.get("pr")))
-    if not repo_slug or not REPO_RE.fullmatch(repo_slug):
+    repository_parts = repo_slug.split("/")
+    if not REPO_RE.fullmatch(repo_slug) or any(part in {".", ".."} for part in repository_parts):
         blockers.append("a valid --repo-slug or pre-publish repository is required")
     if not branch:
         blockers.append("a head branch is required")

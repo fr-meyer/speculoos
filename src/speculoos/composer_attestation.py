@@ -11,6 +11,7 @@ SCHEMA = "speculoos.composer-worker/v1"
 REQUIRED_SELECTOR = "composer-2.5"
 REQUIRED_PROFILE = "composer-2.5"
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
+FINDING_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 SECRET_RE = re.compile(r"(?:BEGIN .*PRIVATE KEY|(?:api[_-]?key|token|password|secret)\s*[:=]|gh[pousr]_[A-Za-z0-9_]{8,})", re.I)
 SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9_.-][A-Za-z0-9_./-]{0,240}$")
 FORBIDDEN_CAPABILITIES = {"commit", "push", "merge", "delete_branch", "request_review", "scope_expand"}
@@ -62,6 +63,28 @@ def _capabilities(value: object, *, prefix: str) -> tuple[set[str], list[str]]:
     if not REQUIRED_CAPABILITIES.issubset(capabilities):
         blockers.append(f"{prefix}_required_capabilities_missing")
     return capabilities, blockers
+
+
+def _scope_finding_ids(value: object, *, head_sha: str) -> tuple[set[str], list[str]]:
+    if not isinstance(value, list) or not value:
+        return set(), ["worker_scope_findings_missing"]
+    blockers: list[str] = []
+    finding_ids: set[str] = set()
+    for finding in value:
+        if not isinstance(finding, Mapping):
+            blockers.append("worker_scope_findings_malformed")
+            continue
+        finding_id = _text(finding.get("id"))
+        if not FINDING_ID_RE.fullmatch(finding_id):
+            blockers.append("worker_scope_findings_malformed")
+            continue
+        if finding_id in finding_ids:
+            blockers.append("worker_scope_finding_ids_ambiguous")
+            continue
+        finding_ids.add(finding_id)
+        if _sha(finding.get("head_sha")) != head_sha:
+            blockers.append("worker_scope_finding_head_mismatch")
+    return finding_ids, blockers
 
 
 def _digest(value: Mapping[str, Any]) -> str:
@@ -120,6 +143,10 @@ def build_worker_envelope(
     scope_digest = _text(scope.get("scope_digest"))
     evidence = validate_attestation(attestation, head_sha=head_sha, scope_digest=scope_digest)
     blockers = list(evidence["blockers"])
+    if _text(scope.get("status")) != "scoped":
+        blockers.append("repair_scope_not_scoped")
+    if not isinstance(scope.get("blockers"), list) or scope.get("blockers"):
+        blockers.append("repair_scope_blockers_present_or_malformed")
     text = _text(prompt)
     if not text or len(text) > 4000:
         blockers.append("prompt_missing_or_too_large")
@@ -130,9 +157,27 @@ def build_worker_envelope(
         blockers.append("allowed_scope_contains_invalid_path")
     if not allowed_paths:
         blockers.append("allowed_scope_missing")
-    ids = sorted({_text(item) for item in finding_ids if _text(item)})
-    if not ids:
+    requested_ids: list[str] = []
+    if not isinstance(finding_ids, list):
+        blockers.append("finding_ids_malformed")
+    else:
+        for item in finding_ids:
+            finding_id = _text(item)
+            if not FINDING_ID_RE.fullmatch(finding_id):
+                blockers.append("finding_ids_malformed")
+            else:
+                requested_ids.append(finding_id)
+    if not requested_ids:
         blockers.append("finding_ids_missing")
+    if len(requested_ids) != len(set(requested_ids)):
+        blockers.append("finding_ids_duplicate")
+    scope_finding_ids, scope_finding_blockers = _scope_finding_ids(
+        scope.get("findings"), head_sha=head_sha
+    )
+    blockers.extend(scope_finding_blockers)
+    if set(requested_ids) != scope_finding_ids:
+        blockers.append("finding_ids_do_not_match_repair_scope")
+    ids = sorted(set(requested_ids))
     payload = {
         "schema": SCHEMA,
         "status": "ready" if not blockers else "blocked",
