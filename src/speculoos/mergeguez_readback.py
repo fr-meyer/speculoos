@@ -14,7 +14,7 @@ from typing import Any
 
 READBACK_SCHEMA = "speculoos.mergeguez-readback/v1"
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
-_REPO_RE = re.compile(r"^[^/\s]+/[^/\s]+$")
+_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _PATH_RE = re.compile(r"^[^/\\][^\\]*$")
 _ALLOWED_FINDING_STATUSES = {"open", "changes_requested", "unresolved", "blocking"}
@@ -48,7 +48,10 @@ def _sha(value: object) -> str:
 
 def _repo(value: object) -> str:
     candidate = _text(value)
-    return candidate if _REPO_RE.fullmatch(candidate) else ""
+    if not _REPO_RE.fullmatch(candidate):
+        return ""
+    owner, repository = candidate.split("/", 1)
+    return candidate if owner not in {".", ".."} and repository not in {".", ".."} else ""
 
 
 def _positive_int(value: object) -> int | None:

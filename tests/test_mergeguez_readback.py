@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import unittest
 
 from speculoos.mergeguez_readback import READBACK_SCHEMA, collect_mergeguez_readback
 
@@ -199,3 +200,39 @@ def test_rejects_malformed_expected_identity_without_io() -> None:
     assert report["status"] == "blocked"
     assert report["provider_invoked"] is False
     assert any("expectations are required" in blocker for blocker in report["blockers"])
+
+
+def test_rejects_traversal_like_repository_components_everywhere() -> None:
+    for invalid_repository in ("../repo", "owner/..", "./repo", "owner/."):
+        data = payload()
+        data["repo"] = invalid_repository
+        data["base"] = {"repo": invalid_repository, "ref": BASE, "sha": "b" * 40}
+        data["head"] = {"repo": invalid_repository, "ref": BRANCH, "sha": HEAD}
+
+        report = collect_mergeguez_readback(
+            data,
+            expected_repository=invalid_repository,
+            expected_pull_request=PR,
+            expected_base=BASE,
+            expected_head_branch=BRANCH,
+            expected_head_sha=HEAD,
+        )
+
+        assert report["status"] == "blocked"
+        assert report["provider_invoked"] is False
+        assert any("expectations are required" in blocker for blocker in report["blockers"])
+
+
+def load_tests(
+    loader: unittest.TestLoader,
+    standard_tests: unittest.TestSuite,
+    pattern: str | None,
+) -> unittest.TestSuite:
+    """Expose the module's provider-free function tests to unittest discovery."""
+
+    del loader, standard_tests, pattern
+    suite = unittest.TestSuite()
+    for name, test in sorted(globals().items()):
+        if name.startswith("test_") and callable(test):
+            suite.addTest(unittest.FunctionTestCase(test, description=name))
+    return suite
