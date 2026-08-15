@@ -249,11 +249,24 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(uncertain.decision_for(action.action_id).reason, "inspect_before_retry")
         self.assertEqual(uncertain.decision_for(action.action_id).action, "inspect")
 
-    def test_failed_or_stale_remote_can_only_propose_bounded_retry(self) -> None:
+    def test_failed_or_stale_remote_respects_inspect_before_retry_policy(self) -> None:
         action = self.action(kind="push", attempts=1)
         failed = self.reconcile([action], observations=[self.observation(action, status="failed")])
-        self.assertEqual(failed.decision_for(action.action_id).action, "retry_proposed")
-        self.assertEqual(failed.decision_for(action.action_id).attempt, 2)
+        failed_decision = failed.decision_for(action.action_id)
+        self.assertEqual(failed_decision.action, "inspect")
+        self.assertEqual(failed_decision.reason, "inspect_before_retry")
+        self.assertEqual(failed_decision.attempt, 1)
+        self.assertEqual(failed.retry_proposals, ())
+
+        retry_allowed = self.reconcile(
+            [action],
+            observations=[self.observation(action, status="failed")],
+            policy=ReconciliationPolicy(inspect_before_retry=False),
+        )
+        retry_decision = retry_allowed.decision_for(action.action_id)
+        self.assertEqual(retry_decision.action, "retry_proposed")
+        self.assertEqual(retry_decision.attempt, 2)
+        self.assertNotEqual(failed.plan_sha256, retry_allowed.plan_sha256)
 
         exhausted = self.reconcile(
             [self.action(kind="push", attempts=2)],
@@ -263,8 +276,18 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(exhausted_decision.reason, "retry_budget_exhausted")
         self.assertEqual(exhausted_decision.action, "blocked")
 
-        stale = self.reconcile([self.action(kind="advancement")], observations=[self.observation(self.action(kind="advancement"), status="stale")])
-        self.assertEqual(stale.decision_for("action-a").action, "retry_proposed")
+        stale_action = self.action(kind="advancement")
+        stale = self.reconcile(
+            [stale_action],
+            observations=[self.observation(stale_action, status="stale")],
+        )
+        self.assertEqual(stale.decision_for("action-a").action, "inspect")
+        stale_retry = self.reconcile(
+            [stale_action],
+            observations=[self.observation(stale_action, status="stale")],
+            policy=ReconciliationPolicy(inspect_before_retry=False),
+        )
+        self.assertEqual(stale_retry.decision_for("action-a").action, "retry_proposed")
 
     def test_exact_head_payload_and_duplicate_remote_state_fail_closed(self) -> None:
         action = self.action()

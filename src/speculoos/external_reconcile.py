@@ -831,6 +831,25 @@ def plan_reconciliation(
             )
             continue
 
+        if policy.inspect_before_retry and effective_outcome in {"failed", "stale"}:
+            decisions.append(
+                ReconciliationDecision(
+                    action.action_id,
+                    action.idempotency_key,
+                    action.kind,
+                    "inspect",
+                    effective_outcome,
+                    "inspect_before_retry",
+                    blockers=(f"retry_candidate:{retry_reason}",),
+                    attempt=attempts,
+                    remote_ids=remote_ids,
+                    observed_status=observed_status,
+                    expected_head_sha=action.expected_head_sha,
+                    observed_head_sha=observed_head,
+                )
+            )
+            continue
+
         decisions.append(
             ReconciliationDecision(
                 action.action_id,
