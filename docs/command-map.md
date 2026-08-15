@@ -5,6 +5,18 @@ CLI surface.
 
 Detailed parity status is tracked in `docs/loop-command-parity.md`.
 
+## Boundary contracts
+
+The CLI exposes a versioned `CommandRegistry` (`interface_version: 1`) so new
+command families register parser builders and handlers without editing the root
+parser's monolithic command block. Ritournelle's reducer state is exposed by
+`ritournelle_core` (`interface_version: 1`), while scheduling, lease execution,
+feature-to-`dev` integration, and bounded supervision each have independent
+versioned seams in `ritournelle_scheduler`, `ritournelle_execution`,
+`ritournelle_integration`, and `ritournelle_supervisor`. These seams preserve
+the exact-head plan binding and keep later feature lanes in disjoint modules and
+test surfaces.
+
 ## First Port
 
 | Current helper | CLI command | Mode |
