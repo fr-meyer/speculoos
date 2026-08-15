@@ -121,6 +121,9 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         self.assertEqual(select_next_contract([{"task_id": "task"}], []), {"task_id": "task"})
         self.assertIsNone(select_next_contract([{"task_id": "task"}], ["task"]))
 
+        with self.assertRaisesRegex(ValueError, "explicit schema 0.2 claims"):
+            select_ready_frontier([{"task_id": "legacy"}], policy=SchedulerPolicy(max_parallel=1))
+
     def test_legacy_selector_does_not_skip_unfinished_dependencies(self) -> None:
         contracts = [
             {"task_id": "child", "dependencies": [{"task_id": "parent"}]},

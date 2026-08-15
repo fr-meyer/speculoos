@@ -143,6 +143,10 @@ class DecompositionPlannerTests(unittest.TestCase):
         self.assertEqual(first.decision_for("a").reason, "serial_frontier")
         self.assertEqual(first.decision_for("a").blockers, ("b",))
 
+    def test_legacy_contract_requires_migration_before_parallel_planning(self) -> None:
+        with self.assertRaisesRegex(ValueError, "explicit schema 0.2 claims"):
+            plan_ready_frontier([{"task_id": "legacy"}])
+
     def test_duplicate_and_invalid_limits_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "unique task_id"):
             plan_ready_frontier([self.contract("same"), self.contract("same")])

@@ -129,12 +129,9 @@ class ConflictReservationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "claims are incomplete"):
             build_conflict_graph([{"task_id": "bad", "read_paths": []}])
 
-    def test_legacy_contracts_use_scope_writes_deterministically(self) -> None:
-        claims = TaskClaims.from_contract(
-            {"id": "legacy", "scope": {"allowed_paths": ["src/z.py", "src/a.py"]}}
-        )
-        self.assertEqual(claims.exclusive_write_paths, ("src/a.py", "src/z.py"))
-        self.assertTrue(claims.reservation_id)
+    def test_legacy_contract_requires_migration_before_conflict_planning(self) -> None:
+        with self.assertRaisesRegex(ValueError, "explicit schema 0.2 claims"):
+            TaskClaims.from_contract({"id": "legacy", "scope": {"allowed_paths": ["src/a.py"]}})
 
 
 if __name__ == "__main__":

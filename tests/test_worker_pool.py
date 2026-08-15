@@ -4,6 +4,7 @@ import unittest
 
 from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_frontier
 from speculoos.worker_pool import (
+    AdmissionCandidate,
     WorkerPoolPolicy,
     plan_worker_admission,
 )
@@ -330,6 +331,10 @@ class WorkerPoolTests(unittest.TestCase):
             ],
         )
         self.assertEqual(duplicate_lease.decision_for("new").reason, "duplicate_claim")
+
+    def test_legacy_contract_requires_migration_before_worker_admission(self) -> None:
+        with self.assertRaisesRegex(ValueError, "explicit schema 0.2 claims"):
+            AdmissionCandidate.from_contract({"task_id": "legacy"})
 
     def test_fifo_breaks_priority_ties_deterministically(self) -> None:
         plan = plan_worker_admission(

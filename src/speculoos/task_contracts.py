@@ -133,6 +133,17 @@ def normalize_task_contract(payload: dict[str, Any]) -> ContractNormalization:
     )
 
 
+def normalize_parallel_task_contract(payload: dict[str, Any]) -> ContractNormalization:
+    """Normalize only contracts with explicit parallel-execution claims."""
+
+    normalization = normalize_task_contract(payload)
+    if normalization.migration_required:
+        raise ValueError(
+            "task contract requires explicit schema 0.2 claims before parallel planning"
+        )
+    return normalization
+
+
 def validate_task_contract_claims(payload: dict[str, Any]) -> tuple[str, ...]:
     """Validate v0.2 claims while keeping unversioned legacy payloads readable."""
 
@@ -210,5 +221,6 @@ __all__ = [
     "TASK_CONTRACT_SCHEMA_VERSION",
     "ContractNormalization",
     "normalize_task_contract",
+    "normalize_parallel_task_contract",
     "validate_task_contract_claims",
 ]

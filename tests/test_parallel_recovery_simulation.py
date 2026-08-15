@@ -186,9 +186,16 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
     def test_restart_replay_is_same_plan_and_pending_state_is_not_retried(self) -> None:
         scenario = self.scenarios["restart_replay"]
         action = self.action(scenario)
-        events = [self.event(action, status=scenario["journal_status"])]
+        events = [
+            self.event(action, sequence=1, status="started"),
+            self.event(action, sequence=2, status=scenario["journal_status"]),
+        ]
+        reconstructed = [
+            self.event(action, sequence=1, status="started"),
+            self.event(action, sequence=2, status=scenario["journal_status"]),
+        ]
         first = self.reconcile([action], journal_events=events)
-        second = self.reconcile([action], journal_events=list(reversed(events)))
+        second = self.reconcile([action], journal_events=reconstructed)
         self.assertEqual(first.plan_sha256, second.plan_sha256)
         self.assertEqual(first.decision_for(action.action_id).action, "inspect")
         self.assertEqual(first.decision_for(action.action_id).outcome, "indeterminate")
@@ -197,6 +204,8 @@ class ParallelRecoverySimulationTests(unittest.TestCase):
 
         checkpoint = replay_journal(events)
         self.assertEqual(checkpoint.latest_by_key[action.idempotency_key].outcome, "pending")
+        with self.assertRaisesRegex(ValueError, "supplied order"):
+            replay_journal(reversed(events))
 
     def test_all_external_kinds_fail_closed_on_duplicate_remote_state(self) -> None:
         for kind in ("push", "pr", "review", "merge", "advancement", "cleanup"):

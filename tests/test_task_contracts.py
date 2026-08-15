@@ -5,6 +5,7 @@ import unittest
 from speculoos.task_contracts import (
     TASK_CONTRACT_INTERFACE_VERSION,
     TASK_CONTRACT_SCHEMA_VERSION,
+    normalize_parallel_task_contract,
     normalize_task_contract,
     validate_task_contract_claims,
 )
@@ -47,6 +48,8 @@ class TaskContractTests(unittest.TestCase):
         self.assertTrue(normalized.migration_required)
         self.assertEqual(validate_task_contract_claims({"task_id": "legacy"}), ())
         self.assertEqual(normalized.payload["integration_class"], "feature_to_dev")
+        with self.assertRaisesRegex(ValueError, "explicit schema 0.2 claims"):
+            normalize_parallel_task_contract({"task_id": "legacy"})
 
     def test_declared_v02_contract_cannot_omit_parallel_claims(self) -> None:
         errors = validate_task_contract_claims({"task_id": "v02", "schema_version": "0.2"})

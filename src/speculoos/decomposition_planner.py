@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from .task_contracts import normalize_task_contract, validate_task_contract_claims
+from .task_contracts import normalize_parallel_task_contract, validate_task_contract_claims
 from .task_metadata import TASK_ID_RE, canonical_payload_sha256
 
 TERMINAL_SUCCESS_STATUSES = {"completed"}
@@ -39,7 +39,7 @@ class PlannedTask:
         errors = validate_task_contract_claims(contract)
         if errors:
             raise ValueError("; ".join(errors))
-        normalized = normalize_task_contract(contract).payload
+        normalized = normalize_parallel_task_contract(contract).payload
         task_id = _text(normalized.get("task_id") or normalized.get("id"))
         episode_id = _text(normalized.get("episode_id") or normalized.get("id") or task_id)
         status = _text(normalized.get("status")) or "planned"

@@ -7,7 +7,7 @@ from typing import Any, Iterable, Mapping
 
 from .conflict_reservations import build_conflict_graph
 from .decomposition_planner import plan_ready_frontier
-from .task_contracts import normalize_task_contract
+from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import canonical_payload_sha256
 
 SCHEDULER_INTERFACE_VERSION = "1"
@@ -83,7 +83,7 @@ class SchedulingFacts:
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any]) -> "SchedulingFacts":
-        normalized = normalize_task_contract(dict(contract)).payload
+        normalized = normalize_parallel_task_contract(dict(contract)).payload
         task_id = _text(normalized.get("task_id") or normalized.get("id"))
         resources = normalized.get("resource_claims", [])
         if not isinstance(resources, list):

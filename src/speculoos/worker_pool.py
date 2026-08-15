@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
 from .ritournelle_scheduler import SchedulerPlan
-from .task_contracts import normalize_task_contract
+from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import canonical_payload_sha256
 
 WORKER_POOL_INTERFACE_VERSION = "1"
@@ -158,7 +158,7 @@ class AdmissionCandidate:
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any], *, queue_position: int = 0) -> "AdmissionCandidate":
-        normalized = normalize_task_contract(dict(contract)).payload
+        normalized = normalize_parallel_task_contract(dict(contract)).payload
         claims = normalized.get("resource_claims", [])
         return cls.from_mapping(
             {
