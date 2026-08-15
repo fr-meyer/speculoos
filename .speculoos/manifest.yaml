@@ -1,16 +1,16 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: autonomy-parallel-plan-v2
+canonical_task: null
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-next-autonomy-parallel-plan-v2
+  working_branch: null
   default_branch: main
 status:
-  phase: in_review
-  pret_a_coder: ready
+  phase: idle
+  pret_a_coder: idle
   blocker_summary: []
 publication_policy:
   repository_visibility: private-during-bootstrap
@@ -85,14 +85,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: in_review
+    status: none-active
     base_branch: dev
-    head_branch: speculoos/pr-next-autonomy-parallel-plan-v2
+    head_branch: null
     default_branch: main
     stacked_on_pull_request: null
-    pull_request: 306
+    pull_request: null
     head_sha: null
-    head_sha_source: Live PR #306 exact-head readback is supplied to review and merge gates; no self-referential SHA is committed
+    head_sha_source: null
   vibe_kanban:
     enabled: planned
     status: local-apply-adapter-available
@@ -116,8 +116,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: autonomy-parallel-plan-v2
+current_task: null
 next_task: parallel-module-boundaries-v1
-current_task_metadata: .speculoos/tasks/autonomy-parallel-plan-v2.yaml
+current_task_metadata: null
 role_model_contract: .speculoos/role-models.yaml
 surfaces_local_only: false
