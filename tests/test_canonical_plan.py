@@ -27,6 +27,14 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(dir=self.repo)
         root = Path(temp.name)
         shutil.copytree(self.repo / ".speculoos", root / ".speculoos")
+        manifest_path = root / ".speculoos/manifest.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        manifest["canonical_task"] = "autonomy-parallel-plan-v2"
+        manifest["current_task"] = "autonomy-parallel-plan-v2"
+        manifest["current_task_metadata"] = ".speculoos/tasks/autonomy-parallel-plan-v2.yaml"
+        manifest_path.write_text(
+            yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8"
+        )
         subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
         subprocess.run(["git", "-C", str(root), "config", "user.name", "Canonical Tests"], check=True)
         subprocess.run(["git", "-C", str(root), "config", "user.email", "canonical-tests@example.invalid"], check=True)
@@ -78,6 +86,20 @@ class CanonicalPlanValidationTests(unittest.TestCase):
         report = self._run(paths)
         self.assertEqual(report["status"], "ok", report["blockers"])
         self.assertTrue(any(check["name"] == "publication_metadata_consistency" and "external --expected-head authority" in check["detail"] for check in report["checks"]))
+
+    def test_idle_manifest_rejects_stale_explicit_task_bundle(self) -> None:
+        temp, paths = self._bundle()
+        self.addCleanup(temp.cleanup)
+        manifest = self._load(paths["manifest"])
+        manifest["canonical_task"] = None
+        manifest["current_task"] = None
+        manifest["current_task_metadata"] = None
+        self._dump(paths["manifest"], manifest)
+        self._commit_test_changes()
+        report = self._run(paths)
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("Croquis task_id and manifest canonical_task diverge", report["blockers"])
+        self.assertIn("canonical task metadata id does not match manifest canonical_task", report["blockers"])
 
     def test_custom_artifact_paths_match_task_metadata(self) -> None:
         temp, paths = self._bundle()
