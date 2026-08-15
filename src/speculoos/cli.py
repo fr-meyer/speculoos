@@ -57,6 +57,7 @@ from .planners import (
 from .preflight import preflight_command
 from .publish_check import publish_check_command
 from .publish_review import publish_review_command
+from .publish_rereview_plan import publish_rereview_plan_command
 from .release_evidence import release_evidence_command
 from .request_review import request_review_command
 from .reprise import reprise_command
@@ -2169,6 +2170,20 @@ def build_parser() -> argparse.ArgumentParser:
     publish_review_parser.add_argument("--dry-run", action="store_true", help="Plan without branch push, PR creation, or review request.")
     publish_review_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
+    publish_rereview_plan_parser = subparsers.add_parser(
+        "publish-rereview-plan",
+        help="Plan a guarded publish-and-re-review cycle from mocked broker receipts without writes.",
+    )
+    add_common_repo_options(publish_rereview_plan_parser)
+    publish_rereview_plan_parser.add_argument("--branch", help="Expected PR head branch.")
+    publish_rereview_plan_parser.add_argument("--pr", help="Expected pull request number.")
+    publish_rereview_plan_parser.add_argument("--expected-old-head-sha", help="Expected exact pre-publication head SHA.")
+    publish_rereview_plan_parser.add_argument("--pre-state", required=True, help="Mocked pre-publication broker PR-state JSON.")
+    publish_rereview_plan_parser.add_argument("--publication-receipt", required=True, help="Mocked guarded-publication receipt JSON.")
+    publish_rereview_plan_parser.add_argument("--review-request-receipt", required=True, help="Mocked exact-head review-request receipt JSON.")
+    publish_rereview_plan_parser.add_argument("--post-state", required=True, help="Mocked post-request broker PR-state JSON.")
+    publish_rereview_plan_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+
     start_parser = subparsers.add_parser("start", help="Plan a task start without writing.")
     add_common_repo_options(start_parser)
     start_parser.add_argument("--task")
@@ -2917,6 +2932,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return publish_check_command(args)
     if args.command == "publish-review":
         return publish_review_command(args)
+    if args.command == "publish-rereview-plan":
+        return publish_rereview_plan_command(args)
     if args.command == "start":
         return start_command(args)
     if args.command == "cockpit-plan":

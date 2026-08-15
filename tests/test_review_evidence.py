@@ -29,7 +29,11 @@ class ReviewEvidenceTests(unittest.TestCase):
         include_self_managed: bool = False,
         self_managed_status: str = "approved",
         self_managed_head_sha: str = "a" * 40,
+        include_pullfrog: bool = True,
     ) -> Path:
+        # Kept as a compatibility knob for older reviewer-group fixtures.
+        # Pullfrog is retired and is intentionally not materialized here.
+        del include_pullfrog
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         repo = Path(temp.name)
