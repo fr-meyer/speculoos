@@ -11,6 +11,7 @@ SCHEMA = "speculoos.composer-worker/v1"
 REQUIRED_SELECTOR = "composer-2.5"
 REQUIRED_PROFILE = "composer-2.5"
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 FINDING_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 SECRET_RE = re.compile(r"(?:BEGIN .*PRIVATE KEY|(?:api[_-]?key|token|password|secret)\s*[:=]|gh[pousr]_[A-Za-z0-9_]{8,})", re.I)
 SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9_.-][A-Za-z0-9_./-]{0,240}$")
@@ -26,6 +27,20 @@ def _text(value: object) -> str:
 def _sha(value: object) -> str:
     text = _text(value)
     return text.lower() if SHA_RE.fullmatch(text) else ""
+
+
+def _repository_slug(value: object) -> str:
+    text = _text(value)
+    if not REPO_RE.fullmatch(text):
+        return ""
+    owner, repository = text.split("/", 1)
+    return text if owner not in {".", ".."} and repository not in {".", ".."} else ""
+
+
+def _positive_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    return value
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -140,9 +155,15 @@ def build_worker_envelope(
     """Build a bounded worker input or a fail-closed refusal."""
 
     head_sha = _sha(scope.get("head_sha"))
+    repository = _repository_slug(scope.get("repository"))
+    pull_request = _positive_int(scope.get("pull_request"))
     scope_digest = _text(scope.get("scope_digest"))
     evidence = validate_attestation(attestation, head_sha=head_sha, scope_digest=scope_digest)
     blockers = list(evidence["blockers"])
+    if not repository:
+        blockers.append("repair_scope_repository_missing_or_invalid")
+    if pull_request is None:
+        blockers.append("repair_scope_pull_request_missing_or_invalid")
     if _text(scope.get("status")) != "scoped":
         blockers.append("repair_scope_not_scoped")
     if not isinstance(scope.get("blockers"), list) or scope.get("blockers"):
@@ -182,6 +203,8 @@ def build_worker_envelope(
         "schema": SCHEMA,
         "status": "ready" if not blockers else "blocked",
         "selector": REQUIRED_SELECTOR,
+        "repository": repository,
+        "pull_request": pull_request,
         "profile": REQUIRED_PROFILE,
         "head_sha": head_sha,
         "scope_digest": scope_digest,
@@ -204,6 +227,12 @@ def validate_worker_receipt(
 
     blockers: list[str] = []
     record = _mapping(receipt)
+    repository = _repository_slug(envelope.get("repository"))
+    pull_request = _positive_int(envelope.get("pull_request"))
+    if not repository:
+        blockers.append("worker_envelope_repository_invalid")
+    if pull_request is None:
+        blockers.append("worker_envelope_pull_request_invalid")
     if _text(envelope.get("status")) != "ready":
         blockers.append("worker_envelope_not_ready")
     receipt_status = _text(record.get("status"))
@@ -214,6 +243,10 @@ def validate_worker_receipt(
     for key in ("head_sha", "scope_digest", "envelope_digest"):
         if _text(record.get(key)) != _text(envelope.get(key)):
             blockers.append(f"worker_receipt_{key}_mismatch")
+    if "repository" in record and _repository_slug(record.get("repository")) != repository:
+        blockers.append("worker_receipt_repository_mismatch")
+    if "pull_request" in record and _positive_int(record.get("pull_request")) != pull_request:
+        blockers.append("worker_receipt_pull_request_mismatch")
     changed, invalid_changed_paths = _paths(record.get("changed_files"))
     allowed, invalid_allowed_paths = _paths(envelope.get("allowed_paths"))
     if invalid_changed_paths:
@@ -231,6 +264,8 @@ def validate_worker_receipt(
     return {
         "schema": SCHEMA,
         "status": "accepted" if not blockers else "blocked",
+        "repository": repository,
+        "pull_request": pull_request,
         "head_sha": _sha(envelope.get("head_sha")),
         "scope_digest": _text(envelope.get("scope_digest")),
         "changed_files": changed,

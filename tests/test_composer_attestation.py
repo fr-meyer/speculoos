@@ -6,6 +6,8 @@ from speculoos.composer_attestation import build_worker_envelope, validate_attes
 
 
 HEAD = "a" * 40
+REPOSITORY = "fr-meyer/speculoos"
+PULL_REQUEST = 318
 SCOPE = "b" * 64
 
 
@@ -27,6 +29,8 @@ def attestation(**overrides: object) -> dict[str, object]:
 def scope() -> dict[str, object]:
     return {
         "status": "scoped",
+        "repository": REPOSITORY,
+        "pull_request": PULL_REQUEST,
         "blockers": [],
         "head_sha": HEAD,
         "scope_digest": SCOPE,
@@ -72,6 +76,8 @@ class ComposerAttestationTests(unittest.TestCase):
         )
         self.assertEqual(envelope["status"], "ready")
         self.assertEqual(envelope["selector"], "composer-2.5")
+        self.assertEqual(envelope["repository"], REPOSITORY)
+        self.assertEqual(envelope["pull_request"], PULL_REQUEST)
         self.assertEqual(envelope["capabilities"]["push"], False)
         self.assertEqual(len(envelope["envelope_digest"]), 64)
 
@@ -112,7 +118,42 @@ class ComposerAttestationTests(unittest.TestCase):
             envelope=envelope,
         )
         self.assertEqual(receipt["status"], "accepted")
+        self.assertEqual(receipt["repository"], REPOSITORY)
+        self.assertEqual(receipt["pull_request"], PULL_REQUEST)
         self.assertEqual(receipt["publication_allowed"], False)
+
+    def test_worker_receipt_rejects_forged_or_conflicting_identity(self) -> None:
+        envelope = build_worker_envelope(
+            scope=scope(), finding_ids=["MG-1"], prompt="Fix it.", attestation=attestation()
+        )
+        raw_receipt = {
+            "status": "succeeded",
+            "head_sha": HEAD,
+            "scope_digest": SCOPE,
+            "envelope_digest": envelope["envelope_digest"],
+            "changed_files": ["src/speculoos/x.py"],
+            "capabilities": ["read", "edit"],
+        }
+
+        forged_envelope = dict(envelope)
+        forged_envelope.pop("repository")
+        forged_envelope["pull_request"] = 0
+        forged = validate_worker_receipt(raw_receipt, envelope=forged_envelope)
+        self.assertEqual(forged["status"], "blocked")
+        self.assertIn("worker_envelope_repository_invalid", forged["blockers"])
+        self.assertIn("worker_envelope_pull_request_invalid", forged["blockers"])
+
+        conflicting = validate_worker_receipt(
+            {
+                **raw_receipt,
+                "repository": "attacker/repository",
+                "pull_request": PULL_REQUEST + 1,
+            },
+            envelope=envelope,
+        )
+        self.assertEqual(conflicting["status"], "blocked")
+        self.assertIn("worker_receipt_repository_mismatch", conflicting["blockers"])
+        self.assertIn("worker_receipt_pull_request_mismatch", conflicting["blockers"])
 
     def test_failed_worker_receipt_cannot_be_accepted(self) -> None:
         envelope = build_worker_envelope(

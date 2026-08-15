@@ -3,7 +3,11 @@ from __future__ import annotations
 import copy
 import unittest
 
-from speculoos.pr_automation_integration import REQUIRED_LANES, compose_integration_receipt
+from speculoos.pr_automation_integration import (
+    LANE_ENVELOPE_SCHEMA,
+    REQUIRED_LANES,
+    compose_integration_receipt,
+)
 from speculoos.repair_scope import collect_repair_validation
 
 
@@ -15,6 +19,7 @@ PULL_REQUEST = 314
 def receipts() -> dict[str, dict[str, object]]:
     result = {
         lane: {
+            "schema": LANE_ENVELOPE_SCHEMA,
             "lane": lane,
             "status": "passed",
             "repository": REPOSITORY,
@@ -27,6 +32,7 @@ def receipts() -> dict[str, dict[str, object]]:
     }
     result["cycle_ledger"].update({"max_cycles": 2, "status": "completed"})
     result["dogfood"] = {
+        "schema": LANE_ENVELOPE_SCHEMA,
         "lane": "dogfood",
         "repository": REPOSITORY,
         "pull_request": PULL_REQUEST,

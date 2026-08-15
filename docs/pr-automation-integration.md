@@ -18,16 +18,27 @@ The receipt requires:
 7. `dogfood`
 
 Use `speculoos.pr_automation_integration.compose_integration_receipt` with
-already-sanitized lane receipts and the exact repository, PR number, and head
-SHA. The result is `speculoos.pr-automation-integration/v1` and is safe to
-serialize as a local run receipt.
+the actual sanitized producer receipts (or explicit common envelopes) and the
+exact repository, PR number, and pre-publication head SHA. The result is
+`speculoos.pr-automation-integration/v1` and is safe to serialize as a local
+run receipt.
 
-Each receipt must include canonical `repository` and positive integer
-`pull_request` fields equal to the integration identity, `lane` (or `lane_id`)
-equal to its key, and an exact head binding (`head_sha`, `expected_head_sha`,
-`fresh_head_sha`, or `reviewed_head_sha`) equal to the integration head.
-Status-only receipts, cross-repository or cross-PR evidence, and invalid
-path/head values are rejected rather than silently narrowed or inferred.
+Schema-aware adapters extract identity only from the producer's validated
+fields: the admitted event, Mergeguez readback facts, Composer worker receipt,
+repair validation receipt, publish/re-review facts, bound cycle-ledger snapshot,
+and dogfood identity. The publish/re-review adapter binds its old head to the
+integration head while retaining fresh-head validation inside that producer.
+Composer worker receipts and cycle-ledger snapshots emit their own durable
+repository, PR, and head bindings; no adapter invents missing identity.
+
+An explicit common envelope must use `speculoos.pr-automation-lane/v1` and
+include canonical `repository` and positive
+integer `pull_request` fields equal to the integration identity, `lane` (or
+`lane_id`) equal to its key, and an exact head binding (`head_sha`,
+`expected_head_sha`, `fresh_head_sha`, or `reviewed_head_sha`) equal to the
+integration head. Status-only receipts, unsupported producer schemas,
+cross-repository or cross-PR evidence, and invalid path/head values are rejected
+rather than silently narrowed or inferred.
 
 Successful receipt statuses are lane-specific: `event_idempotency` accepts
 `accepted`, `admitted`, or `passed`; `mergeguez_readback` accepts `ok` or
@@ -49,7 +60,10 @@ include nested repair receipts such as `publication.allowed`.
 From the integration worktree:
 
 ```text
-PYTHONPATH=src python -m unittest tests.test_pr_automation_integration tests.test_pr_automation_dogfood -v
+PYTHONPATH=src python -m unittest \
+  tests.test_pr_automation_integration \
+  tests.test_pr_automation_actual_integration \
+  tests.test_pr_automation_dogfood -v
 PYTHONPATH=src python -m unittest discover -s tests -q
 ```
 

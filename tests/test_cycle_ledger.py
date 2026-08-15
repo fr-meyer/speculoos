@@ -17,7 +17,13 @@ from speculoos.cycle_ledger import (
 
 class CycleLedgerTests(unittest.TestCase):
     def ledger(self, *, policy: LedgerPolicy | None = None) -> CycleLedger:
-        ledger = CycleLedger("inst/repo/pr-228/head-a/cycle-ledger", policy)
+        ledger = CycleLedger(
+            "inst/repo/pr-228/head-a/cycle-ledger",
+            policy,
+            repository="fr-meyer/speculoos",
+            pull_request=228,
+            head_sha="a" * 40,
+        )
         ledger.start_cycle(1, now=100)
         return ledger
 
@@ -74,6 +80,9 @@ class CycleLedgerTests(unittest.TestCase):
             ledger.complete("old-lease", now=106)
         completed = ledger.complete("new-lease", now=106, evidence={"token": "sk-not-stored"})
         self.assertEqual(completed["status"], "completed")
+        self.assertEqual(completed["repository"], "fr-meyer/speculoos")
+        self.assertEqual(completed["pull_request"], 228)
+        self.assertEqual(completed["head_sha"], "a" * 40)
         serialized = json.dumps(completed, sort_keys=True)
         self.assertNotIn("sk-not-stored", serialized)
         self.assertNotIn("old-lease", serialized)
@@ -139,6 +148,9 @@ class CycleLedgerTests(unittest.TestCase):
         bad_attempt = [copy.deepcopy(event) for event in claimed.events]
         bad_attempt[-1]["attempt_in_cycle"] = 3
 
+        wrong_identity = [copy.deepcopy(event) for event in claimed.events]
+        wrong_identity[-1]["pull_request"] = 229
+
         budgeted = self.ledger()
         budgeted.claim("lease-one", now=101)
         budgeted.reserve_budget("lease-one", 1, now=102)
@@ -187,6 +199,7 @@ class CycleLedgerTests(unittest.TestCase):
         for label, events in (
             ("cycle_above_policy", bad_cycle),
             ("attempt_above_policy", bad_attempt),
+            ("identity_mismatch", wrong_identity),
             ("negative_budget", negative_budget),
             ("excessive_budget", excessive_budget),
             ("unsupported_terminal", unsupported_terminal),

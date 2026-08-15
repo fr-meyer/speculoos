@@ -29,6 +29,7 @@ Run the combined checks locally:
 ```bash
 PYTHONPATH=src python3 -m unittest -v \
   tests/test_pr_automation_integration.py \
+  tests/test_pr_automation_actual_integration.py \
   tests/test_changes_requested.py \
   tests/test_mergeguez_readback.py \
   tests/test_repair_scope.py \

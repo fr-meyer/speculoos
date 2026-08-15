@@ -18,6 +18,8 @@ RETRYABLE_STATUSES = frozenset({"ready", "retry_wait"})
 SAFE_RUN_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,180}$")
 SAFE_DIGEST = re.compile(r"^[0-9a-f]{16}$")
 SAFE_REASON = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+SAFE_REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+SAFE_HEAD_SHA = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 
 
 class CycleLedgerError(ValueError):
@@ -116,10 +118,36 @@ class CycleLedger:
     schema_version = "0.1"
     kind = "speculoos.cycle-ledger"
 
-    def __init__(self, run_key: str, policy: LedgerPolicy | None = None) -> None:
+    def __init__(
+        self,
+        run_key: str,
+        policy: LedgerPolicy | None = None,
+        *,
+        repository: str = "",
+        pull_request: int | None = None,
+        head_sha: str = "",
+    ) -> None:
         if not SAFE_RUN_KEY.fullmatch(run_key):
             raise ValueError("run_key must be a bounded safe identifier")
+        repository = str(repository).strip()
+        head_sha = str(head_sha).strip().lower()
+        identity_supplied = bool(repository or pull_request is not None or head_sha)
+        repository_parts = repository.split("/")
+        if identity_supplied and (
+            not SAFE_REPOSITORY.fullmatch(repository)
+            or any(part in {".", ".."} for part in repository_parts)
+        ):
+            raise ValueError("repository must be a canonical owner/repository slug")
+        if identity_supplied and (
+            isinstance(pull_request, bool) or not isinstance(pull_request, int) or pull_request < 1
+        ):
+            raise ValueError("pull_request must be a positive integer")
+        if identity_supplied and not SAFE_HEAD_SHA.fullmatch(head_sha):
+            raise ValueError("head_sha must be an exact 40- or 64-character SHA")
         self.run_key = run_key
+        self.repository = repository
+        self.pull_request = pull_request
+        self.head_sha = head_sha
         self.policy = policy or LedgerPolicy()
         self.status = "ready"
         self.cycle = 0
@@ -143,10 +171,20 @@ class CycleLedger:
     ) -> "CycleLedger":
         """Rebuild a ledger from its sanitized event stream."""
 
-        ledger = cls(run_key, policy)
+        records: list[dict[str, Any]] = []
         for event in events:
             if not isinstance(event, dict):
                 raise CycleLedgerError("ledger events must be objects")
+            records.append(dict(event))
+        first = records[0] if records else {}
+        ledger = cls(
+            run_key,
+            policy,
+            repository=str(first.get("repository") or ""),
+            pull_request=first.get("pull_request"),
+            head_sha=str(first.get("head_sha") or ""),
+        )
+        for event in records:
             ledger._apply_event(event)
             ledger._events.append(dict(event))
         return ledger
@@ -154,7 +192,7 @@ class CycleLedger:
     def snapshot(self) -> dict[str, Any]:
         """Return sanitized durable run evidence."""
 
-        return {
+        snapshot = {
             "schema_version": self.schema_version,
             "kind": self.kind,
             "run_key": self.run_key,
@@ -185,6 +223,13 @@ class CycleLedger:
             "notifications": [dict(item) for item in self._notifications],
             "events": [dict(event) for event in self._events],
         }
+        if self.repository:
+            snapshot.update(
+                repository=self.repository,
+                pull_request=self.pull_request,
+                head_sha=self.head_sha,
+            )
+        return snapshot
 
     @property
     def events(self) -> tuple[dict[str, Any], ...]:
@@ -431,6 +476,12 @@ class CycleLedger:
             "event": event,
             "at": int(now),
         }
+        if self.repository:
+            record.update(
+                repository=self.repository,
+                pull_request=self.pull_request,
+                head_sha=self.head_sha,
+            )
         record.update(payload)
         notification = record.get("notification")
         if notification:
@@ -448,6 +499,18 @@ class CycleLedger:
     def _apply_event(self, event: dict[str, Any]) -> None:
         if event.get("schema_version") != self.schema_version:
             raise CycleLedgerError("unsupported ledger event schema")
+        event_has_identity = any(
+            field in event for field in ("repository", "pull_request", "head_sha")
+        )
+        if self.repository:
+            if (
+                event.get("repository") != self.repository
+                or event.get("pull_request") != self.pull_request
+                or event.get("head_sha") != self.head_sha
+            ):
+                raise CycleLedgerError("ledger event identity binding mismatch")
+        elif event_has_identity:
+            raise CycleLedgerError("ledger event contains an incomplete identity binding")
         sequence = _event_int(event, "seq", minimum=1)
         if sequence != len(self._events) + 1:
             raise CycleLedgerError("ledger event sequence is not contiguous")

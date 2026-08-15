@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 INTEGRATION_SCHEMA = "speculoos.pr-automation-integration/v1"
+LANE_ENVELOPE_SCHEMA = "speculoos.pr-automation-lane/v1"
 REQUIRED_LANES = (
     "event_idempotency",
     "mergeguez_readback",
@@ -49,6 +50,15 @@ def _safe_sha(value: object) -> str:
     return candidate if _SHA_RE.fullmatch(candidate) else ""
 
 
+def _positive_int(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    candidate = _text(value)
+    return int(candidate) if re.fullmatch(r"[1-9][0-9]*", candidate) else None
+
+
 def _status(record: Mapping[str, Any]) -> str:
     return _safe_code(record.get("status") or record.get("state") or record.get("result"))
 
@@ -65,17 +75,127 @@ def _contains_enabled_flag(value: object, flags: set[str]) -> bool:
     return False
 
 
+def _adapt_lane_receipt(
+    lane: str,
+    record: Mapping[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Adapt a real lane producer receipt into the common identity envelope."""
+
+    if _text(record.get("lane") or record.get("lane_id")):
+        adapter_blockers = []
+        if _text(record.get("schema")) != LANE_ENVELOPE_SCHEMA:
+            adapter_blockers.append("unsupported_common_envelope_schema")
+        return dict(record), adapter_blockers
+
+    adapted: dict[str, Any] = {"lane": lane}
+    adapter_blockers: list[str] = []
+    if lane == "event_idempotency":
+        event = _mapping(record.get("event"))
+        if not event and _text(record.get("schema")) == "speculoos.changes-requested/v1":
+            event = record
+        if _text(event.get("schema")) != "speculoos.changes-requested/v1":
+            adapter_blockers.append("unsupported_producer_schema")
+        if _text(event.get("status")) != "accepted":
+            adapter_blockers.append("producer_contract_not_passed")
+        adapted.update(
+            status=_status(record),
+            repository=_text(event.get("repository")),
+            pull_request=event.get("pull_request"),
+            head_sha=_text(event.get("head_sha")),
+            correlation_key=_text(event.get("correlation_key")),
+        )
+    elif lane == "mergeguez_readback":
+        facts = _mapping(record.get("facts"))
+        if _text(record.get("schema")) != "speculoos.mergeguez-readback/v1":
+            adapter_blockers.append("unsupported_producer_schema")
+        adapted.update(
+            status=_status(record),
+            repository=_text(facts.get("repository")),
+            pull_request=facts.get("pull_request"),
+            head_sha=_text(facts.get("head_sha")),
+        )
+    elif lane == "composer_attestation":
+        if _text(record.get("schema")) != "speculoos.composer-worker/v1":
+            adapter_blockers.append("unsupported_producer_schema")
+        adapted.update(
+            status=_status(record),
+            repository=_text(record.get("repository")),
+            pull_request=record.get("pull_request"),
+            head_sha=_text(record.get("head_sha")),
+            scope_digest=_text(record.get("scope_digest")),
+        )
+    elif lane == "repair_scope_validation":
+        if _text(record.get("schema")) != "speculoos.repair-validation/v1":
+            adapter_blockers.append("unsupported_producer_schema")
+        adapted.update(
+            status=_status(record),
+            repository=_text(record.get("repository")),
+            pull_request=record.get("pull_request"),
+            head_sha=_text(record.get("head_sha")),
+            scope_digest=_text(record.get("scope_digest")),
+        )
+    elif lane == "publish_rereview":
+        facts = _mapping(record.get("facts"))
+        if _text(record.get("schema")) != "speculoos.publish-rereview-plan/v1":
+            adapter_blockers.append("unsupported_producer_schema")
+        adapted.update(
+            status=_status(record),
+            repository=_text(record.get("repo_slug")),
+            pull_request=_positive_int(facts.get("pr")),
+            head_sha=_text(facts.get("old_head_sha")),
+        )
+    elif lane == "cycle_ledger":
+        if (
+            _text(record.get("kind")) != "speculoos.cycle-ledger"
+            or _text(record.get("schema_version")) != "0.1"
+        ):
+            adapter_blockers.append("unsupported_producer_schema")
+        adapted.update(
+            status=_status(record),
+            repository=_text(record.get("repository")),
+            pull_request=record.get("pull_request"),
+            head_sha=_text(record.get("head_sha")),
+        )
+    elif lane == "dogfood":
+        identity = _mapping(record.get("identity"))
+        summary = _mapping(record.get("summary"))
+        policy = _mapping(record.get("policy"))
+        if _text(record.get("schema_version")) != "pr-automation.dogfood.v1":
+            adapter_blockers.append("unsupported_producer_schema")
+        dogfood_passed = (
+            _text(record.get("mode")) == "provider_free_non_merge"
+            and summary.get("all_passed") is True
+            and policy.get("merge_allowed") is False
+            and policy.get("live_writes_allowed") is False
+        )
+        if not dogfood_passed:
+            adapter_blockers.append("producer_contract_not_passed")
+        adapted.update(
+            status="passed" if dogfood_passed else "blocked",
+            all_passed=dogfood_passed,
+            repository=_text(identity.get("repository")),
+            pull_request=identity.get("pr_number"),
+            head_sha=_text(identity.get("initial_head_sha")),
+        )
+    else:
+        adapter_blockers.append("unsupported_lane")
+    return adapted, adapter_blockers
+
+
 def _lane_summary(
     lane: str,
     record: Mapping[str, Any],
     *,
+    source_record: Mapping[str, Any],
     expected_repository: str,
     expected_pull_request: int,
     expected_head_sha: str,
     blockers: list[str],
 ) -> dict[str, Any]:
     status = _status(record)
-    all_passed = record.get("all_passed") is True or _mapping(record.get("summary")).get("all_passed") is True
+    all_passed = (
+        record.get("all_passed") is True or _mapping(source_record.get("summary")).get("all_passed") is True
+    )
     lane_identity = _text(record.get("lane") or record.get("lane_id"))
     lane_repository = _text(record.get("repository"))
     lane_pull_request = record.get("pull_request")
@@ -104,15 +224,15 @@ def _lane_summary(
     if not bound_head:
         blockers.append(f"{lane}:missing_exact_head_binding")
 
-    publication = _mapping(record.get("publication"))
-    if _contains_enabled_flag(record, {"publication_allowed", "write_permitted"}) or any(
+    publication = _mapping(source_record.get("publication"))
+    if _contains_enabled_flag(source_record, {"publication_allowed", "write_permitted"}) or any(
         publication.get(key) is True for key in ("allowed", "merge", "review_request")
     ):
         blockers.append(f"{lane}:publication_or_write_permission_leaked")
-    if _contains_enabled_flag(record, {"live_writes_allowed", "provider_invoked"}):
+    if _contains_enabled_flag(source_record, {"live_writes_allowed", "provider_invoked"}):
         blockers.append(f"{lane}:live_side_effect_permission_leaked")
 
-    counters = _mapping(record.get("external_actions"))
+    counters = _mapping(source_record.get("external_actions"))
     if counters and any(value not in (0, False, None) for value in counters.values()):
         blockers.append(f"{lane}:external_action_counter_nonzero")
 
@@ -164,13 +284,16 @@ def compose_integration_receipt(
     for lane in REQUIRED_LANES:
         if lane not in lane_map:
             continue
-        record = _mapping(lane_map[lane])
-        if not record:
+        source_record = _mapping(lane_map[lane])
+        if not source_record:
             blockers.append(f"{lane}:malformed_lane_receipt")
             continue
+        record, adapter_blockers = _adapt_lane_receipt(lane, source_record)
+        blockers.extend(f"{lane}:adapter_{blocker}" for blocker in adapter_blockers)
         lanes[lane] = _lane_summary(
             lane,
             record,
+            source_record=source_record,
             expected_repository=normalized_repo,
             expected_pull_request=pull_request,
             expected_head_sha=normalized_head,
@@ -212,4 +335,9 @@ def compose_integration_receipt(
     }
 
 
-__all__ = ["INTEGRATION_SCHEMA", "REQUIRED_LANES", "compose_integration_receipt"]
+__all__ = [
+    "INTEGRATION_SCHEMA",
+    "LANE_ENVELOPE_SCHEMA",
+    "REQUIRED_LANES",
+    "compose_integration_receipt",
+]
