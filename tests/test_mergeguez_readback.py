@@ -223,6 +223,50 @@ def test_rejects_traversal_like_repository_components_everywhere() -> None:
         assert any("expectations are required" in blocker for blocker in report["blockers"])
 
 
+def test_rejects_conflicting_identity_aliases() -> None:
+    data = payload()
+    data.update(
+        {
+            "repository": REPO,
+            "repo": "attacker/repository",
+            "pull_request": PR,
+            "number": PR + 1,
+            "base_branch": "release",
+            "head_branch": "attacker/branch",
+            "head_sha": "c" * 40,
+        }
+    )
+
+    report = readback(data)
+
+    assert report["status"] == "blocked"
+    for identity in ("repository", "pull_request", "base", "head_branch", "head_sha"):
+        assert f"{identity} identity aliases conflict" in report["blockers"]
+
+
+def test_rejects_malformed_identity_aliases_even_when_another_alias_is_valid() -> None:
+    data = payload()
+    data.update(
+        {
+            "repository": "owner/..",
+            "repo": REPO,
+            "pull_request": True,
+            "number": PR,
+            "base_branch": "release/..",
+            "head_branch": "bad\nbranch",
+            "head_sha": "short",
+            "initial_head_sha": "also-short",
+        }
+    )
+
+    report = readback(data)
+
+    assert report["status"] == "blocked"
+    for identity in ("repository", "pull_request", "base", "head_branch", "head_sha"):
+        assert f"{identity} identity contains a malformed alias" in report["blockers"]
+    assert "initial head SHA is malformed" in report["blockers"]
+
+
 def load_tests(
     loader: unittest.TestLoader,
     standard_tests: unittest.TestSuite,

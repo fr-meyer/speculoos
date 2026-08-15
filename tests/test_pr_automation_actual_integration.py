@@ -331,3 +331,28 @@ class ActualLaneIntegrationTests(unittest.TestCase):
             "dogfood:adapter_producer_contract_not_passed",
             dogfood_receipt["blockers"],
         )
+
+    def test_actual_producer_blocker_contracts_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = self._actual_receipts(Path(directory))
+            outputs["mergeguez_readback"].pop("blockers")
+            outputs["composer_attestation"]["blockers"] = "not-a-list"
+            outputs["repair_scope_validation"]["blockers"] = ["validation_failed"]
+
+            receipt = compose_integration_receipt(
+                outputs,
+                repository=REPOSITORY,
+                pull_request=PULL_REQUEST,
+                head_sha=HEAD,
+            )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn(
+            "mergeguez_readback:adapter_producer_blockers_missing", receipt["blockers"]
+        )
+        self.assertIn(
+            "composer_attestation:adapter_producer_blockers_malformed", receipt["blockers"]
+        )
+        self.assertIn(
+            "repair_scope_validation:adapter_producer_has_blockers", receipt["blockers"]
+        )

@@ -54,7 +54,9 @@ The composer fails closed when a lane is missing, stale, ambiguous, exposes a
 write/provider permission, reports non-zero external-action counters, or
 requests a cycle above two. Blocked or rejected receipts never satisfy a
 required lane, even when they report `all_passed=true`. Permission checks
-include nested repair receipts such as `publication.allowed`.
+include nested repair receipts such as `publication.allowed`. Producer schemas
+that emit blocker lists must supply an explicit empty list on successful
+receipts; any producer that supplies malformed or non-empty blockers is rejected.
 
 ## Local validation
 

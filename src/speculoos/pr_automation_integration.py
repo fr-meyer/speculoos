@@ -22,6 +22,17 @@ REQUIRED_LANES = (
     "cycle_ledger",
     "dogfood",
 )
+_PRODUCER_BLOCKERS_REQUIRED = frozenset(
+    {
+        "mergeguez_readback",
+        "composer_attestation",
+        "repair_scope_validation",
+        "publish_rereview",
+    }
+)
+_MANUAL_PUBLICATION_BLOCKER = (
+    "manual publication approval is required before any publish/re-review action"
+)
 _SUCCESS_STATUSES_BY_LANE = {
     "event_idempotency": frozenset({"accepted", "admitted", "passed"}),
     "mergeguez_readback": frozenset({"ok", "passed"}),
@@ -184,6 +195,24 @@ def _adapt_lane_receipt(
         )
     else:
         adapter_blockers.append("unsupported_lane")
+    producer_blockers = record.get("blockers")
+    if lane in _PRODUCER_BLOCKERS_REQUIRED and "blockers" not in record:
+        adapter_blockers.append("producer_blockers_missing")
+    elif "blockers" in record:
+        if not isinstance(producer_blockers, list):
+            adapter_blockers.append("producer_blockers_malformed")
+        elif producer_blockers and not (
+            lane == "repair_scope_validation"
+            and _status(record) == "manual_gate_required"
+            and producer_blockers == [_MANUAL_PUBLICATION_BLOCKER]
+            and _mapping(record.get("manual_gate")).get("status") == "required"
+            and _mapping(record.get("manual_gate")).get("approved") is False
+            and _mapping(record.get("manual_gate")).get("publication_allowed") is False
+            and _mapping(record.get("publication")).get("allowed") is False
+            and _mapping(record.get("publication")).get("merge") is False
+            and _mapping(record.get("publication")).get("review_request") is False
+        ):
+            adapter_blockers.append("producer_has_blockers")
     return adapted, adapter_blockers
 
 
