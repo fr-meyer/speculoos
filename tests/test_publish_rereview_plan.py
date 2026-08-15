@@ -72,13 +72,17 @@ class PublishRereviewPlanTests(unittest.TestCase):
             "head": {"repo": "fr-meyer/speculoos", "ref": "feature/repair", "sha": head_sha},
         }
 
-    def test_plans_without_writes_and_requires_manual_approval(self) -> None:
+    def test_verifies_completed_receipts_without_proposing_duplicate_writes(self) -> None:
         report = collect_publish_rereview_plan(self._args())
-        self.assertEqual(report["status"], "planned")
+        self.assertEqual(report["status"], "completed")
+        self.assertEqual(report["phase"], "post_request_verified")
         self.assertEqual(report["facts"]["fresh_head_sha"], self.new_head)
         self.assertEqual(report["facts"]["writes_performed"], [])
-        self.assertTrue(report["manual_approval"]["required"])
-        self.assertEqual(report["review_request_proposal"]["expected_head_sha"], self.new_head)
+        self.assertEqual(report["execution_boundary"]["proposed_operations"], [])
+        self.assertEqual(report["publication_evidence"]["status"], "verified_completed")
+        self.assertEqual(report["review_request_evidence"]["observed_head_sha"], self.new_head)
+        self.assertNotIn("publication_proposal", report)
+        self.assertNotIn("review_request_proposal", report)
 
     def test_blocks_pre_publish_head_drift(self) -> None:
         pre = self._pr("c" * 40)

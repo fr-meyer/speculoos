@@ -230,7 +230,7 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
     if new_head and expected_old_head and new_head == expected_old_head:
         publication_blockers.append("publication did not produce a fresh head")
     blockers.extend(publication_blockers)
-    checks.append(_check("guarded_publication_proposal", "blocked" if publication_blockers else "passed", "; ".join(publication_blockers) or "fresh head receipt verified"))
+    checks.append(_check("guarded_publication_receipt", "blocked" if publication_blockers else "passed", "; ".join(publication_blockers) or "completed publication receipt verified"))
     if not new_head:
         blockers.append("fresh head capture is unavailable")
     checks.append(_check("fresh_head_capture", "blocked" if not new_head else "passed", new_head or "missing"))
@@ -261,7 +261,7 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
     ):
         request_blockers.append("review-request receipt lacks explicit request evidence")
     blockers.extend(request_blockers)
-    checks.append(_check("exact_head_review_request_proposal", "blocked" if request_blockers else "passed", "; ".join(request_blockers) or "request receipt bound to fresh head"))
+    checks.append(_check("exact_head_review_request_receipt", "blocked" if request_blockers else "passed", "; ".join(request_blockers) or "completed request receipt bound to fresh head"))
 
     post_state = _load_json(getattr(args, "post_state", None), label="post-request", repo=repo, blockers=blockers)
     post_blockers = _stage_blockers(
@@ -290,17 +290,17 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
 
     transitions = [
         {"name": "pre_publish_re_read", "status": "blocked" if pre_blockers else "passed"},
-        {"name": "guarded_publication_proposal", "status": "blocked" if publication_blockers else "planned"},
+        {"name": "guarded_publication_receipt", "status": "blocked" if publication_blockers else "completed"},
         {"name": "fresh_head_capture", "status": "blocked" if not new_head else "passed"},
-        {"name": "exact_head_review_request_proposal", "status": "blocked" if request_blockers else "planned"},
+        {"name": "exact_head_review_request_receipt", "status": "blocked" if request_blockers else "completed"},
         {"name": "post_request_readback", "status": "blocked" if post_blockers else "passed"},
     ]
-    status = "blocked" if blockers else "planned"
+    status = "blocked" if blockers else "completed"
     report: dict[str, Any] = {
         "schema": SCHEMA,
         "command": "publish-rereview-plan",
         "status": status,
-        "phase": "blocked" if blockers else "awaiting_manual_approval",
+        "phase": "blocked" if blockers else "post_request_verified",
         "repo": str(repo),
         "repo_slug": repo_slug,
         "facts": {
@@ -316,33 +316,36 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
         "checks": checks,
         "warnings": warnings,
         "blockers": blockers,
-        "manual_approval": {
-            "required": True,
-            "performed": False,
-            "operations": ["guarded branch publication", "fresh exact-head Mergeguez review request"],
+        "execution_boundary": {
+            "status": "no_action",
+            "proposed_operations": [],
+            "writes_performed_by_planner": [],
+            "detail": "input receipts describe completed external operations; this verifier emits no executable proposal",
         },
-        "publication_proposal": {
+        "publication_evidence": {
             "operation": "push-branch",
             "broker": "mergeguez",
             "repo": repo_slug,
             "branch": branch,
             "base": base,
             "expected_old_head_sha": expected_old_head,
-            "expected_new_head_sha": new_head,
-            "manual_approval_required": True,
+            "observed_new_head_sha": new_head,
+            "receipt_status": publication_status,
+            "status": "verified_completed" if not publication_blockers else "blocked",
         },
-        "review_request_proposal": {
+        "review_request_evidence": {
             "operation": "user-mergeguez-review-comment",
             "broker": "mergeguez",
             "repo": repo_slug,
             "pr": requested_pr,
-            "expected_head_sha": new_head,
+            "observed_head_sha": new_head,
             "reviewer": "mergeguez",
-            "manual_approval_required": True,
+            "receipt_status": _text(request_receipt.get("status")).lower(),
+            "status": "verified_completed" if not request_blockers else "blocked",
         },
         "write_boundary": {
             "status": "passed",
-            "detail": "planner only; no broker, GitHub, branch, PR, or review writes are performed",
+            "detail": "verifier only; completed operations are observed from receipts and no future write is proposed",
         },
     }
     return report
@@ -351,4 +354,4 @@ def collect_publish_rereview_plan(args: Namespace) -> dict[str, Any]:
 def publish_rereview_plan_command(args: Namespace) -> int:
     report = collect_publish_rereview_plan(args)
     emit_report(report, getattr(args, "json", False))
-    return 0 if report["status"] == "planned" else 1
+    return 0 if report["status"] == "completed" else 1

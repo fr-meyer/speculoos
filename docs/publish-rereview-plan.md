@@ -1,18 +1,19 @@
 # Guarded publish-and-re-review planner
 
-`publish-rereview-plan` is a provider-free, no-write planner for one bounded repair cycle. It consumes four sanitized JSON receipts:
+`publish-rereview-plan` is a provider-free, no-write verifier for one completed bounded repair cycle. It consumes four sanitized JSON receipts:
 
 1. **Pre-publish PR state** — verifies the repository, open/non-draft PR, base branch, head branch, and exact current head.
 2. **Publication receipt** — binds the guarded publication to the old exact head, records a different fresh head, and uses a terminal `published` or `pushed` status. Queued/acknowledged statuses such as `accepted` are rejected.
-3. **Review-request receipt** — binds the proposed Mergeguez request to the fresh head and requires explicit request evidence.
+3. **Review-request receipt** — binds the completed Mergeguez request to the fresh head and requires explicit request evidence.
 4. **Post-request PR state** — verifies the same PR scope, fresh head, and an actionable Mergeguez status.
 
-Any missing, malformed, stale, ambiguous, or count-only evidence blocks the plan. The planner never calls GitHub, Mergeguez, Git, or a shell command. It emits proposals only:
+Any missing, malformed, stale, ambiguous, or count-only evidence blocks the result. The verifier never calls GitHub, Mergeguez, Git, or a shell command. Successful publication and review-request receipts describe operations that already happened, so the report emits evidence only:
 
-- `push-branch` with the expected old and new head SHAs;
-- `user-mergeguez-review-comment` with the PR number and exact new head SHA.
+- `publication_evidence` binds the completed push to the old and new head SHAs;
+- `review_request_evidence` binds the completed request to the PR number and exact new head SHA;
+- `execution_boundary.proposed_operations` is always empty.
 
-Both proposals are marked `manual_approval_required: true`. `writes_performed` is always an empty list. A later executor must re-read live state immediately before each write and must not treat this planner output as approval or as proof that a write occurred.
+`writes_performed` is always an empty list because this command performs no writes itself. It never emits a future push or review-request proposal from receipts proving those operations already completed. Any later write requires a separate pre-execution plan and a fresh live-state read.
 
 Example:
 
