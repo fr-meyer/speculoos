@@ -92,8 +92,8 @@ def _validate_root(document: dict[str, Any]) -> None:
     if not isinstance(policy.get("required_model"), str) or not policy["required_model"]:
         raise ContractError("policy.required_model is required")
     max_cycles = policy.get("max_cycles")
-    if not isinstance(max_cycles, int) or max_cycles < 1:
-        raise ContractError("policy.max_cycles must be positive")
+    if not isinstance(max_cycles, int) or isinstance(max_cycles, bool) or not 1 <= max_cycles <= 2:
+        raise ContractError("policy.max_cycles must be between 1 and 2")
     cases = _required(document, "cases", list)
     if not cases:
         raise ContractError("cases must not be empty")

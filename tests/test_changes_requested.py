@@ -21,6 +21,16 @@ def review_event(**overrides: object) -> dict[str, object]:
     return event
 
 
+def review_event_at_head(head_sha: str, **overrides: object) -> dict[str, object]:
+    event = review_event(**overrides)
+    pull_request = event["pull_request"]
+    assert isinstance(pull_request, dict)
+    nested_head = pull_request["head"]
+    assert isinstance(nested_head, dict)
+    pull_request["head"] = {**nested_head, "sha": head_sha}
+    return event
+
+
 class ChangesRequestedTests(unittest.TestCase):
     def test_normalizes_review_event_to_stable_identity(self) -> None:
         envelope = normalize_changes_requested_event(review_event())
@@ -66,6 +76,30 @@ class ChangesRequestedTests(unittest.TestCase):
         envelope = normalize_changes_requested_event(review_event(observed_head_sha="not-a-sha"))
         self.assertEqual(envelope["reason_code"], "invalid_observed_head")
 
+    def test_rejects_conflicting_top_level_and_nested_identities(self) -> None:
+        nested = review_event()["pull_request"]
+        self.assertIsInstance(nested, dict)
+        cases = (
+            (
+                "conflicting_repository",
+                review_event(pull_request={**nested, "repository": "other/speculoos"}),
+            ),
+            ("conflicting_pull_request", review_event(pr_number=319)),
+            ("conflicting_head_sha", review_event(head_sha="b" * 40)),
+            ("conflicting_head_branch", review_event(head_branch="other-repair")),
+            ("conflicting_base_branch", review_event(base_branch="main")),
+        )
+        for blocker, event in cases:
+            with self.subTest(blocker=blocker):
+                envelope = normalize_changes_requested_event(event)
+                self.assertEqual(envelope["status"], "rejected")
+                self.assertIn(blocker, envelope["blockers"])
+
+    def test_rejects_malformed_duplicate_identity(self) -> None:
+        envelope = normalize_changes_requested_event(review_event(pr_number="not-a-number"))
+        self.assertEqual(envelope["status"], "rejected")
+        self.assertIn("invalid_supplied_pull_request", envelope["blockers"])
+
     def test_rejects_missing_cycle_instead_of_defaulting(self) -> None:
         event = review_event()
         event.pop("cycle")
@@ -82,14 +116,16 @@ class ChangesRequestedTests(unittest.TestCase):
     def test_stale_cycle_is_a_noop_and_second_cycle_is_admitted(self) -> None:
         first = reduce_changes_requested_event({}, review_event())
         stale = reduce_changes_requested_event(first["state"], review_event(event_id="old", cycle=1))
-        second = reduce_changes_requested_event(first["state"], review_event(event_id="review-2", cycle=2, head_sha="b" * 40))
+        second = reduce_changes_requested_event(
+            first["state"], review_event_at_head("b" * 40, event_id="review-2", cycle=2)
+        )
         self.assertEqual(stale["reason_code"], "duplicate_event")
         self.assertEqual(second["status"], "admitted")
         self.assertEqual(second["event"]["cycle"], 2)
 
     def test_cycle_two_cannot_be_the_first_admitted_cycle(self) -> None:
         result = reduce_changes_requested_event(
-            {}, review_event(event_id="review-2", cycle=2, head_sha="b" * 40)
+            {}, review_event_at_head("b" * 40, event_id="review-2", cycle=2)
         )
         self.assertEqual(result["status"], "noop")
         self.assertEqual(result["reason_code"], "nonsequential_cycle")

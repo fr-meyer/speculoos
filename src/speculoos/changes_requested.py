@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 EVENT_SCHEMA = "speculoos.changes-requested/v1"
 MAX_CYCLES = 2
@@ -34,6 +34,25 @@ def _positive_int(value: object) -> int | None:
 
 def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
+
+
+def _identity_values(
+    sources: tuple[tuple[bool, object], ...],
+    normalize: Callable[[object], object],
+) -> tuple[list[object], bool]:
+    """Normalize every supplied identity representation without precedence loss."""
+
+    values: list[object] = []
+    invalid = False
+    for supplied, value in sources:
+        if not supplied:
+            continue
+        normalized = normalize(value)
+        if normalized is None or normalized == "":
+            invalid = True
+        else:
+            values.append(normalized)
+    return values, invalid
 
 
 def _first(*values: object) -> object:
@@ -107,7 +126,69 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
     if not isinstance(event, Mapping):
         return {"schema": EVENT_SCHEMA, "status": "rejected", "reason_code": "malformed_event"}
     kind = _event_kind(event)
-    pr_payload = _mapping(event.get("pull_request"))
+    raw_pr_payload = event.get("pull_request")
+    pr_payload = _mapping(raw_pr_payload)
+    head_payload = _mapping(pr_payload.get("head"))
+    base_payload = _mapping(pr_payload.get("base"))
+    identity_blockers: list[str] = []
+    if "pull_request" in event and not isinstance(raw_pr_payload, Mapping):
+        identity_blockers.append("malformed_pull_request_identity")
+    if "head" in pr_payload and not isinstance(pr_payload.get("head"), Mapping):
+        identity_blockers.append("malformed_head_identity")
+    if "base" in pr_payload and not isinstance(pr_payload.get("base"), Mapping):
+        identity_blockers.append("malformed_base_identity")
+
+    repository_values, invalid_repository = _identity_values(
+        (
+            ("repository" in event, event.get("repository")),
+            ("repo" in event, event.get("repo")),
+            ("repository" in pr_payload, pr_payload.get("repository")),
+        ),
+        lambda value: _text(value) if REPO_RE.fullmatch(_text(value)) else "",
+    )
+    pull_request_values, invalid_pull_request = _identity_values(
+        (
+            ("pr_number" in event, event.get("pr_number")),
+            ("number" in event, event.get("number")),
+            ("number" in pr_payload, pr_payload.get("number")),
+        ),
+        _positive_int,
+    )
+    head_sha_values, invalid_head_sha = _identity_values(
+        (
+            ("head_sha" in event, event.get("head_sha")),
+            ("sha" in event, event.get("sha")),
+            ("sha" in head_payload, head_payload.get("sha")),
+        ),
+        _sha,
+    )
+    head_branch_values, invalid_head_branch = _identity_values(
+        (
+            ("head_branch" in event, event.get("head_branch")),
+            ("branch" in event, event.get("branch")),
+            ("ref" in head_payload, head_payload.get("ref")),
+        ),
+        lambda value: _text(value) if BRANCH_RE.fullmatch(_text(value)) else "",
+    )
+    base_branch_values, invalid_base_branch = _identity_values(
+        (
+            ("base_branch" in event, event.get("base_branch")),
+            ("ref" in base_payload, base_payload.get("ref")),
+        ),
+        lambda value: _text(value) if BRANCH_RE.fullmatch(_text(value)) else "",
+    )
+    for label, values, invalid in (
+        ("repository", repository_values, invalid_repository),
+        ("pull_request", pull_request_values, invalid_pull_request),
+        ("head_sha", head_sha_values, invalid_head_sha),
+        ("head_branch", head_branch_values, invalid_head_branch),
+        ("base_branch", base_branch_values, invalid_base_branch),
+    ):
+        if invalid:
+            identity_blockers.append(f"invalid_supplied_{label}")
+        if len(set(values)) > 1:
+            identity_blockers.append(f"conflicting_{label}")
+
     repository = _repo(event, pr_payload)
     pull_request = _pull_request(event, pr_payload)
     head_sha = _head_sha(event, pr_payload)
@@ -128,7 +209,7 @@ def normalize_changes_requested_event(event: Mapping[str, Any]) -> dict[str, Any
     inputs = _mapping(event.get("inputs"))
     cycle_value = inputs.get("cycle") if kind == "workflow_dispatch" else _first(event.get("cycle"), inputs.get("cycle"))
     cycle = _positive_int(cycle_value)
-    blockers: list[str] = []
+    blockers: list[str] = list(identity_blockers)
 
     if kind not in {"pull_request_review", "check_run", "workflow_dispatch"}:
         blockers.append("unsupported_event_kind")

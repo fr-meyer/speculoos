@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import unittest
 
@@ -7,6 +8,7 @@ from speculoos.cycle_ledger import (
     BackoffActive,
     CycleBudgetExceeded,
     CycleLedger,
+    CycleLedgerError,
     LedgerPolicy,
     LeaseConflict,
     TerminalStateError,
@@ -113,6 +115,134 @@ class CycleLedgerTests(unittest.TestCase):
         replayed = CycleLedger.replay(ledger.run_key, ledger.events, policy)
 
         self.assertEqual(replayed.snapshot(), original)
+
+    def test_replay_rejects_policy_and_transition_violations(self) -> None:
+        cycle = self.ledger()
+        bad_cycle = [copy.deepcopy(event) for event in cycle.events]
+        bad_cycle[0]["cycle"] = 3
+
+        claimed = self.ledger()
+        claimed.claim("lease-one", now=101)
+        bad_attempt = [copy.deepcopy(event) for event in claimed.events]
+        bad_attempt[-1]["attempt_in_cycle"] = 3
+
+        budgeted = self.ledger()
+        budgeted.claim("lease-one", now=101)
+        budgeted.reserve_budget("lease-one", 1, now=102)
+        negative_budget = [copy.deepcopy(event) for event in budgeted.events]
+        negative_budget[-1]["reserved_units"] = -1
+        excessive_budget = [copy.deepcopy(event) for event in budgeted.events]
+        excessive_budget[-1]["spent_units"] = 99
+
+        terminal = self.ledger()
+        terminal.block(reason_code="manual_block", now=101)
+        unsupported_terminal = [copy.deepcopy(event) for event in terminal.events]
+        unsupported_terminal[-1]["status"] = "running"
+        event_after_terminal = [copy.deepcopy(event) for event in terminal.events]
+        event_after_terminal.append(
+            {
+                "schema_version": terminal.schema_version,
+                "seq": len(event_after_terminal) + 1,
+                "event": "cycle_started",
+                "at": 102,
+                "cycle": 2,
+            }
+        )
+
+        noncontiguous = [copy.deepcopy(event) for event in claimed.events]
+        noncontiguous[-1]["seq"] = 7
+
+        forged_failure = [copy.deepcopy(event) for event in terminal.events]
+        forged_failure[-1]["status"] = "failed"
+        forged_failure[-1]["notification"] = "run_failed"
+
+        forged_notification = [copy.deepcopy(event) for event in claimed.events]
+        forged_notification[-1]["notification"] = "run_failed"
+
+        retrying = self.ledger()
+        retrying.claim("lease-one", now=101)
+        retrying.record_failure("lease-one", reason_code="provider_timeout", retryable=True, now=102)
+        bad_backoff = [copy.deepcopy(event) for event in retrying.events]
+        bad_backoff[-1]["retry_after"] += 1
+
+        recovering = self.ledger(policy=LedgerPolicy(lease_seconds=5))
+        recovering.claim("lease-one", now=101)
+        recovering.recover(now=106)
+        bad_recovery_digest = [copy.deepcopy(event) for event in recovering.events]
+        bad_recovery_digest[-1]["expired_lease_digest"] = "0" * 16
+
+        for label, events in (
+            ("cycle_above_policy", bad_cycle),
+            ("attempt_above_policy", bad_attempt),
+            ("negative_budget", negative_budget),
+            ("excessive_budget", excessive_budget),
+            ("unsupported_terminal", unsupported_terminal),
+            ("event_after_terminal", event_after_terminal),
+            ("noncontiguous_sequence", noncontiguous),
+            ("forged_failure_without_claim", forged_failure),
+            ("forged_notification", forged_notification),
+            ("invalid_retry_backoff", bad_backoff),
+            ("mismatched_recovery_digest", bad_recovery_digest),
+        ):
+            with self.subTest(label=label), self.assertRaises(CycleLedgerError):
+                CycleLedger.replay("adversarial-replay", events)
+
+    def test_replay_accepts_every_emitted_terminal_path(self) -> None:
+        blocked = self.ledger()
+        blocked.block(reason_code="manual_block", now=101)
+
+        failed = self.ledger()
+        failed.claim("lease-one", now=101)
+        failed.record_failure("lease-one", reason_code="worker_failed", retryable=False, now=102)
+
+        retry_exhausted = self.ledger()
+        retry_exhausted.claim("lease-one", now=101)
+        retry_exhausted.record_failure("lease-one", reason_code="worker_failed", retryable=True, now=102)
+        retry_exhausted.claim("lease-two", now=107)
+        retry_exhausted.record_failure("lease-two", reason_code="worker_failed", retryable=True, now=108)
+
+        budget_exhausted = self.ledger(policy=LedgerPolicy(max_budget_units=1))
+        budget_exhausted.claim("lease-one", now=101)
+        budget_exhausted.reserve_budget("lease-one", 1, now=102)
+        with self.assertRaises(CycleBudgetExceeded):
+            budget_exhausted.reserve_budget("lease-one", 1, now=103)
+
+        cycle_exhausted = self.ledger()
+        cycle_exhausted.claim("lease-one", now=101)
+        cycle_exhausted.review_changes_requested("lease-one", now=102)
+        cycle_exhausted.claim("lease-two", now=103)
+        cycle_exhausted.review_changes_requested("lease-two", now=104)
+
+        out_of_scope = CycleLedger("out-of-scope-replay")
+        with self.assertRaises(CycleBudgetExceeded):
+            out_of_scope.start_cycle(3, now=100)
+
+        for ledger in (
+            blocked,
+            failed,
+            retry_exhausted,
+            budget_exhausted,
+            cycle_exhausted,
+            out_of_scope,
+        ):
+            with self.subTest(reason=ledger.reason_code):
+                replayed = CycleLedger.replay(ledger.run_key, ledger.events, ledger.policy)
+                self.assertEqual(replayed.snapshot(), ledger.snapshot())
+
+    def test_replay_rejects_claim_without_a_started_cycle(self) -> None:
+        event = {
+            "schema_version": CycleLedger.schema_version,
+            "seq": 1,
+            "event": "claim_acquired",
+            "at": 100,
+            "cycle": 1,
+            "attempt_in_cycle": 1,
+            "attempts_total": 1,
+            "lease_digest": "a" * 16,
+            "lease_expires_at": 400,
+        }
+        with self.assertRaises(CycleLedgerError):
+            CycleLedger.replay("claim-without-cycle", [event])
 
     def test_policy_cannot_authorize_a_third_cycle(self) -> None:
         with self.assertRaises(ValueError):

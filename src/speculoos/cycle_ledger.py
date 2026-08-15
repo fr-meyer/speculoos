@@ -16,6 +16,7 @@ MAX_ALLOWED_CYCLES = 2
 TERMINAL_STATUSES = frozenset({"completed", "failed", "blocked", "exhausted"})
 RETRYABLE_STATUSES = frozenset({"ready", "retry_wait"})
 SAFE_RUN_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,180}$")
+SAFE_DIGEST = re.compile(r"^[0-9a-f]{16}$")
 SAFE_REASON = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 
@@ -79,6 +80,29 @@ def _evidence_digest(value: object) -> str:
 def _safe_reason(value: object, default: str = "unspecified_failure") -> str:
     candidate = str(value or "").strip().lower().replace("-", "_")
     return candidate if SAFE_REASON.fullmatch(candidate) else default
+
+
+def _event_int(event: dict[str, Any], field: str, *, minimum: int = 0) -> int:
+    value = event.get(field)
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise CycleLedgerError(f"ledger event {field} must be an integer >= {minimum}")
+    return value
+
+
+def _event_reason(event: dict[str, Any], field: str) -> str:
+    value = event.get(field)
+    if not isinstance(value, str) or not SAFE_REASON.fullmatch(value):
+        raise CycleLedgerError(f"ledger event {field} must be a safe reason code")
+    return value
+
+
+def _event_digest(event: dict[str, Any], field: str, *, optional: bool = False) -> str | None:
+    value = event.get(field)
+    if optional and value is None:
+        return None
+    if not isinstance(value, str) or not SAFE_DIGEST.fullmatch(value):
+        raise CycleLedgerError(f"ledger event {field} must be a sanitized digest")
+    return value
 
 
 class CycleLedger:
@@ -412,64 +436,272 @@ class CycleLedger:
     def _apply_event(self, event: dict[str, Any]) -> None:
         if event.get("schema_version") != self.schema_version:
             raise CycleLedgerError("unsupported ledger event schema")
-        if event.get("seq") != len(self._events) + 1:
+        sequence = _event_int(event, "seq", minimum=1)
+        if sequence != len(self._events) + 1:
             raise CycleLedgerError("ledger event sequence is not contiguous")
+        if self.status in TERMINAL_STATUSES:
+            raise CycleLedgerError("ledger event follows a terminal transition")
+        at = _event_int(event, "at")
+        if self._events and at < _event_int(self._events[-1], "at"):
+            raise CycleLedgerError("ledger event timestamps are not monotonic")
         name = event.get("event")
+        notification = event.get("notification")
+        if notification is not None:
+            _event_reason(event, "notification")
+        if name in {
+            "cycle_started",
+            "claim_acquired",
+            "budget_reserved",
+            "review_changes_requested",
+            "run_completed",
+        } and notification is not None:
+            raise CycleLedgerError(f"{name} cannot emit a notification")
+
         if name == "cycle_started":
-            self.cycle = int(event["cycle"])
+            cycle = _event_int(event, "cycle", minimum=1)
+            if cycle != self.cycle + 1 or cycle > self.policy.max_cycles:
+                raise CycleLedgerError("cycle_started violates the bounded sequential cycle policy")
+            if cycle == 1:
+                if self._events or self.cycle != 0 or self.status != "ready" or self.attempts_total != 0:
+                    raise CycleLedgerError("initial cycle_started is not the first ledger transition")
+            elif (
+                self.status != "claimed"
+                or self._lease_digest is None
+                or self._lease_expires_at is None
+                or at >= self._lease_expires_at
+            ):
+                raise CycleLedgerError("later cycle_started is not backed by a live claimed attempt")
+            self.cycle = cycle
             self.attempt_in_cycle = 0
             self.status = "ready"
             self.next_retry_at = None
             self.reason_code = None
+            self._clear_lease()
         elif name == "claim_acquired":
+            cycle = _event_int(event, "cycle", minimum=1)
+            attempt = _event_int(event, "attempt_in_cycle", minimum=1)
+            attempts_total = _event_int(event, "attempts_total", minimum=1)
+            lease_digest = _event_digest(event, "lease_digest")
+            lease_expires_at = _event_int(event, "lease_expires_at", minimum=1)
+            if cycle != self.cycle or self.cycle == 0:
+                raise CycleLedgerError("claim_acquired does not match the active cycle")
+            if self.status not in RETRYABLE_STATUSES or self._lease_digest is not None:
+                raise CycleLedgerError("claim_acquired is invalid for the current ledger status")
+            if self.next_retry_at is not None and at < self.next_retry_at:
+                raise CycleLedgerError("claim_acquired bypasses retry backoff")
+            if attempt != self.attempt_in_cycle + 1 or attempt > self.policy.max_attempts_per_cycle:
+                raise CycleLedgerError("claim_acquired violates the per-cycle attempt budget")
+            if attempts_total != self.attempts_total + 1:
+                raise CycleLedgerError("claim_acquired attempts_total is not contiguous")
+            if attempts_total > self.policy.max_cycles * self.policy.max_attempts_per_cycle:
+                raise CycleLedgerError("claim_acquired exceeds the total bounded attempt budget")
+            if lease_expires_at != at + self.policy.lease_seconds:
+                raise CycleLedgerError("claim_acquired lease expiry does not match policy")
             self.status = "claimed"
-            self.cycle = int(event["cycle"])
-            self.attempt_in_cycle = int(event["attempt_in_cycle"])
-            self.attempts_total = int(event["attempts_total"])
-            self._lease_digest = str(event["lease_digest"])
-            self._lease_expires_at = int(event["lease_expires_at"])
+            self.attempt_in_cycle = attempt
+            self.attempts_total = attempts_total
+            self._lease_digest = lease_digest
+            self._lease_expires_at = lease_expires_at
             self.next_retry_at = None
         elif name == "budget_reserved":
-            self.budget_spent = int(event["spent_units"])
+            cycle = _event_int(event, "cycle", minimum=1)
+            attempt = _event_int(event, "attempt_in_cycle", minimum=1)
+            reserved = _event_int(event, "reserved_units", minimum=1)
+            spent = _event_int(event, "spent_units", minimum=1)
+            if (
+                self.status != "claimed"
+                or self._lease_digest is None
+                or self._lease_expires_at is None
+                or at >= self._lease_expires_at
+            ):
+                raise CycleLedgerError("budget_reserved is not backed by a live claim")
+            if cycle != self.cycle or attempt != self.attempt_in_cycle:
+                raise CycleLedgerError("budget_reserved does not match the active attempt")
+            if spent != self.budget_spent + reserved or spent > self.policy.max_budget_units:
+                raise CycleLedgerError("budget_reserved violates the bounded budget accounting")
+            self.budget_spent = spent
         elif name == "retry_scheduled":
+            cycle = _event_int(event, "cycle", minimum=1)
+            attempt = _event_int(event, "attempt_in_cycle", minimum=1)
+            reason = _event_reason(event, "reason_code")
+            backoff = _event_int(event, "backoff_seconds")
+            retry_after = _event_int(event, "retry_after")
+            if (
+                self.status != "claimed"
+                or self._lease_digest is None
+                or self._lease_expires_at is None
+                or at >= self._lease_expires_at
+            ):
+                raise CycleLedgerError("retry_scheduled is not backed by a live claim")
+            if cycle != self.cycle or attempt != self.attempt_in_cycle:
+                raise CycleLedgerError("retry_scheduled does not match the active attempt")
+            if attempt >= self.policy.max_attempts_per_cycle:
+                raise CycleLedgerError("retry_scheduled exceeds the per-cycle attempt budget")
+            expected_backoff = self.policy.backoff_seconds(attempt)
+            if backoff != expected_backoff or retry_after != at + expected_backoff:
+                raise CycleLedgerError("retry_scheduled does not match deterministic backoff")
+            if notification != "retry_scheduled":
+                raise CycleLedgerError("retry_scheduled notification is missing or invalid")
             self.status = "retry_wait"
-            self.reason_code = _safe_reason(event.get("reason_code"))
-            self.next_retry_at = int(event["retry_after"])
+            self.reason_code = reason
+            self.next_retry_at = retry_after
             self._clear_lease()
         elif name == "review_changes_requested":
-            self.cycle = int(event["cycle"])
+            cycle = _event_int(event, "cycle", minimum=1)
+            requested_cycle = _event_int(event, "requested_cycle", minimum=1)
+            previous = self._events[-1] if self._events else {}
+            if (
+                self.status != "ready"
+                or cycle != self.cycle
+                or requested_cycle != self.cycle
+                or self.cycle <= 1
+                or previous.get("event") != "cycle_started"
+                or previous.get("cycle") != self.cycle
+                or previous.get("at") != at
+            ):
+                raise CycleLedgerError("review_changes_requested is not paired with the next cycle transition")
             self.status = "ready"
             self.attempt_in_cycle = 0
             self.next_retry_at = None
             self.reason_code = None
         elif name == "lease_recovered":
+            cycle = _event_int(event, "cycle", minimum=1)
+            attempt = _event_int(event, "attempt_in_cycle", minimum=1)
+            expired_digest = _event_digest(event, "expired_lease_digest")
+            if (
+                self.status != "claimed"
+                or self._lease_digest is None
+                or self._lease_expires_at is None
+                or at < self._lease_expires_at
+            ):
+                raise CycleLedgerError("lease_recovered is not backed by an expired claim")
+            if cycle != self.cycle or attempt != self.attempt_in_cycle:
+                raise CycleLedgerError("lease_recovered does not match the active attempt")
+            if expired_digest != self._lease_digest:
+                raise CycleLedgerError("lease_recovered digest does not match the active lease")
+            if attempt >= self.policy.max_attempts_per_cycle:
+                raise CycleLedgerError("lease_recovered should have produced a terminal failure")
+            if notification != "run_recovered":
+                raise CycleLedgerError("lease_recovered notification is missing or invalid")
             self.recovery_count += 1
             self.status = "retry_wait"
             self.reason_code = "lease_expired"
-            self.next_retry_at = int(event["at"])
+            self.next_retry_at = at
             self._clear_lease()
         elif name == "terminal_transition":
-            self.status = str(event["status"])
-            self.cycle = int(event["cycle"])
-            self.attempt_in_cycle = int(event["attempt_in_cycle"])
-            self.reason_code = _safe_reason(event.get("reason_code"))
+            status = event.get("status")
+            cycle = _event_int(event, "cycle")
+            attempt = _event_int(event, "attempt_in_cycle")
+            reason = _event_reason(event, "reason_code")
+            if status not in {"failed", "blocked", "exhausted"}:
+                raise CycleLedgerError("terminal_transition has an unsupported terminal status")
+            if cycle != self.cycle or attempt != self.attempt_in_cycle:
+                raise CycleLedgerError("terminal_transition does not match the current ledger state")
+            if notification is None:
+                raise CycleLedgerError("terminal_transition notification is required")
+            if reason == "out_of_scope_cycle":
+                requested_cycle = _event_int(event, "requested_cycle", minimum=1)
+                if (
+                    status != "blocked"
+                    or notification != "blocked_out_of_scope_cycle"
+                    or requested_cycle <= self.policy.max_cycles
+                ):
+                    raise CycleLedgerError("out_of_scope_cycle terminal evidence is inconsistent")
+            elif reason == "cycle_budget_exhausted":
+                requested_cycle = _event_int(event, "requested_cycle", minimum=1)
+                if (
+                    status != "exhausted"
+                    or notification != "cycle_budget_exhausted"
+                    or self.status != "claimed"
+                    or self._lease_digest is None
+                    or self._lease_expires_at is None
+                    or at >= self._lease_expires_at
+                    or self.cycle != self.policy.max_cycles
+                    or requested_cycle != self.cycle + 1
+                ):
+                    raise CycleLedgerError("cycle_budget_exhausted terminal evidence is inconsistent")
+            elif reason == "budget_exhausted":
+                requested_units = _event_int(event, "requested_units", minimum=1)
+                if (
+                    status != "exhausted"
+                    or notification != "budget_exhausted"
+                    or self.status != "claimed"
+                    or self._lease_digest is None
+                    or self._lease_expires_at is None
+                    or at >= self._lease_expires_at
+                    or self.budget_spent + requested_units <= self.policy.max_budget_units
+                ):
+                    raise CycleLedgerError("budget_exhausted terminal evidence is inconsistent")
+            elif reason == "retry_budget_exhausted":
+                if (
+                    status != "failed"
+                    or notification != "run_failed"
+                    or self.status != "claimed"
+                    or self._lease_digest is None
+                    or self._lease_expires_at is None
+                    or self.attempt_in_cycle < self.policy.max_attempts_per_cycle
+                ):
+                    raise CycleLedgerError("retry_budget_exhausted terminal evidence is inconsistent")
+            elif status == "blocked":
+                if notification != "run_blocked":
+                    raise CycleLedgerError("blocked terminal evidence has an invalid notification")
+            elif status == "failed":
+                if (
+                    notification != "run_failed"
+                    or self.status != "claimed"
+                    or self._lease_digest is None
+                    or self._lease_expires_at is None
+                    or at >= self._lease_expires_at
+                ):
+                    raise CycleLedgerError("failed terminal evidence is not backed by a live claim")
+            else:
+                raise CycleLedgerError("terminal_transition status and reason are inconsistent")
+            self.status = str(status)
+            self.reason_code = reason
             self.next_retry_at = None
             self._clear_lease()
         elif name == "run_completed":
+            cycle = _event_int(event, "cycle", minimum=1)
+            attempt = _event_int(event, "attempt_in_cycle", minimum=1)
+            _event_digest(event, "evidence_digest", optional=True)
+            if (
+                self.status != "claimed"
+                or self._lease_digest is None
+                or self._lease_expires_at is None
+                or at >= self._lease_expires_at
+            ):
+                raise CycleLedgerError("run_completed is not backed by a live claim")
+            if cycle != self.cycle or attempt != self.attempt_in_cycle:
+                raise CycleLedgerError("run_completed does not match the active attempt")
             self.status = "completed"
-            self.cycle = int(event["cycle"])
-            self.attempt_in_cycle = int(event["attempt_in_cycle"])
             self.reason_code = None
             self.next_retry_at = None
             self._clear_lease()
         else:
             raise CycleLedgerError(f"unsupported ledger event: {name}")
-        notification = event.get("notification")
+
+        if not 0 <= self.cycle <= self.policy.max_cycles:
+            raise CycleLedgerError("replayed cycle exceeds policy")
+        if not 0 <= self.attempt_in_cycle <= self.policy.max_attempts_per_cycle:
+            raise CycleLedgerError("replayed attempt exceeds policy")
+        if self.attempts_total < self.attempt_in_cycle:
+            raise CycleLedgerError("replayed attempts_total is inconsistent")
+        if not 0 <= self.budget_spent <= self.policy.max_budget_units:
+            raise CycleLedgerError("replayed budget exceeds policy")
+        if self.status == "claimed" and (self._lease_digest is None or self._lease_expires_at is None):
+            raise CycleLedgerError("claimed replay state is missing its lease")
+        if self.status != "claimed" and (self._lease_digest is not None or self._lease_expires_at is not None):
+            raise CycleLedgerError("non-claimed replay state retained a lease")
+        if self.status == "retry_wait" and self.next_retry_at is None:
+            raise CycleLedgerError("retry_wait replay state is missing its deadline")
+        if self.status != "retry_wait" and self.next_retry_at is not None:
+            raise CycleLedgerError("non-retry replay state retained a retry deadline")
+
         if notification:
             self._notifications.append(
                 {
-                    "seq": event["seq"],
-                    "kind": _safe_reason(notification),
+                    "seq": sequence,
+                    "kind": str(notification),
                     "cycle": self.cycle,
                     "attempt": self.attempt_in_cycle,
                     "reason_code": self.reason_code,

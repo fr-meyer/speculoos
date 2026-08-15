@@ -33,6 +33,13 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
         self.assertEqual(receipt["summary"]["cases"], 7)
         self.assertEqual(receipt["summary"]["failed"], 0)
 
+    def test_policy_rejects_more_than_two_cycles(self):
+        document = copy.deepcopy(self.document)
+        document["policy"]["max_cycles"] = 3
+
+        with self.assertRaisesRegex(self.harness.ContractError, "between 1 and 2"):
+            self.harness.run_document(document)
+
     def test_duplicate_and_stale_events_are_noops(self):
         receipt = self.harness.run_document(self.document)
         run = next(item for item in receipt["runs"] if item["case_id"] == "duplicate-and-stale-events")
