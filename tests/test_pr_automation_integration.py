@@ -8,6 +8,8 @@ from speculoos.repair_scope import collect_repair_validation
 
 
 HEAD = "a" * 40
+REPOSITORY = "fr-meyer/speculoos"
+PULL_REQUEST = 314
 
 
 def receipts() -> dict[str, dict[str, object]]:
@@ -15,6 +17,8 @@ def receipts() -> dict[str, dict[str, object]]:
         lane: {
             "lane": lane,
             "status": "passed",
+            "repository": REPOSITORY,
+            "pull_request": PULL_REQUEST,
             "head_sha": HEAD,
             "provider_invoked": False,
             "write_permitted": False,
@@ -24,6 +28,8 @@ def receipts() -> dict[str, dict[str, object]]:
     result["cycle_ledger"].update({"max_cycles": 2, "status": "completed"})
     result["dogfood"] = {
         "lane": "dogfood",
+        "repository": REPOSITORY,
+        "pull_request": PULL_REQUEST,
         "head_sha": HEAD,
         "status": "completed",
         "summary": {"all_passed": True},
@@ -79,6 +85,36 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertIn("integration:missing_lane:mergeguez_readback", receipt["blockers"])
         self.assertIn("composer_attestation:stale_or_mismatched_head_sha", receipt["blockers"])
 
+    def test_every_lane_rejects_cross_repository_and_cross_pr_evidence(self) -> None:
+        for lane in REQUIRED_LANES:
+            for label, field, value, expected_blocker in (
+                (
+                    "cross_repository",
+                    "repository",
+                    "other/repository",
+                    f"{lane}:repository_identity_mismatch",
+                ),
+                (
+                    "cross_pull_request",
+                    "pull_request",
+                    PULL_REQUEST + 1,
+                    f"{lane}:pull_request_identity_mismatch",
+                ),
+            ):
+                with self.subTest(lane=lane, case=label):
+                    source = receipts()
+                    source[lane][field] = value
+
+                    receipt = compose_integration_receipt(
+                        source,
+                        repository=REPOSITORY,
+                        pull_request=PULL_REQUEST,
+                        head_sha=HEAD,
+                    )
+
+                    self.assertEqual(receipt["status"], "blocked")
+                    self.assertIn(expected_blocker, receipt["blockers"])
+
     def test_boolean_pull_request_identity_fails_closed(self) -> None:
         receipt = compose_integration_receipt(
             receipts(), repository="fr-meyer/speculoos", pull_request=True, head_sha=HEAD
@@ -123,7 +159,7 @@ class IntegrationReceiptTests(unittest.TestCase):
         source = receipts()
         source["publish_rereview"]["publication_allowed"] = True
         source["cycle_ledger"]["requested_cycle"] = 4
-        source["dogfood"] = {"status": "completed", "summary": {"all_passed": True}, "external_actions": {"github": 1}}
+        source["dogfood"]["external_actions"] = {"github": 1}
         receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
 
         self.assertEqual(receipt["status"], "blocked")
@@ -149,29 +185,26 @@ class IntegrationReceiptTests(unittest.TestCase):
             "composer_attestation:live_side_effect_permission_leaked", receipt["blockers"]
         )
 
-    def test_intentional_fail_closed_cases_are_allowed_only_in_a_passing_harness(self) -> None:
+    def test_blocked_dogfood_lane_cannot_self_certify(self) -> None:
         source = receipts()
-        source["dogfood"] = {
-            "lane": "dogfood",
-            "head_sha": HEAD,
+        source["dogfood"].update({
             "status": "blocked",
             "summary": {"all_passed": True},
-        }
+        })
         receipt = compose_integration_receipt(source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD)
 
-        self.assertEqual(receipt["status"], "passed")
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("dogfood:unexpected_fail_closed_status", receipt["blockers"])
 
     def test_terminal_or_nonexecuted_statuses_never_satisfy_a_required_lane(self) -> None:
         for status in ("exhausted", "noop", "recovered"):
             with self.subTest(status=status):
                 source = receipts()
-                source["cycle_ledger"] = {
-                    "lane": "cycle_ledger",
-                    "head_sha": HEAD,
+                source["cycle_ledger"].update({
                     "status": status,
                     "max_cycles": 2,
                     "reason": f"cycle-{status}",
-                }
+                })
 
                 receipt = compose_integration_receipt(
                     source,

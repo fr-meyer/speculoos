@@ -5,7 +5,7 @@ lanes without invoking a worker, provider, broker, Git operation, notification,
 publication, or merge.
 
 The entrypoint is the pure function
-`speculoos.pr_automation_integration.run_provider_free_integration`. It accepts
+`speculoos.pr_automation_integration.compose_integration_receipt`. It accepts
 sanitized JSON-shaped contracts for:
 
 1. changes-requested event admission and cycle idempotency;
@@ -17,10 +17,12 @@ sanitized JSON-shaped contracts for:
 7. the provider-free non-merge dogfood fixture.
 
 The receipt is deterministic for deterministic inputs. A successful composition
-has status `manual_gate_required`, records every stage as a bounded receipt,
-sets all external-action counters to zero, and reports `merge_attempted=false`.
-It must not be interpreted as permission to publish, request a live review, or
-merge. Those are separate approval-gated operations.
+has status `passed`, records every stage as a bounded receipt, sets all
+external-action counters to zero, and reports `provider_invoked=false`,
+`write_permitted=false`, `publication_allowed=false`, and
+`parent_unblock_allowed=false`. It must not be interpreted as permission to
+publish, request a live review, or merge. Those are separate approval-gated
+operations.
 
 Run the combined checks locally:
 
@@ -36,6 +38,6 @@ PYTHONPATH=src python3 -m unittest -v \
   tests/test_pr_automation_dogfood.py
 ```
 
-The integration branch is intentionally local and unmerged. Do not attach live
-provider credentials, call Mergeguez, push the branch, request a review, or
-unblock the parent solely because this dogfood passes.
+The integration receipt is local evidence only. Do not attach live provider
+credentials, call Mergeguez, publish changes, request a review, or unblock the
+parent solely because this dogfood passes.

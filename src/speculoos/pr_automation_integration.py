@@ -65,17 +65,33 @@ def _contains_enabled_flag(value: object, flags: set[str]) -> bool:
     return False
 
 
-def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, blockers: list[str]) -> dict[str, Any]:
+def _lane_summary(
+    lane: str,
+    record: Mapping[str, Any],
+    *,
+    expected_repository: str,
+    expected_pull_request: int,
+    expected_head_sha: str,
+    blockers: list[str],
+) -> dict[str, Any]:
     status = _status(record)
     all_passed = record.get("all_passed") is True or _mapping(record.get("summary")).get("all_passed") is True
     lane_identity = _text(record.get("lane") or record.get("lane_id"))
+    lane_repository = _text(record.get("repository"))
+    lane_pull_request = record.get("pull_request")
     if lane_identity != lane:
         blockers.append(f"{lane}:lane_identity_mismatch")
-    if status in {"blocked", "rejected"} and not (lane == "dogfood" and all_passed):
-        blockers.append(f"{lane}:unexpected_fail_closed_status")
-    elif status not in _SUCCESS_STATUSES_BY_LANE[lane] and not (
-        lane == "dogfood" and status in {"blocked", "rejected"} and all_passed
+    if lane_repository != expected_repository:
+        blockers.append(f"{lane}:repository_identity_mismatch")
+    if (
+        isinstance(lane_pull_request, bool)
+        or not isinstance(lane_pull_request, int)
+        or lane_pull_request != expected_pull_request
     ):
+        blockers.append(f"{lane}:pull_request_identity_mismatch")
+    if status in {"blocked", "rejected"}:
+        blockers.append(f"{lane}:unexpected_fail_closed_status")
+    elif status not in _SUCCESS_STATUSES_BY_LANE[lane]:
         blockers.append(f"{lane}:lane_receipt_not_passed")
 
     bound_head = ""
@@ -101,6 +117,10 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
         blockers.append(f"{lane}:external_action_counter_nonzero")
 
     summary: dict[str, Any] = {"lane": lane, "status": status, "all_passed": all_passed}
+    if lane_repository == expected_repository:
+        summary["repository"] = lane_repository
+    if not isinstance(lane_pull_request, bool) and lane_pull_request == expected_pull_request:
+        summary["pull_request"] = lane_pull_request
     reason = _text(record.get("reason_code") or record.get("reason"))
     if reason:
         summary["reason_code"] = _safe_code(reason)
@@ -148,7 +168,14 @@ def compose_integration_receipt(
         if not record:
             blockers.append(f"{lane}:malformed_lane_receipt")
             continue
-        lanes[lane] = _lane_summary(lane, record, normalized_head, blockers)
+        lanes[lane] = _lane_summary(
+            lane,
+            record,
+            expected_repository=normalized_repo,
+            expected_pull_request=pull_request,
+            expected_head_sha=normalized_head,
+            blockers=blockers,
+        )
 
     ledger = _mapping(lane_map.get("cycle_ledger"))
     max_cycles = ledger.get("max_cycles")

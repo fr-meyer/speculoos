@@ -22,11 +22,12 @@ already-sanitized lane receipts and the exact repository, PR number, and head
 SHA. The result is `speculoos.pr-automation-integration/v1` and is safe to
 serialize as a local run receipt.
 
-Each receipt must include `lane` (or `lane_id`) equal to its key and an exact
-head binding (`head_sha`, `expected_head_sha`, `fresh_head_sha`, or
-`reviewed_head_sha`) equal to the integration head. Status-only receipts and
-invalid path/head values are rejected rather than silently narrowed or
-inferred.
+Each receipt must include canonical `repository` and positive integer
+`pull_request` fields equal to the integration identity, `lane` (or `lane_id`)
+equal to its key, and an exact head binding (`head_sha`, `expected_head_sha`,
+`fresh_head_sha`, or `reviewed_head_sha`) equal to the integration head.
+Status-only receipts, cross-repository or cross-PR evidence, and invalid
+path/head values are rejected rather than silently narrowed or inferred.
 
 Successful receipt statuses are lane-specific: `event_idempotency` accepts
 `accepted`, `admitted`, or `passed`; `mergeguez_readback` accepts `ok` or
@@ -39,10 +40,9 @@ Successful receipt statuses are lane-specific: `event_idempotency` accepts
 
 The composer fails closed when a lane is missing, stale, ambiguous, exposes a
 write/provider permission, reports non-zero external-action counters, or
-requests a cycle above two. A blocked/rejected receipt is accepted only for the
-dedicated `dogfood` lane when that receipt reports `all_passed=true`; other
-lanes cannot self-certify a failed state. Permission checks include nested
-repair receipts such as `publication.allowed`.
+requests a cycle above two. Blocked or rejected receipts never satisfy a
+required lane, even when they report `all_passed=true`. Permission checks
+include nested repair receipts such as `publication.allowed`.
 
 ## Local validation
 
