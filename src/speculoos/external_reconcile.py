@@ -27,6 +27,18 @@ _ACTION_KIND_ALIASES = {
 JOURNAL_STATUSES = frozenset(
     {"planned", "started", "pending", "completed", "failed", "stale", "indeterminate"}
 )
+_JOURNAL_SAME_ATTEMPT_TRANSITIONS = {
+    "planned": JOURNAL_STATUSES,
+    "started": frozenset({"started", "pending", "completed", "failed", "stale", "indeterminate"}),
+    "pending": frozenset({"pending", "completed", "failed", "stale", "indeterminate"}),
+    "completed": frozenset({"completed"}),
+    "failed": frozenset({"failed"}),
+    "stale": frozenset({"stale"}),
+    "indeterminate": frozenset({"indeterminate", "completed", "failed", "stale"}),
+}
+_RETRYABLE_JOURNAL_STATUSES = frozenset({"failed", "stale"})
+_NEW_ATTEMPT_INITIAL_STATUSES = frozenset({"planned", "started", "pending"})
+
 OBSERVATION_STATUSES = frozenset(
     {"absent", "pending", "completed", "failed", "stale", "indeterminate"}
 )
@@ -387,6 +399,27 @@ def replay_journal(events: Iterable[ExternalJournalEvent | Mapping[str, Any]]) -
         if previous is not None:
             if previous.status == "completed" and event.status != "completed":
                 raise ValueError("external reconciliation completed action cannot regress")
+            if event.attempt < previous.attempts:
+                raise ValueError("external reconciliation journal attempt cannot decrease")
+            if event.attempt == previous.attempts:
+                allowed_statuses = _JOURNAL_SAME_ATTEMPT_TRANSITIONS[previous.status]
+                if event.status not in allowed_statuses:
+                    raise ValueError(
+                        "external reconciliation journal status transition is invalid within an attempt"
+                    )
+            else:
+                if event.attempt != previous.attempts + 1:
+                    raise ValueError(
+                        "external reconciliation journal attempts must advance contiguously"
+                    )
+                if previous.status not in _RETRYABLE_JOURNAL_STATUSES:
+                    raise ValueError(
+                        "external reconciliation new attempt requires a failed or stale prior attempt"
+                    )
+                if event.status not in _NEW_ATTEMPT_INITIAL_STATUSES:
+                    raise ValueError(
+                        "external reconciliation new attempt must begin in a non-terminal status"
+                    )
             if previous.kind and event.kind and previous.kind != event.kind:
                 raise ValueError("external reconciliation journal kind drift")
             if (
@@ -405,7 +438,7 @@ def replay_journal(events: Iterable[ExternalJournalEvent | Mapping[str, Any]]) -
             action_id=event.action_id,
             idempotency_key=event.idempotency_key,
             status=event.status,
-            attempts=max(previous.attempts if previous is not None else 0, event.attempt),
+            attempts=event.attempt,
             sequence=event.sequence,
             kind=event.kind or (previous.kind if previous is not None else ""),
             remote_id=event.remote_id or (previous.remote_id if previous is not None else ""),

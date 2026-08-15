@@ -31,7 +31,14 @@ class FakeWriter:
 class WorkboardDispatchTests(unittest.TestCase):
     def setUp(self) -> None:
         self.pool = plan_worker_admission(
-            [{"task_id": "task-a", "priority": 3, "queue_position": 1}],
+            [
+                {
+                    "task_id": "task-a",
+                    "priority": 3,
+                    "queue_position": 1,
+                    "contract_sha256": "a" * 64,
+                }
+            ],
             policy=WorkerPoolPolicy(max_workers=1),
             now=100,
         )
@@ -79,11 +86,13 @@ class WorkboardDispatchTests(unittest.TestCase):
         last_heartbeat_at: int = 100,
         started_at: int = 100,
         attempt_id: str = "attempt-a",
+        attempt: int = 1,
     ) -> dict[str, object]:
         return {
             "task_id": "task-a",
             "card_id": "card-a",
             "attempt_id": attempt_id,
+            "attempt": attempt,
             "worker_id": "worker-a",
             "lease_id": "lease-a",
             "status": status,
@@ -111,6 +120,7 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(first.plan_sha256, second.plan_sha256)
         self.assertEqual(first.dispatches[0].idempotency_key, "workboard-sync-key-a")
         self.assertEqual(first.dispatches[0].payload["workspace"], "/tmp/speculoos/task-a")
+        self.assertEqual(first.dispatches[0].payload["attempt"], 1)
 
     def test_missing_card_and_workspace_are_explicit(self) -> None:
         missing_card = plan_workboard_dispatch(
@@ -217,6 +227,65 @@ class WorkboardDispatchTests(unittest.TestCase):
                 policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
                 now=110,
             )
+
+    def test_sequential_terminal_history_uses_latest_attempt(self) -> None:
+        prior = {
+            **self.attempt(
+                status="failed",
+                started_at=80,
+                last_heartbeat_at=90,
+                attempt_id="attempt-a",
+                attempt=1,
+            ),
+            "lease_id": "lease-a",
+        }
+        latest = {
+            **self.attempt(
+                status="completed",
+                proof_status="passed",
+                closeout_status="ready",
+                started_at=100,
+                last_heartbeat_at=105,
+                attempt_id="attempt-b",
+                attempt=2,
+            ),
+            "lease_id": "lease-b",
+        }
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[latest, prior],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        operation = plan.operation_for("task-a")
+        self.assertEqual(operation.reason, "closeout_ready")
+        self.assertEqual(operation.attempt_id, "attempt-b")
+
+        conflict = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[{**prior, "status": "running"}, latest],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(conflict.operation_for("task-a").reason, "duplicate_attempt")
+        self.assertIn(
+            "prior_attempt_not_retryable:attempt-a:running",
+            conflict.operation_for("task-a").blockers,
+        )
+
+    def test_mapping_contract_must_match_admitted_contract(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[{**self.mapping, "contract_sha256": "c" * 64}],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        operation = plan.operation_for("task-a")
+        self.assertEqual(operation.reason, "contract_identity_mismatch")
+        self.assertIn("expected_contract:" + "a" * 64, operation.blockers)
+        self.assertEqual(plan.dispatches, ())
 
     def test_apply_requires_confirmation_and_policy_authority(self) -> None:
         plan = plan_workboard_dispatch(

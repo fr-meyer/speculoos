@@ -133,6 +133,7 @@ class ObservedWorkboardAttempt:
     task_id: str
     card_id: str
     attempt_id: str
+    attempt: int
     worker_id: str
     lease_id: str
     status: str
@@ -160,10 +161,14 @@ class ObservedWorkboardAttempt:
         )
         if started_at > last_heartbeat_at:
             raise ValueError("Workboard dispatch attempt timestamps are inconsistent")
+        attempt_number = _non_negative_int(value.get("attempt"), field="attempt", default=1)
+        if attempt_number < 1:
+            raise ValueError("Workboard dispatch attempt must be positive")
         return cls(
             task_id=task_id,
             card_id=_safe_external_id(value.get("card_id"), field="attempt card_id"),
             attempt_id=_safe_external_id(value.get("attempt_id"), field="attempt_id"),
+            attempt=attempt_number,
             worker_id=_safe_external_id(value.get("worker_id"), field="worker_id"),
             lease_id=_safe_external_id(value.get("lease_id"), field="lease_id"),
             status=status,
@@ -184,6 +189,7 @@ class ObservedWorkboardAttempt:
             "task_id": self.task_id,
             "card_id": self.card_id,
             "attempt_id": self.attempt_id,
+            "attempt": self.attempt,
             "worker_id": self.worker_id,
             "lease_id": self.lease_id,
             "status": self.status,
@@ -426,15 +432,36 @@ def plan_workboard_dispatch(
             raise ValueError(f"Workboard dispatch has duplicate attempt_id: {attempt.attempt_id}")
         by_attempt_id[attempt.attempt_id] = attempt
         by_task_attempts.setdefault(attempt.task_id, []).append(attempt)
+    admitted_contracts = dict(pool_plan.admitted_contract_sha256)
 
     operations: list[DispatchOperation] = []
     dispatched = 0
     for task_id in sorted(set(_candidate_ids(pool_plan)) | set(by_task_attempts)):
         mapping = by_task.get(task_id)
-        task_attempts = sorted(by_task_attempts.get(task_id, []), key=lambda item: item.attempt_id)
+        task_attempts = sorted(
+            by_task_attempts.get(task_id, []), key=lambda item: (item.attempt, item.started_at, item.attempt_id)
+        )
         if mapping is None:
             operations.append(
                 DispatchOperation(task_id, "blocked", "missing_card_mapping", ("card_mapping_required",))
+            )
+            continue
+        expected_contract_sha256 = admitted_contracts.get(task_id)
+        if task_id in pool_plan.admitted_task_ids and (
+            not expected_contract_sha256
+            or mapping.contract_sha256 != expected_contract_sha256
+        ):
+            operations.append(
+                DispatchOperation(
+                    task_id,
+                    "blocked",
+                    "contract_identity_mismatch",
+                    (
+                        f"expected_contract:{expected_contract_sha256 or 'missing'}",
+                        f"mapping_contract:{mapping.contract_sha256}",
+                    ),
+                    card_id=mapping.card_id,
+                )
             )
             continue
         mismatched_cards = tuple(
@@ -451,13 +478,35 @@ def plan_workboard_dispatch(
                 )
             )
             continue
-        if len(task_attempts) > 1:
+        history_blockers: list[str] = []
+        attempt_numbers = tuple(item.attempt for item in task_attempts)
+        if len(set(attempt_numbers)) != len(attempt_numbers):
+            history_blockers.append("duplicate_attempt_number")
+        if attempt_numbers and attempt_numbers != tuple(range(1, len(attempt_numbers) + 1)):
+            history_blockers.append("non_sequential_attempt_numbers")
+        for prior_attempt, next_attempt in zip(task_attempts, task_attempts[1:]):
+            if prior_attempt.status not in {"failed", "cancelled"}:
+                history_blockers.append(
+                    f"prior_attempt_not_retryable:{prior_attempt.attempt_id}:{prior_attempt.status}"
+                )
+            if next_attempt.started_at < prior_attempt.last_heartbeat_at:
+                history_blockers.append(
+                    f"overlapping_attempts:{prior_attempt.attempt_id}:{next_attempt.attempt_id}"
+                )
+            if next_attempt.lease_id == prior_attempt.lease_id:
+                history_blockers.append(f"reused_lease:{next_attempt.lease_id}")
+        if history_blockers:
             operations.append(
                 DispatchOperation(
                     task_id,
                     "blocked",
                     "duplicate_attempt",
-                    tuple(f"attempt:{item.attempt_id}" for item in task_attempts),
+                    tuple(
+                        sorted(
+                            {f"attempt:{item.attempt_id}" for item in task_attempts}
+                            | set(history_blockers)
+                        )
+                    ),
                     card_id=mapping.card_id,
                 )
             )
@@ -564,6 +613,7 @@ def plan_workboard_dispatch(
                     "task_id": task_id,
                     "card_id": mapping.card_id,
                     "workspace": mapping.workspace,
+                    "attempt": pool_plan.decision_for(task_id).attempt,
                     "workspace_owner": mapping.workspace_owner,
                     "contract_sha256": mapping.contract_sha256,
                     "idempotency_key": mapping.idempotency_key,

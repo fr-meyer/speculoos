@@ -66,6 +66,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             "wait_cycles": kwargs.get("wait_cycles", 0),
             "queue_position": kwargs.get("queue_position", 0),
             "retry_count": kwargs.get("retry_count", 0),
+            "contract_sha256": kwargs.get("contract_sha256", "a" * 64),
             "resources": kwargs.get("resources", []),
         }
 
@@ -101,11 +102,13 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         proof_status: str = "missing",
         closeout_status: str | None = None,
         attempt_id: str = "attempt-a",
+        attempt: int = 1,
     ) -> dict[str, object]:
         return {
             "task_id": task_id,
             "card_id": "card-a",
             "attempt_id": attempt_id,
+            "attempt": attempt,
             "worker_id": "worker-a",
             "lease_id": "lease-a",
             "status": status,

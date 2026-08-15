@@ -8,12 +8,12 @@ external execution surfaces can consume the resulting evidence later.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping
 
 from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
-from .task_metadata import canonical_payload_sha256
+from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
 WORKER_POOL_INTERFACE_VERSION = "1"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
@@ -116,6 +116,7 @@ class AdmissionCandidate:
     queue_position: int = 0
     retry_count: int = 0
     retry_after: int | None = None
+    contract_sha256: str = ""
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "AdmissionCandidate":
@@ -136,7 +137,7 @@ class AdmissionCandidate:
         retry_after = value.get("retry_after")
         if retry_after is not None:
             retry_after = _non_negative_int(retry_after, field=f"retry_after for {task_id}")
-        return cls(
+        candidate = cls(
             task_id=task_id,
             priority=_priority(value.get("priority")),
             critical_path=_non_negative_int(
@@ -154,11 +155,21 @@ class AdmissionCandidate:
             ),
             retry_count=_non_negative_int(value.get("retry_count"), field=f"retry_count for {task_id}"),
             retry_after=retry_after,
+            contract_sha256=_text(value.get("contract_sha256")),
+        )
+        if candidate.contract_sha256 and not HEX_SHA256_RE.fullmatch(candidate.contract_sha256):
+            raise ValueError(f"worker pool contract_sha256 is invalid for {task_id}")
+        if candidate.contract_sha256:
+            return candidate
+        return replace(
+            candidate,
+            contract_sha256=canonical_payload_sha256(candidate.canonical_payload()),
         )
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any], *, queue_position: int = 0) -> "AdmissionCandidate":
-        normalized = normalize_parallel_task_contract(dict(contract)).payload
+        normalization = normalize_parallel_task_contract(dict(contract))
+        normalized = normalization.payload
         claims = normalized.get("resource_claims", [])
         return cls.from_mapping(
             {
@@ -171,6 +182,7 @@ class AdmissionCandidate:
                 "queue_position": contract.get("queue_position", queue_position),
                 "retry_count": contract.get("retry_count", 0),
                 "retry_after": contract.get("retry_after"),
+                "contract_sha256": normalization.normalized_sha256,
             }
         )
 
@@ -189,6 +201,7 @@ class AdmissionCandidate:
             "queue_position": self.queue_position,
             "retry_count": self.retry_count,
             "retry_after": self.retry_after,
+            "contract_sha256": self.contract_sha256,
         }
 
 
@@ -313,6 +326,7 @@ class WorkerPoolPlan:
     decisions: tuple[AdmissionDecision, ...]
     recovery_proposals: tuple[RecoveryProposal, ...]
     admitted_task_ids: tuple[str, ...]
+    admitted_contract_sha256: tuple[tuple[str, str], ...]
     worker_slots_used: int
     resource_slots_used: tuple[tuple[str, int], ...]
     policy: WorkerPoolPolicy
@@ -339,12 +353,22 @@ class WorkerPoolPlan:
                 return item
         raise KeyError(task_id)
 
+    def contract_sha256_for(self, task_id: str) -> str:
+        for candidate_task_id, digest in self.admitted_contract_sha256:
+            if candidate_task_id == task_id:
+                return digest
+        raise KeyError(task_id)
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "interface_version": WORKER_POOL_INTERFACE_VERSION,
             "decisions": [item.canonical_payload for item in self.decisions],
             "recovery_proposals": [item.canonical_payload for item in self.recovery_proposals],
             "admitted_task_ids": list(self.admitted_task_ids),
+            "admitted_contract_sha256": [
+                {"task_id": task_id, "contract_sha256": digest}
+                for task_id, digest in self.admitted_contract_sha256
+            ],
             "worker_slots_used": self.worker_slots_used,
             "resource_slots_used": [
                 {"name": name, "used": used} for name, used in self.resource_slots_used
@@ -402,6 +426,7 @@ def _frontier_candidates(
                     queue_position=candidate.queue_position,
                     retry_count=candidate.retry_count,
                     retry_after=candidate.retry_after,
+                    contract_sha256=candidate.contract_sha256,
                 )
             )
         return tuple(result)
@@ -866,11 +891,19 @@ def plan_worker_admission(
             for item in recovery
         ]
     recovery = sorted(recovery, key=lambda item: (item.task_id, item.lease_id))
+    admitted_contract_sha256 = tuple(
+        (task_id, by_task[task_id].contract_sha256)
+        for task_id in sorted(admitted)
+    )
     payload = {
         "interface_version": WORKER_POOL_INTERFACE_VERSION,
         "decisions": [item.canonical_payload for item in ordered_decisions],
         "recovery_proposals": [item.canonical_payload for item in recovery],
         "admitted_task_ids": admitted,
+        "admitted_contract_sha256": [
+            {"task_id": task_id, "contract_sha256": digest}
+            for task_id, digest in admitted_contract_sha256
+        ],
         "worker_slots_used": worker_slots_used,
         "resource_slots_used": [{"name": name, "used": used} for name, used in resource_slots_used],
         "policy": policy.canonical_payload,
@@ -882,6 +915,7 @@ def plan_worker_admission(
         decisions=ordered_decisions,
         recovery_proposals=tuple(recovery),
         admitted_task_ids=tuple(admitted),
+        admitted_contract_sha256=admitted_contract_sha256,
         worker_slots_used=worker_slots_used,
         resource_slots_used=resource_slots_used,
         policy=policy,

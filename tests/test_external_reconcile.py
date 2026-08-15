@@ -140,6 +140,55 @@ class ExternalReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed idempotency key"):
             replay_journal([self.event(1, action=action), split])
 
+    def test_replay_enforces_attempt_order_and_status_transitions(self) -> None:
+        action = self.action()
+        valid_retry = replay_journal(
+            [
+                self.event(1, action=action, status="failed", attempt=0),
+                self.event(2, action=action, status="started", attempt=1),
+                self.event(3, action=action, status="completed", attempt=1),
+            ]
+        )
+        replayed = valid_retry.latest_by_key[action.idempotency_key]
+        self.assertEqual(replayed.status, "completed")
+        self.assertEqual(replayed.attempts, 1)
+
+        with self.assertRaisesRegex(ValueError, "attempt cannot decrease"):
+            replay_journal(
+                [
+                    self.event(1, action=action, status="started", attempt=2),
+                    self.event(2, action=action, status="completed", attempt=1),
+                ]
+            )
+        with self.assertRaisesRegex(ValueError, "invalid within an attempt"):
+            replay_journal(
+                [
+                    self.event(1, action=action, status="failed", attempt=0),
+                    self.event(2, action=action, status="completed", attempt=0),
+                ]
+            )
+        with self.assertRaisesRegex(ValueError, "requires a failed or stale"):
+            replay_journal(
+                [
+                    self.event(1, action=action, status="pending", attempt=0),
+                    self.event(2, action=action, status="started", attempt=1),
+                ]
+            )
+        with self.assertRaisesRegex(ValueError, "advance contiguously"):
+            replay_journal(
+                [
+                    self.event(1, action=action, status="failed", attempt=0),
+                    self.event(2, action=action, status="started", attempt=2),
+                ]
+            )
+        with self.assertRaisesRegex(ValueError, "must begin in a non-terminal"):
+            replay_journal(
+                [
+                    self.event(1, action=action, status="failed", attempt=0),
+                    self.event(2, action=action, status="completed", attempt=1),
+                ]
+            )
+
     def test_not_started_action_proposes_one_bounded_retry(self) -> None:
         action = self.action()
         plan = self.reconcile([action], policy=ReconciliationPolicy(max_retry_attempts=2))
