@@ -23,6 +23,7 @@ ALLOWED_EVENT_KINDS = {
     ("check_run", "failure"),
     ("workflow_dispatch", "run"),
 }
+WORKFLOW_DISPATCH_REASONS = {"changes_requested", "manual"}
 EXTERNAL_ACTIONS = {
     "provider_calls": 0,
     "broker_reads": 0,
@@ -105,8 +106,14 @@ def _validate_cycle(cycle: dict[str, Any], *, field: str) -> None:
 
     for event_index, event in enumerate(_object_list(cycle, "events", field=f"{field}.events")):
         event_field = f"{field}.events[{event_index}]"
-        for key in ("event_id", "base", "head_branch", "kind", "action"):
+        for key in ("event_id", "base", "head_branch"):
             _nonempty_string(event, key, field=f"{event_field}.{key}")
+        kind = _nonempty_string(event, "kind", field=f"{event_field}.kind").lower()
+        action = _nonempty_string(event, "action", field=f"{event_field}.action").lower()
+        if (kind, action) == ("workflow_dispatch", "run"):
+            reason = event.get("reason")
+            if not isinstance(reason, str) or reason.strip().lower() not in WORKFLOW_DISPATCH_REASONS:
+                raise ContractError(f"{event_field}.reason must be changes_requested or manual")
         _repository_slug(event.get("repository"), field=f"{event_field}.repository")
         _sha(event.get("head_sha"), field=f"{event_field}.head_sha")
         _positive_integer(event, "pr_number", field=f"{event_field}.pr_number")
@@ -240,6 +247,10 @@ def _event_decision(
     kind_action = (event.get("kind"), event.get("action"))
     if kind_action not in ALLOWED_EVENT_KINDS:
         return {"event_id": event_id, "decision": "unsupported_noop", "key": identity}
+    if kind_action == ("workflow_dispatch", "run"):
+        reason = event.get("reason")
+        if not isinstance(reason, str) or reason.strip().lower() not in WORKFLOW_DISPATCH_REASONS:
+            return {"event_id": event_id, "decision": "unsupported_noop", "key": identity}
     if event_id in seen_ids or identity in seen_keys:
         return {"event_id": event_id, "decision": "duplicate_noop", "key": identity}
     seen_ids.add(event_id)

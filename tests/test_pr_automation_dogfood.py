@@ -48,6 +48,43 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
         with self.assertRaisesRegex(self.harness.ContractError, "between 1 and 2"):
             self.harness.run_document(document)
 
+    def test_workflow_dispatch_requires_explicit_supported_reason(self):
+        root = self.document
+        pr = root["seed"]["pull_request"]
+        canonical_event = copy.deepcopy(root["cases"][4]["cycles"][0]["events"][0])
+        self.assertEqual(canonical_event["kind"], "workflow_dispatch")
+
+        for label, reason in (("missing", None), ("unsupported", "retry")):
+            with self.subTest(label=label):
+                event = copy.deepcopy(canonical_event)
+                if reason is None:
+                    event.pop("reason")
+                else:
+                    event["reason"] = reason
+
+                document = copy.deepcopy(root)
+                document["cases"][4]["cycles"][0]["events"] = [event]
+                completed = self.run_cli_document(document)
+                self.assertEqual(completed.returncode, 2)
+                self.assertEqual(completed.stderr, "")
+                receipt = json.loads(completed.stdout)
+                self.assertEqual(receipt["status"], "invalid_contract")
+                self.assertIn(
+                    "reason must be changes_requested or manual",
+                    receipt["error"],
+                )
+
+                decision = self.harness._event_decision(
+                    event,
+                    root=root,
+                    pr=pr,
+                    head_sha=pr["head_sha"],
+                    cycle=1,
+                    seen_ids=set(),
+                    seen_keys=set(),
+                )
+                self.assertEqual(decision["decision"], "unsupported_noop")
+
     def test_cli_rejects_malformed_nested_contracts_without_tracebacks(self):
         malformed_cycle = copy.deepcopy(self.document)
         malformed_cycle["cases"][0]["cycles"] = [None]

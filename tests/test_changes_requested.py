@@ -113,6 +113,36 @@ class ChangesRequestedTests(unittest.TestCase):
         envelope = normalize_changes_requested_event(event)
         self.assertEqual(envelope["reason_code"], "missing_or_invalid_cycle")
 
+    def test_malformed_persisted_state_fails_closed_without_raising(self) -> None:
+        malformed_states = (
+            ("root", ["not", "a", "mapping"], "malformed_state_root"),
+            ("seen_keys", {"seen_keys": 1}, "malformed_state_seen_keys"),
+            ("active_keys", {"active_keys": {}}, "malformed_state_active_keys"),
+            ("latest_heads_container", {"latest_heads": []}, "malformed_state_latest_heads"),
+            (
+                "latest_heads_value",
+                {"latest_heads": {"fr-meyer/speculoos#318": "not-a-sha"}},
+                "malformed_state_latest_heads",
+            ),
+            ("cycles_container", {"cycles": []}, "malformed_state_cycles"),
+            (
+                "unicode_numeric_cycle",
+                {"cycles": {"fr-meyer/speculoos#318": "²"}},
+                "malformed_state_cycles",
+            ),
+        )
+
+        for label, state, expected_blocker in malformed_states:
+            with self.subTest(label=label):
+                result = reduce_changes_requested_event(state, review_event())
+                self.assertEqual(result["status"], "blocked")
+                self.assertEqual(result["reason_code"], "malformed_state")
+                self.assertIn(expected_blocker, result["blockers"])
+                self.assertEqual(
+                    set(result["state"]),
+                    {"seen_keys", "active_keys", "latest_heads", "cycles"},
+                )
+
     def test_duplicate_event_is_a_noop(self) -> None:
         first = reduce_changes_requested_event({}, review_event())
         second = reduce_changes_requested_event(first["state"], review_event())

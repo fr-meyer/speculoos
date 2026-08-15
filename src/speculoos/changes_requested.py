@@ -44,6 +44,59 @@ def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _validated_reducer_state(value: object) -> tuple[dict[str, Any], list[str]]:
+    normalized: dict[str, Any] = {
+        "seen_keys": [],
+        "active_keys": [],
+        "latest_heads": {},
+        "cycles": {},
+    }
+    if value is None:
+        return normalized, []
+    if not isinstance(value, Mapping):
+        return normalized, ["malformed_state_root"]
+
+    blockers: list[str] = []
+    for field in ("seen_keys", "active_keys"):
+        entries = value.get(field, [])
+        if not isinstance(entries, list):
+            blockers.append(f"malformed_state_{field}")
+            continue
+        sanitized: list[str] = []
+        for entry in entries:
+            if not isinstance(entry, str) or not entry.strip():
+                blockers.append(f"malformed_state_{field}")
+                continue
+            sanitized.append(entry.strip())
+        normalized[field] = sorted(set(sanitized))
+
+    latest_heads = value.get("latest_heads", {})
+    if not isinstance(latest_heads, Mapping):
+        blockers.append("malformed_state_latest_heads")
+    else:
+        for raw_identity, raw_head in latest_heads.items():
+            identity = raw_identity.strip() if isinstance(raw_identity, str) else ""
+            head_sha = _sha(raw_head)
+            if not identity or not head_sha:
+                blockers.append("malformed_state_latest_heads")
+                continue
+            normalized["latest_heads"][identity] = head_sha
+
+    cycles = value.get("cycles", {})
+    if not isinstance(cycles, Mapping):
+        blockers.append("malformed_state_cycles")
+    else:
+        for raw_identity, raw_cycle in cycles.items():
+            identity = raw_identity.strip() if isinstance(raw_identity, str) else ""
+            cycle = _positive_int(raw_cycle)
+            if not identity or cycle is None or cycle > MAX_CYCLES:
+                blockers.append("malformed_state_cycles")
+                continue
+            normalized["cycles"][identity] = cycle
+
+    return normalized, sorted(set(blockers))
+
+
 def _identity_values(
     sources: tuple[tuple[bool, object], ...],
     normalize: Callable[[object], object],
@@ -285,14 +338,27 @@ def reduce_changes_requested_event(
     """
 
     normalized = normalize_changes_requested_event(event)
+    current, state_blockers = _validated_reducer_state(state)
+    if state_blockers:
+        return {
+            "status": "blocked",
+            "reason_code": "malformed_state",
+            "blockers": state_blockers,
+            "event": normalized,
+            "state": current,
+        }
     if normalized.get("status") != "accepted":
-        return {"status": "rejected", "reason_code": normalized.get("reason_code"), "event": normalized, "state": dict(state or {})}
+        return {
+            "status": "rejected",
+            "reason_code": normalized.get("reason_code"),
+            "event": normalized,
+            "state": dict(state or {}),
+        }
 
-    current = _mapping(state)
-    seen = {str(item) for item in current.get("seen_keys", []) if _text(item)}
-    active = {str(item) for item in current.get("active_keys", []) if _text(item)}
-    latest_heads = {str(key): _text(value).lower() for key, value in _mapping(current.get("latest_heads")).items() if _text(value)}
-    cycles = {str(key): int(value) for key, value in _mapping(current.get("cycles")).items() if str(value).isdigit()}
+    seen = set(current["seen_keys"])
+    active = set(current["active_keys"])
+    latest_heads = dict(current["latest_heads"])
+    cycles = dict(current["cycles"])
     key = str(normalized["correlation_key"])
     identity = f"{normalized['repository']}#{normalized['pull_request']}"
     previous_cycle = cycles.get(identity, 0)

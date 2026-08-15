@@ -128,7 +128,7 @@
       "cycles": [
         {
           "head_sha": "1111111111111111111111111111111111111111",
-          "events": [{"event_id": "evt-validation-failure", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "workflow_dispatch", "action": "run"}],
+          "events": [{"event_id": "evt-validation-failure", "repository": "fr-meyer/speculoos", "pr_number": 308, "base": "dev", "head_branch": "speculoos/dogfood/non-merge", "head_sha": "1111111111111111111111111111111111111111", "cycle": 1, "kind": "workflow_dispatch", "action": "run", "reason": "changes_requested"}],
           "findings": [{"finding_id": "F-VALIDATION-1", "head_sha": "1111111111111111111111111111111111111111", "dependency_blockers": []}],
           "composer_attestation": {"status": "verified", "model": "composer-2.5", "provider_call": false, "commit": false, "push": false, "merge": false},
           "scope_check": {"passed": true, "allowed_paths": ["src/speculoos/review_loop.py"], "changed_paths": ["src/speculoos/review_loop.py"]},

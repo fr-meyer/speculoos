@@ -15,6 +15,9 @@ The command reads one JSON contract and emits one deterministic JSON receipt.
 It exits `0` only when every case and global safety assertion passes. The
 receipt is not written by the harness; callers may capture it as a local test
 artifact.
+Workflow-dispatch events are admitted only when they carry the explicit reason
+`changes_requested` or `manual`, matching the production event-normalization
+boundary.
 
 ## Cases
 
