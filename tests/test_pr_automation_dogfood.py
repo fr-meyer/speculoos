@@ -1,3 +1,4 @@
+import copy
 import importlib.util
 import json
 import subprocess
@@ -39,6 +40,49 @@ class ProviderFreeDogfoodTests(unittest.TestCase):
         self.assertEqual(run["counts"]["stale_noops"], 1)
         self.assertEqual(run["counts"]["accepted_events"], 1)
         self.assertIn("cycle_1_awaiting_manual_publication", run["transitions"])
+
+    def test_rejected_event_cannot_poison_a_later_canonical_identity(self):
+        root = self.document
+        pr = root["seed"]["pull_request"]
+        valid = copy.deepcopy(root["cases"][0]["cycles"][0]["events"][0])
+        valid.update(
+            {
+                "event_id": "evt-valid-after-stale",
+                "idempotency_key": "caller-controlled-shared-key",
+            }
+        )
+        stale = copy.deepcopy(valid)
+        stale.update(
+            {
+                "event_id": "evt-stale-first",
+                "head_sha": "0" * 40,
+            }
+        )
+        seen_ids: set[str] = set()
+        seen_keys: set[str] = set()
+
+        stale_result = self.harness._event_decision(
+            stale,
+            root=root,
+            pr=pr,
+            head_sha=pr["head_sha"],
+            cycle=1,
+            seen_ids=seen_ids,
+            seen_keys=seen_keys,
+        )
+        valid_result = self.harness._event_decision(
+            valid,
+            root=root,
+            pr=pr,
+            head_sha=pr["head_sha"],
+            cycle=1,
+            seen_ids=seen_ids,
+            seen_keys=seen_keys,
+        )
+
+        self.assertEqual(stale_result["decision"], "stale_noop")
+        self.assertEqual(valid_result["decision"], "accepted")
+        self.assertNotEqual(valid_result["key"], valid["idempotency_key"])
 
     def test_fail_closed_composer_scope_and_validation_cases(self):
         receipt = self.harness.run_document(self.document)

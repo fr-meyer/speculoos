@@ -44,6 +44,16 @@ def _status(record: Mapping[str, Any]) -> str:
     return _safe_code(record.get("status") or record.get("state") or record.get("result"))
 
 
+def _contains_enabled_flag(value: object, flags: set[str]) -> bool:
+    if not isinstance(value, Mapping):
+        return False
+    return any(
+        (key in flags and nested is True)
+        or _contains_enabled_flag(nested, flags)
+        for key, nested in value.items()
+    )
+
+
 def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, blockers: list[str]) -> dict[str, Any]:
     status = _status(record)
     all_passed = record.get("all_passed") is True or _mapping(record.get("summary")).get("all_passed") is True
@@ -66,7 +76,7 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
     }
     if status not in allowed_statuses:
         blockers.append(f"{lane}:lane_receipt_not_passed")
-    if status in {"blocked", "rejected"} and not all_passed:
+    if status in {"blocked", "rejected"} and not (lane == "dogfood" and all_passed):
         blockers.append(f"{lane}:unexpected_fail_closed_status")
 
     bound_head = ""
@@ -79,9 +89,12 @@ def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, 
     if not bound_head:
         blockers.append(f"{lane}:missing_exact_head_binding")
 
-    if record.get("publication_allowed") is True or record.get("write_permitted") is True:
+    publication = _mapping(record.get("publication"))
+    if _contains_enabled_flag(record, {"publication_allowed", "write_permitted"}) or any(
+        publication.get(key) is True for key in ("allowed", "merge", "review_request")
+    ):
         blockers.append(f"{lane}:publication_or_write_permission_leaked")
-    if record.get("live_writes_allowed") is True or record.get("provider_invoked") is True:
+    if _contains_enabled_flag(record, {"live_writes_allowed", "provider_invoked"}):
         blockers.append(f"{lane}:live_side_effect_permission_leaked")
 
     counters = _mapping(record.get("external_actions"))

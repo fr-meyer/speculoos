@@ -4,6 +4,7 @@ import copy
 import unittest
 
 from speculoos.pr_automation_integration import REQUIRED_LANES, compose_integration_receipt
+from speculoos.repair_scope import collect_repair_validation
 
 
 HEAD = "a" * 40
@@ -100,6 +101,65 @@ class IntegrationReceiptTests(unittest.TestCase):
 
         self.assertEqual(receipt["status"], "blocked")
         self.assertIn("dogfood:lane_receipt_not_passed", receipt["blockers"])
+
+    def test_non_dogfood_blocked_lane_cannot_self_certify(self) -> None:
+        source = receipts()
+        source["mergeguez_readback"].update({"status": "blocked", "all_passed": True})
+
+        receipt = compose_integration_receipt(
+            source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn(
+            "mergeguez_readback:unexpected_fail_closed_status", receipt["blockers"]
+        )
+
+    def test_real_ready_repair_receipt_cannot_leak_nested_publication_permission(self) -> None:
+        scope = {
+            "status": "scoped",
+            "repository": "fr-meyer/speculoos",
+            "pull_request": 314,
+            "head_sha": HEAD,
+            "scope_digest": "scope-digest",
+            "metadata": {"task_id": "repair-task"},
+            "blockers": [],
+        }
+        gates = {
+            name: {"status": "passed", "head_sha": HEAD, "exit_code": 0}
+            for name in ("diff", "compile", "tests")
+        }
+        gates["metadata"] = {
+            "status": "passed",
+            "head_sha": HEAD,
+            "exit_code": 0,
+            "task_id": "repair-task",
+        }
+        gates["scope"] = {
+            "status": "passed",
+            "head_sha": HEAD,
+            "scope_digest": "scope-digest",
+        }
+        approval = {
+            "approved": True,
+            "repository": "fr-meyer/speculoos",
+            "head_sha": HEAD,
+            "scope_digest": "scope-digest",
+        }
+        repair_receipt = collect_repair_validation(scope, gates, approval)
+        self.assertEqual(repair_receipt["status"], "ready_for_publication")
+        source = receipts()
+        source["repair_scope_validation"] = {**repair_receipt, "lane": "repair_scope_validation"}
+
+        receipt = compose_integration_receipt(
+            source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn(
+            "repair_scope_validation:publication_or_write_permission_leaked",
+            receipt["blockers"],
+        )
 
     def test_raw_lane_material_is_not_copied_into_receipt(self) -> None:
         source = receipts()

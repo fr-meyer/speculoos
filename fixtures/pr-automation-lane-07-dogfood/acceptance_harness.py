@@ -67,11 +67,6 @@ def _identity(root: dict[str, Any], pr: dict[str, Any], head_sha: str, cycle: in
     )
 
 
-def _event_key(event: dict[str, Any], identity: str) -> str:
-    value = event.get("idempotency_key")
-    return value if isinstance(value, str) and value else identity
-
-
 def _validate_root(document: dict[str, Any]) -> None:
     if document.get("schema_version") != SCHEMA_VERSION:
         raise ContractError("unsupported schema_version")
@@ -132,11 +127,6 @@ def _event_decision(
     if not isinstance(event_id, str) or not event_id:
         raise ContractError("event.event_id is required")
     identity = _identity(root, pr, head_sha, cycle)
-    key = _event_key(event, identity)
-    if event_id in seen_ids or key in seen_keys:
-        return {"event_id": event_id, "decision": "duplicate_noop", "key": key}
-    seen_ids.add(event_id)
-    seen_keys.add(key)
     expected = {
         "repository": root["repository"],
         "pr_number": pr["number"],
@@ -146,11 +136,15 @@ def _event_decision(
         "cycle": cycle,
     }
     if any(event.get(field) != value for field, value in expected.items()):
-        return {"event_id": event_id, "decision": "stale_noop", "key": key}
+        return {"event_id": event_id, "decision": "stale_noop", "key": identity}
     kind_action = (event.get("kind"), event.get("action"))
     if kind_action not in ALLOWED_EVENT_KINDS:
-        return {"event_id": event_id, "decision": "unsupported_noop", "key": key}
-    return {"event_id": event_id, "decision": "accepted", "key": key}
+        return {"event_id": event_id, "decision": "unsupported_noop", "key": identity}
+    if event_id in seen_ids or identity in seen_keys:
+        return {"event_id": event_id, "decision": "duplicate_noop", "key": identity}
+    seen_ids.add(event_id)
+    seen_keys.add(identity)
+    return {"event_id": event_id, "decision": "accepted", "key": identity}
 
 
 def _gate_result(

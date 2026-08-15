@@ -30,8 +30,10 @@ inferred.
 
 The composer fails closed when a lane is missing, stale, ambiguous, exposes a
 write/provider permission, reports non-zero external-action counters, or
-requests a cycle above two. Intentional blocked/rejected cases are accepted
-only when the dogfood harness reports `all_passed=true`.
+requests a cycle above two. A blocked/rejected receipt is accepted only for the
+dedicated `dogfood` lane when that receipt reports `all_passed=true`; other
+lanes cannot self-certify a failed state. Permission checks include nested
+repair receipts such as `publication.allowed`.
 
 ## Local validation
 
