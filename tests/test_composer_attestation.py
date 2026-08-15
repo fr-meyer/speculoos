@@ -43,6 +43,20 @@ class ComposerAttestationTests(unittest.TestCase):
         result = validate_attestation(attestation(capabilities=["read", "edit", "push"]), head_sha=HEAD, scope_digest=SCOPE)
         self.assertTrue(any(item.startswith("forbidden_capabilities:") for item in result["blockers"]))
 
+    def test_attestation_rejects_malformed_and_unknown_capabilities(self) -> None:
+        cases = (
+            ({"push": True}, "attestation_capabilities_malformed"),
+            ("push", "attestation_capabilities_malformed"),
+            (["read", "edit", "shell"], "attestation_capability_unknown"),
+        )
+        for capabilities, blocker in cases:
+            with self.subTest(capabilities=capabilities):
+                result = validate_attestation(
+                    attestation(capabilities=capabilities), head_sha=HEAD, scope_digest=SCOPE
+                )
+                self.assertEqual(result["status"], "blocked")
+                self.assertIn(blocker, result["blockers"])
+
     def test_worker_envelope_is_bounded_and_scope_bound(self) -> None:
         envelope = build_worker_envelope(
             scope=scope(), finding_ids=["MG-1"], prompt="Fix only the selected finding.", attestation=attestation()
@@ -94,6 +108,31 @@ class ComposerAttestationTests(unittest.TestCase):
         )
         self.assertEqual(receipt["status"], "blocked")
         self.assertIn("worker_receipt_reported_failure", receipt["blockers"])
+
+    def test_worker_receipt_rejects_malformed_and_unknown_capabilities(self) -> None:
+        envelope = build_worker_envelope(
+            scope=scope(), finding_ids=["MG-1"], prompt="Fix it.", attestation=attestation()
+        )
+        cases = (
+            ({"push": True}, "worker_receipt_capabilities_malformed"),
+            ("push", "worker_receipt_capabilities_malformed"),
+            (["read", "edit", "shell"], "worker_receipt_capability_unknown"),
+        )
+        for capabilities, blocker in cases:
+            with self.subTest(capabilities=capabilities):
+                receipt = validate_worker_receipt(
+                    {
+                        "status": "succeeded",
+                        "head_sha": HEAD,
+                        "scope_digest": SCOPE,
+                        "envelope_digest": envelope["envelope_digest"],
+                        "changed_files": ["src/speculoos/x.py"],
+                        "capabilities": capabilities,
+                    },
+                    envelope=envelope,
+                )
+                self.assertEqual(receipt["status"], "blocked")
+                self.assertIn(blocker, receipt["blockers"])
 
     def test_receipt_rejects_scope_expansion_and_write_capability(self) -> None:
         envelope = build_worker_envelope(

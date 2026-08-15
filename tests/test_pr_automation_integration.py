@@ -92,6 +92,23 @@ class IntegrationReceiptTests(unittest.TestCase):
         self.assertIn("dogfood:external_action_counter_nonzero", receipt["blockers"])
         self.assertFalse(receipt["parent_unblock_allowed"])
 
+    def test_permissions_nested_in_lists_and_tuples_fail_closed(self) -> None:
+        source = receipts()
+        source["publish_rereview"]["steps"] = [[{"publication_allowed": True}]]
+        source["composer_attestation"]["evidence"] = ({"provider_invoked": True},)
+
+        receipt = compose_integration_receipt(
+            source, repository="fr-meyer/speculoos", pull_request=314, head_sha=HEAD
+        )
+
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn(
+            "publish_rereview:publication_or_write_permission_leaked", receipt["blockers"]
+        )
+        self.assertIn(
+            "composer_attestation:live_side_effect_permission_leaked", receipt["blockers"]
+        )
+
     def test_intentional_fail_closed_cases_are_allowed_only_in_a_passing_harness(self) -> None:
         source = receipts()
         source["dogfood"] = {

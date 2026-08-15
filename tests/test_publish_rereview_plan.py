@@ -26,7 +26,7 @@ class PublishRereviewPlanTests(unittest.TestCase):
             "new_head_sha": self.new_head,
         }
         self.request = {
-            "status": "requested",
+            "status": "completed",
             "repo": "fr-meyer/speculoos",
             "number": 321,
             "base": "dev",
@@ -107,6 +107,17 @@ class PublishRereviewPlanTests(unittest.TestCase):
         )
         self.assertEqual(report["status"], "blocked")
         self.assertIn("publication did not explicitly succeed", " ".join(report["blockers"]))
+
+    def test_blocks_acknowledged_but_incomplete_review_request(self) -> None:
+        request = dict(self.request)
+        request["status"] = "accepted"
+        report = collect_publish_rereview_plan(
+            self._args(review_request_receipt=self._write("accepted-request.json", request))
+        )
+
+        self.assertEqual(report["status"], "blocked")
+        self.assertIn("review-request did not explicitly succeed", " ".join(report["blockers"]))
+        self.assertEqual(report["review_request_evidence"]["status"], "blocked")
 
     def test_blocks_count_only_or_missing_request_evidence(self) -> None:
         request = dict(self.request)

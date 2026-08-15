@@ -54,13 +54,15 @@ def _status(record: Mapping[str, Any]) -> str:
 
 
 def _contains_enabled_flag(value: object, flags: set[str]) -> bool:
-    if not isinstance(value, Mapping):
-        return False
-    return any(
-        (key in flags and nested is True)
-        or _contains_enabled_flag(nested, flags)
-        for key, nested in value.items()
-    )
+    if isinstance(value, Mapping):
+        return any(
+            (key in flags and nested is True)
+            or _contains_enabled_flag(nested, flags)
+            for key, nested in value.items()
+        )
+    if isinstance(value, (list, tuple)):
+        return any(_contains_enabled_flag(nested, flags) for nested in value)
+    return False
 
 
 def _lane_summary(lane: str, record: Mapping[str, Any], expected_head_sha: str, blockers: list[str]) -> dict[str, Any]:

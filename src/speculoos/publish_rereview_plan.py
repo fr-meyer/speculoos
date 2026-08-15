@@ -21,7 +21,7 @@ SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 REPO_RE = re.compile(r"^[^/\s]+/[^/\s]+$")
 PR_RE = re.compile(r"^[1-9][0-9]*$")
 PUBLICATION_STATUSES = {"published", "pushed"}
-REVIEW_REQUEST_STATUSES = {"accepted", "ok", "requested", "success"}
+REVIEW_REQUEST_STATUSES = {"completed", "succeeded", "success"}
 REVIEW_STATUSES = {"approved", "passed", "pending", "queued", "requested", "running", "success"}
 
 

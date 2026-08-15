@@ -14,6 +14,8 @@ SHA_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
 SECRET_RE = re.compile(r"(?:BEGIN .*PRIVATE KEY|(?:api[_-]?key|token|password|secret)\s*[:=]|gh[pousr]_[A-Za-z0-9_]{8,})", re.I)
 SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9_.-][A-Za-z0-9_./-]{0,240}$")
 FORBIDDEN_CAPABILITIES = {"commit", "push", "merge", "delete_branch", "request_review", "scope_expand"}
+REQUIRED_CAPABILITIES = {"read", "edit"}
+KNOWN_CAPABILITIES = REQUIRED_CAPABILITIES | FORBIDDEN_CAPABILITIES
 
 
 def _text(value: object) -> str:
@@ -43,6 +45,25 @@ def _paths(value: object) -> tuple[list[str], bool]:
     return sorted(set(result)), invalid
 
 
+def _capabilities(value: object, *, prefix: str) -> tuple[set[str], list[str]]:
+    blockers: list[str] = []
+    if not isinstance(value, list):
+        return set(), [f"{prefix}_capabilities_malformed"]
+    capabilities: set[str] = set()
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            blockers.append(f"{prefix}_capabilities_malformed")
+            continue
+        capability = item.strip().lower()
+        if capability not in KNOWN_CAPABILITIES:
+            blockers.append(f"{prefix}_capability_unknown")
+            continue
+        capabilities.add(capability)
+    if not REQUIRED_CAPABILITIES.issubset(capabilities):
+        blockers.append(f"{prefix}_required_capabilities_missing")
+    return capabilities, blockers
+
+
 def _digest(value: Mapping[str, Any]) -> str:
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -69,7 +90,8 @@ def validate_attestation(attestation: Mapping[str, Any], *, head_sha: str, scope
         blockers.append("attestation_scope_mismatch")
     if not _text(record.get("runtime_id")):
         blockers.append("runtime_identity_missing")
-    capabilities = {str(item).strip().lower() for item in record.get("capabilities", [])} if isinstance(record.get("capabilities"), list) else set()
+    capabilities, capability_blockers = _capabilities(record.get("capabilities"), prefix="attestation")
+    blockers.extend(capability_blockers)
     forbidden = sorted(capabilities & FORBIDDEN_CAPABILITIES)
     if forbidden:
         blockers.append(f"forbidden_capabilities:{','.join(forbidden)}")
@@ -156,7 +178,8 @@ def validate_worker_receipt(
     outside = [path for path in changed if not any(path == root or path.startswith(f"{root.rstrip('/')}/") for root in allowed)]
     if outside:
         blockers.append("worker_receipt_scope_expanded")
-    capabilities = {str(item).strip().lower() for item in record.get("capabilities", [])} if isinstance(record.get("capabilities"), list) else set()
+    capabilities, capability_blockers = _capabilities(record.get("capabilities"), prefix="worker_receipt")
+    blockers.extend(capability_blockers)
     forbidden = sorted(capabilities & FORBIDDEN_CAPABILITIES)
     if forbidden:
         blockers.append(f"worker_receipt_forbidden_capability:{','.join(forbidden)}")
