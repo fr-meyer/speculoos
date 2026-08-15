@@ -21,11 +21,17 @@ observed Workboard attempts. The result is replay-stable and includes:
 
 Planning never calls Workboard or starts a worker. The optional
 `apply_workboard_dispatch` adapter is a separate boundary requiring an
-explicit confirmation, a policy authority that allows the exact action for
-every proposed mutation (`workboard_dispatch` for a new attempt and
-`workboard_dispatch_reconcile` for an existing-attempt reconciliation), and
-a writer implementing only the scoped methods. It must not be used as a substitute for
-Speculoos status or closeout verification.
+explicit confirmation and a policy authority that allows every exact proposed
+mutation. Each `allowed_operation_digests` entry binds the authority's policy
+digest, the immutable plan SHA-256, the action (`workboard_dispatch` for a new
+attempt or `workboard_dispatch_reconcile` for an existing-attempt
+reconciliation), and the operation's full canonical payload. That payload
+includes the task, card, attempt, idempotency key, blockers, reason, and writer
+payload, so authority for one operation or plan cannot authorize another. The
+authority must also list the matching action in `allowed_actions`.
+
+Application requires a writer implementing only the scoped methods. It must
+not be used as a substitute for Speculoos status or closeout verification.
 
 Existing worktrees are required by default. Workboard-managed worktree
 creation is intentionally outside this seam so Manège/Speculoos do not create

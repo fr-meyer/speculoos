@@ -297,13 +297,68 @@ def _policy_digest(policy_authority: object) -> str:
     return digest
 
 
-def _policy_allows(policy_authority: object, action: str) -> bool:
-    allows = getattr(policy_authority, "allows_action", None)
+def _operation_policy_action(operation: DispatchOperation) -> str:
+    if operation.action == "dispatch":
+        return WORKBOARD_DISPATCH_ACTION
+    if operation.action == "reconcile":
+        return WORKBOARD_RECONCILE_ACTION
+    raise ValueError(f"Workboard operation is not mutating: {operation.action}")
+
+
+def workboard_operation_authorization_digest(
+    policy_digest: str,
+    plan_sha256: str,
+    operation: DispatchOperation,
+) -> str:
+    """Bind authority to one immutable operation in one immutable plan."""
+
+    digest = _text(policy_digest)
+    if not HEX_SHA256_RE.fullmatch(digest):
+        raise ValueError("Workboard operation authority policy_digest must be a lowercase SHA-256")
+    plan_digest = _text(plan_sha256)
+    if not HEX_SHA256_RE.fullmatch(plan_digest):
+        raise ValueError("Workboard operation authority plan_sha256 must be a lowercase SHA-256")
+    return canonical_payload_sha256(
+        {
+            "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
+            "policy_digest": digest,
+            "plan_sha256": plan_digest,
+            "action": _operation_policy_action(operation),
+            "operation": operation.canonical_payload,
+        }
+    )
+
+
+def _policy_allows_operation(
+    policy_authority: object,
+    *,
+    policy_digest: str,
+    plan_sha256: str,
+    operation: DispatchOperation,
+) -> bool:
+    action = _operation_policy_action(operation)
+    authorization_digest = workboard_operation_authorization_digest(
+        policy_digest, plan_sha256, operation
+    )
+    allows = getattr(policy_authority, "allows_operation", None)
     if callable(allows):
-        return bool(allows(action))
+        return bool(
+            allows(
+                action=action,
+                plan_sha256=plan_sha256,
+                operation=operation.canonical_payload,
+                authorization_digest=authorization_digest,
+            )
+        )
     if isinstance(policy_authority, Mapping):
         actions = policy_authority.get("allowed_actions", [])
-        return isinstance(actions, list) and action in actions
+        operation_digests = policy_authority.get("allowed_operation_digests", [])
+        return (
+            isinstance(actions, list)
+            and action in actions
+            and isinstance(operation_digests, list)
+            and authorization_digest in operation_digests
+        )
     return False
 
 
@@ -553,14 +608,23 @@ def apply_workboard_dispatch(
     policy_digest = _policy_digest(policy_authority)
     if not plan.dispatch_allowed and plan.dispatches:
         raise PermissionError("dispatch plan is policy-disabled")
-    required_actions = {
-        WORKBOARD_DISPATCH_ACTION if operation.action == "dispatch" else WORKBOARD_RECONCILE_ACTION
-        for operation in plan.operations
-        if operation.action in {"dispatch", "reconcile"}
-    }
-    for action in sorted(required_actions):
-        if not _policy_allows(policy_authority, action):
-            raise PermissionError(f"policy authority does not allow Workboard action: {action}")
+    for operation in plan.operations:
+        if operation.action not in {"dispatch", "reconcile"}:
+            continue
+        action = _operation_policy_action(operation)
+        if not _policy_allows_operation(
+            policy_authority,
+            policy_digest=policy_digest,
+            plan_sha256=plan.plan_sha256,
+            operation=operation,
+        ):
+            authorization_digest = workboard_operation_authorization_digest(
+                policy_digest, plan.plan_sha256, operation
+            )
+            raise PermissionError(
+                "policy authority does not allow exact Workboard operation: "
+                f"{action}:{operation.task_id}:{authorization_digest}"
+            )
     if not isinstance(writer, WorkboardDispatchWriter):
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")
     dispatched: list[str] = []
@@ -602,4 +666,5 @@ __all__ = [
     "WorkboardDispatchWriter",
     "apply_workboard_dispatch",
     "plan_workboard_dispatch",
+    "workboard_operation_authorization_digest",
 ]

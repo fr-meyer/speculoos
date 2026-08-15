@@ -4,10 +4,14 @@ import unittest
 
 from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
 from speculoos.workboard_dispatch import (
+    WORKBOARD_DISPATCH_ACTION,
+    WORKBOARD_RECONCILE_ACTION,
     WorkboardCardMapping,
+    WorkboardDispatchPlan,
     WorkboardDispatchPolicy,
     apply_workboard_dispatch,
     plan_workboard_dispatch,
+    workboard_operation_authorization_digest,
 )
 
 
@@ -38,6 +42,32 @@ class WorkboardDispatchTests(unittest.TestCase):
             "contract_sha256": "a" * 64,
             "workspace": "/tmp/speculoos/task-a",
             "workspace_owner": "speculoos",
+        }
+
+    def authority_for(
+        self,
+        plan: WorkboardDispatchPlan,
+        *,
+        task_ids: set[str] | None = None,
+    ) -> dict[str, object]:
+        policy_digest = "b" * 64
+        operations = [
+            operation
+            for operation in plan.operations
+            if operation.action in {"dispatch", "reconcile"}
+            and (task_ids is None or operation.task_id in task_ids)
+        ]
+        action_by_operation = {
+            "dispatch": WORKBOARD_DISPATCH_ACTION,
+            "reconcile": WORKBOARD_RECONCILE_ACTION,
+        }
+        return {
+            "policy_digest": policy_digest,
+            "allowed_actions": sorted({action_by_operation[item.action] for item in operations}),
+            "allowed_operation_digests": [
+                workboard_operation_authorization_digest(policy_digest, plan.plan_sha256, item)
+                for item in operations
+            ],
         }
 
     def attempt(
@@ -196,14 +226,18 @@ class WorkboardDispatchTests(unittest.TestCase):
             now=100,
         )
         writer = FakeWriter()
-        reconcile_only = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        reconcile_only = {
+            "policy_digest": "b" * 64,
+            "allowed_actions": [WORKBOARD_RECONCILE_ACTION],
+            "allowed_operation_digests": [],
+        }
         with self.assertRaises(PermissionError):
             apply_workboard_dispatch(plan, writer=writer, policy_authority=reconcile_only, confirm=False)
         with self.assertRaisesRegex(PermissionError, "workboard_dispatch"):
             apply_workboard_dispatch(plan, writer=writer, policy_authority=reconcile_only, confirm=True)
         self.assertEqual(writer.dispatched, [])
 
-        dispatch_authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch"]}
+        dispatch_authority = self.authority_for(plan)
         result = apply_workboard_dispatch(plan, writer=writer, policy_authority=dispatch_authority, confirm=True)
         self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
         self.assertTrue(result.dispatch_performed)
@@ -231,12 +265,40 @@ class WorkboardDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "integrity mismatch"):
             apply_workboard_dispatch(tampered, writer=FakeWriter(), policy_authority=dispatch_authority, confirm=True)
 
-        denied = {"policy_digest": "b" * 64, "allowed_actions": []}
+        denied = {
+            "policy_digest": "b" * 64,
+            "allowed_actions": [],
+            "allowed_operation_digests": [],
+        }
         with self.assertRaises(PermissionError):
             apply_workboard_dispatch(plan, writer=FakeWriter(), policy_authority=denied, confirm=True)
 
+        other_plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[
+                {
+                    **self.mapping,
+                    "card_id": "card-other",
+                    "idempotency_key": "workboard-sync-key-other",
+                }
+            ],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        with self.assertRaisesRegex(PermissionError, "exact Workboard operation"):
+            apply_workboard_dispatch(
+                other_plan,
+                writer=FakeWriter(),
+                policy_authority=dispatch_authority,
+                confirm=True,
+            )
+
     def test_empty_and_blocked_apply_report_no_mutation(self) -> None:
-        authority = {"policy_digest": "b" * 64, "allowed_actions": []}
+        authority = {
+            "policy_digest": "b" * 64,
+            "allowed_actions": [],
+            "allowed_operation_digests": [],
+        }
 
         empty_pool = plan_worker_admission([], policy=WorkerPoolPolicy(max_workers=1), now=100)
         empty_plan = plan_workboard_dispatch(

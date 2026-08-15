@@ -17,10 +17,12 @@ from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_fronti
 from speculoos.task_metadata import canonical_payload_sha256
 from speculoos.workboard_dispatch import (
     WORKBOARD_DISPATCH_INTERFACE_VERSION,
+    WORKBOARD_RECONCILE_ACTION,
     WorkboardDispatchPlan,
     WorkboardDispatchPolicy,
     apply_workboard_dispatch,
     plan_workboard_dispatch,
+    workboard_operation_authorization_digest,
 )
 from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
 
@@ -474,7 +476,16 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                 self.reconciled.append((attempt_id, payload))
 
         writer = ReconcileWriter()
-        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        policy_digest = "b" * 64
+        authority = {
+            "policy_digest": policy_digest,
+            "allowed_actions": [WORKBOARD_RECONCILE_ACTION],
+            "allowed_operation_digests": [
+                workboard_operation_authorization_digest(
+                    policy_digest, plan.plan_sha256, plan.operation_for("task-a")
+                )
+            ],
+        }
         result = apply_workboard_dispatch(plan, writer=writer, policy_authority=authority, confirm=True)
         self.assertEqual(result.reconciled_attempt_ids, ("attempt-a",))
         self.assertEqual(result.dispatched_attempt_ids, ())
@@ -516,7 +527,16 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         )
         self.assertEqual(allowed_plan.operation_for("task-a").action, "dispatch")
         self.assertEqual(allowed_plan.operation_for("task-b").action, "reconcile")
-        authority = {"policy_digest": "b" * 64, "allowed_actions": ["workboard_dispatch_reconcile"]}
+        policy_digest = "b" * 64
+        authority = {
+            "policy_digest": policy_digest,
+            "allowed_actions": [WORKBOARD_RECONCILE_ACTION],
+            "allowed_operation_digests": [
+                workboard_operation_authorization_digest(
+                    policy_digest, allowed_plan.plan_sha256, allowed_plan.operation_for("task-b")
+                )
+            ],
+        }
         with self.assertRaisesRegex(PermissionError, "workboard_dispatch"):
             apply_workboard_dispatch(allowed_plan, writer=object(), policy_authority=authority, confirm=True)
 

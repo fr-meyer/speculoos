@@ -209,6 +209,26 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 lease_expirations=(("lane-a", 100),),
             )
 
+    def test_resumed_state_rejects_one_lease_token_for_multiple_tasks(self) -> None:
+        serialized = {
+            "active_leases": [
+                ["lane-a", "lease:shared:1"],
+                ["lane-b", "lease:shared:1"],
+            ],
+            "lease_expirations": [["lane-a", 100], ["lane-b", 100]],
+        }
+        with self.assertRaisesRegex(ValueError, "duplicate lease tokens"):
+            SupervisorState.from_mapping(serialized)
+
+        with self.assertRaisesRegex(ValueError, "duplicate lease tokens"):
+            SupervisorState(
+                active_leases=(
+                    ("lane-a", "lease:shared:1"),
+                    ("lane-b", "lease:shared:1"),
+                ),
+                lease_expirations=(("lane-a", 100), ("lane-b", 100)),
+            )
+
     def test_missing_execution_results_never_claim_success(self) -> None:
         report = run_supervisor([TaskLane("unexecuted")])
         self.assertEqual(report.status, "blocked")

@@ -204,8 +204,11 @@ class SupervisorState:
 
     def __post_init__(self) -> None:
         lease_tasks = {task_id for task_id, _ in self.active_leases}
+        lease_tokens = [token for _, token in self.active_leases]
         expiry_tasks = {task_id for task_id, _ in self.lease_expirations}
         terminal_tasks = set(self.completed_task_ids) | set(self.blocked_task_ids)
+        if len(lease_tokens) != len(set(lease_tokens)):
+            raise ValueError("ritournelle supervisor state contains duplicate lease tokens")
         if lease_tasks != expiry_tasks:
             raise ValueError("ritournelle supervisor lease expirations must match active leases")
         if lease_tasks & terminal_tasks:
