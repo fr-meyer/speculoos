@@ -224,6 +224,49 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertFalse(plan.mutation_performed)
         self.assertFalse(plan.dispatch_performed)
 
+    def test_scheduler_frontier_lease_is_bound_to_contract_digest(self) -> None:
+        contract = {
+            "task_id": "bound",
+            "episode_id": "bound",
+            "status": "planned",
+            "priority": "normal",
+            "dependencies": [],
+            "read_paths": [],
+            "exclusive_write_paths": ["src/original.py"],
+            "generated_namespaces": [],
+            "resource_claims": [],
+            "integration_class": "parallel_frontier",
+        }
+        frontier = select_ready_frontier(
+            [contract], policy=SchedulerPolicy(max_parallel=1)
+        )
+        original = plan_worker_admission(
+            frontier,
+            contracts=[contract],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        changed_contract = {
+            **contract,
+            "exclusive_write_paths": ["src/changed.py"],
+        }
+        changed = plan_worker_admission(
+            frontier,
+            contracts=[changed_contract],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+
+        self.assertEqual(original.frontier_sha256, changed.frontier_sha256)
+        self.assertNotEqual(
+            original.contract_sha256_for("bound"),
+            changed.contract_sha256_for("bound"),
+        )
+        self.assertNotEqual(
+            original.decision_for("bound").lease_id,
+            changed.decision_for("bound").lease_id,
+        )
+
     def test_priority_and_starvation_are_replay_stable(self) -> None:
         candidates = [
             self.candidate("normal", priority=2, queue_position=2),
@@ -384,10 +427,13 @@ class WorkerPoolTests(unittest.TestCase):
     def test_candidate_digest_is_bound_to_admission_claims(self) -> None:
         candidate = self.candidate("bound", resources=["cpu"])
         baseline = AdmissionCandidate.from_mapping(candidate)
+        self.assertNotIn("contract_sha256", baseline.admission_claims_payload())
+        self.assertEqual(baseline.contract_sha256, baseline.admission_claims_sha256)
         same = AdmissionCandidate.from_mapping(
             {**candidate, "contract_sha256": baseline.contract_sha256}
         )
         self.assertEqual(same.contract_sha256, baseline.contract_sha256)
+        self.assertEqual(same.canonical_payload()["contract_sha256"], baseline.contract_sha256)
 
         with self.assertRaisesRegex(ValueError, "not bound to admission claims"):
             AdmissionCandidate.from_mapping(

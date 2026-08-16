@@ -157,7 +157,7 @@ class AdmissionCandidate:
             retry_count=_non_negative_int(value.get("retry_count"), field=f"retry_count for {task_id}"),
             retry_after=retry_after,
         )
-        derived_contract_sha256 = canonical_payload_sha256(candidate.canonical_payload())
+        derived_contract_sha256 = candidate.admission_claims_sha256
         if supplied_contract_sha256 and not HEX_SHA256_RE.fullmatch(supplied_contract_sha256):
             raise ValueError(f"worker pool contract_sha256 is invalid for {task_id}")
         if supplied_contract_sha256 and supplied_contract_sha256 != derived_contract_sha256:
@@ -190,7 +190,7 @@ class AdmissionCandidate:
     def starvation_risk(self) -> bool:
         return False
 
-    def canonical_payload(self) -> dict[str, Any]:
+    def admission_claims_payload(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "priority": self.priority,
@@ -201,6 +201,17 @@ class AdmissionCandidate:
             "queue_position": self.queue_position,
             "retry_count": self.retry_count,
             "retry_after": self.retry_after,
+        }
+
+    @property
+    def admission_claims_sha256(self) -> str:
+        """Digest admission claims without recursively hashing the digest field."""
+
+        return canonical_payload_sha256(self.admission_claims_payload())
+
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            **self.admission_claims_payload(),
             "contract_sha256": self.contract_sha256,
         }
 
@@ -529,6 +540,7 @@ def _lease_id(frontier_sha256: str, candidate: AdmissionCandidate, *, attempt: i
             "interface_version": WORKER_POOL_INTERFACE_VERSION,
             "frontier_sha256": frontier_sha256,
             "task_id": candidate.task_id,
+            "contract_sha256": candidate.contract_sha256,
             "attempt": attempt,
         }
     )

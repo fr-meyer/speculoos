@@ -13,12 +13,22 @@ from speculoos.ritournelle_supervisor import (
 
 
 class RitournelleSupervisorTests(unittest.TestCase):
+    @staticmethod
+    def terminal_result(
+        lane: TaskLane, status: str, *, attempt: int = 1
+    ) -> dict[str, object]:
+        return {
+            "status": status,
+            "attempt": attempt,
+            "lease_id": f"lease:{lane.identity}:{attempt}",
+        }
+
     def test_three_independent_lanes_dispatch_concurrently_and_exhaust(self) -> None:
         lanes = [TaskLane("lane-a"), TaskLane("lane-b"), TaskLane("lane-c")]
         report = run_supervisor(
             lanes,
             policy=SupervisorPolicy(max_parallel=3),
-            results={item.task_id: "completed" for item in lanes},
+            results={item.task_id: self.terminal_result(item, "completed") for item in lanes},
         )
         self.assertEqual(report.status, "ok")
         self.assertEqual(report.stop_reason, "exhausted")
@@ -32,10 +42,11 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertFalse(report.mutation_performed)
 
     def test_dependency_completion_returns_to_queue_selection(self) -> None:
+        lanes = [TaskLane("first"), TaskLane("second", dependencies=("first",))]
         report = run_supervisor(
-            [TaskLane("first"), TaskLane("second", dependencies=("first",))],
+            lanes,
             policy=SupervisorPolicy(max_parallel=2),
-            results={"first": "completed", "second": "completed"},
+            results={item.task_id: self.terminal_result(item, "completed") for item in lanes},
         )
         self.assertEqual(report.stop_reason, "exhausted")
         self.assertEqual(report.state.steps, 2)
@@ -43,9 +54,12 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(len(report.state.history), 2)
 
     def test_blocked_dependency_cannot_authorize_dependent_lane(self) -> None:
+        dependency = TaskLane("dependency")
         report = run_supervisor(
-            [TaskLane("dependency"), TaskLane("dependent", dependencies=("dependency",))],
-            results={"dependency": "failed"},
+            [dependency, TaskLane("dependent", dependencies=("dependency",))],
+            results={
+                dependency.task_id: self.terminal_result(dependency, "failed")
+            },
         )
         self.assertEqual(report.stop_reason, "blocked")
         self.assertEqual(report.state.completed, frozenset())
@@ -53,25 +67,27 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertNotIn("dependent", report.dispatched_task_ids)
 
     def test_read_write_conflict_is_not_dispatched_in_same_cycle(self) -> None:
+        lanes = [
+            TaskLane("reader", read_paths=("src/shared.py",)),
+            TaskLane("writer", write_paths=("src/shared.py",)),
+        ]
         report = run_supervisor(
-            [
-                TaskLane("reader", read_paths=("src/shared.py",)),
-                TaskLane("writer", write_paths=("src/shared.py",)),
-            ],
+            lanes,
             policy=SupervisorPolicy(max_parallel=2, max_steps=1),
-            results={"reader": "completed", "writer": "completed"},
+            results={item.task_id: self.terminal_result(item, "completed") for item in lanes},
         )
         self.assertEqual(report.state.completed, {"reader"})
         self.assertIn("read_write_conflict:writer", report.skipped_conflicts)
 
     def test_hierarchical_read_write_conflict_is_not_dispatched(self) -> None:
+        lanes = [
+            TaskLane("reader", read_paths=("src/shared",)),
+            TaskLane("writer", write_paths=("src/shared/module.py",)),
+        ]
         report = run_supervisor(
-            [
-                TaskLane("reader", read_paths=("src/shared",)),
-                TaskLane("writer", write_paths=("src/shared/module.py",)),
-            ],
+            lanes,
             policy=SupervisorPolicy(max_parallel=2, max_steps=1),
-            results={"reader": "completed", "writer": "completed"},
+            results={item.task_id: self.terminal_result(item, "completed") for item in lanes},
         )
         self.assertEqual(report.state.completed, {"reader"})
         self.assertIn("read_write_conflict:writer", report.skipped_conflicts)
@@ -81,7 +97,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
         report = run_supervisor(
             lanes,
             policy=SupervisorPolicy(max_parallel=2, max_steps=1),
-            results={"first": "completed", "second": "completed"},
+            results={item.task_id: self.terminal_result(item, "completed") for item in lanes},
         )
         self.assertEqual(report.stop_reason, "max_steps")
         self.assertEqual(report.state.completed, {"first"})
@@ -92,15 +108,16 @@ class RitournelleSupervisorTests(unittest.TestCase):
         report = run_supervisor(
             lanes,
             policy=SupervisorPolicy(max_parallel=2, max_steps=1, resource_limits=(("cpu", 1),)),
-            results={"a": "completed", "b": "completed"},
+            results={item.task_id: self.terminal_result(item, "completed") for item in lanes},
         )
         self.assertEqual(report.stop_reason, "max_steps")
         self.assertIn("resource_limit:b:cpu", report.skipped_conflicts)
 
+        parallel_lanes = [TaskLane("a"), TaskLane("b"), TaskLane("c")]
         report = run_supervisor(
-            [TaskLane("a"), TaskLane("b"), TaskLane("c")],
+            parallel_lanes,
             policy=SupervisorPolicy(max_parallel=2, max_steps=1),
-            results={"a": "completed", "b": "completed", "c": "completed"},
+            results={item.task_id: self.terminal_result(item, "completed") for item in parallel_lanes},
         )
         self.assertIn("parallel_limit:c", report.skipped_conflicts)
 
@@ -135,7 +152,11 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(pending.stop_reason, "pending")
         self.assertIn("inspect", pending.next_safe_action)
 
-        failed = run_supervisor([TaskLane("failed")], results={"failed": "failed"})
+        failed_lane = TaskLane("failed")
+        failed = run_supervisor(
+            [failed_lane],
+            results={"failed": self.terminal_result(failed_lane, "failed")},
+        )
         self.assertEqual(failed.stop_reason, "blocked")
         self.assertIn("resolve", failed.next_safe_action)
 
@@ -178,6 +199,33 @@ class RitournelleSupervisorTests(unittest.TestCase):
                         results={lane.task_id: bad_result},
                     )
 
+    def test_new_terminal_result_requires_exact_attempt_and_lease(self) -> None:
+        dependency = TaskLane("dependency")
+        lanes = [dependency, TaskLane("dependent", dependencies=("dependency",))]
+        for untrusted_result in (
+            "completed",
+            {
+                "status": "completed",
+                "attempt": 2,
+                "lease_id": f"lease:{dependency.identity}:2",
+            },
+            {
+                "status": "completed",
+                "attempt": 1,
+                "lease_id": "lease:stale:1",
+            },
+        ):
+            with self.subTest(untrusted_result=untrusted_result):
+                report = run_supervisor(
+                    lanes,
+                    results={dependency.task_id: untrusted_result},
+                )
+                self.assertEqual(report.stop_reason, "pending")
+                self.assertEqual(report.state.completed, frozenset())
+                self.assertEqual(report.state.attempt_map[dependency.task_id], 1)
+                self.assertIn(dependency.task_id, report.state.lease_map)
+                self.assertNotIn("dependent", report.dispatched_task_ids)
+
     def test_pending_lease_expires_after_observed_time_on_restart(self) -> None:
         lane = TaskLane("pending")
         policy = SupervisorPolicy(lease_ttl_seconds=10)
@@ -185,12 +233,22 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(first.state.elapsed_seconds, 1)
         self.assertEqual(first.state.lease_expirations, ((lane.task_id, 10),))
 
-        resumed = run_supervisor(
+        readmitted = run_supervisor(
             [lane],
             state=first.state.canonical_payload,
             policy=policy,
-            results={lane.task_id: "completed"},
+            results={lane.task_id: "pending"},
             observed_elapsed_seconds=10,
+        )
+        self.assertEqual(readmitted.stop_reason, "pending")
+        self.assertEqual(readmitted.state.attempt_map[lane.task_id], 2)
+        self.assertIn(lane.task_id, readmitted.state.lease_map)
+
+        resumed = run_supervisor(
+            [lane],
+            state=readmitted.state.canonical_payload,
+            policy=policy,
+            results={lane.task_id: self.terminal_result(lane, "completed", attempt=2)},
         )
         self.assertEqual(resumed.stop_reason, "exhausted")
         self.assertEqual(resumed.state.completed, {lane.task_id})
@@ -211,21 +269,30 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertNotIn("running", report.selected_task_ids)
 
     def test_expired_lease_is_serialized_and_released_before_readmission(self) -> None:
+        lane = TaskLane("lane-a")
         state = SupervisorState(
             attempts=(("lane-a", 1),),
             active_leases=(("lane-a", "lease:lane-a:1"),),
             lease_expirations=(("lane-a", 1),),
             elapsed_seconds=1,
         )
+        readmitted = run_supervisor(
+            [lane], state=state, policy=SupervisorPolicy(lease_ttl_seconds=10)
+        )
         report = run_supervisor(
-            [TaskLane("lane-a")], state=state, policy=SupervisorPolicy(lease_ttl_seconds=10), results={"lane-a": "completed"}
+            [lane],
+            state=readmitted.state,
+            policy=SupervisorPolicy(lease_ttl_seconds=10),
+            results={"lane-a": self.terminal_result(lane, "completed", attempt=2)},
         )
         self.assertEqual(report.stop_reason, "exhausted")
         self.assertEqual(report.state.lease_expirations, ())
 
     def test_restart_is_identical_and_does_not_duplicate_completion_events(self) -> None:
         lanes = [TaskLane("lane-a"), TaskLane("lane-b")]
-        results = {"lane-a": "completed", "lane-b": "completed"}
+        results = {
+            item.task_id: self.terminal_result(item, "completed") for item in lanes
+        }
         first = run_supervisor(lanes, results=results)
         resumed = run_supervisor(lanes, state=first.state, results=results)
         self.assertEqual(first.plan_sha256, resumed.plan_sha256)
@@ -234,7 +301,10 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(len(resumed.state.event_ids), 2)
 
     def test_serialized_state_round_trips_back_into_the_supervisor(self) -> None:
-        first = run_supervisor([TaskLane("lane-a")], results={"lane-a": "completed"})
+        lane = TaskLane("lane-a")
+        first = run_supervisor(
+            [lane], results={"lane-a": self.terminal_result(lane, "completed")}
+        )
         resumed = run_supervisor([TaskLane("lane-a")], state=first.state.canonical_payload)
         self.assertEqual(resumed.state, first.state)
         self.assertEqual(resumed.stop_reason, "exhausted")

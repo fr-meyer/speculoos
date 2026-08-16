@@ -613,11 +613,17 @@ def run_supervisor(
             next_events.add(event_id)
             next_leases[lane.task_id] = f"lease:{lane.identity}:{attempt}"
             next_expirations[lane.task_id] = current.elapsed_seconds + policy.lease_ttl_seconds
+            expected_result_evidence = (attempt, next_leases[lane.task_id])
             # Planning alone cannot establish execution success.  A consumer
-            # must provide an explicit result for every dispatched lane;
-            # absent evidence remains pending and therefore never authorizes
-            # dependent work or a successful terminal report.
+            # must bind terminal evidence to the exact dispatched attempt and
+            # lease.  Plain or stale terminal statuses remain pending and
+            # therefore never authorize dependent work or a successful report.
             result = result_statuses.get(lane.task_id, "pending")
+            if (
+                result != "pending"
+                and result_evidence.get(lane.task_id) != expected_result_evidence
+            ):
+                result = "pending"
             next_history.append(f"{event_id}:{result}")
             if result in {"blocked", "failed"}:
                 next_blocked.add(lane.task_id)
@@ -641,7 +647,7 @@ def run_supervisor(
             event_ids=tuple(sorted(next_events)),
             history=tuple(next_history),
         )
-        if any(result_statuses.get(item.task_id, "pending") == "pending" for item in selected):
+        if any(item.task_id in current.lease_map for item in selected):
             return _report(status="blocked", reason="pending", next_action="inspect pending lanes before the next transition", state=current, selected=selected_ids, skipped=skipped, lanes=lane_items, policy=policy)
         if current.blocked and not current.completed >= frozenset(item.task_id for item in lane_items):
             remaining = [item for item in lane_items if item.task_id not in current.completed and item.task_id not in current.blocked]
