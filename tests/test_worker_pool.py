@@ -404,6 +404,19 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertEqual(heartbeat.decision_for("heartbeat").reason, "heartbeat_timeout")
 
+        at_deadline = plan_worker_admission(
+            [self.candidate("at-deadline")],
+            policy=WorkerPoolPolicy(max_workers=1, heartbeat_timeout_seconds=50),
+            now=500,
+            active_attempts=[
+                self.attempt(
+                    "at-deadline", lease_expires_at=900, last_heartbeat_at=450
+                ),
+            ],
+        )
+        self.assertEqual(at_deadline.decision_for("at-deadline").action, "recover")
+        self.assertEqual(at_deadline.decision_for("at-deadline").reason, "heartbeat_timeout")
+
     def test_stale_attempt_outside_frontier_is_reclaimed_without_retry_authority(self) -> None:
         plan = plan_worker_admission(
             [self.candidate("ready")],

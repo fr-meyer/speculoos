@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "5"
+WORKER_POOL_INTERFACE_VERSION = "6"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -542,7 +542,7 @@ def _stale_reason(attempt: WorkerAttempt, *, now: int, policy: WorkerPoolPolicy)
         return None
     if now >= attempt.lease_expires_at:
         return "lease_expired"
-    if now - attempt.last_heartbeat_at > policy.heartbeat_timeout_seconds:
+    if now - attempt.last_heartbeat_at >= policy.heartbeat_timeout_seconds:
         return "heartbeat_timeout"
     return None
 

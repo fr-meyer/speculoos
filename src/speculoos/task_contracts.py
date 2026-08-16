@@ -16,7 +16,7 @@ from typing import Any
 
 from .task_metadata import TASK_ID_RE, canonical_payload_sha256
 
-TASK_CONTRACT_INTERFACE_VERSION = "3"
+TASK_CONTRACT_INTERFACE_VERSION = "4"
 TASK_CONTRACT_SCHEMA_VERSION = "0.2"
 PARALLEL_CLAIM_FIELDS = (
     "dependencies",
@@ -154,6 +154,9 @@ def normalize_task_contract(payload: dict[str, Any]) -> ContractNormalization:
 def normalize_parallel_task_contract(payload: dict[str, Any]) -> ContractNormalization:
     """Normalize only contracts with explicit parallel-execution claims."""
 
+    errors = validate_task_contract_claims(payload)
+    if errors:
+        raise ValueError("task contract parallel claims are invalid: " + "; ".join(errors))
     normalization = normalize_task_contract(payload)
     if normalization.migration_required:
         raise ValueError(

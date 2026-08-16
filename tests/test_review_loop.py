@@ -20,6 +20,7 @@ from speculoos.workboard_dispatch import (
     WORKBOARD_RECONCILE_ACTION,
     WorkboardDispatchPlan,
     WorkboardDispatchPolicy,
+    VerifiedWorkspace,
     apply_workboard_dispatch,
     plan_workboard_dispatch,
     workboard_operation_authorization_digest,
@@ -483,7 +484,12 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             def __init__(self) -> None:
                 self.reconciled: list[tuple[str, dict[str, object]]] = []
 
-            def dispatch_card(self, payload: dict[str, object]) -> str:
+            def dispatch_card(
+                self,
+                payload: dict[str, object],
+                *,
+                workspace: VerifiedWorkspace | None,
+            ) -> str:
                 raise AssertionError("dispatch should not run for reconcile-only plan")
 
             def reconcile_attempt(self, attempt_id: str, payload: dict[str, object]) -> None:

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import posixpath
+import stat
 import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
@@ -18,7 +19,7 @@ from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
 
-WORKBOARD_DISPATCH_INTERFACE_VERSION = "3"
+WORKBOARD_DISPATCH_INTERFACE_VERSION = "4"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
 WORKBOARD_RECONCILE_ACTION = "workboard_dispatch_reconcile"
 _VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
@@ -297,11 +298,49 @@ class DispatchResult:
     plan_sha256: str
 
 
+@dataclass(frozen=True)
+class VerifiedWorkspace:
+    """Live no-follow directory identity held across one dispatch call."""
+
+    requested_path: str
+    descriptor_path: str
+    directory_fd: int
+    device: int
+    inode: int
+    root_device: int
+    root_inode: int
+
+    @property
+    def canonical_payload(self) -> dict[str, Any]:
+        return {
+            "requested_path": self.requested_path,
+            "descriptor_path": self.descriptor_path,
+            "device": self.device,
+            "inode": self.inode,
+            "root_device": self.root_device,
+            "root_inode": self.root_inode,
+        }
+
+
+@dataclass(frozen=True)
+class _WorkspaceRoot:
+    path: str
+    directory_fd: int
+    device: int
+    inode: int
+    owner_uid: int
+
+
 @runtime_checkable
 class WorkboardDispatchWriter(Protocol):
-    """Explicit external boundary; planning never receives this writer."""
+    """External boundary consuming a live workspace descriptor before return."""
 
-    def dispatch_card(self, payload: Mapping[str, Any]) -> str:
+    def dispatch_card(
+        self,
+        payload: Mapping[str, Any],
+        *,
+        workspace: VerifiedWorkspace | None,
+    ) -> str:
         ...
 
     def reconcile_attempt(self, attempt_id: str, payload: Mapping[str, Any]) -> None:
@@ -751,28 +790,71 @@ def plan_workboard_dispatch(
     )
 
 
-def _verified_workspace_roots(workspace_roots: Iterable[str]) -> tuple[str, ...]:
-    if isinstance(workspace_roots, (str, bytes)):
-        raise PermissionError("Workboard dispatch workspace roots must be an iterable of paths")
-    roots: list[str] = []
-    for value in workspace_roots:
-        try:
-            root = _workspace_path(value)
-        except ValueError as exc:
-            raise PermissionError("Workboard dispatch workspace root is invalid") from exc
-        if os.path.realpath(root) != root:
-            raise PermissionError("Workboard dispatch workspace root must not be symlinked")
-        if not os.path.isdir(root):
-            raise PermissionError("Workboard dispatch workspace root must be an existing directory")
-        roots.append(root)
-    return tuple(sorted(set(roots)))
+def _directory_open_flags() -> int:
+    required = ("O_DIRECTORY", "O_NOFOLLOW")
+    if any(not hasattr(os, name) for name in required):
+        raise PermissionError("Workboard dispatch requires no-follow directory descriptors")
+    return (
+        os.O_RDONLY
+        | os.O_DIRECTORY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
 
 
-def _verify_dispatch_workspace(
+def _duplicate_workspace_roots(
+    workspace_root_fds: Iterable[int],
+) -> tuple[_WorkspaceRoot, ...]:
+    if isinstance(workspace_root_fds, (str, bytes)):
+        raise PermissionError("Workboard dispatch workspace roots must be directory descriptors")
+    roots: list[_WorkspaceRoot] = []
+    identities: set[tuple[int, int]] = set()
+    try:
+        for value in workspace_root_fds:
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise PermissionError("Workboard dispatch workspace root descriptor is invalid")
+            duplicate = os.dup(value)
+            metadata = os.fstat(duplicate)
+            if not stat.S_ISDIR(metadata.st_mode):
+                os.close(duplicate)
+                raise PermissionError("Workboard dispatch workspace root must be a directory")
+            descriptor_path = f"/proc/self/fd/{duplicate}"
+            try:
+                root_path = os.readlink(descriptor_path)
+                if root_path.endswith(" (deleted)"):
+                    raise OSError("workspace root was deleted")
+                root_path = _workspace_path(root_path)
+            except (OSError, ValueError) as exc:
+                os.close(duplicate)
+                raise PermissionError(
+                    "Workboard dispatch cannot resolve workspace root descriptor"
+                ) from exc
+            identity = (metadata.st_dev, metadata.st_ino)
+            if identity in identities:
+                os.close(duplicate)
+                continue
+            identities.add(identity)
+            roots.append(
+                _WorkspaceRoot(
+                    root_path,
+                    duplicate,
+                    metadata.st_dev,
+                    metadata.st_ino,
+                    metadata.st_uid,
+                )
+            )
+    except Exception:
+        for root in roots:
+            os.close(root.directory_fd)
+        raise
+    return tuple(sorted(roots, key=lambda item: item.path))
+
+
+def _open_dispatch_workspace(
     operation: DispatchOperation,
     *,
-    workspace_roots: tuple[str, ...],
-) -> None:
+    workspace_roots: tuple[_WorkspaceRoot, ...],
+) -> VerifiedWorkspace:
     payload = operation.payload if isinstance(operation.payload, Mapping) else {}
     try:
         workspace = _workspace_path(payload.get("workspace"))
@@ -784,31 +866,50 @@ def _verify_dispatch_workspace(
         raise PermissionError(
             f"Workboard dispatch workspace owner is unauthorized for {operation.task_id}"
         )
-    if os.path.realpath(workspace) != workspace:
-        raise PermissionError(
-            f"Workboard dispatch workspace must be canonical and non-symlinked for {operation.task_id}"
-        )
-    if not os.path.isdir(workspace):
-        raise PermissionError(
-            f"Workboard dispatch workspace must be an existing directory for {operation.task_id}"
-        )
     matching_roots = tuple(
         root
         for root in workspace_roots
-        if os.path.commonpath((root, workspace)) == root
+        if os.path.commonpath((root.path, workspace)) == root.path
     )
     if not matching_roots:
         raise PermissionError(
             f"Workboard dispatch workspace is outside every authorized root for {operation.task_id}"
         )
-    workspace_owner = os.stat(workspace, follow_symlinks=False).st_uid
-    if not any(
-        os.stat(root, follow_symlinks=False).st_uid == workspace_owner
-        for root in matching_roots
-    ):
-        raise PermissionError(
-            f"Workboard dispatch workspace ownership does not match an authorized root for {operation.task_id}"
-        )
+    last_error: Exception | None = None
+    for root in sorted(matching_roots, key=lambda item: len(item.path), reverse=True):
+        current_fd = os.dup(root.directory_fd)
+        try:
+            relative = os.path.relpath(workspace, root.path)
+            if relative != ".":
+                for component in relative.split("/"):
+                    next_fd = os.open(
+                        component,
+                        _directory_open_flags(),
+                        dir_fd=current_fd,
+                    )
+                    os.close(current_fd)
+                    current_fd = next_fd
+            metadata = os.fstat(current_fd)
+            if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != root.owner_uid:
+                raise PermissionError("workspace identity or ownership is invalid")
+            return VerifiedWorkspace(
+                requested_path=workspace,
+                descriptor_path=f"/proc/self/fd/{current_fd}",
+                directory_fd=current_fd,
+                device=metadata.st_dev,
+                inode=metadata.st_ino,
+                root_device=root.device,
+                root_inode=root.inode,
+            )
+        except (OSError, PermissionError) as exc:
+            last_error = exc
+            try:
+                os.close(current_fd)
+            except OSError:
+                pass
+    raise PermissionError(
+        f"Workboard dispatch workspace could not be opened without symlinks for {operation.task_id}"
+    ) from last_error
 
 
 def apply_workboard_dispatch(
@@ -816,7 +917,7 @@ def apply_workboard_dispatch(
     *,
     writer: WorkboardDispatchWriter,
     policy_authority: object,
-    workspace_roots: Iterable[str] = (),
+    workspace_root_fds: Iterable[int] = (),
     confirm: bool = False,
 ) -> DispatchResult:
     """Apply dispatch/reconciliation only after explicit policy confirmation."""
@@ -845,31 +946,62 @@ def apply_workboard_dispatch(
                 "policy authority does not allow exact Workboard operation: "
                 f"{action}:{operation.task_id}:{authorization_digest}"
             )
-    if plan.dispatches and plan.policy.require_existing_workspace:
-        verified_roots = _verified_workspace_roots(workspace_roots)
-        for operation in plan.dispatches:
-            _verify_dispatch_workspace(
-                operation,
-                workspace_roots=verified_roots,
-            )
     if not isinstance(writer, WorkboardDispatchWriter):
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")
     dispatched: list[str] = []
     reconciled: list[str] = []
-    for operation in plan.operations:
-        if operation.action == "dispatch":
-            attempt_id = writer.dispatch_card(operation.payload or {})
-            _safe_external_id(attempt_id, field="writer attempt_id")
-            dispatched.append(attempt_id)
-        elif operation.action == "reconcile":
-            if not operation.attempt_id:
-                raise RuntimeError("reconciliation operation has no attempt_id")
-            writer.reconcile_attempt(operation.attempt_id, operation.payload or {})
-            reconciled.append(operation.attempt_id)
-        elif operation.action in {"blocked", "noop"}:
-            continue
-        else:
-            raise RuntimeError(f"unsupported Workboard dispatch operation: {operation.action}")
+    roots: tuple[_WorkspaceRoot, ...] = ()
+    verified_workspaces: dict[str, VerifiedWorkspace] = {}
+    try:
+        if plan.dispatches and plan.policy.require_existing_workspace:
+            roots = _duplicate_workspace_roots(workspace_root_fds)
+            for operation in plan.dispatches:
+                verified_workspaces[operation.task_id] = _open_dispatch_workspace(
+                    operation,
+                    workspace_roots=roots,
+                )
+        for operation in plan.operations:
+            if operation.action == "dispatch":
+                workspace = verified_workspaces.get(operation.task_id)
+                dispatch_payload = dict(operation.payload or {})
+                if workspace is not None:
+                    dispatch_payload["workspace"] = workspace.descriptor_path
+                    dispatch_payload["workspace_identity"] = workspace.canonical_payload
+                attempt_id = writer.dispatch_card(
+                    dispatch_payload,
+                    workspace=workspace,
+                )
+                if workspace is not None:
+                    metadata = os.fstat(workspace.directory_fd)
+                    if (metadata.st_dev, metadata.st_ino) != (
+                        workspace.device,
+                        workspace.inode,
+                    ):
+                        raise RuntimeError("Workboard writer changed workspace identity")
+                _safe_external_id(attempt_id, field="writer attempt_id")
+                dispatched.append(attempt_id)
+            elif operation.action == "reconcile":
+                if not operation.attempt_id:
+                    raise RuntimeError("reconciliation operation has no attempt_id")
+                writer.reconcile_attempt(operation.attempt_id, operation.payload or {})
+                reconciled.append(operation.attempt_id)
+            elif operation.action in {"blocked", "noop"}:
+                continue
+            else:
+                raise RuntimeError(
+                    f"unsupported Workboard dispatch operation: {operation.action}"
+                )
+    finally:
+        for workspace in verified_workspaces.values():
+            try:
+                os.close(workspace.directory_fd)
+            except OSError:
+                pass
+        for root in roots:
+            try:
+                os.close(root.directory_fd)
+            except OSError:
+                pass
     return DispatchResult(
         tuple(dispatched),
         tuple(reconciled),
@@ -891,6 +1023,7 @@ __all__ = [
     "WorkboardDispatchPlan",
     "WorkboardDispatchPolicy",
     "WorkboardDispatchWriter",
+    "VerifiedWorkspace",
     "apply_workboard_dispatch",
     "plan_workboard_dispatch",
     "workboard_operation_authorization_digest",

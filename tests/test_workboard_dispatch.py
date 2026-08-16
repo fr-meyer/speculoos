@@ -11,6 +11,7 @@ from speculoos.workboard_dispatch import (
     WorkboardCardMapping,
     WorkboardDispatchPlan,
     WorkboardDispatchPolicy,
+    VerifiedWorkspace,
     apply_workboard_dispatch,
     plan_workboard_dispatch,
     workboard_operation_authorization_digest,
@@ -21,9 +22,16 @@ class FakeWriter:
     def __init__(self) -> None:
         self.dispatched: list[dict[str, object]] = []
         self.reconciled: list[tuple[str, dict[str, object]]] = []
+        self.workspaces: list[VerifiedWorkspace | None] = []
 
-    def dispatch_card(self, payload: dict[str, object]) -> str:
-        self.dispatched.append(payload)
+    def dispatch_card(
+        self,
+        payload: dict[str, object],
+        *,
+        workspace: VerifiedWorkspace | None,
+    ) -> str:
+        self.dispatched.append(dict(payload))
+        self.workspaces.append(workspace)
         return "attempt-new"
 
     def reconcile_attempt(self, attempt_id: str, payload: dict[str, object]) -> None:
@@ -50,6 +58,14 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.workspace_root = os.path.realpath(self.workspace_root_context.name)
         self.workspace = os.path.join(self.workspace_root, "task-a")
         os.mkdir(self.workspace)
+        self.workspace_root_fd = os.open(
+            self.workspace_root,
+            os.O_RDONLY
+            | os.O_DIRECTORY
+            | os.O_NOFOLLOW
+            | getattr(os, "O_CLOEXEC", 0),
+        )
+        self.addCleanup(os.close, self.workspace_root_fd)
         self.mapping = {
             "task_id": "task-a",
             "card_id": "card-a",
@@ -552,12 +568,17 @@ class WorkboardDispatchTests(unittest.TestCase):
             plan,
             writer=writer,
             policy_authority=dispatch_authority,
-            workspace_roots=[self.workspace_root],
+            workspace_root_fds=[self.workspace_root_fd],
             confirm=True,
         )
         self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
         self.assertTrue(result.dispatch_performed)
         self.assertEqual(writer.dispatched[0]["card_id"], "card-a")
+        self.assertEqual(writer.workspaces[0].requested_path, self.workspace)
+        self.assertEqual(writer.dispatched[0]["workspace"], writer.workspaces[0].descriptor_path)
+        self.assertEqual(
+            writer.dispatched[0]["workspace_identity"], writer.workspaces[0].canonical_payload
+        )
 
         tampered = plan.__class__(
             operations=tuple(
@@ -619,12 +640,12 @@ class WorkboardDispatchTests(unittest.TestCase):
             )
 
         missing_plan = plan_for(os.path.join(self.workspace_root, "missing"))
-        with self.assertRaisesRegex(PermissionError, "existing directory"):
+        with self.assertRaisesRegex(PermissionError, "without symlinks"):
             apply_workboard_dispatch(
                 missing_plan,
                 writer=FakeWriter(),
                 policy_authority=self.authority_for(missing_plan),
-                workspace_roots=[self.workspace_root],
+                workspace_root_fds=[self.workspace_root_fd],
                 confirm=True,
             )
 
@@ -636,12 +657,12 @@ class WorkboardDispatchTests(unittest.TestCase):
         symlink_workspace = os.path.join(self.workspace_root, "linked-task")
         os.symlink(outside_workspace, symlink_workspace)
         symlink_plan = plan_for(symlink_workspace)
-        with self.assertRaisesRegex(PermissionError, "non-symlinked"):
+        with self.assertRaisesRegex(PermissionError, "without symlinks"):
             apply_workboard_dispatch(
                 symlink_plan,
                 writer=FakeWriter(),
                 policy_authority=self.authority_for(symlink_plan),
-                workspace_roots=[self.workspace_root],
+                workspace_root_fds=[self.workspace_root_fd],
                 confirm=True,
             )
 
@@ -651,7 +672,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 unauthorized_plan,
                 writer=FakeWriter(),
                 policy_authority=self.authority_for(unauthorized_plan),
-                workspace_roots=[self.workspace_root],
+                workspace_root_fds=[self.workspace_root_fd],
                 confirm=True,
             )
 
@@ -665,6 +686,48 @@ class WorkboardDispatchTests(unittest.TestCase):
                     WorkboardCardMapping.from_mapping(
                         {**self.mapping, "workspace": noncanonical}
                     )
+
+    def test_dispatch_uses_stable_descriptor_across_path_replacement(self) -> None:
+        class ReplacingWriter(FakeWriter):
+            def __init__(self, requested_path: str) -> None:
+                super().__init__()
+                self.requested_path = requested_path
+                self.bound_inode: int | None = None
+                self.replacement_inode: int | None = None
+
+            def dispatch_card(
+                self,
+                payload: dict[str, object],
+                *,
+                workspace: VerifiedWorkspace | None,
+            ) -> str:
+                if workspace is None:
+                    raise AssertionError("verified workspace is required")
+                moved_path = self.requested_path + "-moved"
+                os.rename(self.requested_path, moved_path)
+                os.mkdir(self.requested_path)
+                self.bound_inode = os.stat(workspace.descriptor_path).st_ino
+                self.replacement_inode = os.stat(self.requested_path).st_ino
+                return super().dispatch_card(payload, workspace=workspace)
+
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = ReplacingWriter(self.workspace)
+        result = apply_workboard_dispatch(
+            plan,
+            writer=writer,
+            policy_authority=self.authority_for(plan),
+            workspace_root_fds=[self.workspace_root_fd],
+            confirm=True,
+        )
+        self.assertTrue(result.dispatch_performed)
+        self.assertEqual(writer.bound_inode, writer.workspaces[0].inode)
+        self.assertNotEqual(writer.bound_inode, writer.replacement_inode)
+        self.assertEqual(writer.dispatched[0]["workspace"], writer.workspaces[0].descriptor_path)
 
     def test_empty_and_blocked_apply_report_no_mutation(self) -> None:
         authority = {

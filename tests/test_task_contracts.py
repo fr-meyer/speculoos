@@ -28,7 +28,7 @@ class TaskContractTests(unittest.TestCase):
         payload = self.v2_contract()
         self.assertEqual(validate_task_contract_claims(payload), ())
         normalized = normalize_task_contract(payload)
-        self.assertEqual(TASK_CONTRACT_INTERFACE_VERSION, "3")
+        self.assertEqual(TASK_CONTRACT_INTERFACE_VERSION, "4")
         self.assertEqual(TASK_CONTRACT_SCHEMA_VERSION, "0.2")
         self.assertFalse(normalized.legacy)
         self.assertFalse(normalized.migration_required)
@@ -58,6 +58,10 @@ class TaskContractTests(unittest.TestCase):
     def test_unknown_schema_version_is_rejected(self) -> None:
         errors = validate_task_contract_claims({"task_id": "future", "schema_version": "0.3"})
         self.assertIn("schema_version", errors[0])
+        payload = self.v2_contract()
+        payload["schema_version"] = "0.3"
+        with self.assertRaisesRegex(ValueError, "schema_version is unsupported"):
+            normalize_parallel_task_contract(payload)
 
     def test_v01_cannot_smuggle_v02_claims(self) -> None:
         payload = {"task_id": "legacy", "schema_version": "0.1", "read_paths": []}
@@ -93,7 +97,7 @@ class TaskContractTests(unittest.TestCase):
                 payload["read_paths"] = [unsafe_path]
                 errors = validate_task_contract_claims(payload)
                 self.assertTrue(any("read_paths" in error for error in errors))
-                with self.assertRaisesRegex(ValueError, "repo path"):
+                with self.assertRaisesRegex(ValueError, "read_paths"):
                     normalize_parallel_task_contract(payload)
 
     def test_duplicate_resource_names_are_rejected_before_scheduling(self) -> None:
