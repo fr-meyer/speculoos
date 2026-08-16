@@ -8,13 +8,15 @@ inventing claims.
 
 from __future__ import annotations
 
+import posixpath
+import unicodedata
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
 from .task_metadata import TASK_ID_RE, canonical_payload_sha256
 
-TASK_CONTRACT_INTERFACE_VERSION = "2"
+TASK_CONTRACT_INTERFACE_VERSION = "3"
 TASK_CONTRACT_SCHEMA_VERSION = "0.2"
 PARALLEL_CLAIM_FIELDS = (
     "dependencies",
@@ -44,12 +46,28 @@ def _text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _canonical_repo_path(value: object) -> str:
+    if not isinstance(value, str) or value != value.strip():
+        raise ValueError("task contract repo path must be a canonical string")
+    if (
+        not value
+        or value.startswith("/")
+        or "\\" in value
+        or any(unicodedata.category(char).startswith("C") for char in value)
+    ):
+        raise ValueError("task contract repo path contains unsafe characters")
+    normalized = posixpath.normpath(value)
+    if normalized != value or any(part in {"", ".", ".."} for part in value.split("/")):
+        raise ValueError("task contract repo path must use canonical repo-relative syntax")
+    return normalized
+
+
 def _safe_repo_path(value: object) -> bool:
-    text = _text(value)
-    if not text or text.startswith("/") or "\\" in text:
+    try:
+        _canonical_repo_path(value)
+    except ValueError:
         return False
-    parts = text.split("/")
-    return all(part not in {"", ".", ".."} for part in parts)
+    return True
 
 
 def _safe_namespace(value: object) -> bool:
@@ -67,7 +85,7 @@ def _safe_namespace(value: object) -> bool:
 def _normalized_paths(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
-    return sorted({_text(item) for item in value if _text(item)})
+    return sorted({_canonical_repo_path(item) for item in value})
 
 
 def _normalized_dependencies(value: object) -> list[dict[str, str]]:

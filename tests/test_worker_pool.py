@@ -382,6 +382,33 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertEqual(heartbeat.decision_for("heartbeat").reason, "heartbeat_timeout")
 
+    def test_stale_attempt_outside_frontier_is_reclaimed_without_retry_authority(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("ready")],
+            policy=WorkerPoolPolicy(
+                max_workers=2,
+                heartbeat_timeout_seconds=50,
+                retry_budget=2,
+            ),
+            now=500,
+            active_attempts=[
+                self.attempt(
+                    "not-ready",
+                    lease_expires_at=900,
+                    last_heartbeat_at=400,
+                )
+            ],
+        )
+        proposal = plan.recovery_proposals[0]
+        self.assertEqual(proposal.task_id, "not-ready")
+        self.assertFalse(proposal.safe_to_retry)
+        self.assertIsNone(proposal.retry_after)
+        decision = plan.decision_for("not-ready")
+        self.assertEqual(decision.action, "recover")
+        self.assertIsNone(decision.retry_after)
+        self.assertIn("frontier_admission_missing", decision.blockers)
+        self.assertNotIn("not-ready", plan.admitted_task_ids)
+
     def test_retry_backoff_and_retry_budget_are_explicit(self) -> None:
         plan = plan_worker_admission(
             [

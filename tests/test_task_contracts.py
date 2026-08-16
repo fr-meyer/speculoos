@@ -28,7 +28,7 @@ class TaskContractTests(unittest.TestCase):
         payload = self.v2_contract()
         self.assertEqual(validate_task_contract_claims(payload), ())
         normalized = normalize_task_contract(payload)
-        self.assertEqual(TASK_CONTRACT_INTERFACE_VERSION, "2")
+        self.assertEqual(TASK_CONTRACT_INTERFACE_VERSION, "3")
         self.assertEqual(TASK_CONTRACT_SCHEMA_VERSION, "0.2")
         self.assertFalse(normalized.legacy)
         self.assertFalse(normalized.migration_required)
@@ -78,6 +78,23 @@ class TaskContractTests(unittest.TestCase):
         self.assertTrue(any("read_paths" in error for error in errors))
         self.assertTrue(any("resource_claims" in error for error in errors))
         self.assertTrue(any("integration_class" in error for error in errors))
+
+    def test_repo_paths_reject_controls_and_noncanonical_spellings(self) -> None:
+        for unsafe_path in (
+            "src/speculoos/unsafe\x00.py",
+            "src/speculoos/unsafe\n.py",
+            "src/speculoos/unsafe\r.py",
+            "src//speculoos/task_contracts.py",
+            "src/./speculoos/task_contracts.py",
+            " src/speculoos/task_contracts.py",
+        ):
+            with self.subTest(unsafe_path=repr(unsafe_path)):
+                payload = self.v2_contract()
+                payload["read_paths"] = [unsafe_path]
+                errors = validate_task_contract_claims(payload)
+                self.assertTrue(any("read_paths" in error for error in errors))
+                with self.assertRaisesRegex(ValueError, "repo path"):
+                    normalize_parallel_task_contract(payload)
 
     def test_duplicate_resource_names_are_rejected_before_scheduling(self) -> None:
         for modes in (("shared", "shared"), ("shared", "exclusive")):

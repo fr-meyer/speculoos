@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "3"
+WORKER_POOL_INTERFACE_VERSION = "4"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -666,7 +666,9 @@ def plan_worker_admission(
                 resource_slots[resource] = resource_slots.get(resource, 0) + 1
         stale_reason = _stale_reason(attempt, now=now, policy=policy)
         if stale_reason:
-            retry_after = now if attempt.attempt <= policy.retry_budget else None
+            frontier_authorized = attempt.task_id in by_task
+            safe_to_retry = frontier_authorized and attempt.attempt <= policy.retry_budget
+            retry_after = now if safe_to_retry else None
             recovery.append(
                 RecoveryProposal(
                     task_id=attempt.task_id,
@@ -674,7 +676,7 @@ def plan_worker_admission(
                     lease_id=attempt.lease_id,
                     action="reclaim_lease",
                     reason=stale_reason,
-                    safe_to_retry=attempt.attempt <= policy.retry_budget,
+                    safe_to_retry=safe_to_retry,
                     retry_after=retry_after,
                 )
             )
@@ -691,7 +693,11 @@ def plan_worker_admission(
                 candidate,
                 "recover",
                 stale_reason,
-                (f"lease:{attempt.lease_id}", "capacity_recovery_pending"),
+                (
+                    f"lease:{attempt.lease_id}",
+                    "capacity_recovery_pending",
+                    *(("frontier_admission_missing",) if not frontier_authorized else ()),
+                ),
                 policy=policy,
                 now=now,
                 attempt=attempt.attempt,

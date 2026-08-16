@@ -9,13 +9,16 @@ explicitly confirmed adapter boundary.
 
 from __future__ import annotations
 
+import os
+import posixpath
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
 
-WORKBOARD_DISPATCH_INTERFACE_VERSION = "2"
+WORKBOARD_DISPATCH_INTERFACE_VERSION = "3"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
 WORKBOARD_RECONCILE_ACTION = "workboard_dispatch_reconcile"
 _VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
@@ -51,13 +54,19 @@ def _safe_task_id(value: object, *, field: str = "task_id") -> str:
 
 
 def _workspace_path(value: object) -> str:
-    text = _text(value)
-    if not text.startswith("/") or "\x00" in text:
-        raise ValueError("Workboard dispatch workspace must be an absolute path")
-    parts = text.split("/")
-    if ".." in parts:
-        raise ValueError("Workboard dispatch workspace must not contain parent traversal")
-    return text.rstrip("/") or "/"
+    if not isinstance(value, str) or value != value.strip():
+        raise ValueError("Workboard dispatch workspace must be a canonical string")
+    if (
+        not value.startswith("/")
+        or "\\" in value
+        or any(unicodedata.category(char).startswith("C") for char in value)
+    ):
+        raise ValueError("Workboard dispatch workspace must be a safe absolute path")
+    normalized = posixpath.normpath(value)
+    parts = value.split("/")[1:]
+    if normalized != value or not parts or any(part in {"", ".", ".."} for part in parts):
+        raise ValueError("Workboard dispatch workspace must use canonical path syntax")
+    return normalized
 
 
 @dataclass(frozen=True)
@@ -742,11 +751,72 @@ def plan_workboard_dispatch(
     )
 
 
+def _verified_workspace_roots(workspace_roots: Iterable[str]) -> tuple[str, ...]:
+    if isinstance(workspace_roots, (str, bytes)):
+        raise PermissionError("Workboard dispatch workspace roots must be an iterable of paths")
+    roots: list[str] = []
+    for value in workspace_roots:
+        try:
+            root = _workspace_path(value)
+        except ValueError as exc:
+            raise PermissionError("Workboard dispatch workspace root is invalid") from exc
+        if os.path.realpath(root) != root:
+            raise PermissionError("Workboard dispatch workspace root must not be symlinked")
+        if not os.path.isdir(root):
+            raise PermissionError("Workboard dispatch workspace root must be an existing directory")
+        roots.append(root)
+    return tuple(sorted(set(roots)))
+
+
+def _verify_dispatch_workspace(
+    operation: DispatchOperation,
+    *,
+    workspace_roots: tuple[str, ...],
+) -> None:
+    payload = operation.payload if isinstance(operation.payload, Mapping) else {}
+    try:
+        workspace = _workspace_path(payload.get("workspace"))
+    except ValueError as exc:
+        raise PermissionError(
+            f"Workboard dispatch workspace is invalid for {operation.task_id}"
+        ) from exc
+    if _text(payload.get("workspace_owner")) != "speculoos":
+        raise PermissionError(
+            f"Workboard dispatch workspace owner is unauthorized for {operation.task_id}"
+        )
+    if os.path.realpath(workspace) != workspace:
+        raise PermissionError(
+            f"Workboard dispatch workspace must be canonical and non-symlinked for {operation.task_id}"
+        )
+    if not os.path.isdir(workspace):
+        raise PermissionError(
+            f"Workboard dispatch workspace must be an existing directory for {operation.task_id}"
+        )
+    matching_roots = tuple(
+        root
+        for root in workspace_roots
+        if os.path.commonpath((root, workspace)) == root
+    )
+    if not matching_roots:
+        raise PermissionError(
+            f"Workboard dispatch workspace is outside every authorized root for {operation.task_id}"
+        )
+    workspace_owner = os.stat(workspace, follow_symlinks=False).st_uid
+    if not any(
+        os.stat(root, follow_symlinks=False).st_uid == workspace_owner
+        for root in matching_roots
+    ):
+        raise PermissionError(
+            f"Workboard dispatch workspace ownership does not match an authorized root for {operation.task_id}"
+        )
+
+
 def apply_workboard_dispatch(
     plan: WorkboardDispatchPlan,
     *,
     writer: WorkboardDispatchWriter,
     policy_authority: object,
+    workspace_roots: Iterable[str] = (),
     confirm: bool = False,
 ) -> DispatchResult:
     """Apply dispatch/reconciliation only after explicit policy confirmation."""
@@ -774,6 +844,13 @@ def apply_workboard_dispatch(
             raise PermissionError(
                 "policy authority does not allow exact Workboard operation: "
                 f"{action}:{operation.task_id}:{authorization_digest}"
+            )
+    if plan.dispatches and plan.policy.require_existing_workspace:
+        verified_roots = _verified_workspace_roots(workspace_roots)
+        for operation in plan.dispatches:
+            _verify_dispatch_workspace(
+                operation,
+                workspace_roots=verified_roots,
             )
     if not isinstance(writer, WorkboardDispatchWriter):
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")

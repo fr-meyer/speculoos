@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import tempfile
 import unittest
 
 from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
@@ -41,12 +43,19 @@ class WorkboardDispatchTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=1),
             now=100,
         )
+        self.workspace_root_context = tempfile.TemporaryDirectory(
+            prefix="speculoos-workspaces-"
+        )
+        self.addCleanup(self.workspace_root_context.cleanup)
+        self.workspace_root = os.path.realpath(self.workspace_root_context.name)
+        self.workspace = os.path.join(self.workspace_root, "task-a")
+        os.mkdir(self.workspace)
         self.mapping = {
             "task_id": "task-a",
             "card_id": "card-a",
             "idempotency_key": "workboard-sync-key-a",
             "contract_sha256": self.pool.contract_sha256_for("task-a"),
-            "workspace": "/tmp/speculoos/task-a",
+            "workspace": self.workspace,
             "workspace_owner": "speculoos",
         }
 
@@ -118,7 +127,7 @@ class WorkboardDispatchTests(unittest.TestCase):
         second = plan_workboard_dispatch(self.pool, card_mappings=[self.mapping], policy=allowed_policy, now=100)
         self.assertEqual(first.plan_sha256, second.plan_sha256)
         self.assertEqual(first.dispatches[0].idempotency_key, "workboard-sync-key-a")
-        self.assertEqual(first.dispatches[0].payload["workspace"], "/tmp/speculoos/task-a")
+        self.assertEqual(first.dispatches[0].payload["workspace"], self.workspace)
         self.assertEqual(first.dispatches[0].payload["attempt"], 1)
         self.assertEqual(
             first.dispatches[0].payload["lease_id"],
@@ -539,7 +548,13 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(writer.dispatched, [])
 
         dispatch_authority = self.authority_for(plan)
-        result = apply_workboard_dispatch(plan, writer=writer, policy_authority=dispatch_authority, confirm=True)
+        result = apply_workboard_dispatch(
+            plan,
+            writer=writer,
+            policy_authority=dispatch_authority,
+            workspace_roots=[self.workspace_root],
+            confirm=True,
+        )
         self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
         self.assertTrue(result.dispatch_performed)
         self.assertEqual(writer.dispatched[0]["card_id"], "card-a")
@@ -593,6 +608,63 @@ class WorkboardDispatchTests(unittest.TestCase):
                 policy_authority=dispatch_authority,
                 confirm=True,
             )
+
+    def test_apply_verifies_workspace_against_real_authorized_roots(self) -> None:
+        def plan_for(workspace: str) -> WorkboardDispatchPlan:
+            return plan_workboard_dispatch(
+                self.pool,
+                card_mappings=[{**self.mapping, "workspace": workspace}],
+                policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+                now=100,
+            )
+
+        missing_plan = plan_for(os.path.join(self.workspace_root, "missing"))
+        with self.assertRaisesRegex(PermissionError, "existing directory"):
+            apply_workboard_dispatch(
+                missing_plan,
+                writer=FakeWriter(),
+                policy_authority=self.authority_for(missing_plan),
+                workspace_roots=[self.workspace_root],
+                confirm=True,
+            )
+
+        outside_context = tempfile.TemporaryDirectory(prefix="other-workspaces-")
+        self.addCleanup(outside_context.cleanup)
+        outside_root = os.path.realpath(outside_context.name)
+        outside_workspace = os.path.join(outside_root, "task-a")
+        os.mkdir(outside_workspace)
+        symlink_workspace = os.path.join(self.workspace_root, "linked-task")
+        os.symlink(outside_workspace, symlink_workspace)
+        symlink_plan = plan_for(symlink_workspace)
+        with self.assertRaisesRegex(PermissionError, "non-symlinked"):
+            apply_workboard_dispatch(
+                symlink_plan,
+                writer=FakeWriter(),
+                policy_authority=self.authority_for(symlink_plan),
+                workspace_roots=[self.workspace_root],
+                confirm=True,
+            )
+
+        unauthorized_plan = plan_for(outside_workspace)
+        with self.assertRaisesRegex(PermissionError, "authorized root"):
+            apply_workboard_dispatch(
+                unauthorized_plan,
+                writer=FakeWriter(),
+                policy_authority=self.authority_for(unauthorized_plan),
+                workspace_roots=[self.workspace_root],
+                confirm=True,
+            )
+
+        for noncanonical in (
+            self.workspace + "/.",
+            self.workspace_root + "//task-a",
+            self.workspace + "/",
+        ):
+            with self.subTest(noncanonical=noncanonical):
+                with self.assertRaisesRegex(ValueError, "canonical path syntax"):
+                    WorkboardCardMapping.from_mapping(
+                        {**self.mapping, "workspace": noncanonical}
+                    )
 
     def test_empty_and_blocked_apply_report_no_mutation(self) -> None:
         authority = {
