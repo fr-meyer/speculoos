@@ -120,6 +120,10 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(first.dispatches[0].idempotency_key, "workboard-sync-key-a")
         self.assertEqual(first.dispatches[0].payload["workspace"], "/tmp/speculoos/task-a")
         self.assertEqual(first.dispatches[0].payload["attempt"], 1)
+        self.assertEqual(
+            first.dispatches[0].payload["lease_id"],
+            self.pool.decision_for("task-a").lease_id,
+        )
 
     def test_missing_card_and_workspace_are_explicit(self) -> None:
         missing_card = plan_workboard_dispatch(
@@ -160,6 +164,72 @@ class WorkboardDispatchTests(unittest.TestCase):
         )
         self.assertEqual(stale.operation_for("task-a").reason, "stale_attempt")
         self.assertEqual(stale.operation_for("task-a").payload["desired_status"], "failed")
+
+    def test_terminal_attempt_dispatches_only_exact_admitted_retry(self) -> None:
+        previous_decision = self.pool.decision_for("task-a")
+        observed_failed = {
+            **self.attempt(
+                status="failed",
+                started_at=80,
+                last_heartbeat_at=90,
+            ),
+            "lease_id": previous_decision.lease_id,
+        }
+        unretried = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[observed_failed],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(unretried.operation_for("task-a").action, "reconcile")
+        self.assertEqual(unretried.operation_for("task-a").reason, "terminal_attempt")
+
+        retry_pool = plan_worker_admission(
+            [
+                {
+                    "task_id": "task-a",
+                    "priority": 3,
+                    "queue_position": 1,
+                }
+            ],
+            policy=WorkerPoolPolicy(max_workers=1, retry_budget=1, backoff_base_seconds=0),
+            now=110,
+            active_attempts=[
+                {
+                    "task_id": "task-a",
+                    "worker_id": "worker-a",
+                    "lease_id": previous_decision.lease_id,
+                    "attempt": 1,
+                    "acquired_at": 80,
+                    "lease_expires_at": 100,
+                    "last_heartbeat_at": 90,
+                    "status": "failed",
+                    "resources": [],
+                }
+            ],
+        )
+        retry_mapping = {
+            **self.mapping,
+            "contract_sha256": retry_pool.contract_sha256_for("task-a"),
+        }
+        retry = plan_workboard_dispatch(
+            retry_pool,
+            card_mappings=[retry_mapping],
+            observed_attempts=[observed_failed],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        operation = retry.operation_for("task-a")
+        self.assertEqual(operation.action, "dispatch")
+        self.assertEqual(operation.reason, "retry_admitted_and_gated")
+        self.assertEqual(operation.payload["attempt"], 2)
+        self.assertEqual(
+            operation.payload["lease_id"],
+            retry_pool.decision_for("task-a").lease_id,
+        )
+        self.assertNotEqual(operation.idempotency_key, self.mapping["idempotency_key"])
+        self.assertEqual(len(operation.idempotency_key or ""), 64)
 
     def test_proof_and_closeout_gates_are_explicit(self) -> None:
         missing = plan_workboard_dispatch(

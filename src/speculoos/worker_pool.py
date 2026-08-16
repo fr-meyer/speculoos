@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "1"
+WORKER_POOL_INTERFACE_VERSION = "2"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -444,13 +444,25 @@ def _frontier_candidates(
             if candidate.task_id in contracts_by_id:
                 raise ValueError(f"worker pool contracts have duplicate task_id: {candidate.task_id}")
             contracts_by_id[candidate.task_id] = candidate
+        expected_task_ids = {decision.task_id for decision in frontier.decisions}
+        supplied_task_ids = set(contracts_by_id)
+        if supplied_task_ids != expected_task_ids:
+            missing = sorted(expected_task_ids - supplied_task_ids)
+            unexpected = sorted(supplied_task_ids - expected_task_ids)
+            raise ValueError(
+                "worker pool scheduler contract set mismatch: "
+                f"missing={missing}, unexpected={unexpected}"
+            )
         result: list[AdmissionCandidate] = []
         for decision in frontier.decisions:
+            candidate = contracts_by_id[decision.task_id]
+            if candidate.contract_sha256 != decision.contract_sha256:
+                raise ValueError(
+                    "worker pool scheduler contract digest mismatch for "
+                    f"{decision.task_id}"
+                )
             if not decision.selected:
                 continue
-            candidate = contracts_by_id.get(decision.task_id)
-            if candidate is None:
-                raise ValueError(f"worker pool frontier task is missing a contract: {decision.task_id}")
             result.append(
                 AdmissionCandidate(
                     task_id=candidate.task_id,
@@ -544,7 +556,7 @@ def _lease_id(frontier_sha256: str, candidate: AdmissionCandidate, *, attempt: i
             "attempt": attempt,
         }
     )
-    return digest[:16]
+    return digest
 
 
 def _decision(

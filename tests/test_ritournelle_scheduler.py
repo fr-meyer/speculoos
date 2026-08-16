@@ -55,9 +55,14 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         first = select_ready_frontier(contracts, policy=SchedulerPolicy(max_parallel=2))
         second = select_ready_frontier(list(reversed(contracts)), policy=SchedulerPolicy(max_parallel=2))
         self.assertEqual(first.plan_sha256, second.plan_sha256)
+        self.assertEqual(
+            first.decision_for("urgent").contract_sha256,
+            second.decision_for("urgent").contract_sha256,
+        )
         self.assertEqual(first.selected_task_ids, ("urgent", "high-wait"))
         self.assertEqual(first.decision_for("normal").reason, "max_parallel")
         self.assertTrue(first.decision_for("high-wait").starvation_risk)
+        self.assertEqual(len(first.decision_for("urgent").contract_sha256), 64)
 
     def test_dependency_readiness_and_blocked_reasons_are_explicit(self) -> None:
         plan = select_ready_frontier(

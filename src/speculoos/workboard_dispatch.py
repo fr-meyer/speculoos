@@ -15,7 +15,7 @@ from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
 
-WORKBOARD_DISPATCH_INTERFACE_VERSION = "1"
+WORKBOARD_DISPATCH_INTERFACE_VERSION = "2"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
 WORKBOARD_RECONCILE_ACTION = "workboard_dispatch_reconcile"
 _VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
@@ -529,6 +529,7 @@ def plan_workboard_dispatch(
             )
             continue
         current = task_attempts[-1] if task_attempts else None
+        retrying_terminal = False
         if current is not None:
             if current.status == "running" and now - current.last_heartbeat_at > policy.heartbeat_timeout_seconds:
                 operations.append(
@@ -574,18 +575,50 @@ def plan_workboard_dispatch(
                         DispatchOperation(task_id, "noop", "closeout_current", (), card_id=mapping.card_id, attempt_id=current.attempt_id)
                     )
             elif current.status in {"failed", "cancelled"}:
-                operations.append(
-                    DispatchOperation(
-                        task_id,
-                        "reconcile",
-                        "terminal_attempt",
-                        (f"attempt_status:{current.status}",),
-                        card_id=mapping.card_id,
-                        attempt_id=current.attempt_id,
-                        idempotency_key=mapping.idempotency_key,
-                        payload={"desired_status": current.status},
-                    )
+                decision = (
+                    pool_plan.decision_for(task_id)
+                    if task_id in pool_plan.admitted_task_ids
+                    else None
                 )
+                expected_attempt = current.attempt + 1
+                if (
+                    decision is not None
+                    and decision.attempt == expected_attempt
+                    and decision.lease_id
+                ):
+                    retrying_terminal = True
+                elif (
+                    decision is not None
+                    and decision.attempt is not None
+                    and decision.attempt > current.attempt
+                ):
+                    operations.append(
+                        DispatchOperation(
+                            task_id,
+                            "blocked",
+                            "retry_identity_mismatch",
+                            (
+                                f"expected_attempt:{expected_attempt}",
+                                f"admitted_attempt:{decision.attempt}",
+                                f"admitted_lease:{decision.lease_id or 'missing'}",
+                            ),
+                            card_id=mapping.card_id,
+                            attempt_id=current.attempt_id,
+                        )
+                    )
+                else:
+                    operations.append(
+                        DispatchOperation(
+                            task_id,
+                            "reconcile",
+                            "terminal_attempt",
+                            (f"attempt_status:{current.status}",),
+                            card_id=mapping.card_id,
+                            attempt_id=current.attempt_id,
+                            idempotency_key=mapping.idempotency_key,
+                            payload={"desired_status": current.status},
+                        )
+                    )
             elif task_id not in pool_plan.admitted_task_ids:
                 operations.append(
                     DispatchOperation(task_id, "noop", "attempt_observed_not_admitted", (), card_id=mapping.card_id, attempt_id=current.attempt_id)
@@ -594,8 +627,16 @@ def plan_workboard_dispatch(
                 operations.append(
                     DispatchOperation(task_id, "reconcile", "attempt_running", (), card_id=mapping.card_id, attempt_id=current.attempt_id, idempotency_key=mapping.idempotency_key)
                 )
-            continue
+            if not retrying_terminal:
+                continue
         if task_id not in pool_plan.admitted_task_ids:
+            continue
+        decision = pool_plan.decision_for(task_id)
+        attempt_number = decision.attempt
+        if attempt_number is None or not decision.lease_id:
+            operations.append(
+                DispatchOperation(task_id, "blocked", "admission_identity_missing", (), card_id=mapping.card_id)
+            )
             continue
         if dispatched >= policy.max_dispatch:
             operations.append(
@@ -618,22 +659,34 @@ def plan_workboard_dispatch(
                 DispatchOperation(task_id, "blocked", "dispatch_gate", blockers, card_id=mapping.card_id, idempotency_key=mapping.idempotency_key)
             )
             continue
+        dispatch_idempotency_key = mapping.idempotency_key
+        if attempt_number > 1:
+            dispatch_idempotency_key = canonical_payload_sha256(
+                {
+                    "interface_version": WORKBOARD_DISPATCH_INTERFACE_VERSION,
+                    "base_idempotency_key": mapping.idempotency_key,
+                    "task_id": task_id,
+                    "attempt": attempt_number,
+                    "lease_id": decision.lease_id,
+                }
+            )
         operations.append(
             DispatchOperation(
                 task_id,
                 "dispatch",
-                "admitted_and_gated",
+                "retry_admitted_and_gated" if retrying_terminal else "admitted_and_gated",
                 (),
                 card_id=mapping.card_id,
-                idempotency_key=mapping.idempotency_key,
+                idempotency_key=dispatch_idempotency_key,
                 payload={
                     "task_id": task_id,
                     "card_id": mapping.card_id,
                     "workspace": mapping.workspace,
-                    "attempt": pool_plan.decision_for(task_id).attempt,
+                    "attempt": attempt_number,
+                    "lease_id": decision.lease_id,
                     "workspace_owner": mapping.workspace_owner,
                     "contract_sha256": mapping.contract_sha256,
-                    "idempotency_key": mapping.idempotency_key,
+                    "idempotency_key": dispatch_idempotency_key,
                 },
             )
         )

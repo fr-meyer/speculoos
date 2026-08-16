@@ -246,24 +246,40 @@ class WorkerPoolTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=1),
             now=100,
         )
+        original_lease = original.decision_for("bound").lease_id
+        self.assertIsNotNone(original_lease)
+        self.assertEqual(len(original_lease or ""), 64)
         changed_contract = {
             **contract,
             "exclusive_write_paths": ["src/changed.py"],
         }
+        with self.assertRaisesRegex(ValueError, "scheduler contract digest mismatch"):
+            plan_worker_admission(
+                frontier,
+                contracts=[changed_contract],
+                policy=WorkerPoolPolicy(max_workers=1),
+                now=100,
+            )
+        with self.assertRaisesRegex(ValueError, "scheduler contract set mismatch"):
+            plan_worker_admission(
+                frontier,
+                contracts=[],
+                policy=WorkerPoolPolicy(max_workers=1),
+                now=100,
+            )
+
+        changed_frontier = select_ready_frontier(
+            [changed_contract], policy=SchedulerPolicy(max_parallel=1)
+        )
         changed = plan_worker_admission(
-            frontier,
+            changed_frontier,
             contracts=[changed_contract],
             policy=WorkerPoolPolicy(max_workers=1),
             now=100,
         )
-
-        self.assertEqual(original.frontier_sha256, changed.frontier_sha256)
+        self.assertNotEqual(original.frontier_sha256, changed.frontier_sha256)
         self.assertNotEqual(
-            original.contract_sha256_for("bound"),
-            changed.contract_sha256_for("bound"),
-        )
-        self.assertNotEqual(
-            original.decision_for("bound").lease_id,
+            original_lease,
             changed.decision_for("bound").lease_id,
         )
 

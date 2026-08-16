@@ -11,7 +11,7 @@ from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import canonical_payload_sha256
 
 SCHEDULER_INTERFACE_VERSION = "1"
-READY_FRONTIER_SCHEDULER_INTERFACE_VERSION = "2"
+READY_FRONTIER_SCHEDULER_INTERFACE_VERSION = "3"
 _PRIORITY_NAMES = {"critical": 4, "urgent": 4, "high": 3, "normal": 2, "low": 1}
 
 
@@ -80,10 +80,12 @@ class SchedulingFacts:
     budget_cost: int
     resources: tuple[str, ...]
     integration_class: str
+    contract_sha256: str
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any]) -> "SchedulingFacts":
-        normalized = normalize_parallel_task_contract(dict(contract)).payload
+        normalization = normalize_parallel_task_contract(dict(contract))
+        normalized = normalization.payload
         task_id = _text(normalized.get("task_id") or normalized.get("id"))
         resources = normalized.get("resource_claims", [])
         if not isinstance(resources, list):
@@ -107,6 +109,7 @@ class SchedulingFacts:
             budget_cost=max(1, _positive_int(contract.get("budget_cost"), field="budget_cost", default=1)),
             resources=tuple(sorted(resource_names)),
             integration_class=_text(normalized.get("integration_class")) or "feature_to_dev",
+            contract_sha256=normalization.normalized_sha256,
         )
 
     @property
@@ -125,6 +128,7 @@ class SchedulerDecision:
     wait_cycles: int
     budget_cost: int
     starvation_risk: bool
+    contract_sha256: str
 
     @property
     def canonical_payload(self) -> dict[str, Any]:
@@ -138,6 +142,7 @@ class SchedulerDecision:
             "wait_cycles": self.wait_cycles,
             "budget_cost": self.budget_cost,
             "starvation_risk": self.starvation_risk,
+            "contract_sha256": self.contract_sha256,
         }
 
 
@@ -198,6 +203,7 @@ def _blocked_decision(
         wait_cycles=facts.wait_cycles,
         budget_cost=facts.budget_cost,
         starvation_risk=facts.wait_cycles >= threshold,
+        contract_sha256=facts.contract_sha256,
     )
 
 
@@ -212,6 +218,7 @@ def _selected_decision(facts: SchedulingFacts, *, threshold: int) -> SchedulerDe
         wait_cycles=facts.wait_cycles,
         budget_cost=facts.budget_cost,
         starvation_risk=facts.wait_cycles >= threshold,
+        contract_sha256=facts.contract_sha256,
     )
 
 
