@@ -377,6 +377,27 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(plan.worker_slots_used, 2)
         self.assertEqual(plan.resource_slots_used, (("cpu", 1), ("gpu", 1)))
 
+    def test_active_attempt_resources_must_match_frontier_claims(self) -> None:
+        for observed_resources in ([], ["cpu"]):
+            with (
+                self.subTest(observed_resources=observed_resources),
+                self.assertRaisesRegex(ValueError, "do not match frontier claims"),
+            ):
+                plan_worker_admission(
+                    [
+                        self.candidate("running", resources=["gpu"]),
+                        self.candidate("second", resources=["gpu"]),
+                    ],
+                    policy=WorkerPoolPolicy(
+                        max_workers=2,
+                        resource_capacities=(("gpu", 1),),
+                    ),
+                    now=300,
+                    active_attempts=[
+                        self.attempt("running", resources=observed_resources)
+                    ],
+                )
+
     def test_lease_expiry_and_heartbeat_timeout_emit_recovery_without_replacement(self) -> None:
         plan = plan_worker_admission(
             [self.candidate("expired", resources=["cpu"]), self.candidate("other")],

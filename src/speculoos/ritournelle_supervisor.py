@@ -13,7 +13,7 @@ from typing import Any, Iterable, Mapping
 
 from .task_metadata import canonical_payload_sha256
 
-SUPERVISOR_INTERFACE_VERSION = "1"
+SUPERVISOR_INTERFACE_VERSION = "2"
 STOP_REASONS = frozenset(
     {
         "exhausted",
@@ -203,6 +203,16 @@ class SupervisorState:
     history: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        for field, pairs in (
+            ("attempts", self.attempts),
+            ("active_leases", self.active_leases),
+            ("lease_expirations", self.lease_expirations),
+        ):
+            task_ids = [task_id for task_id, _ in pairs]
+            if len(task_ids) != len(set(task_ids)):
+                raise ValueError(
+                    f"ritournelle supervisor {field} contains duplicate task ids"
+                )
         lease_tasks = {task_id for task_id, _ in self.active_leases}
         lease_tokens = [token for _, token in self.active_leases]
         expiry_tasks = {task_id for task_id, _ in self.lease_expirations}

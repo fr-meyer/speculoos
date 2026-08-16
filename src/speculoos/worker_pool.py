@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "6"
+WORKER_POOL_INTERFACE_VERSION = "7"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -672,6 +672,12 @@ def plan_worker_admission(
                 f"worker pool attempt timestamps are inconsistent for {attempt.task_id}"
             )
         if attempt.status == "running":
+            candidate = by_task.get(attempt.task_id)
+            if candidate is not None and attempt.resources != candidate.resources:
+                raise ValueError(
+                    "worker pool active attempt resources do not match frontier claims "
+                    f"for {attempt.task_id}"
+                )
             worker_slots_used += 1
             for resource in attempt.resources:
                 resource_slots[resource] = resource_slots.get(resource, 0) + 1

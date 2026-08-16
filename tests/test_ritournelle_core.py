@@ -42,7 +42,7 @@ class RitournelleBoundaryTests(unittest.TestCase):
         self.assertEqual(EXECUTION_INTERFACE_VERSION, "1")
         self.assertEqual(INTEGRATION_INTERFACE_VERSION, "1")
         self.assertEqual(SCHEDULER_INTERFACE_VERSION, "1")
-        self.assertEqual(SUPERVISOR_INTERFACE_VERSION, "1")
+        self.assertEqual(SUPERVISOR_INTERFACE_VERSION, "2")
 
     def test_reducer_fingerprint_is_stable_for_equal_state(self) -> None:
         selected = SelectedTask("task-a", "episode-a", "a" * 64, "dev", "speculoos/task-a")

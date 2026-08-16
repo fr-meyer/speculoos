@@ -315,6 +315,37 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 {"active_leases": [["lane-a", "lease-1"], ["lane-a", "lease-2"]]}
             )
 
+    def test_direct_state_rejects_duplicate_task_keyed_pairs(self) -> None:
+        cases = (
+            (
+                "attempts",
+                {"attempts": (("lane-a", 1), ("lane-a", 2))},
+            ),
+            (
+                "active_leases",
+                {
+                    "active_leases": (
+                        ("lane-a", "lease-1"),
+                        ("lane-a", "lease-2"),
+                    ),
+                    "lease_expirations": (("lane-a", 100),),
+                },
+            ),
+            (
+                "lease_expirations",
+                {
+                    "active_leases": (("lane-a", "lease-1"),),
+                    "lease_expirations": (
+                        ("lane-a", 100),
+                        ("lane-a", 200),
+                    ),
+                },
+            ),
+        )
+        for field, kwargs in cases:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                SupervisorState(**kwargs)
+
     def test_serialized_state_rejects_terminal_tasks_with_active_leases(self) -> None:
         for terminal_field in ("completed_task_ids", "blocked_task_ids"):
             with self.subTest(terminal_field=terminal_field):
