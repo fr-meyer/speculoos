@@ -440,10 +440,11 @@ def _frontier_candidates(
             raise ValueError("worker pool scheduler plans require contracts")
         contracts_by_id = {}
         for contract in contracts:
-            candidate = AdmissionCandidate.from_contract(contract, queue_position=len(contracts_by_id))
+            candidate = AdmissionCandidate.from_contract(contract)
             if candidate.task_id in contracts_by_id:
                 raise ValueError(f"worker pool contracts have duplicate task_id: {candidate.task_id}")
             contracts_by_id[candidate.task_id] = candidate
+        scheduler_positions = {item.task_id: index for index, item in enumerate(frontier.decisions)}
         expected_task_ids = {decision.task_id for decision in frontier.decisions}
         supplied_task_ids = set(contracts_by_id)
         if supplied_task_ids != expected_task_ids:
@@ -471,7 +472,7 @@ def _frontier_candidates(
                     wait_cycles=decision.wait_cycles,
                     budget_cost=decision.budget_cost,
                     resources=candidate.resources,
-                    queue_position=candidate.queue_position,
+                    queue_position=scheduler_positions[decision.task_id],
                     retry_count=candidate.retry_count,
                     retry_after=candidate.retry_after,
                     contract_sha256=candidate.contract_sha256,

@@ -71,6 +71,13 @@ class WorkboardDispatchPolicy:
     def __post_init__(self) -> None:
         if isinstance(self.max_dispatch, bool) or not isinstance(self.max_dispatch, int) or self.max_dispatch < 1:
             raise ValueError("Workboard dispatch max_dispatch must be positive")
+        for field_name in (
+            "allow_dispatch",
+            "require_existing_workspace",
+            "require_proof_for_closeout",
+        ):
+            if not isinstance(getattr(self, field_name), bool):
+                raise ValueError(f"Workboard dispatch {field_name} must be boolean")
         if isinstance(self.heartbeat_timeout_seconds, bool) or not isinstance(self.heartbeat_timeout_seconds, int) or self.heartbeat_timeout_seconds < 1:
             raise ValueError("Workboard dispatch heartbeat_timeout_seconds must be positive")
 
@@ -721,7 +728,7 @@ def apply_workboard_dispatch(
 ) -> DispatchResult:
     """Apply dispatch/reconciliation only after explicit policy confirmation."""
 
-    if not confirm:
+    if confirm is not True:
         raise PermissionError("Workboard dispatch requires explicit confirmation")
     if _plan_digest(plan) != plan.plan_sha256:
         raise RuntimeError("Workboard dispatch plan integrity mismatch")

@@ -224,6 +224,43 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertFalse(plan.mutation_performed)
         self.assertFalse(plan.dispatch_performed)
 
+    def test_scheduler_frontier_admission_ignores_contract_iteration_order(self) -> None:
+        contracts = [
+            {
+                "task_id": task_id,
+                "episode_id": task_id,
+                "status": "planned",
+                "priority": "normal",
+                "dependencies": [],
+                "read_paths": [],
+                "exclusive_write_paths": [f"src/{task_id}.py"],
+                "generated_namespaces": [],
+                "resource_claims": [],
+                "integration_class": "parallel_frontier",
+            }
+            for task_id in ("first", "second")
+        ]
+        frontier = select_ready_frontier(
+            contracts, policy=SchedulerPolicy(max_parallel=2)
+        )
+        policy = WorkerPoolPolicy(max_workers=1)
+        first = plan_worker_admission(
+            frontier,
+            contracts=contracts,
+            policy=policy,
+            now=100,
+        )
+        reversed_input = plan_worker_admission(
+            frontier,
+            contracts=list(reversed(contracts)),
+            policy=policy,
+            now=100,
+        )
+
+        self.assertEqual(first.plan_sha256, reversed_input.plan_sha256)
+        self.assertEqual(first.decisions, reversed_input.decisions)
+        self.assertEqual(first.admitted_task_ids, ("first",))
+
     def test_scheduler_frontier_lease_is_bound_to_contract_digest(self) -> None:
         contract = {
             "task_id": "bound",

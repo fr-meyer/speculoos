@@ -568,8 +568,34 @@ class WorkboardDispatchTests(unittest.TestCase):
             WorkboardCardMapping.from_mapping({**self.mapping, "contract_sha256": "bad"})
         with self.assertRaisesRegex(ValueError, "max_dispatch"):
             WorkboardDispatchPolicy(max_dispatch=0)
+        for field_name in (
+            "allow_dispatch",
+            "require_existing_workspace",
+            "require_proof_for_closeout",
+        ):
+            for malformed in (1, "false"):
+                with self.subTest(field_name=field_name, malformed=malformed):
+                    with self.assertRaisesRegex(ValueError, "must be boolean"):
+                        WorkboardDispatchPolicy(
+                            max_dispatch=1,
+                            **{field_name: malformed},
+                        )
         with self.assertRaisesRegex(ValueError, "workspace"):
             WorkboardCardMapping.from_mapping({**self.mapping, "workspace": "/tmp/../unsafe"})
+
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        with self.assertRaisesRegex(PermissionError, "explicit confirmation"):
+            apply_workboard_dispatch(
+                plan,
+                writer=FakeWriter(),
+                policy_authority=self.authority_for(plan),
+                confirm=1,
+            )
 
         duplicate_key = {**self.mapping, "task_id": "task-b", "card_id": "card-b"}
         with self.assertRaisesRegex(ValueError, "duplicate idempotency"):
