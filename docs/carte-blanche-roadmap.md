@@ -1065,8 +1065,8 @@ Remaining implementation order:
 
    The final control wave adds worker-pool backpressure and heartbeat recovery,
    deterministic integration trains, idempotent external reconciliation, and
-   concurrency/restart simulations before composing `ritournelle run
-   --until blocked`. Dogfood must prove at least three genuinely independent
+   concurrency/restart simulations before composing `ritournelle run`. Dogfood must
+   prove at least three genuinely independent
    lanes execute concurrently without shared-write loss or duplicate external
    actions. Each reducer event remains atomic; a supervisor cycle may coordinate
    several independently leased lanes. Stable promotion, releases, deployment,

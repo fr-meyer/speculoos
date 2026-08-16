@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "4"
+WORKER_POOL_INTERFACE_VERSION = "5"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -547,7 +547,15 @@ def _stale_reason(attempt: WorkerAttempt, *, now: int, policy: WorkerPoolPolicy)
     return None
 
 
-def _lease_id(frontier_sha256: str, candidate: AdmissionCandidate, *, attempt: int) -> str:
+def _lease_id(
+    frontier_sha256: str,
+    candidate: AdmissionCandidate,
+    *,
+    attempt: int,
+    issued_at: int,
+    lease_expires_at: int,
+    heartbeat_deadline: int,
+) -> str:
     digest = canonical_payload_sha256(
         {
             "interface_version": WORKER_POOL_INTERFACE_VERSION,
@@ -555,6 +563,9 @@ def _lease_id(frontier_sha256: str, candidate: AdmissionCandidate, *, attempt: i
             "task_id": candidate.task_id,
             "contract_sha256": candidate.contract_sha256,
             "attempt": attempt,
+            "issued_at": issued_at,
+            "lease_expires_at": lease_expires_at,
+            "heartbeat_deadline": heartbeat_deadline,
         }
     )
     return digest
@@ -919,7 +930,16 @@ def plan_worker_admission(
                 attempt=attempt_number,
             )
             continue
-        lease_id = _lease_id(frontier_sha256, candidate, attempt=attempt_number)
+        lease_expires_at = now + policy.lease_ttl_seconds
+        heartbeat_deadline = now + policy.heartbeat_timeout_seconds
+        lease_id = _lease_id(
+            frontier_sha256,
+            candidate,
+            attempt=attempt_number,
+            issued_at=now,
+            lease_expires_at=lease_expires_at,
+            heartbeat_deadline=heartbeat_deadline,
+        )
         decisions[candidate.task_id] = _decision(
             candidate,
             "admit",

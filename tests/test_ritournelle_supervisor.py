@@ -386,6 +386,21 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(report["stop_reason"], "pending")
         self.assertFalse(report["writes"])
         self.assertFalse(report["workers_started"])
+        self.assertNotIn("until", report)
+
+        with self.assertRaises(SystemExit):
+            build_parser().parse_args(
+                [
+                    "ritournelle",
+                    "run",
+                    "--project",
+                    "project-loop",
+                    "--task-id",
+                    "lane-a",
+                    "--until",
+                    "exhausted",
+                ]
+            )
 
     def test_duplicate_task_ids_and_unsupported_controls_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "unique task ids"):

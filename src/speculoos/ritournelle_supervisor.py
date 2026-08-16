@@ -683,7 +683,6 @@ def collect_supervisor_run(args: Any) -> dict[str, Any]:
             "command": "ritournelle run",
             "project_id": getattr(args, "project_id", None),
             "policy_path": getattr(args, "policy", None),
-            "until": getattr(args, "until", "blocked"),
             "writes": False,
             "workers_started": False,
         }

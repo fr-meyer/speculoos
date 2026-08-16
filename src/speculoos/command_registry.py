@@ -19,7 +19,7 @@ from .ritournelle import (
     ritournelle_command,
 )
 
-COMMAND_REGISTRY_INTERFACE_VERSION = "1"
+COMMAND_REGISTRY_INTERFACE_VERSION = "2"
 
 ParserBuilder = Callable[[argparse.ArgumentParser], None]
 CommandHandler = Callable[[argparse.Namespace], int]
@@ -115,7 +115,7 @@ def build_ritournelle_registry(
     registry.register(
         CommandSpec(
             name="run",
-            help="Run the bounded no-write Ritournelle supervisor until exhaustion or a named gate.",
+            help="Build one bounded no-write Ritournelle supervisor plan.",
             build=lambda parser: _build_ritournelle_run_parser(
                 parser,
                 add_common_repo_options,
@@ -281,12 +281,6 @@ def _build_ritournelle_run_parser(
     parser.add_argument("--max-external-calls", type=int, default=0)
     parser.add_argument("--max-wall-time-seconds", type=int, default=3600)
     parser.add_argument("--lease-ttl-seconds", type=int, default=300)
-    parser.add_argument(
-        "--until",
-        choices=("blocked", "exhausted"),
-        default="blocked",
-        help="Stop target recorded in the machine-readable report.",
-    )
     parser.add_argument("--pause", action="store_true", help="Pause before selecting a lane.")
     parser.add_argument("--cancel", action="store_true", help="Cancel before selecting a lane.")
     parser.add_argument("--kill-switch", action="store_true", help="Fail closed before selecting a lane.")

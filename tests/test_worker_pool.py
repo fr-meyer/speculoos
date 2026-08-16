@@ -320,6 +320,28 @@ class WorkerPoolTests(unittest.TestCase):
             changed.decision_for("bound").lease_id,
         )
 
+    def test_lease_identity_binds_issuance_and_validity_window(self) -> None:
+        candidate = [self.candidate("time-bound")]
+        policy = WorkerPoolPolicy(
+            max_workers=1,
+            lease_ttl_seconds=300,
+            heartbeat_timeout_seconds=120,
+        )
+        first = plan_worker_admission(candidate, policy=policy, now=100)
+        replay = plan_worker_admission(candidate, policy=policy, now=100)
+        later = plan_worker_admission(candidate, policy=policy, now=101)
+
+        first_decision = first.decision_for("time-bound")
+        replay_decision = replay.decision_for("time-bound")
+        later_decision = later.decision_for("time-bound")
+        self.assertEqual(first_decision.lease_id, replay_decision.lease_id)
+        self.assertNotEqual(first_decision.lease_id, later_decision.lease_id)
+        self.assertEqual(first_decision.lease_expires_at, 400)
+        self.assertEqual(first_decision.heartbeat_deadline, 220)
+        self.assertEqual(later_decision.lease_expires_at, 401)
+        self.assertEqual(later_decision.heartbeat_deadline, 221)
+        self.assertNotEqual(first.plan_sha256, later.plan_sha256)
+
     def test_priority_and_starvation_are_replay_stable(self) -> None:
         candidates = [
             self.candidate("normal", priority=2, queue_position=2),
