@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "2"
+WORKER_POOL_INTERFACE_VERSION = "3"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -695,6 +695,7 @@ def plan_worker_admission(
                 policy=policy,
                 now=now,
                 attempt=attempt.attempt,
+                lease_id=attempt.lease_id,
                 retry_after=retry_after,
             )
         elif attempt.status == "running" and attempt.task_id in by_task:
@@ -707,6 +708,7 @@ def plan_worker_admission(
                 policy=policy,
                 now=now,
                 attempt=attempt.attempt,
+                lease_id=attempt.lease_id,
             )
         elif (
             attempt.status == "completed"

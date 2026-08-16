@@ -445,6 +445,11 @@ def plan_workboard_dispatch(
         lease_id for lease_id, lease_attempts in attempts_by_lease.items() if len(lease_attempts) > 1
     }
     admitted_contracts = dict(pool_plan.admitted_contract_sha256)
+    reconciliation_decisions = {
+        decision.task_id: decision
+        for decision in pool_plan.decisions
+        if decision.action in {"already_running", "recover"}
+    }
 
     operations: list[DispatchOperation] = []
     dispatched = 0
@@ -536,6 +541,24 @@ def plan_workboard_dispatch(
             )
             continue
         current = task_attempts[-1] if task_attempts else None
+        if current is not None and task_id not in pool_plan.admitted_task_ids:
+            reconciliation_decision = reconciliation_decisions.get(task_id)
+            if (
+                reconciliation_decision is None
+                or reconciliation_decision.attempt != current.attempt
+                or reconciliation_decision.lease_id != current.lease_id
+            ):
+                operations.append(
+                    DispatchOperation(
+                        task_id,
+                        "noop",
+                        "attempt_observed_without_reconcile_authority",
+                        (),
+                        card_id=mapping.card_id,
+                        attempt_id=current.attempt_id,
+                    )
+                )
+                continue
         retrying_terminal = False
         if current is not None:
             if current.status == "running" and now - current.last_heartbeat_at > policy.heartbeat_timeout_seconds:

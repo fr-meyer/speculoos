@@ -165,6 +165,77 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(stale.operation_for("task-a").reason, "stale_attempt")
         self.assertEqual(stale.operation_for("task-a").payload["desired_status"], "failed")
 
+    def test_non_admitted_attempt_requires_exact_reconciliation_authority(self) -> None:
+        empty_pool = plan_worker_admission(
+            [],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=110,
+        )
+        for observation in (
+            self.attempt(started_at=0, last_heartbeat_at=50),
+            self.attempt(
+                status="completed",
+                proof_status="passed",
+                closeout_status="ready",
+            ),
+        ):
+            with self.subTest(status=observation["status"]):
+                unauthorized = plan_workboard_dispatch(
+                    empty_pool,
+                    card_mappings=[self.mapping],
+                    observed_attempts=[observation],
+                    policy=WorkboardDispatchPolicy(
+                        max_dispatch=1,
+                        allow_dispatch=True,
+                        heartbeat_timeout_seconds=20,
+                    ),
+                    now=110,
+                )
+                operation = unauthorized.operation_for("task-a")
+                self.assertEqual(operation.action, "noop")
+                self.assertEqual(
+                    operation.reason,
+                    "attempt_observed_without_reconcile_authority",
+                )
+                self.assertEqual(unauthorized.reconciliations, ())
+
+        recovery_pool = plan_worker_admission(
+            [{"task_id": "task-a", "priority": 3, "queue_position": 1}],
+            policy=WorkerPoolPolicy(
+                max_workers=1,
+                heartbeat_timeout_seconds=20,
+            ),
+            now=110,
+            active_attempts=[
+                {
+                    "task_id": "task-a",
+                    "worker_id": "worker-a",
+                    "lease_id": "lease-a",
+                    "attempt": 1,
+                    "acquired_at": 0,
+                    "lease_expires_at": 400,
+                    "last_heartbeat_at": 50,
+                    "status": "running",
+                    "resources": [],
+                }
+            ],
+        )
+        authorized = plan_workboard_dispatch(
+            recovery_pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[
+                self.attempt(started_at=0, last_heartbeat_at=50)
+            ],
+            policy=WorkboardDispatchPolicy(
+                max_dispatch=1,
+                allow_dispatch=True,
+                heartbeat_timeout_seconds=20,
+            ),
+            now=110,
+        )
+        self.assertEqual(authorized.operation_for("task-a").action, "reconcile")
+        self.assertEqual(authorized.operation_for("task-a").reason, "stale_attempt")
+
     def test_terminal_attempt_dispatches_only_exact_admitted_retry(self) -> None:
         previous_decision = self.pool.decision_for("task-a")
         observed_failed = {
