@@ -73,13 +73,19 @@ class WorkerPoolPolicy:
         _positive_int(self.backoff_max_seconds, field="backoff_max_seconds")
         _positive_int(self.starvation_threshold, field="starvation_threshold")
         seen: set[str] = set()
+        capacities: list[tuple[str, int]] = []
         for name, capacity in self.resource_capacities:
-            if not _text(name):
+            canonical = _text(name)
+            if not canonical:
                 raise ValueError("worker pool resource capacity names must be non-empty")
-            if name in seen:
-                raise ValueError(f"worker pool resource capacity is duplicated: {name}")
-            seen.add(name)
-            _positive_int(capacity, field=f"resource capacity for {name}")
+            if name != canonical:
+                raise ValueError("worker pool resource capacity names must be canonical")
+            if canonical in seen:
+                raise ValueError(f"worker pool resource capacity is duplicated: {canonical}")
+            seen.add(canonical)
+            _positive_int(capacity, field=f"resource capacity for {canonical}")
+            capacities.append((canonical, capacity))
+        object.__setattr__(self, "resource_capacities", tuple(capacities))
 
     def capacity_for(self, resource: str) -> int:
         for name, capacity in self.resource_capacities:

@@ -392,6 +392,12 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(first.decision_for("normal").action, "queued")
         self.assertEqual(first.decision_for("normal").reason, "worker_capacity")
 
+    def test_resource_capacity_names_must_be_canonical(self) -> None:
+        with self.assertRaisesRegex(ValueError, "canonical"):
+            WorkerPoolPolicy(max_workers=1, resource_capacities=(("gpu ", 1),))
+        policy = WorkerPoolPolicy(max_workers=1, resource_capacities=(("gpu", 1),))
+        self.assertEqual(policy.capacity_for("gpu"), 1)
+
     def test_resource_capacity_and_active_leases_prevent_over_admission(self) -> None:
         plan = plan_worker_admission(
             [

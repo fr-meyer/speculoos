@@ -29,7 +29,7 @@ class PlannedTask:
     task_id: str
     episode_id: str
     status: str
-    dependencies: tuple[str, ...]
+    dependencies: tuple[tuple[str, str], ...]
     integration_class: str
 
     @classmethod
@@ -52,19 +52,22 @@ class PlannedTask:
         dependencies = normalized.get("dependencies", [])
         if not isinstance(dependencies, list):
             raise ValueError(f"task {task_id} dependencies must be a list")
-        dependency_ids: set[str] = set()
+        dependency_bindings: set[tuple[str, str]] = set()
         for dependency in dependencies:
             if not isinstance(dependency, dict):
                 raise ValueError(f"task {task_id} dependencies must contain objects")
             dependency_id = _text(dependency.get("task_id"))
+            dependency_episode = _text(dependency.get("episode_id"))
             if not TASK_ID_RE.fullmatch(dependency_id):
                 raise ValueError(f"task {task_id} has an unsafe dependency task_id")
-            dependency_ids.add(dependency_id)
+            if not TASK_ID_RE.fullmatch(dependency_episode):
+                raise ValueError(f"task {task_id} has an unsafe dependency episode_id")
+            dependency_bindings.add((dependency_episode, dependency_id))
         return cls(
             task_id=task_id,
             episode_id=episode_id,
             status=status,
-            dependencies=tuple(sorted(dependency_ids)),
+            dependencies=tuple(sorted(dependency_bindings)),
             integration_class=_text(normalized.get("integration_class")) or "feature_to_dev",
         )
 
@@ -74,7 +77,10 @@ class PlannedTask:
             "task_id": self.task_id,
             "episode_id": self.episode_id,
             "status": self.status,
-            "dependencies": list(self.dependencies),
+            "dependencies": [
+                {"episode_id": episode_id, "task_id": dependency_id}
+                for episode_id, dependency_id in self.dependencies
+            ],
             "integration_class": self.integration_class,
         }
 
@@ -131,9 +137,9 @@ def _cycle_nodes(tasks: dict[str, PlannedTask]) -> set[str]:
             return
         state[task_id] = 1
         stack.append(task_id)
-        for dependency in sorted(tasks[task_id].dependencies):
-            if dependency in tasks:
-                visit(dependency)
+        for _, dependency_id in sorted(tasks[task_id].dependencies):
+            if dependency_id in tasks:
+                visit(dependency_id)
         stack.pop()
         state[task_id] = 2
 
@@ -144,10 +150,14 @@ def _cycle_nodes(tasks: dict[str, PlannedTask]) -> set[str]:
 
 def _dependency_blockers(task: PlannedTask, tasks: dict[str, PlannedTask], cycles: set[str]) -> tuple[str, ...]:
     blockers: list[str] = []
-    for dependency_id in task.dependencies:
+    for dependency_episode, dependency_id in task.dependencies:
         dependency = tasks.get(dependency_id)
         if dependency is None:
             blockers.append(f"unknown:{dependency_id}")
+        elif dependency_episode != dependency.episode_id:
+            blockers.append(
+                f"episode:{dependency_id}:{dependency_episode}!={dependency.episode_id}"
+            )
         elif dependency_id in cycles:
             blockers.append(f"cycle:{dependency_id}")
         elif dependency.status in TERMINAL_SUCCESS_STATUSES:
@@ -164,6 +174,8 @@ def _decision_for_blocked(task: PlannedTask, blockers: tuple[str, ...]) -> Front
         return FrontierDecision(task.task_id, task.status, False, f"task_status:{task.status}")
     if any(item.startswith("unknown:") for item in blockers):
         reason = "unknown_dependency"
+    elif any(item.startswith("episode:") for item in blockers):
+        reason = "dependency_episode_mismatch"
     elif any(item.startswith("cycle:") for item in blockers):
         reason = "dependency_cycle"
     elif any(item.startswith("failed:") for item in blockers):

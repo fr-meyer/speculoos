@@ -47,6 +47,19 @@ class DecompositionPlannerTests(unittest.TestCase):
         )
         self.assertEqual(plan.ready_task_ids, ("next",))
 
+    def test_dependency_episode_identity_must_match_referenced_task(self) -> None:
+        done = self.contract("done", status="completed")
+        done["episode_id"] = "episode-a"
+        child = self.contract("child", dependencies=["done"])
+        child["dependencies"] = [{"episode_id": "wrong-episode", "task_id": "done"}]
+        mismatched = plan_ready_frontier([done, child])
+        self.assertNotIn("child", mismatched.ready_task_ids)
+        self.assertEqual(mismatched.decision_for("child").reason, "dependency_episode_mismatch")
+
+        child["dependencies"] = [{"episode_id": "episode-a", "task_id": "done"}]
+        matched = plan_ready_frontier([done, child])
+        self.assertEqual(matched.ready_task_ids, ("child",))
+
     def test_in_progress_task_cannot_reenter_ready_frontier(self) -> None:
         plan = plan_ready_frontier(
             [
