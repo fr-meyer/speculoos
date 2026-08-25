@@ -119,6 +119,19 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         )
         self.assertEqual(gate.decision_for("gate").reason, "manual_gate_required")
 
+    def test_serial_train_keeps_singleton_frontier_over_higher_priority_parallel(self) -> None:
+        plan = select_ready_frontier(
+            [
+                self.contract("parallel", priority="urgent", critical_path=9),
+                self.contract("serial", priority="low", integration_class="serial_train"),
+            ],
+            policy=SchedulerPolicy(max_parallel=3),
+        )
+        self.assertEqual(plan.selected_task_ids, ("serial",))
+        self.assertFalse(plan.decision_for("parallel").selected)
+        self.assertEqual(plan.decision_for("parallel").reason, "serial_frontier")
+        self.assertEqual(plan.decision_for("parallel").blockers, ("serial",))
+
     def test_plan_is_read_only_and_legacy_selector_remains_compatible(self) -> None:
         plan = select_ready_frontier([self.contract("task")], policy=SchedulerPolicy(max_parallel=1))
         self.assertFalse(plan.mutation_performed)

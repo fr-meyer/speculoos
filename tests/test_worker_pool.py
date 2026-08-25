@@ -520,6 +520,73 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertIn("frontier_admission_missing", decision.blockers)
         self.assertNotIn("not-ready", plan.admitted_task_ids)
 
+    def test_stale_recovery_does_not_retry_after_later_budget_exhaustion(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("task-a", retry_count=3)],
+            policy=WorkerPoolPolicy(
+                max_workers=1,
+                heartbeat_timeout_seconds=50,
+                retry_budget=2,
+            ),
+            now=500,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    attempt=1,
+                    lease_expires_at=400,
+                    last_heartbeat_at=350,
+                )
+            ],
+        )
+        proposal = plan.recovery_proposals[0]
+        self.assertEqual(proposal.task_id, "task-a")
+        self.assertFalse(proposal.safe_to_retry)
+        self.assertIsNone(proposal.retry_after)
+        decision = plan.decision_for("task-a")
+        self.assertEqual(decision.action, "recover")
+        self.assertEqual(decision.reason, "lease_expired")
+        self.assertEqual(decision.attempt, 4)
+        self.assertIsNone(decision.retry_after)
+        self.assertNotIn("task-a", plan.admitted_task_ids)
+
+    def test_stale_recovery_uses_later_failed_attempt_for_retry_safety(self) -> None:
+        plan = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(
+                max_workers=1,
+                heartbeat_timeout_seconds=50,
+                retry_budget=2,
+            ),
+            now=500,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    attempt=1,
+                    lease_id="lease-stale",
+                    acquired_at=100,
+                    lease_expires_at=400,
+                    last_heartbeat_at=350,
+                ),
+                self.attempt(
+                    "task-a",
+                    worker_id="worker-2",
+                    attempt=3,
+                    lease_id="lease-exhausted",
+                    acquired_at=410,
+                    lease_expires_at=500,
+                    last_heartbeat_at=420,
+                    status="failed",
+                ),
+            ],
+        )
+        proposal = plan.recovery_proposals[0]
+        self.assertEqual(proposal.task_id, "task-a")
+        self.assertFalse(proposal.safe_to_retry)
+        self.assertIsNone(proposal.retry_after)
+        decision = plan.decision_for("task-a")
+        self.assertGreaterEqual(decision.attempt, 4)
+        self.assertNotIn("task-a", plan.admitted_task_ids)
+
     def test_retry_backoff_and_retry_budget_are_explicit(self) -> None:
         plan = plan_worker_admission(
             [

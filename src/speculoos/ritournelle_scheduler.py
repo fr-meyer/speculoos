@@ -253,7 +253,23 @@ def select_ready_frontier(
     decisions: dict[str, SchedulerDecision] = {}
     budget_used = 0
     serial_selected = False
+    preferred_serial_id = next(
+        (
+            item.task_id
+            for item in eligible
+            if item.integration_class in {"serial_train", "manual_gate"}
+        ),
+        None,
+    )
     for facts in eligible:
+        if preferred_serial_id is not None and facts.task_id != preferred_serial_id:
+            decisions[facts.task_id] = _blocked_decision(
+                facts,
+                "serial_frontier",
+                (preferred_serial_id,),
+                threshold=policy.starvation_threshold,
+            )
+            continue
         if len(selected) >= policy.max_parallel:
             decisions[facts.task_id] = _blocked_decision(
                 facts, "max_parallel", threshold=policy.starvation_threshold

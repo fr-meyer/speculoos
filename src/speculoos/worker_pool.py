@@ -528,6 +528,33 @@ def _terminal_retry_count(attempts: Iterable[WorkerAttempt]) -> int:
     return max(terminal_attempts) if terminal_attempts else 0
 
 
+def _next_attempt_number(
+    candidate: AdmissionCandidate,
+    *,
+    historical_attempts: Mapping[str, int],
+    stale_attempt: int | None = None,
+) -> int:
+    next_attempt = max(
+        candidate.retry_count + 1,
+        historical_attempts.get(candidate.task_id, 0) + 1,
+    )
+    if stale_attempt is not None:
+        next_attempt = max(next_attempt, stale_attempt + 1)
+    return next_attempt
+
+
+def _retry_budget_exhausted(
+    candidate: AdmissionCandidate,
+    *,
+    policy: WorkerPoolPolicy,
+    attempt_number: int,
+) -> bool:
+    return (
+        candidate.retry_count > policy.retry_budget
+        or attempt_number > policy.retry_budget + 1
+    )
+
+
 def _effective_retry_count(
     candidate: AdmissionCandidate,
     attempts: Iterable[WorkerAttempt],
@@ -705,7 +732,25 @@ def plan_worker_admission(
         stale_reason = _stale_reason(attempt, now=now, policy=policy)
         if stale_reason:
             frontier_authorized = attempt.task_id in by_task
-            safe_to_retry = frontier_authorized and attempt.attempt <= policy.retry_budget
+            candidate = by_task.get(attempt.task_id) or AdmissionCandidate(
+                task_id=attempt.task_id,
+                priority=0,
+                critical_path=0,
+                wait_cycles=0,
+                budget_cost=1,
+                resources=attempt.resources,
+                retry_count=attempt.attempt,
+            )
+            attempt_number = _next_attempt_number(
+                candidate,
+                historical_attempts=historical_attempts,
+                stale_attempt=attempt.attempt,
+            )
+            safe_to_retry = frontier_authorized and not _retry_budget_exhausted(
+                candidate,
+                policy=policy,
+                attempt_number=attempt_number,
+            )
             retry_after = now if safe_to_retry else None
             recovery.append(
                 RecoveryProposal(
@@ -718,15 +763,6 @@ def plan_worker_admission(
                     retry_after=retry_after,
                 )
             )
-            candidate = by_task.get(attempt.task_id) or AdmissionCandidate(
-                task_id=attempt.task_id,
-                priority=0,
-                critical_path=0,
-                wait_cycles=0,
-                budget_cost=1,
-                resources=attempt.resources,
-                retry_count=attempt.attempt,
-            )
             decisions[attempt.task_id] = _decision(
                 candidate,
                 "recover",
@@ -738,7 +774,7 @@ def plan_worker_admission(
                 ),
                 policy=policy,
                 now=now,
-                attempt=attempt.attempt,
+                attempt=attempt_number,
                 lease_id=attempt.lease_id,
                 retry_after=retry_after,
             )
@@ -794,7 +830,10 @@ def plan_worker_admission(
             lease_blockers + (("capacity_recovery_pending",) if stale else ()),
             policy=policy,
             now=now,
-            attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
+            attempt=_next_attempt_number(
+                candidate,
+                historical_attempts=historical_attempts,
+            ),
         )
 
     for task_id in sorted(conflicting_observation_tasks & by_task.keys()):
@@ -806,7 +845,10 @@ def plan_worker_admission(
             tuple(sorted(f"status:{item.status}" for item in attempts_by_task[task_id])),
             policy=policy,
             now=now,
-            attempt=max(candidate.retry_count + 1, historical_attempts.get(task_id, 0) + 1),
+            attempt=_next_attempt_number(
+                candidate,
+                historical_attempts=historical_attempts,
+            ),
         )
 
     observed_capacity_blockers: list[str] = []
@@ -840,13 +882,16 @@ def plan_worker_admission(
                 tuple(sorted(f"status:{item.status}" for item in attempts_by_task[candidate.task_id])),
                 policy=policy,
                 now=now,
-                attempt=max(candidate.retry_count + 1, historical_attempts.get(candidate.task_id, 0) + 1),
+                attempt=_next_attempt_number(
+                    candidate,
+                    historical_attempts=historical_attempts,
+                ),
             )
             continue
         blockers: list[str] = []
-        attempt_number = max(
-            candidate.retry_count + 1,
-            historical_attempts.get(candidate.task_id, 0) + 1,
+        attempt_number = _next_attempt_number(
+            candidate,
+            historical_attempts=historical_attempts,
         )
         task_attempts = attempts_by_task.get(candidate.task_id, ())
         effective_retry_count = _effective_retry_count(candidate, task_attempts)
@@ -863,9 +908,10 @@ def plan_worker_admission(
             failure_anchor=failure_anchor,
             retry_count=effective_retry_count,
         )
-        if (
-            candidate.retry_count > policy.retry_budget
-            or attempt_number > policy.retry_budget + 1
+        if _retry_budget_exhausted(
+            candidate,
+            policy=policy,
+            attempt_number=attempt_number,
         ):
             decisions[candidate.task_id] = _decision(
                 candidate,
