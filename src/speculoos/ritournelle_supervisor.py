@@ -373,18 +373,37 @@ def _ready_lanes(lanes: tuple[TaskLane, ...], state: SupervisorState) -> tuple[T
     )
 
 
+def _occupied_lanes(lanes: tuple[TaskLane, ...], state: SupervisorState) -> tuple[TaskLane, ...]:
+    by_id = {lane.task_id: lane for lane in lanes}
+    occupied: list[TaskLane] = []
+    for task_id in sorted(state.lease_map):
+        lane = by_id.get(task_id)
+        if lane is None:
+            raise ValueError(
+                f"ritournelle supervisor active lease cannot be matched to lane claims: {task_id}"
+            )
+        occupied.append(lane)
+    return tuple(occupied)
+
+
 def _select_lanes(
     lanes: tuple[TaskLane, ...],
     state: SupervisorState,
     policy: SupervisorPolicy,
 ) -> tuple[tuple[TaskLane, ...], tuple[str, ...]]:
+    occupied = _occupied_lanes(lanes, state)
     selected: list[TaskLane] = []
     skipped: list[str] = []
     resources: dict[str, int] = {}
     reads: list[str] = []
     writes: list[str] = []
+    for lane in occupied:
+        reads.extend(lane.read_paths)
+        writes.extend(lane.write_paths)
+        resources[lane.resource_class] = resources.get(lane.resource_class, 0) + 1
+    occupied_count = len(occupied)
     for lane in _ready_lanes(lanes, state):
-        if len(selected) >= policy.max_parallel:
+        if occupied_count + len(selected) >= policy.max_parallel:
             skipped.append(f"parallel_limit:{lane.task_id}")
             continue
         limit = policy.resource_limit_map.get(lane.resource_class)

@@ -268,6 +268,49 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(report.stop_reason, "blocked")
         self.assertNotIn("running", report.selected_task_ids)
 
+    def test_active_leases_consume_admission_capacity_on_resume(self) -> None:
+        occupied = TaskLane("running", resource_class="cpu", write_paths=("src/shared.py",))
+        extra = TaskLane("extra")
+        same_resource = TaskLane("same-cpu", resource_class="cpu")
+        conflicting = TaskLane("writer", write_paths=("src/shared.py",))
+        state = SupervisorState(
+            active_leases=(("running", "lease:running:1"),),
+            lease_expirations=(("running", 300),),
+            attempts=(("running", 1),),
+        )
+        parallel = run_supervisor(
+            [occupied, extra],
+            state=state,
+            policy=SupervisorPolicy(max_parallel=1, max_steps=1),
+        )
+        self.assertNotIn("extra", parallel.dispatched_task_ids)
+        self.assertIn("parallel_limit:extra", parallel.skipped_conflicts)
+
+        resource = run_supervisor(
+            [occupied, same_resource],
+            state=state,
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1, resource_limits=(("cpu", 1),)),
+        )
+        self.assertNotIn("same-cpu", resource.dispatched_task_ids)
+        self.assertIn("resource_limit:same-cpu:cpu", resource.skipped_conflicts)
+
+        conflict = run_supervisor(
+            [occupied, conflicting],
+            state=state,
+            policy=SupervisorPolicy(max_parallel=2, max_steps=1),
+        )
+        self.assertNotIn("writer", conflict.dispatched_task_ids)
+        self.assertIn("write_conflict:writer", conflict.skipped_conflicts)
+
+    def test_active_lease_without_matching_lane_fails_closed(self) -> None:
+        state = SupervisorState(
+            active_leases=(("missing", "lease:missing:1"),),
+            lease_expirations=(("missing", 300),),
+            attempts=(("missing", 1),),
+        )
+        with self.assertRaisesRegex(ValueError, "active lease cannot be matched"):
+            run_supervisor([TaskLane("other")], state=state)
+
     def test_expired_lease_is_serialized_and_released_before_readmission(self) -> None:
         lane = TaskLane("lane-a")
         state = SupervisorState(
