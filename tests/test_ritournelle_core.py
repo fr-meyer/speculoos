@@ -193,6 +193,88 @@ class RitournelleExternalCoreTests(unittest.TestCase):
         self.assertFalse(plan.external_call_performed)
         self.assertEqual(state.external_actions, ())
 
+    def _started_event(self, action: ExternalAction, *, event_id: str = "event-1") -> ExternalJournalEvent:
+        return ExternalJournalEvent(
+            sequence=1,
+            event_id=event_id,
+            action_id=action.action_id,
+            idempotency_key=action.idempotency_key,
+            status="started",
+            attempt=1,
+            expected_head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+        )
+
+    def test_restart_plan_accepts_matching_persisted_journal_identity(self) -> None:
+        action = self.action()
+        event = self._started_event(action)
+        checkpoint = replay_external_journal([event])
+        state = ReducerState(
+            plan_sha256="project-plan",
+            external_last_sequence=checkpoint.last_sequence,
+            external_journal_sha256=checkpoint.journal_sha256,
+        )
+        plan = plan_restart_reconciliation(
+            state,
+            [action],
+            journal_events=[event],
+            observations=[RemoteObservation(action.idempotency_key, "pr", "completed", "pr-1", HEAD, PAYLOAD)],
+            current_heads={action.repository: HEAD},
+        )
+        self.assertEqual(plan.checkpoint.journal_sha256, state.external_journal_sha256)
+        self.assertEqual(plan.checkpoint.last_sequence, state.external_last_sequence)
+        self.assertFalse(plan.mutation_performed)
+        self.assertFalse(plan.external_call_performed)
+
+    def test_restart_plan_rejects_missing_truncated_or_different_journal(self) -> None:
+        action = self.action()
+        event = self._started_event(action)
+        other = self._started_event(action, event_id="event-other")
+        checkpoint = replay_external_journal([event])
+        second = ExternalJournalEvent(
+            sequence=2,
+            event_id="event-2",
+            action_id=action.action_id,
+            idempotency_key=action.idempotency_key,
+            status="completed",
+            attempt=1,
+            expected_head_sha=HEAD,
+            payload_sha256=PAYLOAD,
+        )
+        persisted = ReducerState(
+            plan_sha256="project-plan",
+            external_last_sequence=checkpoint.last_sequence,
+            external_journal_sha256=checkpoint.journal_sha256,
+        )
+        cases = (
+            (),
+            (other,),
+            (event, second),
+        )
+        for journal in cases:
+            with self.subTest(journal_len=len(journal)), self.assertRaisesRegex(
+                ValueError,
+                "persisted journal identity",
+            ):
+                plan_restart_reconciliation(persisted, [action], journal_events=journal)
+
+        sha_mismatch = ReducerState(
+            plan_sha256="project-plan",
+            external_last_sequence=checkpoint.last_sequence,
+            external_journal_sha256="c" * 64,
+        )
+        sequence_mismatch = ReducerState(
+            plan_sha256="project-plan",
+            external_last_sequence=checkpoint.last_sequence + 1,
+            external_journal_sha256=checkpoint.journal_sha256,
+        )
+        for state in (sha_mismatch, sequence_mismatch):
+            with self.subTest(seq=state.external_last_sequence), self.assertRaisesRegex(
+                ValueError,
+                "persisted journal identity",
+            ):
+                plan_restart_reconciliation(state, [action], journal_events=[event])
+
 
 if __name__ == "__main__":
     unittest.main()

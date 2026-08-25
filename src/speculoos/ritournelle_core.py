@@ -172,11 +172,13 @@ def plan_restart_reconciliation(
     current_heads: Mapping[str, str] | None = None,
     policy: ReconciliationPolicy = ReconciliationPolicy(),
 ) -> ReconciliationPlan:
-    """Build a no-write restart plan and verify its plan identity against state.
+    """Build a no-write restart plan and verify journal identity against state.
 
     ``state`` is read-only input. The caller must explicitly persist any later
     reducer transition; this function never marks an action complete merely
-    because a retry was proposed.
+    because a retry was proposed. First startup may omit persisted external
+    identity. Once ``external_journal_sha256`` or ``external_last_sequence`` is
+    present, the replayed journal must match both fields exactly.
     """
 
     plan = plan_reconciliation(
@@ -186,12 +188,17 @@ def plan_restart_reconciliation(
         current_heads=current_heads,
         policy=policy,
     )
-    if state.plan_sha256 and state.plan_sha256 != plan.checkpoint.journal_sha256 and not journal_events:
-        # A state without an external journal is allowed during first startup;
-        # a non-empty plan hash is otherwise only an advisory identity. Do not
-        # reject it here because the project plan digest and journal digest are
-        # intentionally different domains.
-        pass
+    persisted_sha = state.external_journal_sha256
+    persisted_sequence = state.external_last_sequence
+    if persisted_sha or persisted_sequence:
+        checkpoint = plan.checkpoint
+        if (
+            persisted_sha != checkpoint.journal_sha256
+            or persisted_sequence != checkpoint.last_sequence
+        ):
+            raise ValueError(
+                "external reconciliation persisted journal identity does not match the replayed journal"
+            )
     return plan
 
 
