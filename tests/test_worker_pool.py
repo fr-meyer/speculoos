@@ -479,6 +479,20 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(at_deadline.decision_for("at-deadline").action, "recover")
         self.assertEqual(at_deadline.decision_for("at-deadline").reason, "heartbeat_timeout")
 
+    def test_heartbeat_timeout_cannot_exceed_lease_ttl(self) -> None:
+        with self.assertRaisesRegex(ValueError, "heartbeat_timeout_seconds cannot exceed lease_ttl_seconds"):
+            WorkerPoolPolicy(max_workers=1, lease_ttl_seconds=50, heartbeat_timeout_seconds=51)
+        policy = WorkerPoolPolicy(max_workers=1, lease_ttl_seconds=50, heartbeat_timeout_seconds=50)
+        plan = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=policy,
+            now=100,
+        )
+        decision = plan.decision_for("task-a")
+        self.assertEqual(decision.action, "admit")
+        self.assertEqual(decision.heartbeat_deadline, 150)
+        self.assertEqual(decision.lease_expires_at, 150)
+
     def test_stale_attempt_outside_frontier_is_reclaimed_without_retry_authority(self) -> None:
         plan = plan_worker_admission(
             [self.candidate("ready")],

@@ -358,6 +358,16 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 {"active_leases": [["lane-a", "lease-1"], ["lane-a", "lease-2"]]}
             )
 
+    def test_serialized_state_rejects_duplicate_terminal_and_event_identities(self) -> None:
+        cases = (
+            ("completed_task_ids", {"completed_task_ids": ["lane-a", "lane-a"]}),
+            ("blocked_task_ids", {"blocked_task_ids": ["lane-a", "lane-a"]}),
+            ("event_ids", {"event_ids": ["evt-1", "evt-1"]}),
+        )
+        for field, payload in cases:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                SupervisorState.from_mapping(payload)
+
     def test_direct_state_rejects_overlapping_terminals_and_negative_attempts(self) -> None:
         with self.assertRaisesRegex(ValueError, "completed and blocked"):
             SupervisorState(completed_task_ids=("lane-a",), blocked_task_ids=("lane-a",))

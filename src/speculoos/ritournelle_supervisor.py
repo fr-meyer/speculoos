@@ -68,6 +68,14 @@ def _safe(value: object, *, field: str, max_length: int = 512) -> str:
     return text
 
 
+def _identity_sequence(value: object, *, field: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple)):
+        raise ValueError(f"ritournelle supervisor {field}s must be a sequence")
+    return tuple(_safe(item, field=field) for item in value)
+
+
 def _non_negative(value: object, *, field: str, default: int = 0) -> int:
     if value is None:
         return default
@@ -291,8 +299,8 @@ class SupervisorState:
             return cls()
         if not isinstance(value, Mapping):
             raise ValueError("ritournelle supervisor state must be a mapping")
-        completed = tuple(sorted({_safe(item, field="completed_task_id") for item in value.get("completed_task_ids", ())}))
-        blocked = tuple(sorted({_safe(item, field="blocked_task_id") for item in value.get("blocked_task_ids", ())}))
+        completed = _identity_sequence(value.get("completed_task_ids", ()), field="completed_task_id")
+        blocked = _identity_sequence(value.get("blocked_task_ids", ()), field="blocked_task_id")
         def pairs(raw: object, *, field: str) -> tuple[tuple[str, object], ...]:
             if raw is None:
                 return ()
@@ -319,7 +327,7 @@ class SupervisorState:
             raise ValueError("ritournelle supervisor state cannot mark a task completed and blocked")
         if lease_tasks & (set(completed) | set(blocked)):
             raise ValueError("ritournelle supervisor state cannot lease a terminal task")
-        event_ids = tuple(sorted({_safe(item, field="event_id") for item in value.get("event_ids", ())}))
+        event_ids = _identity_sequence(value.get("event_ids", ()), field="event_id")
         history = tuple(_safe(item, field="history_event", max_length=2048) for item in value.get("history", ()))
         return cls(
             completed_task_ids=completed,

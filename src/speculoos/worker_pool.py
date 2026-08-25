@@ -68,6 +68,10 @@ class WorkerPoolPolicy:
         _positive_int(self.default_resource_capacity, field="default_resource_capacity")
         _positive_int(self.lease_ttl_seconds, field="lease_ttl_seconds")
         _positive_int(self.heartbeat_timeout_seconds, field="heartbeat_timeout_seconds")
+        if self.heartbeat_timeout_seconds > self.lease_ttl_seconds:
+            raise ValueError(
+                "worker pool heartbeat_timeout_seconds cannot exceed lease_ttl_seconds"
+            )
         _non_negative_int(self.retry_budget, field="retry_budget")
         _non_negative_int(self.backoff_base_seconds, field="backoff_base_seconds")
         _positive_int(self.backoff_max_seconds, field="backoff_max_seconds")
