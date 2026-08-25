@@ -744,21 +744,28 @@ def plan_worker_admission(
                 attempt=attempt.attempt,
                 lease_id=attempt.lease_id,
             )
-        elif (
-            attempt.status == "completed"
-            and attempt.task_id in by_task
-            and attempt.lease_id not in duplicate_leases
-        ):
-            candidate = by_task[attempt.task_id]
-            decisions[attempt.task_id] = _decision(
-                candidate,
-                "blocked",
-                "successful_attempt_observed",
-                (f"attempt:{attempt.attempt}", f"lease:{attempt.lease_id}"),
-                policy=policy,
-                now=now,
-                attempt=attempt.attempt,
-            )
+
+    for task_id in sorted(by_task):
+        if task_id in decisions or task_id in conflicting_observation_tasks:
+            continue
+        completed_attempts = [
+            item
+            for item in attempts_by_task.get(task_id, ())
+            if item.status == "completed" and item.lease_id not in duplicate_leases
+        ]
+        if not completed_attempts:
+            continue
+        chosen = max(completed_attempts, key=lambda item: (item.attempt, item.lease_id))
+        candidate = by_task[task_id]
+        decisions[task_id] = _decision(
+            candidate,
+            "blocked",
+            "successful_attempt_observed",
+            (f"attempt:{chosen.attempt}", f"lease:{chosen.lease_id}"),
+            policy=policy,
+            now=now,
+            attempt=chosen.attempt,
+        )
 
     for task_id in sorted(attempts_by_task):
         task_attempts = active_attempts_by_task.get(task_id, [])

@@ -223,8 +223,12 @@ class SupervisorState:
             raise ValueError("ritournelle supervisor lease expirations must match active leases")
         if lease_tasks & terminal_tasks:
             raise ValueError("ritournelle supervisor state cannot lease a terminal task")
+        if set(self.completed_task_ids) & set(self.blocked_task_ids):
+            raise ValueError("ritournelle supervisor state cannot mark a task completed and blocked")
         for _, expiry in self.lease_expirations:
             _non_negative(expiry, field="lease_expiration")
+        for _, amount in self.attempts:
+            _non_negative(amount, field="attempts")
 
     @property
     def completed(self) -> frozenset[str]:

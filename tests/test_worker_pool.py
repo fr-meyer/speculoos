@@ -140,6 +140,41 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(decision.attempt, 3)
         self.assertEqual(plan.admitted_task_ids, ("task-a",))
 
+    def test_multi_completed_history_is_replay_stable(self) -> None:
+        attempts = [
+            self.attempt(
+                "task-a",
+                attempt=1,
+                lease_id="lease-a",
+                status="completed",
+                acquired_at=100,
+                last_heartbeat_at=150,
+            ),
+            self.attempt(
+                "task-a",
+                attempt=2,
+                lease_id="lease-b",
+                status="completed",
+                acquired_at=160,
+                last_heartbeat_at=180,
+            ),
+        ]
+        first = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=attempts,
+        )
+        reversed_input = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=list(reversed(attempts)),
+        )
+        self.assertEqual(first.plan_sha256, reversed_input.plan_sha256)
+        self.assertEqual(first.decisions, reversed_input.decisions)
+        self.assertEqual(first.decision_for("task-a").action, "blocked")
+
     def test_terminal_duplicate_lease_history_blocks_reuse(self) -> None:
         plan = plan_worker_admission(
             [self.candidate("task-a")],

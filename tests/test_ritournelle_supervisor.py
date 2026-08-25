@@ -358,6 +358,12 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 {"active_leases": [["lane-a", "lease-1"], ["lane-a", "lease-2"]]}
             )
 
+    def test_direct_state_rejects_overlapping_terminals_and_negative_attempts(self) -> None:
+        with self.assertRaisesRegex(ValueError, "completed and blocked"):
+            SupervisorState(completed_task_ids=("lane-a",), blocked_task_ids=("lane-a",))
+        with self.assertRaisesRegex(ValueError, "attempts"):
+            SupervisorState(attempts=(("lane-a", -1),))
+
     def test_direct_state_rejects_duplicate_task_keyed_pairs(self) -> None:
         cases = (
             (
