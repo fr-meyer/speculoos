@@ -260,7 +260,7 @@ class WorkerAttempt:
         acquired_at = _non_negative_int(self.acquired_at, field=f"acquired_at for {task_id}")
         lease_expires_at = _positive_int(self.lease_expires_at, field=f"lease_expires_at for {task_id}")
         last_heartbeat_at = _non_negative_int(self.last_heartbeat_at, field=f"last_heartbeat_at for {task_id}")
-        if not acquired_at <= last_heartbeat_at or lease_expires_at <= acquired_at:
+        if not acquired_at <= last_heartbeat_at <= lease_expires_at or lease_expires_at <= acquired_at:
             raise ValueError(f"worker pool attempt timestamps are inconsistent for {task_id}")
         object.__setattr__(self, "task_id", task_id)
         object.__setattr__(self, "worker_id", worker_id)
@@ -289,7 +289,7 @@ class WorkerAttempt:
         last_heartbeat_at = _non_negative_int(
             value.get("last_heartbeat_at"), field=f"last_heartbeat_at for {task_id}"
         )
-        if not acquired_at <= last_heartbeat_at or lease_expires_at <= acquired_at:
+        if not acquired_at <= last_heartbeat_at <= lease_expires_at or lease_expires_at <= acquired_at:
             raise ValueError(f"worker pool attempt timestamps are inconsistent for {task_id}")
         return cls(
             task_id=task_id,

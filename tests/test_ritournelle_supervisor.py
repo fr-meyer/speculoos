@@ -364,6 +364,35 @@ class RitournelleSupervisorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "attempts"):
             SupervisorState(attempts=(("lane-a", -1),))
 
+    def test_direct_state_canonicalizes_collection_order_for_fingerprints(self) -> None:
+        first = SupervisorState(
+            completed_task_ids=("lane-b", "lane-a"),
+            blocked_task_ids=("lane-d", "lane-c"),
+            attempts=(("lane-z", 2), ("lane-y", 1)),
+            active_leases=(("lane-n", "lease-n"), ("lane-m", "lease-m")),
+            lease_expirations=(("lane-n", 200), ("lane-m", 100)),
+            event_ids=("evt-2", "evt-1"),
+        )
+        second = SupervisorState(
+            completed_task_ids=("lane-a", "lane-b"),
+            blocked_task_ids=("lane-c", "lane-d"),
+            attempts=(("lane-y", 1), ("lane-z", 2)),
+            active_leases=(("lane-m", "lease-m"), ("lane-n", "lease-n")),
+            lease_expirations=(("lane-m", 100), ("lane-n", 200)),
+            event_ids=("evt-1", "evt-2"),
+        )
+        self.assertEqual(first.completed_task_ids, ("lane-a", "lane-b"))
+        self.assertEqual(first.blocked_task_ids, ("lane-c", "lane-d"))
+        self.assertEqual(first.attempts, (("lane-y", 1), ("lane-z", 2)))
+        self.assertEqual(first.active_leases, (("lane-m", "lease-m"), ("lane-n", "lease-n")))
+        self.assertEqual(first.lease_expirations, (("lane-m", 100), ("lane-n", 200)))
+        self.assertEqual(first.event_ids, ("evt-1", "evt-2"))
+        self.assertEqual(first.fingerprint, second.fingerprint)
+        with self.assertRaisesRegex(ValueError, "completed_task_ids"):
+            SupervisorState(completed_task_ids=("lane-a", "lane-a"))
+        with self.assertRaisesRegex(ValueError, "event_ids"):
+            SupervisorState(event_ids=("evt-1", "evt-1"))
+
     def test_direct_state_rejects_duplicate_task_keyed_pairs(self) -> None:
         cases = (
             (

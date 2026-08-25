@@ -203,6 +203,15 @@ class SupervisorState:
     history: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        completed = tuple(self.completed_task_ids)
+        blocked = tuple(self.blocked_task_ids)
+        event_ids = tuple(self.event_ids)
+        if len(completed) != len(set(completed)):
+            raise ValueError("ritournelle supervisor completed_task_ids contains duplicate task ids")
+        if len(blocked) != len(set(blocked)):
+            raise ValueError("ritournelle supervisor blocked_task_ids contains duplicate task ids")
+        if len(event_ids) != len(set(event_ids)):
+            raise ValueError("ritournelle supervisor event_ids contains duplicate event ids")
         for field, pairs in (
             ("attempts", self.attempts),
             ("active_leases", self.active_leases),
@@ -216,19 +225,25 @@ class SupervisorState:
         lease_tasks = {task_id for task_id, _ in self.active_leases}
         lease_tokens = [token for _, token in self.active_leases]
         expiry_tasks = {task_id for task_id, _ in self.lease_expirations}
-        terminal_tasks = set(self.completed_task_ids) | set(self.blocked_task_ids)
+        terminal_tasks = set(completed) | set(blocked)
         if len(lease_tokens) != len(set(lease_tokens)):
             raise ValueError("ritournelle supervisor state contains duplicate lease tokens")
         if lease_tasks != expiry_tasks:
             raise ValueError("ritournelle supervisor lease expirations must match active leases")
         if lease_tasks & terminal_tasks:
             raise ValueError("ritournelle supervisor state cannot lease a terminal task")
-        if set(self.completed_task_ids) & set(self.blocked_task_ids):
+        if set(completed) & set(blocked):
             raise ValueError("ritournelle supervisor state cannot mark a task completed and blocked")
         for _, expiry in self.lease_expirations:
             _non_negative(expiry, field="lease_expiration")
         for _, amount in self.attempts:
             _non_negative(amount, field="attempts")
+        object.__setattr__(self, "completed_task_ids", tuple(sorted(completed)))
+        object.__setattr__(self, "blocked_task_ids", tuple(sorted(blocked)))
+        object.__setattr__(self, "attempts", tuple(sorted(self.attempts)))
+        object.__setattr__(self, "active_leases", tuple(sorted(self.active_leases)))
+        object.__setattr__(self, "lease_expirations", tuple(sorted(self.lease_expirations)))
+        object.__setattr__(self, "event_ids", tuple(sorted(event_ids)))
 
     @property
     def completed(self) -> frozenset[str]:

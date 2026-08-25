@@ -445,7 +445,7 @@ class WorkerPoolTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=2, heartbeat_timeout_seconds=50),
             now=500,
             active_attempts=[
-                self.attempt("expired", lease_expires_at=400, last_heartbeat_at=490, resources=["cpu"]),
+                self.attempt("expired", lease_expires_at=400, last_heartbeat_at=350, resources=["cpu"]),
             ],
         )
         self.assertEqual(plan.decision_for("expired").action, "recover")
@@ -537,6 +537,7 @@ class WorkerPoolTests(unittest.TestCase):
             "failed-once",
             status="failed",
             last_heartbeat_at=1_000,
+            lease_expires_at=1_100,
         )
         policy = WorkerPoolPolicy(
             max_workers=1,
@@ -653,6 +654,7 @@ class WorkerPoolTests(unittest.TestCase):
             ({"attempt": 0}, "attempt for direct must be a positive integer"),
             ({"task_id": ""}, "require task_id"),
             ({"acquired_at": 500}, "timestamps are inconsistent"),
+            ({"last_heartbeat_at": 450, "lease_expires_at": 400}, "timestamps are inconsistent"),
         ):
             with self.subTest(overrides=overrides):
                 with self.assertRaisesRegex(ValueError, message):
@@ -678,6 +680,10 @@ class WorkerPoolTests(unittest.TestCase):
                 active_attempts=[
                     {**self.attempt("bad-time"), "last_heartbeat_at": 500, "lease_expires_at": 400},
                 ],
+            )
+        with self.assertRaisesRegex(ValueError, "timestamps are inconsistent"):
+            WorkerAttempt.from_mapping(
+                {**self.attempt("mapped-late"), "last_heartbeat_at": 450, "lease_expires_at": 400}
             )
         with self.assertRaisesRegex(ValueError, "duplicate task_id"):
             plan_worker_admission(
