@@ -560,6 +560,28 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(plan.admitted_task_ids, ("first",))
         self.assertEqual(plan.decision_for("later").reason, "worker_capacity")
 
+    def test_malformed_resource_claims_fail_closed(self) -> None:
+        valid = self.candidate("gpu-task", resources=["gpu"])
+        cases = (
+            ({**valid, "resources": [""]}, "resource claim name is required"),
+            ({**valid, "resources": [" "]}, "resource claim name is required"),
+            ({**valid, "resources": [{"name": ""}]}, "resource claim name is required"),
+            ({**valid, "resources": [{"name": "   "}]}, "resource claim name is required"),
+            ({**valid, "resources": [{}]}, "resource claim name is required"),
+            ({**valid, "resources": [123]}, "resource claim is unsupported"),
+            ({**valid, "resources": [None]}, "resource claim is unsupported"),
+            ({**valid, "resources": [{"name": "gpu"}, ""]}, "resource claim name is required"),
+        )
+        for payload, message in cases:
+            with self.subTest(payload=payload["resources"]):
+                with self.assertRaisesRegex(ValueError, message):
+                    AdmissionCandidate.from_mapping(payload)
+
+        mixed = AdmissionCandidate.from_mapping(
+            {**valid, "resources": [{"name": "gpu"}, "cpu"]}
+        )
+        self.assertEqual(mixed.resources, ("cpu", "gpu"))
+
     def test_candidate_digest_is_bound_to_admission_claims(self) -> None:
         candidate = self.candidate("bound", resources=["cpu"])
         baseline = AdmissionCandidate.from_mapping(candidate)

@@ -130,10 +130,21 @@ class AdmissionCandidate:
         for item in raw_resources:
             if isinstance(item, Mapping):
                 name = _text(item.get("name"))
-            else:
+                if not name:
+                    raise ValueError(
+                        f"worker pool resource claim name is required for {task_id}"
+                    )
+            elif isinstance(item, str):
                 name = _text(item)
-            if name:
-                resources.append(name)
+                if not name:
+                    raise ValueError(
+                        f"worker pool resource claim name is required for {task_id}"
+                    )
+            else:
+                raise ValueError(
+                    f"worker pool resource claim is unsupported for {task_id}"
+                )
+            resources.append(name)
         retry_after = value.get("retry_after")
         if retry_after is not None:
             retry_after = _non_negative_int(retry_after, field=f"retry_after for {task_id}")
