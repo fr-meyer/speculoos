@@ -35,6 +35,9 @@ class WorkerPoolTests(unittest.TestCase):
             "retry_after": retry_after,
         }
 
+    def digest(self, candidate: dict[str, object]) -> str:
+        return AdmissionCandidate.from_mapping(candidate).contract_sha256
+
     def attempt(
         self,
         task_id: str,
@@ -47,7 +50,11 @@ class WorkerPoolTests(unittest.TestCase):
         last_heartbeat_at: int = 300,
         status: str = "running",
         resources: list[str] | None = None,
+        contract_sha256: str | None = None,
     ) -> dict[str, object]:
+        resources = resources or []
+        if contract_sha256 is None:
+            contract_sha256 = self.digest(self.candidate(task_id, resources=resources))
         return {
             "task_id": task_id,
             "worker_id": worker_id,
@@ -57,7 +64,8 @@ class WorkerPoolTests(unittest.TestCase):
             "lease_expires_at": lease_expires_at,
             "last_heartbeat_at": last_heartbeat_at,
             "status": status,
-            "resources": resources or [],
+            "resources": resources,
+            "contract_sha256": contract_sha256,
         }
 
     def test_successful_terminal_attempt_blocks_duplicate_admission(self) -> None:
@@ -84,6 +92,76 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(decision.action, "blocked")
         self.assertEqual(decision.reason, "successful_attempt_observed")
         self.assertEqual(plan.admitted_task_ids, ())
+
+    def test_completed_attempt_from_older_contract_does_not_block_admission(self) -> None:
+        current = self.candidate("task-a")
+        older = self.candidate("task-a", resources=["cpu"])
+        self.assertNotEqual(self.digest(current), self.digest(older))
+        plan = plan_worker_admission(
+            [current],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    status="completed",
+                    last_heartbeat_at=150,
+                    resources=["cpu"],
+                    contract_sha256=self.digest(older),
+                )
+            ],
+        )
+        self.assertEqual(plan.decision_for("task-a").action, "admit")
+        self.assertNotEqual(plan.decision_for("task-a").reason, "successful_attempt_observed")
+
+    def test_running_attempt_from_older_contract_fails_closed(self) -> None:
+        current = self.candidate("task-a", priority=2)
+        older = self.candidate("task-a", priority=3)
+        self.assertNotEqual(self.digest(current), self.digest(older))
+        plan = plan_worker_admission(
+            [current],
+            policy=WorkerPoolPolicy(max_workers=2),
+            now=200,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    last_heartbeat_at=150,
+                    contract_sha256=self.digest(older),
+                )
+            ],
+        )
+        decision = plan.decision_for("task-a")
+        self.assertEqual(decision.action, "blocked")
+        self.assertEqual(decision.reason, "contract_identity_mismatch")
+        self.assertNotEqual(decision.action, "already_running")
+        self.assertNotIn("task-a", plan.admitted_task_ids)
+
+    def test_missing_attempt_contract_digest_cannot_suppress_or_consume_identity(self) -> None:
+        running = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=[
+                self.attempt("task-a", last_heartbeat_at=150, contract_sha256="")
+            ],
+        )
+        self.assertEqual(running.decision_for("task-a").action, "blocked")
+        self.assertEqual(running.decision_for("task-a").reason, "contract_identity_missing")
+        completed = plan_worker_admission(
+            [self.candidate("task-a")],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=200,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    status="completed",
+                    last_heartbeat_at=150,
+                    contract_sha256="",
+                )
+            ],
+        )
+        self.assertEqual(completed.decision_for("task-a").action, "admit")
+        self.assertNotEqual(completed.decision_for("task-a").reason, "successful_attempt_observed")
 
     def test_failed_terminal_attempt_can_be_readmitted_with_new_identity(self) -> None:
         first = plan_worker_admission(
@@ -435,7 +513,13 @@ class WorkerPoolTests(unittest.TestCase):
                     ),
                     now=300,
                     active_attempts=[
-                        self.attempt("running", resources=observed_resources)
+                        self.attempt(
+                            "running",
+                            resources=observed_resources,
+                            contract_sha256=self.digest(
+                                self.candidate("running", resources=["gpu"])
+                            ),
+                        )
                     ],
                 )
 
@@ -736,6 +820,7 @@ class WorkerPoolTests(unittest.TestCase):
             ({"task_id": ""}, "require task_id"),
             ({"acquired_at": 500}, "timestamps are inconsistent"),
             ({"last_heartbeat_at": 450, "lease_expires_at": 400}, "timestamps are inconsistent"),
+            ({"contract_sha256": "not-a-digest"}, "contract_sha256 is invalid"),
         ):
             with self.subTest(overrides=overrides):
                 with self.assertRaisesRegex(ValueError, message):

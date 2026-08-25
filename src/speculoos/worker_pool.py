@@ -250,6 +250,7 @@ class WorkerAttempt:
     last_heartbeat_at: int
     status: str = "running"
     resources: tuple[str, ...] = ()
+    contract_sha256: str = ""
 
     def __post_init__(self) -> None:
         task_id = _text(self.task_id)
@@ -266,6 +267,9 @@ class WorkerAttempt:
         last_heartbeat_at = _non_negative_int(self.last_heartbeat_at, field=f"last_heartbeat_at for {task_id}")
         if not acquired_at <= last_heartbeat_at <= lease_expires_at or lease_expires_at <= acquired_at:
             raise ValueError(f"worker pool attempt timestamps are inconsistent for {task_id}")
+        contract_sha256 = _text(self.contract_sha256)
+        if contract_sha256 and not HEX_SHA256_RE.fullmatch(contract_sha256):
+            raise ValueError(f"worker pool contract_sha256 is invalid for {task_id}")
         object.__setattr__(self, "task_id", task_id)
         object.__setattr__(self, "worker_id", worker_id)
         object.__setattr__(self, "lease_id", lease_id)
@@ -275,6 +279,7 @@ class WorkerAttempt:
         object.__setattr__(self, "last_heartbeat_at", last_heartbeat_at)
         object.__setattr__(self, "status", status)
         object.__setattr__(self, "resources", _sorted_names(self.resources, field=f"resources for {task_id}"))
+        object.__setattr__(self, "contract_sha256", contract_sha256)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "WorkerAttempt":
@@ -305,6 +310,7 @@ class WorkerAttempt:
             last_heartbeat_at=last_heartbeat_at,
             status=status,
             resources=_sorted_names(value.get("resources", []), field=f"resources for {task_id}"),
+            contract_sha256=_text(value.get("contract_sha256")),
         )
 
     @property
@@ -319,6 +325,7 @@ class WorkerAttempt:
             "last_heartbeat_at": self.last_heartbeat_at,
             "status": self.status,
             "resources": list(self.resources),
+            "contract_sha256": self.contract_sha256,
         }
 
 
@@ -555,6 +562,26 @@ def _retry_budget_exhausted(
     )
 
 
+def _attempt_bound_to_candidate(
+    attempt: WorkerAttempt,
+    candidate: AdmissionCandidate | None,
+) -> bool:
+    if candidate is None:
+        return False
+    digest = _text(attempt.contract_sha256)
+    return bool(HEX_SHA256_RE.fullmatch(digest)) and digest == candidate.contract_sha256
+
+
+def _contract_identity_reason(
+    attempt: WorkerAttempt,
+    candidate: AdmissionCandidate,
+) -> str:
+    digest = _text(attempt.contract_sha256)
+    if not digest:
+        return "contract_identity_missing"
+    return "contract_identity_mismatch"
+
+
 def _effective_retry_count(
     candidate: AdmissionCandidate,
     attempts: Iterable[WorkerAttempt],
@@ -721,18 +748,20 @@ def plan_worker_admission(
             )
         if attempt.status == "running":
             candidate = by_task.get(attempt.task_id)
-            if candidate is not None and attempt.resources != candidate.resources:
-                raise ValueError(
-                    "worker pool active attempt resources do not match frontier claims "
-                    f"for {attempt.task_id}"
-                )
+            if candidate is not None and _attempt_bound_to_candidate(attempt, candidate):
+                if attempt.resources != candidate.resources:
+                    raise ValueError(
+                        "worker pool active attempt resources do not match frontier claims "
+                        f"for {attempt.task_id}"
+                    )
             worker_slots_used += 1
             for resource in attempt.resources:
                 resource_slots[resource] = resource_slots.get(resource, 0) + 1
         stale_reason = _stale_reason(attempt, now=now, policy=policy)
         if stale_reason:
-            frontier_authorized = attempt.task_id in by_task
-            candidate = by_task.get(attempt.task_id) or AdmissionCandidate(
+            candidate = by_task.get(attempt.task_id)
+            frontier_authorized = _attempt_bound_to_candidate(attempt, candidate)
+            candidate = candidate or AdmissionCandidate(
                 task_id=attempt.task_id,
                 priority=0,
                 critical_path=0,
@@ -780,29 +809,47 @@ def plan_worker_admission(
             )
         elif attempt.status == "running" and attempt.task_id in by_task:
             candidate = by_task[attempt.task_id]
-            decisions[attempt.task_id] = _decision(
-                candidate,
-                "already_running",
-                "active_attempt",
-                (f"lease:{attempt.lease_id}",),
-                policy=policy,
-                now=now,
-                attempt=attempt.attempt,
-                lease_id=attempt.lease_id,
-            )
+            if _attempt_bound_to_candidate(attempt, candidate):
+                decisions[attempt.task_id] = _decision(
+                    candidate,
+                    "already_running",
+                    "active_attempt",
+                    (f"lease:{attempt.lease_id}",),
+                    policy=policy,
+                    now=now,
+                    attempt=attempt.attempt,
+                    lease_id=attempt.lease_id,
+                )
+            else:
+                decisions[attempt.task_id] = _decision(
+                    candidate,
+                    "blocked",
+                    _contract_identity_reason(attempt, candidate),
+                    (
+                        f"lease:{attempt.lease_id}",
+                        f"attempt_contract:{attempt.contract_sha256 or 'missing'}",
+                        f"frontier_contract:{candidate.contract_sha256}",
+                    ),
+                    policy=policy,
+                    now=now,
+                    attempt=attempt.attempt,
+                    lease_id=attempt.lease_id,
+                )
 
     for task_id in sorted(by_task):
         if task_id in decisions or task_id in conflicting_observation_tasks:
             continue
+        candidate = by_task[task_id]
         completed_attempts = [
             item
             for item in attempts_by_task.get(task_id, ())
-            if item.status == "completed" and item.lease_id not in duplicate_leases
+            if item.status == "completed"
+            and item.lease_id not in duplicate_leases
+            and _attempt_bound_to_candidate(item, candidate)
         ]
         if not completed_attempts:
             continue
         chosen = max(completed_attempts, key=lambda item: (item.attempt, item.lease_id))
-        candidate = by_task[task_id]
         decisions[task_id] = _decision(
             candidate,
             "blocked",
