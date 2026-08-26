@@ -788,6 +788,24 @@ class WorkerPoolTests(unittest.TestCase):
             {**valid, "resources": [{"name": "gpu"}, "cpu"]}
         )
         self.assertEqual(mixed.resources, ("cpu", "gpu"))
+        self.assertEqual(
+            mixed.resource_claims,
+            (("cpu", "exclusive"), ("gpu", "exclusive")),
+        )
+        with self.assertRaisesRegex(ValueError, "mode is unsupported"):
+            AdmissionCandidate.from_mapping(
+                {**valid, "resources": [{"name": "gpu", "mode": "unique"}]}
+            )
+        with self.assertRaisesRegex(ValueError, "mode is conflicting"):
+            AdmissionCandidate.from_mapping(
+                {
+                    **valid,
+                    "resources": [
+                        {"name": "gpu", "mode": "exclusive"},
+                        {"name": "gpu", "mode": "shared"},
+                    ],
+                }
+            )
 
     def test_candidate_digest_is_bound_to_admission_claims(self) -> None:
         candidate = self.candidate("bound", resources=["cpu"])
@@ -870,6 +888,121 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertEqual(plan.decision_for("new").action, "blocked")
         self.assertEqual(plan.decision_for("new").reason, "observed_capacity_exceeded")
+
+    def test_exclusive_claims_do_not_share_capacity_greater_than_one(self) -> None:
+        first = {
+            **self.candidate("first", priority=3),
+            "resources": [{"name": "gpu", "mode": "exclusive"}],
+        }
+        second = {
+            **self.candidate("second", priority=2),
+            "resources": [{"name": "gpu", "mode": "exclusive"}],
+        }
+        plan = plan_worker_admission(
+            [first, second],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 2),)),
+            now=100,
+        )
+        self.assertEqual(plan.admitted_task_ids, ("first",))
+        self.assertEqual(plan.decision_for("second").action, "queued")
+        self.assertEqual(plan.decision_for("second").reason, "resource_exclusive")
+        self.assertIn("resource:gpu:exclusive", plan.decision_for("second").blockers)
+
+    def test_string_resources_default_to_exclusive(self) -> None:
+        plan = plan_worker_admission(
+            [
+                self.candidate("first", resources=["gpu"], priority=3),
+                self.candidate("second", resources=["gpu"], priority=2),
+            ],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 2),)),
+            now=100,
+        )
+        self.assertEqual(plan.admitted_task_ids, ("first",))
+        self.assertEqual(plan.decision_for("second").reason, "resource_exclusive")
+
+    def test_shared_claims_can_share_capacity_greater_than_one(self) -> None:
+        first = {
+            **self.candidate("first", priority=3),
+            "resources": [{"name": "gpu", "mode": "shared"}],
+        }
+        second = {
+            **self.candidate("second", priority=2),
+            "resources": [{"name": "gpu", "mode": "shared"}],
+        }
+        plan = plan_worker_admission(
+            [first, second],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 2),)),
+            now=100,
+        )
+        self.assertEqual(plan.admitted_task_ids, ("first", "second"))
+
+    def test_exclusive_and_shared_claims_cannot_coexist(self) -> None:
+        exclusive = {
+            **self.candidate("exclusive", priority=3),
+            "resources": [{"name": "gpu", "mode": "exclusive"}],
+        }
+        shared = {
+            **self.candidate("shared", priority=2),
+            "resources": [{"name": "gpu", "mode": "shared"}],
+        }
+        exclusive_first = plan_worker_admission(
+            [exclusive, shared],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 2),)),
+            now=100,
+        )
+        self.assertEqual(exclusive_first.admitted_task_ids, ("exclusive",))
+        self.assertEqual(exclusive_first.decision_for("shared").reason, "resource_exclusive")
+
+        shared_first = plan_worker_admission(
+            [
+                {**shared, "priority": 3},
+                {**exclusive, "priority": 2},
+            ],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 2),)),
+            now=100,
+        )
+        self.assertEqual(shared_first.admitted_task_ids, ("shared",))
+        self.assertEqual(shared_first.decision_for("exclusive").reason, "resource_exclusive")
+
+    def test_running_exclusive_attempt_blocks_another_exclusive_claim(self) -> None:
+        running = {
+            **self.candidate("running"),
+            "resources": [{"name": "gpu", "mode": "exclusive"}],
+        }
+        incoming = {
+            **self.candidate("incoming", priority=3),
+            "resources": [{"name": "gpu", "mode": "exclusive"}],
+        }
+        plan = plan_worker_admission(
+            [running, incoming],
+            policy=WorkerPoolPolicy(max_workers=2, resource_capacities=(("gpu", 2),)),
+            now=300,
+            active_attempts=[
+                self.attempt(
+                    "running",
+                    resources=["gpu"],
+                    contract_sha256=self.digest(running),
+                )
+            ],
+        )
+        self.assertEqual(plan.decision_for("running").action, "already_running")
+        self.assertEqual(plan.decision_for("incoming").action, "queued")
+        self.assertEqual(plan.decision_for("incoming").reason, "resource_exclusive")
+
+    def test_candidate_digest_is_bound_to_claim_mode(self) -> None:
+        exclusive = AdmissionCandidate.from_mapping(
+            {
+                **self.candidate("gpu-task"),
+                "resources": [{"name": "gpu", "mode": "exclusive"}],
+            }
+        )
+        shared = AdmissionCandidate.from_mapping(
+            {
+                **self.candidate("gpu-task"),
+                "resources": [{"name": "gpu", "mode": "shared"}],
+            }
+        )
+        self.assertNotEqual(exclusive.contract_sha256, shared.contract_sha256)
 
 
 if __name__ == "__main__":

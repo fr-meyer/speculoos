@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping
 
 from .ritournelle_scheduler import SchedulerPlan
-from .task_contracts import normalize_parallel_task_contract
+from .task_contracts import RESOURCE_CLAIM_MODES, normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
 WORKER_POOL_INTERFACE_VERSION = "7"
@@ -47,6 +47,77 @@ def _sorted_names(value: object, *, field: str) -> tuple[str, ...]:
         raise ValueError(f"worker pool {field} must be a sequence")
     names = tuple(sorted({_text(item) for item in value if _text(item)}))
     return names
+
+
+def _parse_resource_claims(value: object, *, task_id: str) -> tuple[tuple[str, str], ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple)):
+        raise ValueError(f"worker pool resources must be a sequence for {task_id}")
+    claims: dict[str, str] = {}
+    for item in value:
+        if isinstance(item, Mapping):
+            name = _text(item.get("name"))
+            mode = _text(item.get("mode")) or "exclusive"
+        elif isinstance(item, str):
+            name = _text(item)
+            mode = "exclusive"
+        else:
+            raise ValueError(f"worker pool resource claim is unsupported for {task_id}")
+        if not name:
+            raise ValueError(f"worker pool resource claim name is required for {task_id}")
+        if mode not in RESOURCE_CLAIM_MODES:
+            raise ValueError(f"worker pool resource claim mode is unsupported for {task_id}")
+        if name in claims and claims[name] != mode:
+            raise ValueError(
+                f"worker pool resource claim mode is conflicting for {task_id}: {name}"
+            )
+        claims[name] = mode
+    return tuple(sorted(claims.items()))
+
+
+def _claim_mode_for(candidate: "AdmissionCandidate", resource: str) -> str:
+    for name, mode in candidate.resource_claims:
+        if name == resource:
+            return mode
+    return "exclusive"
+
+
+def _resource_admission_blockers(
+    candidate: "AdmissionCandidate",
+    *,
+    resource_slots: Mapping[str, int],
+    exclusive_occupied: set[str],
+    policy: "WorkerPoolPolicy",
+) -> list[str]:
+    blockers: list[str] = []
+    for name, mode in candidate.resource_claims:
+        capacity = policy.capacity_for(name)
+        used = resource_slots.get(name, 0)
+        exclusive = name in exclusive_occupied
+        if mode == "exclusive":
+            if used > 0:
+                if used + 1 > capacity:
+                    blockers.append(f"resource:{name}:{used}/{capacity}")
+                else:
+                    blockers.append(f"resource:{name}:exclusive")
+        elif exclusive:
+            blockers.append(f"resource:{name}:exclusive")
+        elif used + 1 > capacity:
+            blockers.append(f"resource:{name}:{used}/{capacity}")
+    return blockers
+
+
+def _occupy_resource(
+    resource: str,
+    mode: str,
+    *,
+    resource_slots: dict[str, int],
+    exclusive_occupied: set[str],
+) -> None:
+    resource_slots[resource] = resource_slots.get(resource, 0) + 1
+    if mode == "exclusive":
+        exclusive_occupied.add(resource)
 
 
 @dataclass(frozen=True)
@@ -123,38 +194,52 @@ class AdmissionCandidate:
     wait_cycles: int
     budget_cost: int
     resources: tuple[str, ...] = ()
+    resource_claims: tuple[tuple[str, str], ...] = ()
     queue_position: int = 0
     retry_count: int = 0
     retry_after: int | None = None
     contract_sha256: str = ""
+
+    def __post_init__(self) -> None:
+        if self.resource_claims:
+            names = tuple(name for name, _mode in self.resource_claims)
+            if len(names) != len(set(names)):
+                raise ValueError(
+                    f"worker pool resource claims must have unique names for {self.task_id}"
+                )
+            expected = tuple(sorted(names))
+            if self.resources and self.resources != expected:
+                raise ValueError(
+                    f"worker pool resources do not match resource claims for {self.task_id}"
+                )
+            object.__setattr__(self, "resources", expected)
+            object.__setattr__(self, "resource_claims", tuple(sorted(self.resource_claims)))
+        elif self.resources:
+            object.__setattr__(
+                self,
+                "resource_claims",
+                tuple((name, "exclusive") for name in self.resources),
+            )
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "AdmissionCandidate":
         task_id = _text(value.get("task_id") or value.get("id"))
         if not task_id:
             raise ValueError("worker pool candidate task_id is required")
-        raw_resources = value.get("resources", value.get("resource_claims", []))
-        resources: list[str] = []
-        if not isinstance(raw_resources, (list, tuple)):
-            raise ValueError(f"worker pool resources must be a sequence for {task_id}")
-        for item in raw_resources:
-            if isinstance(item, Mapping):
-                name = _text(item.get("name"))
-                if not name:
+        raw_claims = value.get("resource_claims")
+        raw_resources = value.get("resources")
+        if raw_claims is not None:
+            claims = _parse_resource_claims(raw_claims, task_id=task_id)
+            if raw_resources is not None:
+                resource_claims = _parse_resource_claims(raw_resources, task_id=task_id)
+                if resource_claims != claims:
                     raise ValueError(
-                        f"worker pool resource claim name is required for {task_id}"
+                        f"worker pool resources do not match resource claims for {task_id}"
                     )
-            elif isinstance(item, str):
-                name = _text(item)
-                if not name:
-                    raise ValueError(
-                        f"worker pool resource claim name is required for {task_id}"
-                    )
-            else:
-                raise ValueError(
-                    f"worker pool resource claim is unsupported for {task_id}"
-                )
-            resources.append(name)
+        elif raw_resources is not None:
+            claims = _parse_resource_claims(raw_resources, task_id=task_id)
+        else:
+            claims = ()
         retry_after = value.get("retry_after")
         if retry_after is not None:
             retry_after = _non_negative_int(retry_after, field=f"retry_after for {task_id}")
@@ -171,7 +256,8 @@ class AdmissionCandidate:
                 1,
                 _non_negative_int(value.get("budget_cost"), field=f"budget_cost for {task_id}", default=1),
             ),
-            resources=tuple(sorted(set(resources))),
+            resources=tuple(name for name, _mode in claims),
+            resource_claims=claims,
             queue_position=_non_negative_int(
                 value.get("queue_position"), field=f"queue_position for {task_id}"
             ),
@@ -219,6 +305,9 @@ class AdmissionCandidate:
             "wait_cycles": self.wait_cycles,
             "budget_cost": self.budget_cost,
             "resources": list(self.resources),
+            "resource_claims": [
+                {"name": name, "mode": mode} for name, mode in self.resource_claims
+            ],
             "queue_position": self.queue_position,
             "retry_count": self.retry_count,
             "retry_after": self.retry_after,
@@ -500,6 +589,7 @@ def _frontier_candidates(
                     wait_cycles=decision.wait_cycles,
                     budget_cost=decision.budget_cost,
                     resources=candidate.resources,
+                    resource_claims=candidate.resource_claims,
                     queue_position=scheduler_positions[decision.task_id],
                     retry_count=candidate.retry_count,
                     retry_after=candidate.retry_after,
@@ -737,6 +827,7 @@ def plan_worker_admission(
     decisions: dict[str, AdmissionDecision] = {}
     worker_slots_used = 0
     resource_slots: dict[str, int] = {}
+    exclusive_occupied: set[str] = set()
     historical_attempts = {
         task_id: max(item.attempt for item in items)
         for task_id, items in attempts_by_task.items()
@@ -755,8 +846,15 @@ def plan_worker_admission(
                         f"for {attempt.task_id}"
                     )
             worker_slots_used += 1
+            bound = candidate is not None and _attempt_bound_to_candidate(attempt, candidate)
             for resource in attempt.resources:
-                resource_slots[resource] = resource_slots.get(resource, 0) + 1
+                mode = _claim_mode_for(candidate, resource) if bound and candidate is not None else "exclusive"
+                _occupy_resource(
+                    resource,
+                    mode,
+                    resource_slots=resource_slots,
+                    exclusive_occupied=exclusive_occupied,
+                )
         stale_reason = _stale_reason(attempt, now=now, policy=policy)
         if stale_reason:
             candidate = by_task.get(attempt.task_id)
@@ -1041,16 +1139,20 @@ def plan_worker_admission(
                 attempt=attempt_number,
             )
             continue
-        for resource in candidate.resources:
-            capacity = policy.capacity_for(resource)
-            used = resource_slots.get(resource, 0)
-            if used + 1 > capacity:
-                blockers.append(f"resource:{resource}:{used}/{capacity}")
+        blockers.extend(
+            _resource_admission_blockers(
+                candidate,
+                resource_slots=resource_slots,
+                exclusive_occupied=exclusive_occupied,
+                policy=policy,
+            )
+        )
         if blockers:
+            exclusive = any(blocker.endswith(":exclusive") for blocker in blockers)
             decisions[candidate.task_id] = _decision(
                 candidate,
                 "queued",
-                "resource_capacity",
+                "resource_exclusive" if exclusive else "resource_capacity",
                 blockers,
                 policy=policy,
                 now=now,
@@ -1079,8 +1181,13 @@ def plan_worker_admission(
         )
         admitted.append(candidate.task_id)
         worker_slots_used += 1
-        for resource in candidate.resources:
-            resource_slots[resource] = resource_slots.get(resource, 0) + 1
+        for name, mode in candidate.resource_claims:
+            _occupy_resource(
+                name,
+                mode,
+                resource_slots=resource_slots,
+                exclusive_occupied=exclusive_occupied,
+            )
 
     resource_slots_used = tuple(sorted(resource_slots.items()))
     ordered_decisions = tuple(decisions[task_id] for task_id in sorted(decisions))
