@@ -25,7 +25,7 @@ from speculoos.workboard_dispatch import (
     plan_workboard_dispatch,
     workboard_operation_authorization_digest,
 )
-from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
+from speculoos.worker_pool import AdmissionCandidate, WorkerPoolPolicy, plan_worker_admission
 
 HEAD = "a" * 40
 PAYLOAD = "b" * 64
@@ -79,7 +79,12 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         attempt: int = 1,
         lease_expires_at: int = 400,
         last_heartbeat_at: int = 300,
+        contract_sha256: str | None = None,
     ) -> dict[str, object]:
+        if contract_sha256 is None:
+            contract_sha256 = AdmissionCandidate.from_mapping(
+                self.worker_candidate(task_id)
+            ).contract_sha256
         return {
             "task_id": task_id,
             "worker_id": "worker-1",
@@ -90,6 +95,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             "last_heartbeat_at": last_heartbeat_at,
             "status": status,
             "resources": [],
+            "contract_sha256": contract_sha256,
         }
 
     def observed_workboard_attempt(
@@ -226,7 +232,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
             policy=WorkerPoolPolicy(max_workers=2, heartbeat_timeout_seconds=50),
             now=500,
             active_attempts=[
-                self.worker_attempt("expired", lease_expires_at=400, last_heartbeat_at=490),
+                self.worker_attempt("expired", lease_expires_at=400, last_heartbeat_at=350),
             ],
         )
         self.assertEqual(plan.decision_for("expired").action, "recover")
@@ -234,6 +240,23 @@ class ReviewLoopSafetyTests(unittest.TestCase):
         self.assertTrue(plan.recovery_proposals[0].safe_to_retry)
         self.assertFalse(plan.mutation_performed)
         self.assertFalse(plan.dispatch_performed)
+
+    def test_lease_expiry_recovery_without_contract_digest_is_not_safe_to_retry(self) -> None:
+        plan = plan_worker_admission(
+            [self.worker_candidate("expired")],
+            policy=WorkerPoolPolicy(max_workers=1, heartbeat_timeout_seconds=50),
+            now=500,
+            active_attempts=[
+                self.worker_attempt(
+                    "expired",
+                    lease_expires_at=400,
+                    last_heartbeat_at=350,
+                    contract_sha256="",
+                ),
+            ],
+        )
+        self.assertEqual(plan.decision_for("expired").action, "recover")
+        self.assertFalse(plan.recovery_proposals[0].safe_to_retry)
 
     def test_dependency_cycles_block_frontier_progression(self) -> None:
         plan = plan_ready_frontier(
@@ -324,7 +347,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                     status="running",
                     lease_id="lease-running",
                     lease_expires_at=400,
-                    last_heartbeat_at=490,
+                    last_heartbeat_at=350,
                 ),
                 self.worker_attempt(
                     "task-a",
@@ -593,6 +616,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                 "task-a",
                 status="failed",
                 lease_id="lease-failed",
+                lease_expires_at=980,
                 last_heartbeat_at=970,
             )
         ]
@@ -623,6 +647,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                 "task-a",
                 status="failed",
                 lease_id="lease-failed",
+                lease_expires_at=980,
                 last_heartbeat_at=970,
             )
         ]

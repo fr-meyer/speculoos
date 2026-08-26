@@ -373,6 +373,17 @@ class RitournelleSupervisorTests(unittest.TestCase):
             SupervisorState(completed_task_ids=("lane-a",), blocked_task_ids=("lane-a",))
         with self.assertRaisesRegex(ValueError, "attempts"):
             SupervisorState(attempts=(("lane-a", -1),))
+        for field in ("steps", "external_calls", "elapsed_seconds", "lease_renewals"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                SupervisorState(**{field: -1})
+
+    def test_direct_policy_rejects_duplicate_resource_limits(self) -> None:
+        with self.assertRaisesRegex(ValueError, "duplicate resource names"):
+            SupervisorPolicy(resource_limits=(("gpu", 1), ("gpu", 2)))
+        with self.assertRaisesRegex(ValueError, "duplicate resource names"):
+            SupervisorPolicy(resource_limits=(("gpu", 1), ("gpu", 1)))
+        policy = SupervisorPolicy(resource_limits=(("gpu", 1), ("cpu", 2)))
+        self.assertEqual(policy.resource_limit_map, {"cpu": 2, "gpu": 1})
 
     def test_direct_state_canonicalizes_collection_order_for_fingerprints(self) -> None:
         first = SupervisorState(

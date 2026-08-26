@@ -175,9 +175,14 @@ class SupervisorPolicy:
         object.__setattr__(self, "max_wall_time_seconds", _positive(self.max_wall_time_seconds, field="max_wall_time_seconds", default=3600))
         object.__setattr__(self, "lease_ttl_seconds", _positive(self.lease_ttl_seconds, field="lease_ttl_seconds", default=300))
         limits: list[tuple[str, int]] = []
+        seen: set[str] = set()
         for resource, limit in self.resource_limits:
-            limits.append((_safe(resource, field="resource_limit"), _positive(limit, field="resource_limit_value", default=1)))
-        object.__setattr__(self, "resource_limits", tuple(sorted(set(limits))))
+            name = _safe(resource, field="resource_limit")
+            if name in seen:
+                raise ValueError("ritournelle supervisor resource_limits contains duplicate resource names")
+            seen.add(name)
+            limits.append((name, _positive(limit, field="resource_limit_value", default=1)))
+        object.__setattr__(self, "resource_limits", tuple(sorted(limits)))
 
     @property
     def resource_limit_map(self) -> dict[str, int]:
@@ -246,6 +251,10 @@ class SupervisorState:
             _non_negative(expiry, field="lease_expiration")
         for _, amount in self.attempts:
             _non_negative(amount, field="attempts")
+        object.__setattr__(self, "steps", _non_negative(self.steps, field="steps"))
+        object.__setattr__(self, "external_calls", _non_negative(self.external_calls, field="external_calls"))
+        object.__setattr__(self, "elapsed_seconds", _non_negative(self.elapsed_seconds, field="elapsed_seconds"))
+        object.__setattr__(self, "lease_renewals", _non_negative(self.lease_renewals, field="lease_renewals"))
         object.__setattr__(self, "completed_task_ids", tuple(sorted(completed)))
         object.__setattr__(self, "blocked_task_ids", tuple(sorted(blocked)))
         object.__setattr__(self, "attempts", tuple(sorted(self.attempts)))
