@@ -811,6 +811,9 @@ class WorkerPoolTests(unittest.TestCase):
         candidate = self.candidate("bound", resources=["cpu"])
         baseline = AdmissionCandidate.from_mapping(candidate)
         self.assertNotIn("contract_sha256", baseline.admission_claims_payload())
+        for mutable_field in ("wait_cycles", "queue_position", "retry_count", "retry_after"):
+            self.assertNotIn(mutable_field, baseline.admission_claims_payload())
+            self.assertIn(mutable_field, baseline.canonical_payload())
         self.assertEqual(baseline.contract_sha256, baseline.admission_claims_sha256)
         same = AdmissionCandidate.from_mapping(
             {**candidate, "contract_sha256": baseline.contract_sha256}
@@ -857,6 +860,57 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(changed.contract_sha256, candidate.contract_sha256)
         self.assertNotEqual(
             changed.normalized_contract_sha256, candidate.normalized_contract_sha256
+        )
+
+    def test_mutable_queue_metadata_does_not_invalidate_active_lease(self) -> None:
+        baseline = self.candidate("task-a", resources=["cpu"])
+        later = self.candidate(
+            "task-a",
+            resources=["cpu"],
+            wait_cycles=5,
+            queue_position=3,
+            retry_count=1,
+            retry_after=900,
+        )
+        self.assertEqual(self.digest(baseline), self.digest(later))
+        restored = AdmissionCandidate.from_mapping(
+            AdmissionCandidate.from_mapping(later).canonical_payload()
+        )
+        self.assertEqual(restored.wait_cycles, 5)
+        self.assertEqual(restored.queue_position, 3)
+        self.assertEqual(restored.retry_count, 1)
+        self.assertEqual(restored.retry_after, 900)
+
+        plan = plan_worker_admission(
+            [later],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=300,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    resources=["cpu"],
+                    contract_sha256=self.digest(baseline),
+                )
+            ],
+        )
+        self.assertEqual(plan.decision_for("task-a").action, "already_running")
+        self.assertNotEqual(plan.decision_for("task-a").reason, "contract_identity_mismatch")
+
+        changed_resources = plan_worker_admission(
+            [self.candidate("task-a", resources=["gpu"])],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=300,
+            active_attempts=[
+                self.attempt(
+                    "task-a",
+                    resources=["cpu"],
+                    contract_sha256=self.digest(baseline),
+                )
+            ],
+        )
+        self.assertEqual(changed_resources.decision_for("task-a").action, "blocked")
+        self.assertEqual(
+            changed_resources.decision_for("task-a").reason, "contract_identity_mismatch"
         )
 
     def test_mapping_candidates_keep_admission_digest_as_dispatch_identity(self) -> None:

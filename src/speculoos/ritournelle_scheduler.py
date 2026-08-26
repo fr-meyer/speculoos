@@ -65,7 +65,11 @@ class SchedulerPolicy:
         return {
             "max_parallel": self.max_parallel,
             "budget_remaining": self.budget_remaining,
-            "available_resources": sorted(self.available_resources or ()),
+            "available_resources": (
+                None
+                if self.available_resources is None
+                else sorted(self.available_resources)
+            ),
             "allow_manual_gate": self.allow_manual_gate,
             "starvation_threshold": self.starvation_threshold,
         }

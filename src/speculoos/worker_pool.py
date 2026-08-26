@@ -350,26 +350,26 @@ class AdmissionCandidate:
             "task_id": self.task_id,
             "priority": self.priority,
             "critical_path": self.critical_path,
-            "wait_cycles": self.wait_cycles,
             "budget_cost": self.budget_cost,
             "resources": list(self.resources),
             "resource_claims": [
                 {"name": name, "mode": mode} for name, mode in self.resource_claims
             ],
-            "queue_position": self.queue_position,
-            "retry_count": self.retry_count,
-            "retry_after": self.retry_after,
         }
 
     @property
     def admission_claims_sha256(self) -> str:
-        """Digest admission claims without recursively hashing the digest field."""
+        """Digest the immutable execution contract, excluding queue/retry metadata."""
 
         return canonical_payload_sha256(self.admission_claims_payload())
 
     def canonical_payload(self) -> dict[str, Any]:
         payload = {
             **self.admission_claims_payload(),
+            "wait_cycles": self.wait_cycles,
+            "queue_position": self.queue_position,
+            "retry_count": self.retry_count,
+            "retry_after": self.retry_after,
             "contract_sha256": self.contract_sha256,
         }
         if self.normalized_contract_sha256:

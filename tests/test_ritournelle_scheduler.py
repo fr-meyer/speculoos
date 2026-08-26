@@ -150,6 +150,20 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         self.assertEqual(select_next_contract(contracts, []), contracts[1])
         self.assertEqual(select_next_contract(contracts, ["parent"]), contracts[0])
 
+    def test_unrestricted_and_empty_resource_policies_have_distinct_identity(self) -> None:
+        unrestricted = SchedulerPolicy(max_parallel=1, available_resources=None)
+        deny_all = SchedulerPolicy(max_parallel=1, available_resources=())
+        self.assertIsNone(unrestricted.canonical_payload["available_resources"])
+        self.assertEqual(deny_all.canonical_payload["available_resources"], [])
+        self.assertNotEqual(unrestricted.canonical_payload, deny_all.canonical_payload)
+
+        contracts = [self.contract("needs-gpu", resources=["gpu"])]
+        open_plan = select_ready_frontier(contracts, policy=unrestricted)
+        closed_plan = select_ready_frontier(contracts, policy=deny_all)
+        self.assertEqual(open_plan.selected_task_ids, ("needs-gpu",))
+        self.assertEqual(closed_plan.decision_for("needs-gpu").reason, "resource_unavailable")
+        self.assertNotEqual(open_plan.plan_sha256, closed_plan.plan_sha256)
+
     def test_invalid_policy_and_contract_values_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "max_parallel"):
             SchedulerPolicy(max_parallel=0)
