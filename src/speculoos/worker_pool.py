@@ -267,8 +267,11 @@ class AdmissionCandidate:
         if raw_claims is not None:
             claims = _parse_resource_claims(raw_claims, task_id=task_id)
             if raw_resources is not None:
-                resource_claims = _parse_resource_claims(raw_resources, task_id=task_id)
-                if resource_claims != claims:
+                resource_names = tuple(
+                    name for name, _mode in _parse_resource_claims(raw_resources, task_id=task_id)
+                )
+                claim_names = tuple(name for name, _mode in claims)
+                if resource_names != claim_names:
                     raise ValueError(
                         f"worker pool resources do not match resource claims for {task_id}"
                     )

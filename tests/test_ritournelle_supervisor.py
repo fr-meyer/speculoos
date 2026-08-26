@@ -100,9 +100,12 @@ class RitournelleSupervisorTests(unittest.TestCase):
 
     def test_blocked_dependency_cannot_authorize_dependent_lane(self) -> None:
         dependency = TaskLane("dependency")
-        report = self.run_until_stable(
-            [dependency, TaskLane("dependent", dependencies=("dependency",))],
-            fail={dependency.task_id},
+        lanes = [dependency, TaskLane("dependent", dependencies=("dependency",))]
+        first = run_supervisor(lanes)
+        report = run_supervisor(
+            lanes,
+            state=first.state,
+            results=self.exact_results(first.state, {dependency.task_id: "blocked"}),
         )
         self.assertEqual(report.stop_reason, "blocked")
         self.assertEqual(report.state.completed, frozenset())
@@ -204,9 +207,50 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertIn("inspect", pending.next_safe_action)
 
         failed_lane = TaskLane("failed")
-        failed = self.run_until_stable([failed_lane], fail={failed_lane.task_id})
-        self.assertEqual(failed.stop_reason, "blocked")
-        self.assertIn("resolve", failed.next_safe_action)
+        failed = self.run_until_stable(
+            [failed_lane],
+            fail={failed_lane.task_id},
+            policy=SupervisorPolicy(max_attempts=2),
+        )
+        self.assertEqual(failed.stop_reason, "max_attempts")
+        self.assertNotIn(failed_lane.task_id, failed.state.blocked)
+        self.assertIn("inspect", failed.next_safe_action)
+
+    def test_failed_lane_releases_lease_and_retries_until_max_attempts(self) -> None:
+        lane = TaskLane("retry")
+        policy = SupervisorPolicy(max_attempts=2)
+        first = run_supervisor([lane], policy=policy)
+        retried = run_supervisor(
+            [lane],
+            policy=policy,
+            state=first.state,
+            results=self.exact_results(first.state, {lane.task_id: "failed"}),
+        )
+        self.assertEqual(retried.stop_reason, "pending")
+        self.assertNotIn(lane.task_id, retried.state.blocked)
+        self.assertEqual(retried.state.attempt_map[lane.task_id], 2)
+        self.assertIn(lane.task_id, retried.state.lease_map)
+        self.assertTrue(retried.state.history[-2].endswith(":reconciled:failed"))
+
+        exhausted = run_supervisor(
+            [lane],
+            policy=policy,
+            state=retried.state,
+            results=self.exact_results(retried.state, {lane.task_id: "failed"}),
+        )
+        self.assertEqual(exhausted.stop_reason, "max_attempts")
+        self.assertNotIn(lane.task_id, exhausted.state.blocked)
+        self.assertEqual(exhausted.state.attempt_map[lane.task_id], 2)
+        self.assertEqual(exhausted.state.active_leases, ())
+
+        dependent = TaskLane("dependent", dependencies=("retry",))
+        still_blocked = run_supervisor(
+            [lane, dependent],
+            policy=policy,
+            state=exhausted.state,
+        )
+        self.assertNotIn("dependent", still_blocked.dispatched_task_ids)
+        self.assertNotIn("retry", still_blocked.state.completed)
 
     def test_pending_lane_cannot_be_readmitted_from_saved_state(self) -> None:
         first = run_supervisor([TaskLane("pending")], results={"pending": "pending"})

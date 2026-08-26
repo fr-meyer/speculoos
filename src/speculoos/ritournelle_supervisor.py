@@ -530,8 +530,9 @@ def _reconcile_active_results(
             continue
         if result == "completed":
             completed.add(task_id)
-        else:
+        elif result == "blocked":
             blocked.add(task_id)
+        # failed keeps attempt history and stays eligible for retry.
         leases.pop(task_id, None)
         expirations.pop(task_id, None)
         event_id = f"{lanes_by_id[task_id].identity}:attempt:{expected_attempt}"

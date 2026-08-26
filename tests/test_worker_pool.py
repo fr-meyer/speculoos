@@ -1090,6 +1090,29 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(plan.admitted_task_ids, ("first",))
         self.assertEqual(plan.decision_for("second").reason, "resource_exclusive")
 
+    def test_canonical_shared_claim_round_trips_from_mapping(self) -> None:
+        candidate = AdmissionCandidate.from_mapping(
+            {
+                "task_id": "shared-gpu",
+                "resource_claims": [{"name": "gpu", "mode": "shared"}],
+            }
+        )
+        self.assertEqual(candidate.resource_claims, (("gpu", "shared"),))
+        self.assertEqual(candidate.resources, ("gpu",))
+        restored = AdmissionCandidate.from_mapping(candidate.canonical_payload())
+        self.assertEqual(restored.resource_claims, (("gpu", "shared"),))
+        self.assertEqual(restored.resources, ("gpu",))
+        self.assertEqual(restored, candidate)
+
+        with self.assertRaisesRegex(ValueError, "do not match resource claims"):
+            AdmissionCandidate.from_mapping(
+                {
+                    "task_id": "shared-gpu",
+                    "resource_claims": [{"name": "gpu", "mode": "shared"}],
+                    "resources": ["cpu"],
+                }
+            )
+
     def test_shared_claims_can_share_capacity_greater_than_one(self) -> None:
         first = {
             **self.candidate("first", priority=3),
