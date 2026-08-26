@@ -11,6 +11,7 @@ from speculoos.workboard_dispatch import (
     WorkboardCardMapping,
     WorkboardDispatchPlan,
     WorkboardDispatchPolicy,
+    WorkboardDispatchPartialFailure,
     VerifiedWorkspace,
     apply_workboard_dispatch,
     plan_workboard_dispatch,
@@ -811,6 +812,87 @@ class WorkboardDispatchTests(unittest.TestCase):
                 policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
                 now=100,
             )
+
+    def test_later_writer_failure_preserves_earlier_dispatch_evidence(self) -> None:
+        workspace_b = os.path.join(self.workspace_root, "task-b")
+        os.mkdir(workspace_b)
+        pool = plan_worker_admission(
+            [
+                {"task_id": "task-a", "priority": 3, "queue_position": 1},
+                {"task_id": "task-b", "priority": 2, "queue_position": 2},
+            ],
+            policy=WorkerPoolPolicy(max_workers=2),
+            now=100,
+        )
+        mapping_b = {
+            "task_id": "task-b",
+            "card_id": "card-b",
+            "idempotency_key": "workboard-sync-key-b",
+            "contract_sha256": pool.contract_sha256_for("task-b"),
+            "workspace": workspace_b,
+            "workspace_owner": "speculoos",
+        }
+        mapping_a = {
+            **self.mapping,
+            "contract_sha256": pool.contract_sha256_for("task-a"),
+        }
+        plan = plan_workboard_dispatch(
+            pool,
+            card_mappings=[mapping_a, mapping_b],
+            policy=WorkboardDispatchPolicy(max_dispatch=2, allow_dispatch=True),
+            now=100,
+        )
+        self.assertEqual(
+            [operation.task_id for operation in plan.dispatches],
+            ["task-a", "task-b"],
+        )
+
+        class PartialWriter(FakeWriter):
+            def dispatch_card(
+                self,
+                payload: dict[str, object],
+                *,
+                workspace: VerifiedWorkspace | None,
+            ) -> str:
+                if payload.get("card_id") == "card-b":
+                    raise RuntimeError("second dispatch failed")
+                return super().dispatch_card(payload, workspace=workspace)
+
+        writer = PartialWriter()
+        with self.assertRaises(WorkboardDispatchPartialFailure) as raised:
+            apply_workboard_dispatch(
+                plan,
+                writer=writer,
+                policy_authority=self.authority_for(plan),
+                workspace_root_fds=[self.workspace_root_fd],
+                confirm=True,
+            )
+        self.assertEqual(raised.exception.result.dispatched_attempt_ids, ("attempt-new",))
+        self.assertEqual(raised.exception.result.reconciled_attempt_ids, ())
+        self.assertTrue(raised.exception.result.mutation_performed)
+        self.assertTrue(raised.exception.result.dispatch_performed)
+        self.assertEqual(writer.dispatched[0]["card_id"], "card-a")
+        self.assertIsInstance(raised.exception.__cause__, RuntimeError)
+
+        class FirstFailWriter(FakeWriter):
+            def dispatch_card(
+                self,
+                payload: dict[str, object],
+                *,
+                workspace: VerifiedWorkspace | None,
+            ) -> str:
+                raise RuntimeError("first dispatch failed")
+
+        first_fail_writer = FirstFailWriter()
+        with self.assertRaisesRegex(RuntimeError, "first dispatch failed"):
+            apply_workboard_dispatch(
+                plan,
+                writer=first_fail_writer,
+                policy_authority=self.authority_for(plan),
+                workspace_root_fds=[self.workspace_root_fd],
+                confirm=True,
+            )
+        self.assertEqual(first_fail_writer.dispatched, [])
 
 
 if __name__ == "__main__":

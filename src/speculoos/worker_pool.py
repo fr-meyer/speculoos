@@ -76,6 +76,27 @@ def _parse_resource_claims(value: object, *, task_id: str) -> tuple[tuple[str, s
     return tuple(sorted(claims.items()))
 
 
+def _validated_resource_claims(
+    value: Iterable[tuple[object, object]],
+    *,
+    task_id: str,
+) -> tuple[tuple[str, str], ...]:
+    claims: dict[str, str] = {}
+    for raw_name, raw_mode in value:
+        name = _text(raw_name)
+        mode = _text(raw_mode)
+        if not name:
+            raise ValueError(f"worker pool resource claim name is required for {task_id}")
+        if mode not in RESOURCE_CLAIM_MODES:
+            raise ValueError(f"worker pool resource claim mode is unsupported for {task_id}")
+        if name in claims and claims[name] != mode:
+            raise ValueError(
+                f"worker pool resource claim mode is conflicting for {task_id}: {name}"
+            )
+        claims[name] = mode
+    return tuple(sorted(claims.items()))
+
+
 def _claim_mode_for(candidate: "AdmissionCandidate", resource: str) -> str:
     for name, mode in candidate.resource_claims:
         if name == resource:
@@ -202,7 +223,8 @@ class AdmissionCandidate:
 
     def __post_init__(self) -> None:
         if self.resource_claims:
-            names = tuple(name for name, _mode in self.resource_claims)
+            claims = _validated_resource_claims(self.resource_claims, task_id=self.task_id)
+            names = tuple(name for name, _mode in claims)
             if len(names) != len(set(names)):
                 raise ValueError(
                     f"worker pool resource claims must have unique names for {self.task_id}"
@@ -213,13 +235,14 @@ class AdmissionCandidate:
                     f"worker pool resources do not match resource claims for {self.task_id}"
                 )
             object.__setattr__(self, "resources", expected)
-            object.__setattr__(self, "resource_claims", tuple(sorted(self.resource_claims)))
+            object.__setattr__(self, "resource_claims", claims)
         elif self.resources:
-            object.__setattr__(
-                self,
-                "resource_claims",
-                tuple((name, "exclusive") for name in self.resources),
+            claims = _validated_resource_claims(
+                ((name, "exclusive") for name in self.resources),
+                task_id=self.task_id,
             )
+            object.__setattr__(self, "resources", tuple(name for name, _mode in claims))
+            object.__setattr__(self, "resource_claims", claims)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "AdmissionCandidate":

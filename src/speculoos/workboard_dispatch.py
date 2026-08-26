@@ -298,6 +298,18 @@ class DispatchResult:
     plan_sha256: str
 
 
+class WorkboardDispatchPartialFailure(RuntimeError):
+    """A later writer operation failed after earlier mutations succeeded."""
+
+    def __init__(self, result: DispatchResult) -> None:
+        self.result = result
+        super().__init__(
+            "Workboard dispatch stopped after partial writer success: "
+            f"dispatched={list(result.dispatched_attempt_ids)} "
+            f"reconciled={list(result.reconciled_attempt_ids)}"
+        )
+
+
 @dataclass(frozen=True)
 class VerifiedWorkspace:
     """Live no-follow directory identity held across one dispatch call."""
@@ -952,6 +964,8 @@ def apply_workboard_dispatch(
     reconciled: list[str] = []
     roots: tuple[_WorkspaceRoot, ...] = ()
     verified_workspaces: dict[str, VerifiedWorkspace] = {}
+    apply_error: Exception | None = None
+    apply_traceback = None
     try:
         if plan.dispatches and plan.policy.require_existing_workspace:
             roots = _duplicate_workspace_roots(workspace_root_fds)
@@ -967,10 +981,14 @@ def apply_workboard_dispatch(
                 if workspace is not None:
                     dispatch_payload["workspace"] = workspace.descriptor_path
                     dispatch_payload["workspace_identity"] = workspace.canonical_payload
-                attempt_id = writer.dispatch_card(
-                    dispatch_payload,
-                    workspace=workspace,
+                attempt_id = _safe_external_id(
+                    writer.dispatch_card(
+                        dispatch_payload,
+                        workspace=workspace,
+                    ),
+                    field="writer attempt_id",
                 )
+                dispatched.append(attempt_id)
                 if workspace is not None:
                     metadata = os.fstat(workspace.directory_fd)
                     if (metadata.st_dev, metadata.st_ino) != (
@@ -978,8 +996,6 @@ def apply_workboard_dispatch(
                         workspace.inode,
                     ):
                         raise RuntimeError("Workboard writer changed workspace identity")
-                _safe_external_id(attempt_id, field="writer attempt_id")
-                dispatched.append(attempt_id)
             elif operation.action == "reconcile":
                 if not operation.attempt_id:
                     raise RuntimeError("reconciliation operation has no attempt_id")
@@ -991,6 +1007,9 @@ def apply_workboard_dispatch(
                 raise RuntimeError(
                     f"unsupported Workboard dispatch operation: {operation.action}"
                 )
+    except Exception as exc:
+        apply_error = exc
+        apply_traceback = exc.__traceback__
     finally:
         for workspace in verified_workspaces.values():
             try:
@@ -1002,7 +1021,7 @@ def apply_workboard_dispatch(
                 os.close(root.directory_fd)
             except OSError:
                 pass
-    return DispatchResult(
+    result = DispatchResult(
         tuple(dispatched),
         tuple(reconciled),
         bool(dispatched or reconciled),
@@ -1010,12 +1029,18 @@ def apply_workboard_dispatch(
         policy_digest,
         plan.plan_sha256,
     )
+    if apply_error is not None:
+        if dispatched or reconciled:
+            raise WorkboardDispatchPartialFailure(result) from apply_error
+        raise apply_error.with_traceback(apply_traceback)
+    return result
 
 
 __all__ = [
     "DispatchOperation",
     "DispatchResult",
     "ObservedWorkboardAttempt",
+    "WorkboardDispatchPartialFailure",
     "WORKBOARD_DISPATCH_ACTION",
     "WORKBOARD_RECONCILE_ACTION",
     "WORKBOARD_DISPATCH_INTERFACE_VERSION",

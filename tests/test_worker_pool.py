@@ -1004,6 +1004,44 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertNotEqual(exclusive.contract_sha256, shared.contract_sha256)
 
+    def _direct_candidate(
+        self,
+        task_id: str,
+        *,
+        resources: tuple[str, ...] = (),
+        resource_claims: tuple[tuple[str, str], ...] = (),
+    ) -> AdmissionCandidate:
+        return AdmissionCandidate(
+            task_id=task_id,
+            priority=2,
+            critical_path=0,
+            wait_cycles=0,
+            budget_cost=1,
+            resources=resources,
+            resource_claims=resource_claims,
+        )
+
+    def test_direct_construction_rejects_empty_names_and_unsupported_modes(self) -> None:
+        with self.assertRaisesRegex(ValueError, "resource claim name is required"):
+            self._direct_candidate("gpu-task", resource_claims=(("", "exclusive"),))
+        with self.assertRaisesRegex(ValueError, "resource claim name is required"):
+            self._direct_candidate("gpu-task", resource_claims=(("   ", "shared"),))
+        with self.assertRaisesRegex(ValueError, "resource claim name is required"):
+            self._direct_candidate("gpu-task", resources=("",))
+        with self.assertRaisesRegex(ValueError, "mode is unsupported"):
+            self._direct_candidate("gpu-task", resource_claims=(("gpu", "invalid"),))
+        with self.assertRaisesRegex(ValueError, "mode is unsupported"):
+            self._direct_candidate("gpu-task", resource_claims=(("gpu", ""),))
+
+        first = self._direct_candidate(
+            "first", resource_claims=(("gpu", "exclusive"),)
+        )
+        second = self._direct_candidate(
+            "second", resource_claims=(("gpu", "shared"),)
+        )
+        self.assertEqual(first.resource_claims, (("gpu", "exclusive"),))
+        self.assertEqual(second.resource_claims, (("gpu", "shared"),))
+
 
 if __name__ == "__main__":
     unittest.main()
