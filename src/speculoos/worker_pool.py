@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import RESOURCE_CLAIM_MODES, normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "7"
+WORKER_POOL_INTERFACE_VERSION = "8"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -704,6 +704,15 @@ def _retry_budget_exhausted(
     )
 
 
+def _authoritative_contract_sha256(candidate: AdmissionCandidate) -> str:
+    """Dispatch identity prefers the scheduler-verified normalized contract."""
+
+    digest = _text(candidate.normalized_contract_sha256)
+    if digest:
+        return digest
+    return candidate.contract_sha256
+
+
 def _attempt_bound_to_candidate(
     attempt: WorkerAttempt,
     candidate: AdmissionCandidate | None,
@@ -711,7 +720,8 @@ def _attempt_bound_to_candidate(
     if candidate is None:
         return False
     digest = _text(attempt.contract_sha256)
-    return bool(HEX_SHA256_RE.fullmatch(digest)) and digest == candidate.contract_sha256
+    expected = _authoritative_contract_sha256(candidate)
+    return bool(HEX_SHA256_RE.fullmatch(digest)) and digest == expected
 
 
 def _contract_identity_reason(
@@ -779,6 +789,7 @@ def _lease_id(
             "frontier_sha256": frontier_sha256,
             "task_id": candidate.task_id,
             "contract_sha256": candidate.contract_sha256,
+            "normalized_contract_sha256": candidate.normalized_contract_sha256,
             "attempt": attempt,
             "issued_at": issued_at,
             "lease_expires_at": lease_expires_at,
@@ -978,7 +989,7 @@ def plan_worker_admission(
                     (
                         f"lease:{attempt.lease_id}",
                         f"attempt_contract:{attempt.contract_sha256 or 'missing'}",
-                        f"frontier_contract:{candidate.contract_sha256}",
+                        f"frontier_contract:{_authoritative_contract_sha256(candidate)}",
                     ),
                     policy=policy,
                     now=now,
@@ -1272,7 +1283,7 @@ def plan_worker_admission(
         ]
     recovery = sorted(recovery, key=lambda item: (item.task_id, item.lease_id))
     admitted_contract_sha256 = tuple(
-        (task_id, by_task[task_id].contract_sha256)
+        (task_id, _authoritative_contract_sha256(by_task[task_id]))
         for task_id in sorted(admitted)
     )
     payload = {

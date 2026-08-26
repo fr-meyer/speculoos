@@ -859,6 +859,90 @@ class WorkerPoolTests(unittest.TestCase):
             changed.normalized_contract_sha256, candidate.normalized_contract_sha256
         )
 
+    def test_mapping_candidates_keep_admission_digest_as_dispatch_identity(self) -> None:
+        candidate = self.candidate("task-a")
+        plan = plan_worker_admission(
+            [candidate],
+            policy=WorkerPoolPolicy(max_workers=1),
+            now=100,
+        )
+        self.assertEqual(plan.contract_sha256_for("task-a"), self.digest(candidate))
+        self.assertFalse(
+            AdmissionCandidate.from_mapping(candidate).normalized_contract_sha256
+        )
+
+    def test_dispatch_identity_binds_normalized_contract_not_admission_digest(self) -> None:
+        contract = {
+            "task_id": "bound",
+            "episode_id": "bound",
+            "status": "planned",
+            "priority": "normal",
+            "dependencies": [],
+            "read_paths": [],
+            "exclusive_write_paths": ["src/original.py"],
+            "generated_namespaces": [],
+            "resource_claims": [],
+            "integration_class": "parallel_frontier",
+        }
+        original = AdmissionCandidate.from_contract(contract)
+        changed = AdmissionCandidate.from_contract(
+            {**contract, "exclusive_write_paths": ["src/changed.py"]}
+        )
+        self.assertEqual(original.contract_sha256, changed.contract_sha256)
+        self.assertNotEqual(
+            original.normalized_contract_sha256, changed.normalized_contract_sha256
+        )
+
+        policy = WorkerPoolPolicy(max_workers=1)
+        original_plan = plan_worker_admission(
+            [original.canonical_payload()],
+            policy=policy,
+            now=100,
+        )
+        changed_plan = plan_worker_admission(
+            [changed.canonical_payload()],
+            policy=policy,
+            now=100,
+        )
+        self.assertEqual(
+            original_plan.contract_sha256_for("bound"),
+            original.normalized_contract_sha256,
+        )
+        self.assertEqual(
+            changed_plan.contract_sha256_for("bound"),
+            changed.normalized_contract_sha256,
+        )
+        self.assertNotEqual(
+            original_plan.decision_for("bound").lease_id,
+            changed_plan.decision_for("bound").lease_id,
+        )
+
+        mismatched = plan_worker_admission(
+            [original.canonical_payload()],
+            policy=policy,
+            now=300,
+            active_attempts=[
+                self.attempt("bound", contract_sha256=original.contract_sha256)
+            ],
+        )
+        self.assertEqual(mismatched.decision_for("bound").action, "blocked")
+        self.assertEqual(
+            mismatched.decision_for("bound").reason, "contract_identity_mismatch"
+        )
+
+        matched = plan_worker_admission(
+            [original.canonical_payload()],
+            policy=policy,
+            now=300,
+            active_attempts=[
+                self.attempt(
+                    "bound",
+                    contract_sha256=original.normalized_contract_sha256,
+                )
+            ],
+        )
+        self.assertEqual(matched.decision_for("bound").action, "already_running")
+
     def test_preconstructed_worker_attempts_enforce_invariants(self) -> None:
         valid = self.attempt("direct")
         attempt = WorkerAttempt(**valid)
