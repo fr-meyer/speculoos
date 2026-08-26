@@ -827,6 +827,38 @@ class WorkerPoolTests(unittest.TestCase):
                 }
             )
 
+    def test_from_contract_round_trips_distinct_full_contract_digest(self) -> None:
+        contract = {
+            "task_id": "bound",
+            "episode_id": "bound",
+            "status": "planned",
+            "priority": "normal",
+            "dependencies": [],
+            "read_paths": [],
+            "exclusive_write_paths": ["src/original.py"],
+            "generated_namespaces": [],
+            "resource_claims": [],
+            "integration_class": "parallel_frontier",
+        }
+        candidate = AdmissionCandidate.from_contract(contract)
+        self.assertEqual(candidate.contract_sha256, candidate.admission_claims_sha256)
+        self.assertTrue(candidate.normalized_contract_sha256)
+        self.assertNotEqual(
+            candidate.normalized_contract_sha256, candidate.contract_sha256
+        )
+        restored = AdmissionCandidate.from_mapping(candidate.canonical_payload())
+        self.assertEqual(restored, candidate)
+        self.assertEqual(
+            restored.normalized_contract_sha256, candidate.normalized_contract_sha256
+        )
+        changed = AdmissionCandidate.from_contract(
+            {**contract, "exclusive_write_paths": ["src/changed.py"]}
+        )
+        self.assertEqual(changed.contract_sha256, candidate.contract_sha256)
+        self.assertNotEqual(
+            changed.normalized_contract_sha256, candidate.normalized_contract_sha256
+        )
+
     def test_preconstructed_worker_attempts_enforce_invariants(self) -> None:
         valid = self.attempt("direct")
         attempt = WorkerAttempt(**valid)

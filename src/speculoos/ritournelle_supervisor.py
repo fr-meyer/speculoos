@@ -552,6 +552,30 @@ def _reconcile_active_results(
     )
 
 
+def _reject_unleased_terminal_results(
+    state: SupervisorState,
+    result_statuses: Mapping[str, str],
+    result_evidence: Mapping[str, tuple[int, str]],
+) -> None:
+    """Terminal evidence may only close a lease that already existed."""
+
+    leased = set(state.lease_map)
+    completed = set(state.completed)
+    blocked = set(state.blocked)
+    for task_id, status in result_statuses.items():
+        if status == "pending" or task_id not in result_evidence:
+            continue
+        if task_id in leased:
+            continue
+        if status == "completed" and task_id in completed:
+            continue
+        if status in {"blocked", "failed"} and task_id in blocked:
+            continue
+        raise ValueError(
+            f"ritournelle supervisor terminal result for {task_id} requires an active lease"
+        )
+
+
 def run_supervisor(
     lanes: Iterable[TaskLane | Mapping[str, Any]],
     *,
@@ -608,6 +632,7 @@ def run_supervisor(
         if status not in LANE_RESULTS:
             raise ValueError(f"ritournelle supervisor lane result is unsupported: {status}")
         result_statuses[task_id] = status
+    _reject_unleased_terminal_results(current, result_statuses, result_evidence)
 
     if "kill_switch" in control_set:
         return _report(status="blocked", reason="kill_switch", next_action="clear kill-switch before resuming", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)
@@ -649,6 +674,8 @@ def run_supervisor(
             ready = _ready_lanes(lane_items, current)
             unfinished = [item for item in lane_items if item.task_id not in current.completed and item.task_id not in current.blocked]
             if not unfinished:
+                if current.blocked:
+                    return _report(status="blocked", reason="blocked", next_action="resolve blocked lane evidence", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
                 return _report(status="ok", reason="exhausted", next_action="none", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
             if not ready:
                 return _report(status="blocked", reason="blocked", next_action="resolve dependency or write conflict blockers", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
@@ -665,8 +692,6 @@ def run_supervisor(
         next_attempts = dict(attempts)
         next_leases = current.lease_map
         next_expirations = current.lease_expiry_map
-        next_completed = set(current.completed)
-        next_blocked = set(current.blocked)
         next_events = set(current.event_ids)
         next_history = list(current.history)
         for lane in selected:
@@ -676,32 +701,15 @@ def run_supervisor(
             if event_id in next_events:
                 continue
             next_events.add(event_id)
+            # Planning only issues a lease. Terminal evidence is consumed on a
+            # later call by _reconcile_active_results against that saved lease.
             next_leases[lane.task_id] = f"lease:{lane.identity}:{attempt}"
             next_expirations[lane.task_id] = current.elapsed_seconds + policy.lease_ttl_seconds
-            expected_result_evidence = (attempt, next_leases[lane.task_id])
-            # Planning alone cannot establish execution success.  A consumer
-            # must bind terminal evidence to the exact dispatched attempt and
-            # lease.  Plain or stale terminal statuses remain pending and
-            # therefore never authorize dependent work or a successful report.
-            result = result_statuses.get(lane.task_id, "pending")
-            if (
-                result != "pending"
-                and result_evidence.get(lane.task_id) != expected_result_evidence
-            ):
-                result = "pending"
-            next_history.append(f"{event_id}:{result}")
-            if result in {"blocked", "failed"}:
-                next_blocked.add(lane.task_id)
-                next_leases.pop(lane.task_id, None)
-                next_expirations.pop(lane.task_id, None)
-            elif result == "completed":
-                next_completed.add(lane.task_id)
-                next_leases.pop(lane.task_id, None)
-                next_expirations.pop(lane.task_id, None)
+            next_history.append(f"{event_id}:pending")
 
         current = SupervisorState(
-            completed_task_ids=tuple(sorted(next_completed)),
-            blocked_task_ids=tuple(sorted(next_blocked)),
+            completed_task_ids=current.completed_task_ids,
+            blocked_task_ids=current.blocked_task_ids,
             attempts=tuple(sorted(next_attempts.items())),
             active_leases=tuple(sorted(next_leases.items())),
             lease_expirations=tuple(sorted(next_expirations.items())),

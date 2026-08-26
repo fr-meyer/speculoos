@@ -220,8 +220,21 @@ class AdmissionCandidate:
     retry_count: int = 0
     retry_after: int | None = None
     contract_sha256: str = ""
+    normalized_contract_sha256: str = ""
 
     def __post_init__(self) -> None:
+        contract_sha256 = _text(self.contract_sha256)
+        if contract_sha256 and not HEX_SHA256_RE.fullmatch(contract_sha256):
+            raise ValueError(f"worker pool contract_sha256 is invalid for {self.task_id}")
+        object.__setattr__(self, "contract_sha256", contract_sha256)
+        normalized_contract_sha256 = _text(self.normalized_contract_sha256)
+        if normalized_contract_sha256 and not HEX_SHA256_RE.fullmatch(
+            normalized_contract_sha256
+        ):
+            raise ValueError(
+                f"worker pool normalized_contract_sha256 is invalid for {self.task_id}"
+            )
+        object.__setattr__(self, "normalized_contract_sha256", normalized_contract_sha256)
         if self.resource_claims:
             claims = _validated_resource_claims(self.resource_claims, task_id=self.task_id)
             names = tuple(name for name, _mode in claims)
@@ -294,7 +307,16 @@ class AdmissionCandidate:
             raise ValueError(
                 f"worker pool contract_sha256 is not bound to admission claims for {task_id}"
             )
-        return replace(candidate, contract_sha256=derived_contract_sha256)
+        supplied_normalized = _text(value.get("normalized_contract_sha256"))
+        if supplied_normalized and not HEX_SHA256_RE.fullmatch(supplied_normalized):
+            raise ValueError(
+                f"worker pool normalized_contract_sha256 is invalid for {task_id}"
+            )
+        return replace(
+            candidate,
+            contract_sha256=derived_contract_sha256,
+            normalized_contract_sha256=supplied_normalized,
+        )
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any], *, queue_position: int = 0) -> "AdmissionCandidate":
@@ -314,7 +336,10 @@ class AdmissionCandidate:
                 "retry_after": contract.get("retry_after"),
             }
         )
-        return replace(candidate, contract_sha256=normalization.normalized_sha256)
+        return replace(
+            candidate,
+            normalized_contract_sha256=normalization.normalized_sha256,
+        )
 
     @property
     def starvation_risk(self) -> bool:
@@ -343,10 +368,13 @@ class AdmissionCandidate:
         return canonical_payload_sha256(self.admission_claims_payload())
 
     def canonical_payload(self) -> dict[str, Any]:
-        return {
+        payload = {
             **self.admission_claims_payload(),
             "contract_sha256": self.contract_sha256,
         }
+        if self.normalized_contract_sha256:
+            payload["normalized_contract_sha256"] = self.normalized_contract_sha256
+        return payload
 
 
 @dataclass(frozen=True)
@@ -597,7 +625,7 @@ def _frontier_candidates(
         result: list[AdmissionCandidate] = []
         for decision in frontier.decisions:
             candidate = contracts_by_id[decision.task_id]
-            if candidate.contract_sha256 != decision.contract_sha256:
+            if candidate.normalized_contract_sha256 != decision.contract_sha256:
                 raise ValueError(
                     "worker pool scheduler contract digest mismatch for "
                     f"{decision.task_id}"
@@ -617,6 +645,7 @@ def _frontier_candidates(
                     retry_count=candidate.retry_count,
                     retry_after=candidate.retry_after,
                     contract_sha256=candidate.contract_sha256,
+                    normalized_contract_sha256=candidate.normalized_contract_sha256,
                 )
             )
         return tuple(result)
