@@ -8,8 +8,10 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from speculoos.github_pr_state import _run_broker
 from speculoos.review_evidence import review_evidence_command
 
 
@@ -294,6 +296,103 @@ class ReviewEvidenceTests(unittest.TestCase):
             exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
         self.assertEqual(exit_code, 1)
         self.assertIn("live PR head SHA mismatch", " ".join(report["blockers"]))
+
+    def test_broker_read_is_bound_to_the_expected_head_sha(self) -> None:
+        result = SimpleNamespace(returncode=0, stdout=json.dumps(self.broker_payload()), stderr="")
+        args = self.args(self.make_repo(), expected_head_sha="A" * 40)
+        with patch("speculoos.github_pr_state.subprocess.run", return_value=result) as run:
+            payload, error = _run_broker(args, "33")
+        self.assertIsNone(error)
+        self.assertIsInstance(payload, dict)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["mergeguez", "pr-state", "speculoos", "33", "--expected-sha", "a" * 40, "--json"],
+        )
+
+    def test_live_check_accepts_policy_resolved_cross_fork_identity(self) -> None:
+        repo = self.make_repo(github_status="pending-live-read")
+        payload = self.broker_payload()
+        payload.update(
+            {
+                "repo": "openclaw/openclaw",
+                "target_repository": "openclaw/openclaw",
+                "source_repository": "fr-meyer/openclaw",
+                "cross_repository": True,
+                "html_url": "https://github.com/openclaw/openclaw/pull/114996",
+                "number": 114996,
+                "base": {
+                    "owner": "openclaw",
+                    "ref": "main",
+                    "sha": "b" * 40,
+                    "repo": "openclaw/openclaw",
+                },
+                "head": {
+                    "owner": "fr-meyer",
+                    "ref": "fix/exact-head-readback",
+                    "sha": "a" * 40,
+                    "repo": "fr-meyer/openclaw",
+                },
+                "token_permission_mode": "policy_host_user_read_only_calls",
+            }
+        )
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(
+                repo,
+                live_check=True,
+                pr="114996",
+                repo_slug="fr-meyer/openclaw",
+                broker_repo="openclaw",
+                expected_base="main",
+                expected_head_branch="fix/exact-head-readback",
+            )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pr_target_repository"], "openclaw/openclaw")
+        self.assertEqual(report["facts"]["live_pr_source_repository"], "fr-meyer/openclaw")
+        self.assertEqual(report["facts"]["live_pr_cross_repository"], "true")
+        identity_check = [
+            check for check in report["checks"] if check["name"] == "live_pr_repository_identity"
+        ][0]
+        self.assertEqual(identity_check["status"], "passed")
+
+    def test_live_check_rejects_cross_fork_source_confusion(self) -> None:
+        payload = self.broker_payload()
+        payload.update(
+            {
+                "repo": "openclaw/openclaw",
+                "target_repository": "openclaw/openclaw",
+                "source_repository": "attacker/openclaw",
+                "cross_repository": True,
+            }
+        )
+        payload["base"]["repo"] = "openclaw/openclaw"
+        payload["head"]["repo"] = "attacker/openclaw"
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(
+                self.make_repo(),
+                live_check=True,
+                repo_slug="fr-meyer/openclaw",
+                broker_repo="openclaw",
+            )
+        self.assertEqual(exit_code, 1)
+        self.assertIn("live PR source repository mismatch", " ".join(report["blockers"]))
+
+    def test_live_check_rejects_inconsistent_target_and_base_repositories(self) -> None:
+        payload = self.broker_payload()
+        payload["target_repository"] = "openclaw/openclaw"
+        payload["source_repository"] = "fr-meyer/speculoos"
+        payload["cross_repository"] = True
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("live PR target/base repository mismatch", " ".join(report["blockers"]))
+
+    def test_live_check_requires_read_only_broker_attestation(self) -> None:
+        payload = self.broker_payload()
+        payload["read_only"] = False
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("did not attest read-only execution", " ".join(report["blockers"]))
 
     def test_reviewer_group_accepts_self_managed_evidence(self) -> None:
         repo = self.make_repo(reviewer_group=True, include_mergeguez_source=False, include_self_managed=True)
