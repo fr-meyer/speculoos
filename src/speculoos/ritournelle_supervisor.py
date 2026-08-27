@@ -553,24 +553,53 @@ def _reconcile_active_results(
     )
 
 
+def _is_exact_terminal_replay(
+    lane: TaskLane,
+    state: SupervisorState,
+    status: str,
+    evidence: tuple[int, str],
+) -> bool:
+    """Recognize only the exact terminal result already recorded in state."""
+
+    observed_attempt, observed_lease = evidence
+    expected_attempt = state.attempt_map.get(lane.task_id)
+    if expected_attempt is None or observed_attempt != expected_attempt:
+        return False
+    if status == "completed" and lane.task_id not in state.completed:
+        return False
+    if status == "blocked" and lane.task_id not in state.blocked:
+        return False
+    if status == "failed" and lane.task_id in (state.completed | state.blocked):
+        return False
+    event_id = f"{lane.identity}:attempt:{expected_attempt}"
+    return (
+        observed_lease == f"lease:{lane.identity}:{expected_attempt}"
+        and event_id in state.event_ids
+        and f"{event_id}:reconciled:{status}" in state.history
+    )
+
+
 def _reject_unleased_terminal_results(
+    lanes: tuple[TaskLane, ...],
     state: SupervisorState,
     result_statuses: Mapping[str, str],
     result_evidence: Mapping[str, tuple[int, str]],
 ) -> None:
-    """Terminal evidence may only close a lease that already existed."""
+    """Terminal evidence must close an active lease or replay it exactly."""
 
     leased = set(state.lease_map)
-    completed = set(state.completed)
-    blocked = set(state.blocked)
+    lanes_by_id = {lane.task_id: lane for lane in lanes}
     for task_id, status in result_statuses.items():
         if status == "pending" or task_id not in result_evidence:
             continue
         if task_id in leased:
             continue
-        if status == "completed" and task_id in completed:
-            continue
-        if status in {"blocked", "failed"} and task_id in blocked:
+        if _is_exact_terminal_replay(
+            lanes_by_id[task_id],
+            state,
+            status,
+            result_evidence[task_id],
+        ):
             continue
         raise ValueError(
             f"ritournelle supervisor terminal result for {task_id} requires an active lease"
@@ -633,7 +662,12 @@ def run_supervisor(
         if status not in LANE_RESULTS:
             raise ValueError(f"ritournelle supervisor lane result is unsupported: {status}")
         result_statuses[task_id] = status
-    _reject_unleased_terminal_results(current, result_statuses, result_evidence)
+    _reject_unleased_terminal_results(
+        lane_items,
+        current,
+        result_statuses,
+        result_evidence,
+    )
 
     if "kill_switch" in control_set:
         return _report(status="blocked", reason="kill_switch", next_action="clear kill-switch before resuming", state=current, selected=(), skipped=(), lanes=lane_items, policy=policy)

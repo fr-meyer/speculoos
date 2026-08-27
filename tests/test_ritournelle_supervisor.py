@@ -232,16 +232,29 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertIn(lane.task_id, retried.state.lease_map)
         self.assertTrue(retried.state.history[-2].endswith(":reconciled:failed"))
 
+        second_failed_result = self.exact_results(
+            retried.state,
+            {lane.task_id: "failed"},
+        )
         exhausted = run_supervisor(
             [lane],
             policy=policy,
             state=retried.state,
-            results=self.exact_results(retried.state, {lane.task_id: "failed"}),
+            results=second_failed_result,
         )
         self.assertEqual(exhausted.stop_reason, "max_attempts")
         self.assertNotIn(lane.task_id, exhausted.state.blocked)
         self.assertEqual(exhausted.state.attempt_map[lane.task_id], 2)
         self.assertEqual(exhausted.state.active_leases, ())
+
+        replayed = run_supervisor(
+            [lane],
+            policy=policy,
+            state=exhausted.state,
+            results=second_failed_result,
+        )
+        self.assertEqual(replayed.state, exhausted.state)
+        self.assertEqual(replayed.stop_reason, "max_attempts")
 
         dependent = TaskLane("dependent", dependencies=("retry",))
         still_blocked = run_supervisor(
@@ -451,6 +464,19 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(resumed.stop_reason, "exhausted")
         self.assertEqual(resumed.state.history, first.state.history)
         self.assertEqual(len(resumed.state.event_ids), 2)
+
+        with self.assertRaisesRegex(ValueError, "requires an active lease"):
+            run_supervisor(
+                lanes,
+                state=first.state,
+                results={
+                    lanes[0].task_id: {
+                        "status": "completed",
+                        "attempt": 2,
+                        "lease_id": f"lease:{lanes[0].identity}:2",
+                    }
+                },
+            )
 
     def test_serialized_state_round_trips_back_into_the_supervisor(self) -> None:
         lane = TaskLane("lane-a")
