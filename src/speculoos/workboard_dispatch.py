@@ -510,6 +510,11 @@ def plan_workboard_dispatch(
         for decision in pool_plan.decisions
         if decision.action in {"already_running", "recover"}
     }
+    recovery_leases = {
+        (proposal.task_id, proposal.lease_id)
+        for proposal in pool_plan.recovery_proposals
+        if proposal.action == "reclaim_lease"
+    }
 
     operations: list[DispatchOperation] = []
     dispatched = 0
@@ -603,11 +608,21 @@ def plan_workboard_dispatch(
         current = task_attempts[-1] if task_attempts else None
         if current is not None and task_id not in pool_plan.admitted_task_ids:
             reconciliation_decision = reconciliation_decisions.get(task_id)
-            if (
-                reconciliation_decision is None
-                or reconciliation_decision.attempt != current.attempt
-                or reconciliation_decision.lease_id != current.lease_id
-            ):
+            exact_reconciliation_authority = (
+                reconciliation_decision is not None
+                and reconciliation_decision.lease_id == current.lease_id
+                and (
+                    (
+                        reconciliation_decision.action == "already_running"
+                        and reconciliation_decision.attempt == current.attempt
+                    )
+                    or (
+                        reconciliation_decision.action == "recover"
+                        and (task_id, current.lease_id) in recovery_leases
+                    )
+                )
+            )
+            if not exact_reconciliation_authority:
                 operations.append(
                     DispatchOperation(
                         task_id,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import os
 import tempfile
 import unittest
@@ -246,6 +247,53 @@ class WorkboardDispatchTests(unittest.TestCase):
                 }
             ],
         )
+        wrong_lease = plan_workboard_dispatch(
+            recovery_pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[
+                {
+                    **self.attempt(started_at=0, last_heartbeat_at=50),
+                    "lease_id": "lease-other",
+                }
+            ],
+            policy=WorkboardDispatchPolicy(
+                max_dispatch=1,
+                allow_dispatch=True,
+                heartbeat_timeout_seconds=20,
+            ),
+            now=110,
+        )
+        self.assertEqual(wrong_lease.operation_for("task-a").action, "noop")
+        self.assertEqual(
+            wrong_lease.operation_for("task-a").reason,
+            "attempt_observed_without_reconcile_authority",
+        )
+
+        unrelated_proposal_pool = replace(
+            recovery_pool,
+            recovery_proposals=(
+                replace(recovery_pool.recovery_proposals[0], task_id="task-other"),
+            ),
+        )
+        unrelated_proposal = plan_workboard_dispatch(
+            unrelated_proposal_pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[
+                self.attempt(started_at=0, last_heartbeat_at=50)
+            ],
+            policy=WorkboardDispatchPolicy(
+                max_dispatch=1,
+                allow_dispatch=True,
+                heartbeat_timeout_seconds=20,
+            ),
+            now=110,
+        )
+        self.assertEqual(unrelated_proposal.operation_for("task-a").action, "noop")
+        self.assertEqual(
+            unrelated_proposal.operation_for("task-a").reason,
+            "attempt_observed_without_reconcile_authority",
+        )
+
         authorized = plan_workboard_dispatch(
             recovery_pool,
             card_mappings=[self.mapping],
