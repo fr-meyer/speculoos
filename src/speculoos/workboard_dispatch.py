@@ -977,6 +977,8 @@ def apply_workboard_dispatch(
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")
     dispatched: list[str] = []
     reconciled: list[str] = []
+    mutation_performed = False
+    dispatch_performed = False
     roots: tuple[_WorkspaceRoot, ...] = ()
     verified_workspaces: dict[str, VerifiedWorkspace] = {}
     apply_error: Exception | None = None
@@ -996,13 +998,13 @@ def apply_workboard_dispatch(
                 if workspace is not None:
                     dispatch_payload["workspace"] = workspace.descriptor_path
                     dispatch_payload["workspace_identity"] = workspace.canonical_payload
-                attempt_id = _safe_external_id(
-                    writer.dispatch_card(
-                        dispatch_payload,
-                        workspace=workspace,
-                    ),
-                    field="writer attempt_id",
+                raw_attempt_id = writer.dispatch_card(
+                    dispatch_payload,
+                    workspace=workspace,
                 )
+                mutation_performed = True
+                dispatch_performed = True
+                attempt_id = _safe_external_id(raw_attempt_id, field="writer attempt_id")
                 dispatched.append(attempt_id)
                 if workspace is not None:
                     metadata = os.fstat(workspace.directory_fd)
@@ -1015,6 +1017,7 @@ def apply_workboard_dispatch(
                 if not operation.attempt_id:
                     raise RuntimeError("reconciliation operation has no attempt_id")
                 writer.reconcile_attempt(operation.attempt_id, operation.payload or {})
+                mutation_performed = True
                 reconciled.append(operation.attempt_id)
             elif operation.action in {"blocked", "noop"}:
                 continue
@@ -1039,13 +1042,13 @@ def apply_workboard_dispatch(
     result = DispatchResult(
         tuple(dispatched),
         tuple(reconciled),
-        bool(dispatched or reconciled),
-        bool(dispatched),
+        mutation_performed,
+        dispatch_performed,
         policy_digest,
         plan.plan_sha256,
     )
     if apply_error is not None:
-        if dispatched or reconciled:
+        if mutation_performed:
             raise WorkboardDispatchPartialFailure(result) from apply_error
         raise apply_error.with_traceback(apply_traceback)
     return result

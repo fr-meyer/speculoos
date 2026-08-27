@@ -942,6 +942,32 @@ class WorkboardDispatchTests(unittest.TestCase):
             )
         self.assertEqual(first_fail_writer.dispatched, [])
 
+        class InvalidAttemptIdWriter(FakeWriter):
+            def dispatch_card(
+                self,
+                payload: dict[str, object],
+                *,
+                workspace: VerifiedWorkspace | None,
+            ) -> str:
+                super().dispatch_card(payload, workspace=workspace)
+                return "invalid attempt id"
+
+        invalid_id_writer = InvalidAttemptIdWriter()
+        with self.assertRaises(WorkboardDispatchPartialFailure) as invalid_id:
+            apply_workboard_dispatch(
+                plan,
+                writer=invalid_id_writer,
+                policy_authority=self.authority_for(plan),
+                workspace_root_fds=[self.workspace_root_fd],
+                confirm=True,
+            )
+        self.assertEqual(invalid_id.exception.result.dispatched_attempt_ids, ())
+        self.assertEqual(invalid_id.exception.result.reconciled_attempt_ids, ())
+        self.assertTrue(invalid_id.exception.result.mutation_performed)
+        self.assertTrue(invalid_id.exception.result.dispatch_performed)
+        self.assertEqual(len(invalid_id_writer.dispatched), 1)
+        self.assertIsInstance(invalid_id.exception.__cause__, ValueError)
+
 
 if __name__ == "__main__":
     unittest.main()
