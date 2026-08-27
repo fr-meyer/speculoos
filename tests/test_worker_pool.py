@@ -186,6 +186,49 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(decision.attempt, 2)
         self.assertNotEqual(decision.lease_id, first.decision_for("task-a").lease_id)
 
+    def test_unbound_terminal_failures_do_not_affect_current_contract_retries(self) -> None:
+        current = self.candidate("task-a", priority=2)
+        older = self.candidate("task-a", priority=3)
+        self.assertNotEqual(self.digest(current), self.digest(older))
+        observations = (
+            self.attempt(
+                "task-a",
+                attempt=3,
+                lease_id="old-failed",
+                status="failed",
+                last_heartbeat_at=150,
+                contract_sha256=self.digest(older),
+            ),
+            self.attempt(
+                "task-a",
+                attempt=2,
+                lease_id="unbound-cancelled",
+                status="cancelled",
+                last_heartbeat_at=150,
+                contract_sha256="",
+            ),
+        )
+        for observation in observations:
+            with self.subTest(
+                status=observation["status"],
+                contract_sha256=observation["contract_sha256"],
+            ):
+                plan = plan_worker_admission(
+                    [current],
+                    policy=WorkerPoolPolicy(
+                        max_workers=1,
+                        retry_budget=0,
+                        backoff_base_seconds=30,
+                    ),
+                    now=200,
+                    active_attempts=[observation],
+                )
+                decision = plan.decision_for("task-a")
+                self.assertEqual(decision.action, "admit")
+                self.assertEqual(decision.reason, "capacity_available")
+                self.assertEqual(decision.attempt, 1)
+                self.assertIsNone(decision.retry_after)
+
     def test_sequential_unsuccessful_history_can_be_readmitted(self) -> None:
         plan = plan_worker_admission(
             [self.candidate("task-a")],

@@ -19,7 +19,7 @@ from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
 
-WORKBOARD_DISPATCH_INTERFACE_VERSION = "4"
+WORKBOARD_DISPATCH_INTERFACE_VERSION = "5"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
 WORKBOARD_RECONCILE_ACTION = "workboard_dispatch_reconcile"
 _VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
@@ -998,12 +998,16 @@ def apply_workboard_dispatch(
                 if workspace is not None:
                     dispatch_payload["workspace"] = workspace.descriptor_path
                     dispatch_payload["workspace_identity"] = workspace.canonical_payload
+                # Crossing into the writer is the external-mutation boundary.
+                # If it raises, the remote write may still have completed (for
+                # example, a timeout or response-decoding failure after submit),
+                # so fail closed with indeterminate mutation evidence.
+                mutation_performed = True
+                dispatch_performed = True
                 raw_attempt_id = writer.dispatch_card(
                     dispatch_payload,
                     workspace=workspace,
                 )
-                mutation_performed = True
-                dispatch_performed = True
                 attempt_id = _safe_external_id(raw_attempt_id, field="writer attempt_id")
                 dispatched.append(attempt_id)
                 if workspace is not None:
@@ -1016,8 +1020,10 @@ def apply_workboard_dispatch(
             elif operation.action == "reconcile":
                 if not operation.attempt_id:
                     raise RuntimeError("reconciliation operation has no attempt_id")
-                writer.reconcile_attempt(operation.attempt_id, operation.payload or {})
+                # Reconciliation is also externally mutating; an exception after
+                # invocation cannot prove that no write occurred.
                 mutation_performed = True
+                writer.reconcile_attempt(operation.attempt_id, operation.payload or {})
                 reconciled.append(operation.attempt_id)
             elif operation.action in {"blocked", "noop"}:
                 continue

@@ -351,6 +351,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                     "last_heartbeat_at": 90,
                     "status": "failed",
                     "resources": [],
+                    "contract_sha256": self.pool.contract_sha256_for("task-a"),
                 }
             ],
         )
@@ -932,7 +933,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 raise RuntimeError("first dispatch failed")
 
         first_fail_writer = FirstFailWriter()
-        with self.assertRaisesRegex(RuntimeError, "first dispatch failed"):
+        with self.assertRaises(WorkboardDispatchPartialFailure) as first_failure:
             apply_workboard_dispatch(
                 plan,
                 writer=first_fail_writer,
@@ -941,6 +942,10 @@ class WorkboardDispatchTests(unittest.TestCase):
                 confirm=True,
             )
         self.assertEqual(first_fail_writer.dispatched, [])
+        self.assertEqual(first_failure.exception.result.dispatched_attempt_ids, ())
+        self.assertTrue(first_failure.exception.result.mutation_performed)
+        self.assertTrue(first_failure.exception.result.dispatch_performed)
+        self.assertIsInstance(first_failure.exception.__cause__, RuntimeError)
 
         class InvalidAttemptIdWriter(FakeWriter):
             def dispatch_card(
@@ -967,6 +972,61 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertTrue(invalid_id.exception.result.dispatch_performed)
         self.assertEqual(len(invalid_id_writer.dispatched), 1)
         self.assertIsInstance(invalid_id.exception.__cause__, ValueError)
+
+    def test_reconcile_writer_exception_reports_indeterminate_mutation(self) -> None:
+        recovery_pool = plan_worker_admission(
+            [{"task_id": "task-a", "priority": 3, "queue_position": 1}],
+            policy=WorkerPoolPolicy(
+                max_workers=1,
+                heartbeat_timeout_seconds=20,
+            ),
+            now=110,
+            active_attempts=[
+                {
+                    "task_id": "task-a",
+                    "worker_id": "worker-a",
+                    "lease_id": "lease-a",
+                    "attempt": 1,
+                    "acquired_at": 0,
+                    "lease_expires_at": 400,
+                    "last_heartbeat_at": 50,
+                    "status": "running",
+                    "resources": [],
+                }
+            ],
+        )
+        plan = plan_workboard_dispatch(
+            recovery_pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(started_at=0, last_heartbeat_at=50)],
+            policy=WorkboardDispatchPolicy(
+                max_dispatch=1,
+                allow_dispatch=True,
+                heartbeat_timeout_seconds=20,
+            ),
+            now=110,
+        )
+        self.assertEqual(plan.operation_for("task-a").action, "reconcile")
+
+        class FailingReconcileWriter(FakeWriter):
+            def reconcile_attempt(
+                self, attempt_id: str, payload: dict[str, object]
+            ) -> None:
+                raise RuntimeError("reconcile response lost")
+
+        writer = FailingReconcileWriter()
+        with self.assertRaises(WorkboardDispatchPartialFailure) as raised:
+            apply_workboard_dispatch(
+                plan,
+                writer=writer,
+                policy_authority=self.authority_for(plan),
+                confirm=True,
+            )
+        self.assertEqual(raised.exception.result.dispatched_attempt_ids, ())
+        self.assertEqual(raised.exception.result.reconciled_attempt_ids, ())
+        self.assertTrue(raised.exception.result.mutation_performed)
+        self.assertFalse(raised.exception.result.dispatch_performed)
+        self.assertIsInstance(raised.exception.__cause__, RuntimeError)
 
 
 if __name__ == "__main__":

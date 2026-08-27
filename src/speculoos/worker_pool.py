@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import RESOURCE_CLAIM_MODES, normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "8"
+WORKER_POOL_INTERFACE_VERSION = "9"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -868,8 +868,24 @@ def plan_worker_admission(
     duplicate_tasks = {
         task_id for task_id, items in active_attempts_by_task.items() if len(items) > 1
     }
+    # Terminal history is meaningful only for the exact contract currently at
+    # the frontier. A prior contract may reuse a task_id, but its failures must
+    # not consume this contract's retry budget, backoff, or attempt sequence.
+    bound_attempts_by_task = {
+        task_id: [
+            item
+            for item in attempts_by_task.get(task_id, ())
+            if _attempt_bound_to_candidate(item, candidate)
+        ]
+        for task_id, candidate in by_task.items()
+    }
     conflicting_observation_tasks: set[str] = set()
-    for task_id, task_attempts in attempts_by_task.items():
+    for task_id, all_task_attempts in attempts_by_task.items():
+        task_attempts = (
+            bound_attempts_by_task.get(task_id, [])
+            if task_id in by_task
+            else all_task_attempts
+        )
         ordered_attempts = sorted(
             task_attempts,
             key=lambda item: (item.attempt, item.acquired_at, item.lease_id),
@@ -896,7 +912,8 @@ def plan_worker_admission(
     exclusive_occupied: set[str] = set()
     historical_attempts = {
         task_id: max(item.attempt for item in items)
-        for task_id, items in attempts_by_task.items()
+        for task_id, items in bound_attempts_by_task.items()
+        if items
     }
     for attempt in attempts:
         if attempt.acquired_at > now or attempt.last_heartbeat_at > now:
@@ -1053,7 +1070,12 @@ def plan_worker_admission(
             candidate,
             "blocked",
             "mixed_attempt_observations",
-            tuple(sorted(f"status:{item.status}" for item in attempts_by_task[task_id])),
+            tuple(
+                sorted(
+                    f"status:{item.status}"
+                    for item in bound_attempts_by_task[task_id]
+                )
+            ),
             policy=policy,
             now=now,
             attempt=_next_attempt_number(
@@ -1090,7 +1112,12 @@ def plan_worker_admission(
                 candidate,
                 "blocked",
                 "mixed_attempt_observations",
-                tuple(sorted(f"status:{item.status}" for item in attempts_by_task[candidate.task_id])),
+                tuple(
+                    sorted(
+                        f"status:{item.status}"
+                        for item in bound_attempts_by_task[candidate.task_id]
+                    )
+                ),
                 policy=policy,
                 now=now,
                 attempt=_next_attempt_number(
@@ -1104,7 +1131,7 @@ def plan_worker_admission(
             candidate,
             historical_attempts=historical_attempts,
         )
-        task_attempts = attempts_by_task.get(candidate.task_id, ())
+        task_attempts = bound_attempts_by_task.get(candidate.task_id, ())
         effective_retry_count = _effective_retry_count(candidate, task_attempts)
         failure_anchor = _failure_anchor_for_task(task_attempts)
         retry_anchor_missing = (
