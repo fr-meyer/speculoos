@@ -307,15 +307,34 @@ class RitournelleSupervisorTests(unittest.TestCase):
     def test_new_terminal_result_requires_exact_attempt_and_lease(self) -> None:
         dependency = TaskLane("dependency")
         lanes = [dependency, TaskLane("dependent", dependencies=("dependency",))]
+        for terminal_status in ("completed", "blocked", "failed"):
+            with self.subTest(terminal_status=terminal_status):
+                with self.assertRaisesRegex(
+                    ValueError, "requires attempt and lease evidence"
+                ):
+                    run_supervisor(
+                        lanes,
+                        results={dependency.task_id: terminal_status},
+                    )
+
         report = run_supervisor(
             lanes,
-            results={dependency.task_id: "completed"},
+            results={dependency.task_id: "pending"},
         )
         self.assertEqual(report.stop_reason, "pending")
         self.assertEqual(report.state.completed, frozenset())
         self.assertEqual(report.state.attempt_map[dependency.task_id], 1)
         self.assertIn(dependency.task_id, report.state.lease_map)
         self.assertNotIn("dependent", report.dispatched_task_ids)
+
+        with self.assertRaisesRegex(
+            ValueError, "requires attempt and lease evidence"
+        ):
+            run_supervisor(
+                lanes,
+                state=report.state.canonical_payload,
+                results={dependency.task_id: "completed"},
+            )
 
         for untrusted_result in (
             {

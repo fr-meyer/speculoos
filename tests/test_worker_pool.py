@@ -1258,6 +1258,37 @@ class WorkerPoolTests(unittest.TestCase):
             resource_claims=resource_claims,
         )
 
+    def test_direct_construction_rejects_invalid_identity_and_numeric_state(self) -> None:
+        baseline = {
+            "task_id": "task",
+            "priority": 2,
+            "critical_path": 0,
+            "wait_cycles": 0,
+            "budget_cost": 1,
+        }
+        invalid_values = (
+            ("task_id", "", "task_id is required"),
+            ("task_id", "   ", "task_id is required"),
+            ("priority", -1, "priority"),
+            ("priority", True, "priority"),
+            ("critical_path", -1, "critical_path"),
+            ("critical_path", True, "critical_path"),
+            ("wait_cycles", -1, "wait_cycles"),
+            ("budget_cost", 0, "budget_cost"),
+            ("budget_cost", -1, "budget_cost"),
+            ("queue_position", -1, "queue_position"),
+            ("retry_count", -1, "retry_count"),
+            ("retry_after", -1, "retry_after"),
+            ("retry_after", True, "retry_after"),
+        )
+        for field, value, message in invalid_values:
+            with self.subTest(field=field, value=value):
+                with self.assertRaisesRegex(ValueError, message):
+                    AdmissionCandidate(**{**baseline, field: value})
+
+        canonical = AdmissionCandidate(**{**baseline, "task_id": "  task  "})
+        self.assertEqual(canonical.task_id, "task")
+
     def test_direct_construction_rejects_empty_names_and_unsupported_modes(self) -> None:
         with self.assertRaisesRegex(ValueError, "resource claim name is required"):
             self._direct_candidate("gpu-task", resource_claims=(("", "exclusive"),))

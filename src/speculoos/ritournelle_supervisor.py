@@ -590,8 +590,13 @@ def _reject_unleased_terminal_results(
     leased = set(state.lease_map)
     lanes_by_id = {lane.task_id: lane for lane in lanes}
     for task_id, status in result_statuses.items():
-        if status == "pending" or task_id not in result_evidence:
+        if status == "pending":
             continue
+        if task_id not in result_evidence:
+            raise ValueError(
+                f"ritournelle supervisor terminal result for {task_id} "
+                "requires attempt and lease evidence"
+            )
         if task_id in leased:
             continue
         if _is_exact_terminal_replay(

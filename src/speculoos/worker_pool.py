@@ -223,6 +223,39 @@ class AdmissionCandidate:
     normalized_contract_sha256: str = ""
 
     def __post_init__(self) -> None:
+        task_id = _text(self.task_id)
+        if not task_id:
+            raise ValueError("worker pool candidate task_id is required")
+        priority = _priority(self.priority)
+        critical_path = _non_negative_int(
+            self.critical_path, field=f"critical_path for {task_id}"
+        )
+        wait_cycles = _non_negative_int(
+            self.wait_cycles, field=f"wait_cycles for {task_id}"
+        )
+        budget_cost = _positive_int(
+            self.budget_cost, field=f"budget_cost for {task_id}"
+        )
+        queue_position = _non_negative_int(
+            self.queue_position, field=f"queue_position for {task_id}"
+        )
+        retry_count = _non_negative_int(
+            self.retry_count, field=f"retry_count for {task_id}"
+        )
+        retry_after = self.retry_after
+        if retry_after is not None:
+            retry_after = _non_negative_int(
+                retry_after, field=f"retry_after for {task_id}"
+            )
+        object.__setattr__(self, "task_id", task_id)
+        object.__setattr__(self, "priority", priority)
+        object.__setattr__(self, "critical_path", critical_path)
+        object.__setattr__(self, "wait_cycles", wait_cycles)
+        object.__setattr__(self, "budget_cost", budget_cost)
+        object.__setattr__(self, "queue_position", queue_position)
+        object.__setattr__(self, "retry_count", retry_count)
+        object.__setattr__(self, "retry_after", retry_after)
+
         contract_sha256 = _text(self.contract_sha256)
         if contract_sha256 and not HEX_SHA256_RE.fullmatch(contract_sha256):
             raise ValueError(f"worker pool contract_sha256 is invalid for {self.task_id}")
