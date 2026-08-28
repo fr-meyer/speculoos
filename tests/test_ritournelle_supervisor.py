@@ -399,6 +399,29 @@ class RitournelleSupervisorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot regress"):
             run_supervisor([lane], state=first.state, observed_elapsed_seconds=0)
 
+    def test_terminal_result_at_or_after_lease_expiry_is_rejected(self) -> None:
+        lane = TaskLane("lease-race")
+        policy = SupervisorPolicy(lease_ttl_seconds=10)
+        first = run_supervisor(
+            [lane], policy=policy, results={lane.task_id: "pending"}
+        )
+        result = {
+            "status": "completed",
+            "attempt": 1,
+            "lease_id": first.state.lease_map[lane.task_id],
+        }
+
+        for observed_elapsed in (10, 11):
+            with self.subTest(observed_elapsed=observed_elapsed):
+                with self.assertRaisesRegex(ValueError, "requires an active lease"):
+                    run_supervisor(
+                        [lane],
+                        state=first.state,
+                        policy=policy,
+                        results={lane.task_id: result},
+                        observed_elapsed_seconds=observed_elapsed,
+                    )
+
     def test_in_progress_lane_cannot_be_selected_again(self) -> None:
         state = SupervisorState(
             active_leases=(("running", "lease:running:1"),),

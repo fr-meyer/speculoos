@@ -611,6 +611,33 @@ def _reject_unleased_terminal_results(
         )
 
 
+def _expire_elapsed_leases(state: SupervisorState) -> SupervisorState:
+    expired_tasks = {
+        task_id
+        for task_id, expiry in state.lease_expiry_map.items()
+        if expiry <= state.elapsed_seconds
+    }
+    if not expired_tasks:
+        return state
+    return SupervisorState(
+        completed_task_ids=state.completed_task_ids,
+        blocked_task_ids=state.blocked_task_ids,
+        attempts=state.attempts,
+        active_leases=tuple(
+            item for item in state.active_leases if item[0] not in expired_tasks
+        ),
+        lease_expirations=tuple(
+            item for item in state.lease_expirations if item[0] not in expired_tasks
+        ),
+        steps=state.steps,
+        external_calls=state.external_calls,
+        elapsed_seconds=state.elapsed_seconds,
+        lease_renewals=state.lease_renewals,
+        event_ids=state.event_ids,
+        history=state.history,
+    )
+
+
 def run_supervisor(
     lanes: Iterable[TaskLane | Mapping[str, Any]],
     *,
@@ -646,6 +673,7 @@ def run_supervisor(
         raise ValueError("ritournelle supervisor observed_elapsed_seconds cannot regress")
     if observed_elapsed != current.elapsed_seconds:
         current = replace(current, elapsed_seconds=observed_elapsed)
+    current = _expire_elapsed_leases(current)
     control_set = {_text(item).lower() for item in controls if _text(item)}
     if control_set - {"pause", "cancel", "kill_switch"}:
         raise ValueError("ritournelle supervisor control is unsupported")
@@ -684,25 +712,6 @@ def run_supervisor(
     current = _reconcile_active_results(lane_items, current, result_statuses, result_evidence)
 
     while True:
-        expired_tasks = {
-            task_id
-            for task_id, expiry in current.lease_expiry_map.items()
-            if expiry <= current.elapsed_seconds
-        }
-        if expired_tasks:
-            current = SupervisorState(
-                completed_task_ids=current.completed_task_ids,
-                blocked_task_ids=current.blocked_task_ids,
-                attempts=current.attempts,
-                active_leases=tuple(item for item in current.active_leases if item[0] not in expired_tasks),
-                lease_expirations=tuple(item for item in current.lease_expirations if item[0] not in expired_tasks),
-                steps=current.steps,
-                external_calls=current.external_calls,
-                elapsed_seconds=current.elapsed_seconds,
-                lease_renewals=current.lease_renewals,
-                event_ids=current.event_ids,
-                history=current.history,
-            )
         if current.steps >= policy.max_steps:
             return _report(status="blocked", reason="max_steps", next_action="raise max_steps only after reviewing the state", state=current, selected=(), skipped=last_skipped, lanes=lane_items, policy=policy)
         if current.elapsed_seconds >= policy.max_wall_time_seconds:
