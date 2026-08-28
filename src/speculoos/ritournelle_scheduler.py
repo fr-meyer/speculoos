@@ -116,10 +116,6 @@ class SchedulingFacts:
             contract_sha256=normalization.normalized_sha256,
         )
 
-    @property
-    def starvation_risk(self) -> bool:
-        return False
-
 
 @dataclass(frozen=True)
 class SchedulerDecision:

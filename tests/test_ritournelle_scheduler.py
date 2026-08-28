@@ -62,6 +62,7 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         self.assertEqual(first.selected_task_ids, ("urgent", "high-wait"))
         self.assertEqual(first.decision_for("normal").reason, "max_parallel")
         self.assertTrue(first.decision_for("high-wait").starvation_risk)
+        self.assertFalse(first.decision_for("urgent").starvation_risk)
         self.assertEqual(len(first.decision_for("urgent").contract_sha256), 64)
 
     def test_dependency_readiness_and_blocked_reasons_are_explicit(self) -> None:

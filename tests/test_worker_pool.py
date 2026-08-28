@@ -510,6 +510,7 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertEqual(first.plan_sha256, second.plan_sha256)
         self.assertEqual(first.admitted_task_ids, ("starving", "urgent"))
         self.assertTrue(first.decision_for("starving").starvation_risk)
+        self.assertFalse(first.decision_for("urgent").starvation_risk)
         self.assertEqual(first.decision_for("normal").action, "queued")
         self.assertEqual(first.decision_for("normal").reason, "worker_capacity")
 

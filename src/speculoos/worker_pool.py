@@ -344,10 +344,6 @@ class AdmissionCandidate:
             normalized_contract_sha256=normalization.normalized_sha256,
         )
 
-    @property
-    def starvation_risk(self) -> bool:
-        return False
-
     def admission_claims_payload(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
