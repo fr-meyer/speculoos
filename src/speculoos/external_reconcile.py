@@ -213,10 +213,6 @@ class ExternalAction:
             raise ValueError("external reconciliation action must be a mapping")
         payload_digest = value.get("payload_sha256")
         payload = value.get("payload")
-        if payload_digest is None and payload is not None:
-            payload_digest = canonical_payload_sha256(payload)
-        if payload_digest is None:
-            payload_digest = ""
         return cls.create(
             repository=_text(value.get("repository")),
             project_id=_text(value.get("project_id") or value.get("project")),

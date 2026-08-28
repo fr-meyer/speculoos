@@ -111,6 +111,19 @@ class ExternalReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(first.idempotency_key, second.idempotency_key)
 
+    def test_omitted_payload_has_one_identity_across_construction_paths(self) -> None:
+        fields = {
+            "repository": "repo/project",
+            "project_id": "project",
+            "task_id": "task",
+            "kind": "review",
+        }
+        direct = ExternalAction.create(**fields)
+        restored = ExternalAction.from_mapping(fields)
+        self.assertEqual(restored.payload_sha256, direct.payload_sha256)
+        self.assertEqual(restored.idempotency_key, direct.idempotency_key)
+        self.assertNotEqual(direct.payload_sha256, "")
+
     def test_replay_is_contiguous_deterministic_and_preserves_latest_outcome(self) -> None:
         action = self.action()
         events = [self.event(1, action=action, status="started"), self.event(2, action=action, status="completed")]

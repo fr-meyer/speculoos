@@ -1173,6 +1173,37 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertEqual(plan.admitted_task_ids, ("first", "second"))
 
+    def test_running_shared_attempt_consumes_one_capacity_slot(self) -> None:
+        running = {
+            **self.candidate("running"),
+            "resources": [{"name": "gpu", "mode": "shared"}],
+        }
+        second = {
+            **self.candidate("second", priority=3),
+            "resources": [{"name": "gpu", "mode": "shared"}],
+        }
+        third = {
+            **self.candidate("third", priority=1),
+            "resources": [{"name": "gpu", "mode": "shared"}],
+        }
+        plan = plan_worker_admission(
+            [running, second, third],
+            policy=WorkerPoolPolicy(max_workers=3, resource_capacities=(("gpu", 2),)),
+            now=300,
+            active_attempts=[
+                self.attempt(
+                    "running",
+                    resources=["gpu"],
+                    contract_sha256=self.digest(running),
+                )
+            ],
+        )
+        self.assertEqual(plan.decision_for("running").action, "already_running")
+        self.assertEqual(plan.admitted_task_ids, ("second",))
+        self.assertEqual(plan.decision_for("third").reason, "resource_capacity")
+        self.assertIn("resource:gpu:2/2", plan.decision_for("third").blockers)
+        self.assertEqual(plan.resource_slots_used, (("gpu", 2),))
+
     def test_exclusive_and_shared_claims_cannot_coexist(self) -> None:
         exclusive = {
             **self.candidate("exclusive", priority=3),
