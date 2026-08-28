@@ -68,6 +68,21 @@ class IntegrationTrainTests(unittest.TestCase):
         self.assertEqual(decision.reason, "serialization_required")
         self.assertIn("path_overlap:src/shared.py", decision.blockers)
 
+    def test_later_compatible_batch_does_not_retain_prior_conflicts(self) -> None:
+        plan = plan_integration_train(
+            [
+                lane("task-a", HEAD_A, priority=3, changed_paths=["src/shared.py"], shared_barriers=["schema"]),
+                lane("task-b", HEAD_B, priority=2, changed_paths=["src/task-b.py"], shared_barriers=["schema"]),
+                lane("task-c", HEAD_C, priority=1, changed_paths=["src/shared.py"]),
+            ],
+            train_base_sha256=BASE,
+        )
+        self.assertEqual([batch.task_ids for batch in plan.batches], [("task-a",), ("task-b", "task-c")])
+        decision = plan.decision_for("task-c")
+        self.assertEqual(decision.batch_id, "batch-2")
+        self.assertEqual(decision.reason, "eligible")
+        self.assertEqual(decision.blockers, ())
+
     def test_hierarchical_paths_are_serialized_not_run_in_parallel(self) -> None:
         plan = plan_integration_train(
             [

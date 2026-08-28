@@ -362,6 +362,7 @@ def plan_integration_train(
                 placement_blockers.update(conflict_reasons)
                 if len(batch) < policy.max_batch_size and not conflict_reasons:
                     selected_index = index
+                    placement_blockers.clear()
                     break
         if selected_index is None:
             selected_index = len(mutable_batches)
