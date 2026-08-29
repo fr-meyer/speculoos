@@ -15,7 +15,7 @@ from .ritournelle_scheduler import SchedulerPlan
 from .task_contracts import RESOURCE_CLAIM_MODES, normalize_parallel_task_contract
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 
-WORKER_POOL_INTERFACE_VERSION = "9"
+WORKER_POOL_INTERFACE_VERSION = "10"
 VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
 VALID_DECISION_ACTIONS = {"admit", "queued", "blocked", "already_running", "recover"}
 
@@ -43,10 +43,21 @@ def _positive_int(value: object, *, field: str, default: int | None = None) -> i
 def _sorted_names(value: object, *, field: str) -> tuple[str, ...]:
     if value is None:
         return ()
-    if not isinstance(value, (list, tuple, set, frozenset)):
+    if not isinstance(value, (list, tuple)):
         raise ValueError(f"worker pool {field} must be a sequence")
-    names = tuple(sorted({_text(item) for item in value if _text(item)}))
-    return names
+    names: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        if not isinstance(item, str):
+            raise ValueError(f"worker pool {field} entries must be strings")
+        name = item.strip()
+        if not name:
+            raise ValueError(f"worker pool {field} entries must be non-empty strings")
+        if name in seen:
+            raise ValueError(f"worker pool {field} entries must be unique: {name}")
+        seen.add(name)
+        names.append(name)
+    return tuple(sorted(names))
 
 
 def _parse_resource_claims(value: object, *, task_id: str) -> tuple[tuple[str, str], ...]:

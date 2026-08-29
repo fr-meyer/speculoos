@@ -1068,6 +1068,22 @@ class WorkerPoolTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     WorkerAttempt(**{**valid, **overrides})
 
+    def test_worker_attempt_resources_fail_closed(self) -> None:
+        valid = self.attempt("active")
+        cases = (
+            ([123], "entries must be strings"),
+            ([""], "entries must be non-empty strings"),
+            (["   "], "entries must be non-empty strings"),
+            (["gpu", "gpu"], "entries must be unique"),
+            ([" gpu ", "gpu"], "entries must be unique"),
+        )
+        for resources, message in cases:
+            with self.subTest(resources=resources):
+                with self.assertRaisesRegex(ValueError, message):
+                    WorkerAttempt.from_mapping({**valid, "resources": resources})
+                with self.assertRaisesRegex(ValueError, message):
+                    WorkerAttempt(**{**valid, "resources": resources})
+
     def test_invalid_observations_and_policy_fail_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "max_workers"):
             WorkerPoolPolicy(max_workers=0)

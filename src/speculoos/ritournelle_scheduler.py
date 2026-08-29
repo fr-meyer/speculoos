@@ -11,7 +11,7 @@ from .task_contracts import normalize_parallel_task_contract
 from .task_metadata import canonical_payload_sha256
 
 SCHEDULER_INTERFACE_VERSION = "1"
-READY_FRONTIER_SCHEDULER_INTERFACE_VERSION = "3"
+READY_FRONTIER_SCHEDULER_INTERFACE_VERSION = "4"
 _PRIORITY_NAMES = {"critical": 4, "urgent": 4, "high": 3, "normal": 2, "low": 1}
 
 
@@ -240,6 +240,7 @@ def select_ready_frontier(
         contract_list,
         max_parallel=None,
         allow_manual_gate=policy.allow_manual_gate,
+        enforce_serial_frontier=False,
     )
     dependency_decisions = {item.task_id: item for item in dependency_plan.decisions}
     graph = build_conflict_graph(contract_list)
@@ -258,6 +259,14 @@ def select_ready_frontier(
             item.task_id
             for item in eligible
             if item.integration_class in {"serial_train", "manual_gate"}
+            and (
+                policy.budget_remaining is None
+                or item.budget_cost <= policy.budget_remaining
+            )
+            and (
+                policy.available_resources is None
+                or set(item.resources).issubset(policy.available_resources)
+            )
         ),
         None,
     )

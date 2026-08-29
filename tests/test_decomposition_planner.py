@@ -126,6 +126,17 @@ class DecompositionPlannerTests(unittest.TestCase):
         self.assertEqual(plan.decision_for("parallel").blockers, ("serial",))
         self.assertEqual(plan.plan_sha256, replay.plan_sha256)
 
+    def test_serial_frontier_can_be_deferred_to_policy_aware_caller(self) -> None:
+        contracts = [
+            self.contract("serial", integration_class="serial_train"),
+            self.contract("parallel"),
+        ]
+        default = plan_ready_frontier(contracts)
+        deferred = plan_ready_frontier(contracts, enforce_serial_frontier=False)
+        self.assertEqual(default.ready_task_ids, ("serial",))
+        self.assertEqual(deferred.ready_task_ids, ("parallel", "serial"))
+        self.assertNotEqual(default.plan_sha256, deferred.plan_sha256)
+
     def test_manual_gate_requires_explicit_policy_and_is_stable(self) -> None:
         contracts = [self.contract("gate", integration_class="manual_gate")]
         blocked = plan_ready_frontier(contracts)

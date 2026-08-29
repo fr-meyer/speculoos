@@ -191,6 +191,7 @@ def plan_ready_frontier(
     max_parallel: int | None = None,
     allow_manual_gate: bool = False,
     serial_only_task_ids: Iterable[str] = (),
+    enforce_serial_frontier: bool = True,
 ) -> FrontierPlan:
     """Return the largest deterministic dependency-ready frontier.
 
@@ -199,7 +200,9 @@ def plan_ready_frontier(
     or cyclic dependencies receive explicit blockers. `manual_gate` tasks stay
     blocked unless explicitly allowed. `serial_train` tasks and policy-listed
     serial tasks occupy the frontier alone, making the serialization visible
-    rather than silently shrinking the result.
+    rather than silently shrinking the result. Policy-aware callers can set
+    `enforce_serial_frontier=False` to receive dependency-only readiness and
+    apply stricter budget, resource, and capacity checks before serialization.
     """
 
     if max_parallel is not None and max_parallel < 1:
@@ -224,19 +227,23 @@ def plan_ready_frontier(
     graph_payload = {"tasks": [task.canonical_payload for task in task_list]}
     graph_sha256 = canonical_payload_sha256(graph_payload)
 
-    preferred_serial_task_id = next(
-        (
-            task.task_id
-            for task in task_list
-            if (
-                task.task_id in serial_policy
-                or task.integration_class in {"serial_train", "manual_gate"}
-            )
-            and task.status in SELECTABLE_STATUSES
-            and (task.integration_class != "manual_gate" or allow_manual_gate)
-            and not _dependency_blockers(task, tasks, cycles)
-        ),
-        None,
+    preferred_serial_task_id = (
+        next(
+            (
+                task.task_id
+                for task in task_list
+                if (
+                    task.task_id in serial_policy
+                    or task.integration_class in {"serial_train", "manual_gate"}
+                )
+                and task.status in SELECTABLE_STATUSES
+                and (task.integration_class != "manual_gate" or allow_manual_gate)
+                and not _dependency_blockers(task, tasks, cycles)
+            ),
+            None,
+        )
+        if enforce_serial_frontier
+        else None
     )
     decisions: list[FrontierDecision] = []
     selected: list[str] = []
@@ -264,7 +271,7 @@ def plan_ready_frontier(
                 FrontierDecision(task.task_id, task.status, False, "manual_gate_required")
             )
             continue
-        is_serial = (
+        is_serial = enforce_serial_frontier and (
             task.task_id in serial_policy
             or task.integration_class in {"serial_train", "manual_gate"}
         )
@@ -304,6 +311,7 @@ def plan_ready_frontier(
         "max_parallel": max_parallel,
         "allow_manual_gate": allow_manual_gate,
         "serial_only_task_ids": sorted(serial_policy),
+        "enforce_serial_frontier": enforce_serial_frontier,
         "errors": list(errors),
         "decisions": [
             {

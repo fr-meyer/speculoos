@@ -133,6 +133,33 @@ class ReadyFrontierSchedulerTests(unittest.TestCase):
         self.assertEqual(plan.decision_for("parallel").reason, "serial_frontier")
         self.assertEqual(plan.decision_for("parallel").blockers, ("serial",))
 
+    def test_ineligible_serial_task_does_not_block_parallel_frontier(self) -> None:
+        cases = (
+            (
+                "budget_exhausted",
+                self.contract("serial", integration_class="serial_train", budget_cost=2),
+                SchedulerPolicy(max_parallel=2, budget_remaining=1),
+            ),
+            (
+                "resource_unavailable",
+                self.contract(
+                    "serial",
+                    integration_class="serial_train",
+                    resources=["gpu"],
+                ),
+                SchedulerPolicy(max_parallel=2, available_resources=("cpu",)),
+            ),
+        )
+        for expected_reason, serial, policy in cases:
+            with self.subTest(expected_reason=expected_reason):
+                plan = select_ready_frontier(
+                    [serial, self.contract("parallel")],
+                    policy=policy,
+                )
+                self.assertEqual(plan.selected_task_ids, ("parallel",))
+                self.assertEqual(plan.decision_for("serial").reason, expected_reason)
+                self.assertTrue(plan.decision_for("parallel").selected)
+
     def test_plan_is_read_only_and_legacy_selector_remains_compatible(self) -> None:
         plan = select_ready_frontier([self.contract("task")], policy=SchedulerPolicy(max_parallel=1))
         self.assertFalse(plan.mutation_performed)
