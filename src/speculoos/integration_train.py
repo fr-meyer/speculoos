@@ -72,9 +72,14 @@ def _names(value: object, *, field: str) -> tuple[str, ...]:
         return ()
     if not isinstance(value, (list, tuple, set, frozenset)):
         raise ValueError(f"integration train {field} must be a sequence")
-    names = {_text(item) for item in value if _text(item)}
-    if any("\x00" in item or "\n" in item for item in names):
-        raise ValueError(f"integration train {field} contains unsafe values")
+    names: set[str] = set()
+    for item in value:
+        name = _text(item)
+        if not isinstance(item, str) or not name:
+            raise ValueError(f"integration train {field} contains empty or non-string values")
+        if "\x00" in name or "\n" in name:
+            raise ValueError(f"integration train {field} contains unsafe values")
+        names.add(name)
     return tuple(sorted(names))
 
 
@@ -83,10 +88,15 @@ def _commands(value: object, *, field: str) -> tuple[str, ...]:
         return ()
     if not isinstance(value, (list, tuple)):
         raise ValueError(f"integration train {field} must be a sequence")
-    result = tuple(_text(item) for item in value if _text(item))
-    if any("\n" in item or "\x00" in item for item in result):
-        raise ValueError(f"integration train {field} contains unsafe commands")
-    return tuple(sorted(set(result)))
+    commands: set[str] = set()
+    for item in value:
+        command = _text(item)
+        if not isinstance(item, str) or not command:
+            raise ValueError(f"integration train {field} contains empty or non-string values")
+        if "\n" in command or "\x00" in command:
+            raise ValueError(f"integration train {field} contains unsafe commands")
+        commands.add(command)
+    return tuple(sorted(commands))
 
 
 def _path_overlap(left: str, right: str) -> bool:

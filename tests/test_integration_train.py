@@ -144,6 +144,21 @@ class IntegrationTrainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsafe path"):
             plan_integration_train([lane("task-a", HEAD_A, changed_paths=["../secret"])], train_base_sha256=BASE)
 
+    def test_validation_evidence_entries_must_be_non_empty_strings(self) -> None:
+        valid_entries = {
+            "shared_barriers": "schema",
+            "impacted_tests": "tests/test_task-a.py",
+            "validation_commands": "test-task-a",
+        }
+        for field, valid_entry in valid_entries.items():
+            for invalid_entry in (123, None, "", "   "):
+                with self.subTest(field=field, invalid_entry=invalid_entry):
+                    with self.assertRaisesRegex(ValueError, "contains empty or non-string values"):
+                        plan_integration_train(
+                            [lane("task-a", HEAD_A, **{field: [valid_entry, invalid_entry]})],
+                            train_base_sha256=BASE,
+                        )
+
     def test_mapping_is_replay_stable_and_contains_all_gates(self) -> None:
         plan = plan_integration_train([lane("task-a", HEAD_A)], train_base_sha256=BASE)
         payload = plan.as_dict()
