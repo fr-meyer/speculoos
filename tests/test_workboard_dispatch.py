@@ -172,10 +172,13 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertIn("existing_workspace_required", plan.operation_for("task-a").blockers)
 
     def test_running_and_stale_attempts_reconcile_without_dispatch(self) -> None:
+        admitted_lease = self.pool.decision_for("task-a").lease_id
         running = plan_workboard_dispatch(
             self.pool,
             card_mappings=[self.mapping],
-            observed_attempts=[self.attempt()],
+            observed_attempts=[
+                {**self.attempt(), "lease_id": admitted_lease}
+            ],
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True, heartbeat_timeout_seconds=20),
             now=110,
         )
@@ -185,12 +188,59 @@ class WorkboardDispatchTests(unittest.TestCase):
         stale = plan_workboard_dispatch(
             self.pool,
             card_mappings=[self.mapping],
-            observed_attempts=[self.attempt(started_at=0, last_heartbeat_at=50)],
+            observed_attempts=[
+                {
+                    **self.attempt(started_at=0, last_heartbeat_at=50),
+                    "lease_id": admitted_lease,
+                }
+            ],
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True, heartbeat_timeout_seconds=20),
             now=110,
         )
         self.assertEqual(stale.operation_for("task-a").reason, "stale_attempt")
         self.assertEqual(stale.operation_for("task-a").payload["desired_status"], "failed")
+
+    def test_admitted_running_attempt_requires_exact_identity(self) -> None:
+        admitted_lease = self.pool.decision_for("task-a").lease_id
+        for observations in (
+            [{**self.attempt(), "lease_id": "lease-foreign"}],
+            [
+                self.attempt(
+                    status="failed",
+                    attempt=1,
+                    attempt_id="attempt-1",
+                    started_at=80,
+                    last_heartbeat_at=90,
+                ),
+                {
+                    **self.attempt(
+                        attempt=2,
+                        attempt_id="attempt-2",
+                        started_at=90,
+                    ),
+                    "lease_id": admitted_lease,
+                },
+            ],
+        ):
+            with self.subTest(observations=observations):
+                plan = plan_workboard_dispatch(
+                    self.pool,
+                    card_mappings=[self.mapping],
+                    observed_attempts=observations,
+                    policy=WorkboardDispatchPolicy(
+                        max_dispatch=1,
+                        allow_dispatch=True,
+                        heartbeat_timeout_seconds=20,
+                    ),
+                    now=110,
+                )
+                operation = plan.operation_for("task-a")
+                self.assertEqual(operation.action, "blocked")
+                self.assertEqual(
+                    operation.reason,
+                    "admitted_attempt_identity_mismatch",
+                )
+                self.assertEqual(plan.reconciliations, ())
 
     def test_non_admitted_attempt_requires_exact_reconciliation_authority(self) -> None:
         empty_pool = plan_worker_admission(

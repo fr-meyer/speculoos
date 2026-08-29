@@ -606,6 +606,32 @@ def plan_workboard_dispatch(
             )
             continue
         current = task_attempts[-1] if task_attempts else None
+        if (
+            current is not None
+            and current.status == "running"
+            and task_id in pool_plan.admitted_task_ids
+        ):
+            admission_decision = pool_plan.decision_for(task_id)
+            if (
+                admission_decision.attempt != current.attempt
+                or admission_decision.lease_id != current.lease_id
+            ):
+                operations.append(
+                    DispatchOperation(
+                        task_id,
+                        "blocked",
+                        "admitted_attempt_identity_mismatch",
+                        (
+                            f"admitted_attempt:{admission_decision.attempt or 'missing'}",
+                            f"admitted_lease:{admission_decision.lease_id or 'missing'}",
+                            f"observed_attempt:{current.attempt}",
+                            f"observed_lease:{current.lease_id}",
+                        ),
+                        card_id=mapping.card_id,
+                        attempt_id=current.attempt_id,
+                    )
+                )
+                continue
         if current is not None and task_id not in pool_plan.admitted_task_ids:
             reconciliation_decision = reconciliation_decisions.get(task_id)
             exact_reconciliation_authority = (
