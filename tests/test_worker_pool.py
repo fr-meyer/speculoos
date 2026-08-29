@@ -850,6 +850,16 @@ class WorkerPoolTests(unittest.TestCase):
                     ],
                 }
             )
+        with self.assertRaisesRegex(ValueError, "resource claim is duplicated"):
+            AdmissionCandidate.from_mapping(
+                {
+                    **valid,
+                    "resource_claims": [
+                        {"name": "gpu", "mode": "shared"},
+                        {"name": "gpu", "mode": "shared"},
+                    ],
+                }
+            )
 
     def test_candidate_digest_is_bound_to_admission_claims(self) -> None:
         candidate = self.candidate("bound", resources=["cpu"])
@@ -1331,6 +1341,14 @@ class WorkerPoolTests(unittest.TestCase):
             self._direct_candidate("gpu-task", resource_claims=(("gpu", "invalid"),))
         with self.assertRaisesRegex(ValueError, "mode is unsupported"):
             self._direct_candidate("gpu-task", resource_claims=(("gpu", ""),))
+        with self.assertRaisesRegex(ValueError, "resource claim is duplicated"):
+            self._direct_candidate(
+                "gpu-task",
+                resource_claims=(
+                    ("gpu", "shared"),
+                    ("gpu", "shared"),
+                ),
+            )
 
         first = self._direct_candidate(
             "first", resource_claims=(("gpu", "exclusive"),)

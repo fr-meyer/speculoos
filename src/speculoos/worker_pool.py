@@ -68,9 +68,13 @@ def _parse_resource_claims(value: object, *, task_id: str) -> tuple[tuple[str, s
             raise ValueError(f"worker pool resource claim name is required for {task_id}")
         if mode not in RESOURCE_CLAIM_MODES:
             raise ValueError(f"worker pool resource claim mode is unsupported for {task_id}")
-        if name in claims and claims[name] != mode:
+        if name in claims:
+            if claims[name] != mode:
+                raise ValueError(
+                    f"worker pool resource claim mode is conflicting for {task_id}: {name}"
+                )
             raise ValueError(
-                f"worker pool resource claim mode is conflicting for {task_id}: {name}"
+                f"worker pool resource claim is duplicated for {task_id}: {name}"
             )
         claims[name] = mode
     return tuple(sorted(claims.items()))
@@ -89,9 +93,13 @@ def _validated_resource_claims(
             raise ValueError(f"worker pool resource claim name is required for {task_id}")
         if mode not in RESOURCE_CLAIM_MODES:
             raise ValueError(f"worker pool resource claim mode is unsupported for {task_id}")
-        if name in claims and claims[name] != mode:
+        if name in claims:
+            if claims[name] != mode:
+                raise ValueError(
+                    f"worker pool resource claim mode is conflicting for {task_id}: {name}"
+                )
             raise ValueError(
-                f"worker pool resource claim mode is conflicting for {task_id}: {name}"
+                f"worker pool resource claim is duplicated for {task_id}: {name}"
             )
         claims[name] = mode
     return tuple(sorted(claims.items()))
