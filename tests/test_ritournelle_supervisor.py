@@ -475,6 +475,16 @@ class RitournelleSupervisorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "active lease cannot be matched"):
             run_supervisor([TaskLane("other")], state=state)
 
+    def test_replayed_event_without_matching_lease_fails_closed(self) -> None:
+        lane = TaskLane("lane-a")
+        state = SupervisorState(event_ids=(f"{lane.identity}:attempt:1",))
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "selected attempt event already exists without an active lease",
+        ):
+            run_supervisor([lane], state=state)
+
     def test_expired_lease_is_serialized_and_released_before_readmission(self) -> None:
         lane = TaskLane("lane-a")
         state = SupervisorState(

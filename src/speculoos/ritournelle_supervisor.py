@@ -748,7 +748,10 @@ def run_supervisor(
             next_attempts[lane.task_id] = attempt
             event_id = f"{lane.identity}:attempt:{attempt}"
             if event_id in next_events:
-                continue
+                raise ValueError(
+                    "ritournelle supervisor selected attempt event already "
+                    f"exists without an active lease for {lane.task_id}"
+                )
             next_events.add(event_id)
             # Planning only issues a lease. Terminal evidence is consumed on a
             # later call by _reconcile_active_results against that saved lease.
