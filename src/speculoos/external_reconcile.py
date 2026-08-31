@@ -179,10 +179,23 @@ class ExternalAction:
         normalized_project = _safe(project_id, field="project_id")
         normalized_task = _safe(task_id, field="task_id")
         normalized_head = _head(expected_head_sha, field="expected_head_sha")
-        if payload_sha256 is None:
-            normalized_payload = canonical_payload_sha256(payload if payload is not None else {})
+        supplied_digest = None if payload_sha256 is None else _text(payload_sha256)
+        if not supplied_digest:
+            normalized_payload = canonical_payload_sha256(
+                payload if payload is not None else {}
+            )
         else:
-            normalized_payload = _digest(payload_sha256, field="payload_sha256", allow_empty=True)
+            normalized_payload = _digest(
+                supplied_digest,
+                field="payload_sha256",
+                allow_empty=False,
+            )
+            if payload is not None:
+                actual_payload = canonical_payload_sha256(payload)
+                if actual_payload != normalized_payload:
+                    raise ValueError(
+                        "external reconciliation payload_sha256 does not match payload"
+                    )
         derived_key = make_idempotency_key(
             normalized_repository,
             normalized_project,

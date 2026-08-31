@@ -124,6 +124,37 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(restored.idempotency_key, direct.idempotency_key)
         self.assertNotEqual(direct.payload_sha256, "")
 
+    def test_empty_payload_digest_still_binds_supplied_payload(self) -> None:
+        fields = {
+            "repository": "repo/project",
+            "project_id": "project",
+            "task_id": "task",
+            "kind": "review",
+            "expected_head_sha": HEAD,
+        }
+        left_payload = {"title": "one"}
+        right_payload = {"title": "two"}
+        hashed = ExternalAction.create(**fields, payload=left_payload)
+        empty_digest = ExternalAction.create(
+            **fields,
+            payload=left_payload,
+            payload_sha256="",
+        )
+        other_empty = ExternalAction.create(
+            **fields,
+            payload=right_payload,
+            payload_sha256="",
+        )
+        self.assertEqual(empty_digest.payload_sha256, hashed.payload_sha256)
+        self.assertEqual(empty_digest.idempotency_key, hashed.idempotency_key)
+        self.assertNotEqual(empty_digest.idempotency_key, other_empty.idempotency_key)
+        with self.assertRaisesRegex(ValueError, "does not match payload"):
+            ExternalAction.create(
+                **fields,
+                payload=left_payload,
+                payload_sha256=PAYLOAD,
+            )
+
     def test_replay_is_contiguous_deterministic_and_preserves_latest_outcome(self) -> None:
         action = self.action()
         events = [self.event(1, action=action, status="started"), self.event(2, action=action, status="completed")]
