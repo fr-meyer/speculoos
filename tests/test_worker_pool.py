@@ -883,6 +883,26 @@ class WorkerPoolTests(unittest.TestCase):
                     "contract_sha256": baseline.contract_sha256,
                 }
             )
+        forged = "a" * 64
+        with self.assertRaisesRegex(ValueError, "not bound to admission claims"):
+            AdmissionCandidate(
+                task_id="bound",
+                priority=2,
+                critical_path=0,
+                wait_cycles=0,
+                budget_cost=1,
+                resources=("cpu",),
+                contract_sha256=forged,
+            )
+        direct = AdmissionCandidate(
+            task_id="bound",
+            priority=2,
+            critical_path=0,
+            wait_cycles=0,
+            budget_cost=1,
+            resources=("cpu",),
+        )
+        self.assertEqual(direct.contract_sha256, direct.admission_claims_sha256)
 
     def test_from_contract_round_trips_distinct_full_contract_digest(self) -> None:
         contract = {

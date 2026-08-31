@@ -308,6 +308,12 @@ class AdmissionCandidate:
             )
             object.__setattr__(self, "resources", tuple(name for name, _mode in claims))
             object.__setattr__(self, "resource_claims", claims)
+        derived_contract_sha256 = self.admission_claims_sha256
+        if contract_sha256 and contract_sha256 != derived_contract_sha256:
+            raise ValueError(
+                f"worker pool contract_sha256 is not bound to admission claims for {self.task_id}"
+            )
+        object.__setattr__(self, "contract_sha256", derived_contract_sha256)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "AdmissionCandidate":
