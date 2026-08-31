@@ -230,7 +230,7 @@ class ExternalReconciliationTests(unittest.TestCase):
             status="absent",
             remote_id="",
             head_sha="",
-            payload_sha256=PAYLOAD,
+            payload_sha256="",
         )
         plan = self.reconcile([action], journal_events=journal, observations=[observation])
         decision = plan.decision_for(action.action_id)
@@ -240,6 +240,31 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertIn("inspect_remote_before_retry", decision.blockers)
         self.assertEqual(decision.observed_status, "absent")
         self.assertFalse(plan.external_call_performed)
+
+    def test_absent_remote_observation_rejects_object_evidence(self) -> None:
+        action = self.action()
+        base = {
+            "idempotency_key": action.idempotency_key,
+            "kind": action.kind,
+            "status": "absent",
+        }
+        for field, value in (
+            ("remote_id", "remote-1"),
+            ("head_sha", HEAD),
+            ("payload_sha256", PAYLOAD),
+        ):
+            with self.subTest(field=field, construction="mapping"):
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "absent remote observation cannot include object evidence",
+                ):
+                    self.reconcile([action], observations=[{**base, field: value}])
+            with self.subTest(field=field, construction="typed"):
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "absent remote observation cannot include object evidence",
+                ):
+                    RemoteObservation(**{**base, field: value})
 
     def test_completed_journal_is_terminal_for_every_remote_outcome(self) -> None:
         action = self.action(kind="review")
@@ -256,7 +281,7 @@ class ExternalReconciliationTests(unittest.TestCase):
                         status=status,
                         remote_id="",
                         head_sha="",
-                        payload_sha256=PAYLOAD,
+                        payload_sha256="",
                     )
                 else:
                     observation = self.observation(action, status=status)
@@ -299,7 +324,7 @@ class ExternalReconciliationTests(unittest.TestCase):
             status="absent",
             remote_id="",
             head_sha="",
-            payload_sha256=PAYLOAD,
+            payload_sha256="",
         )
         pending_absent = self.reconcile(
             [action], journal_events=[self.event(1, action=action, status="started")], observations=[absent]

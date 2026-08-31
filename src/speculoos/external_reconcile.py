@@ -462,6 +462,12 @@ class RemoteObservation:
     head_sha: str = ""
     payload_sha256: str = ""
 
+    def __post_init__(self) -> None:
+        if self.status == "absent" and any((self.remote_id, self.head_sha, self.payload_sha256)):
+            raise ValueError(
+                "external reconciliation absent remote observation cannot include object evidence"
+            )
+
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "RemoteObservation":
         raw_status = _text(value.get("status") or value.get("state")) or "absent"

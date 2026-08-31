@@ -447,7 +447,7 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                     status="absent",
                     remote_id="",
                     head_sha="",
-                    payload_sha256=PAYLOAD,
+                    payload_sha256="",
                 )
             ],
             policy=ReconciliationPolicy(max_retry_attempts=2),
