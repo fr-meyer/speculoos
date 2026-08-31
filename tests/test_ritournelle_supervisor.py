@@ -722,14 +722,8 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 "--json",
             ]
         )
-        report = collect_supervisor_run(args)
-        self.assertEqual(report["command"], "ritournelle run")
-        self.assertEqual(report["project_id"], "project-loop")
-        self.assertEqual(report["status"], "blocked")
-        self.assertEqual(report["stop_reason"], "pending")
-        self.assertFalse(report["writes"])
-        self.assertFalse(report["workers_started"])
-        self.assertNotIn("until", report)
+        with self.assertRaisesRegex(ValueError, "bare --task-id lanes; bind task contracts"):
+            collect_supervisor_run(args)
 
         with self.assertRaises(SystemExit):
             build_parser().parse_args(
@@ -750,6 +744,51 @@ class RitournelleSupervisorTests(unittest.TestCase):
             run_supervisor([TaskLane("same"), TaskLane("same")])
         with self.assertRaisesRegex(ValueError, "control is unsupported"):
             run_supervisor([TaskLane("lane")], controls=("execute",))
+
+    def test_cli_run_rejects_multiple_bare_task_ids_without_contracts(self) -> None:
+        class Args:
+            task_ids = ("lane-a", "lane-b")
+            project_id = None
+            policy = None
+            lanes = ()
+            max_parallel = 4
+            max_steps = 100
+            max_attempts = 3
+            max_external_calls = 0
+            max_wall_time_seconds = 3600
+            lease_ttl_seconds = 300
+            pause = False
+            cancel = False
+            kill_switch = False
+
+        with self.assertRaisesRegex(ValueError, "bound task contracts before selecting multiple lanes"):
+            collect_supervisor_run(Args())
+
+    def test_cli_run_uses_bound_contracts_for_conflict_selection(self) -> None:
+        class Args:
+            task_ids = ("lane-a", "lane-b")
+            project_id = "project-loop"
+            policy = None
+            lanes = (
+                TaskLane(task_id="lane-a", write_paths=("shared.txt",)),
+                TaskLane(task_id="lane-b", write_paths=("shared.txt",)),
+            )
+            max_parallel = 4
+            max_steps = 100
+            max_attempts = 3
+            max_external_calls = 0
+            max_wall_time_seconds = 3600
+            lease_ttl_seconds = 300
+            pause = False
+            cancel = False
+            kill_switch = False
+
+        report = collect_supervisor_run(Args())
+        self.assertEqual(report["command"], "ritournelle run")
+        self.assertFalse(report["writes"])
+        selected = set(report.get("selected") or ())
+        self.assertLessEqual(len(selected), 1)
+
 
 
 if __name__ == "__main__":

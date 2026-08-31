@@ -785,10 +785,33 @@ def run_supervisor(
 
 
 def collect_supervisor_run(args: Any) -> dict[str, Any]:
-    """Build a CLI report from explicit task ids; never reads or writes a repo."""
+    """Build a CLI report from bound task contracts; never writes a repo."""
 
     task_ids = tuple(dict.fromkeys(_safe(item, field="task_id") for item in (getattr(args, "task_ids", None) or ())))
-    lanes = tuple(TaskLane(task_id=item) for item in task_ids)
+    project_id = getattr(args, "project_id", None)
+    policy_path = getattr(args, "policy", None)
+    raw_lanes = tuple(getattr(args, "lanes", None) or ())
+    if raw_lanes:
+        lanes = tuple(
+            item if isinstance(item, TaskLane) else TaskLane.from_mapping(item)
+            for item in raw_lanes
+        )
+        if task_ids:
+            wanted = set(task_ids)
+            lanes = tuple(item for item in lanes if item.task_id in wanted)
+            missing = wanted.difference(item.task_id for item in lanes)
+            if missing:
+                raise ValueError("ritournelle run task ids are missing bound contracts")
+    elif project_id or policy_path:
+        raise ValueError(
+            "ritournelle run cannot apply a project policy to bare --task-id lanes; bind task contracts"
+        )
+    elif len(task_ids) > 1:
+        raise ValueError(
+            "ritournelle run requires bound task contracts before selecting multiple lanes"
+        )
+    else:
+        lanes = tuple(TaskLane(task_id=item) for item in task_ids)
     policy = SupervisorPolicy(
         max_parallel=getattr(args, "max_parallel", 4),
         max_steps=getattr(args, "max_steps", 100),
