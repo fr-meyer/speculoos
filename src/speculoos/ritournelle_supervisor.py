@@ -651,9 +651,9 @@ def run_supervisor(
     """Run bounded local supervisor transitions without launching any worker.
 
     ``results`` is an optional deterministic test/adaptor input. When omitted,
-    selected lanes are treated as locally completed proposals; no external
-    action is performed. A resumed state skips completed/blocked task ids and
-    therefore cannot create a second completion event.
+    selected lanes receive pending leases and no terminal result is inferred;
+    no external action is performed. A resumed state skips completed/blocked
+    task ids and therefore cannot create a second completion event.
 
     ``observed_elapsed_seconds`` is an optional caller-supplied monotonic clock
     observation. Resumed adapters use it to expire saved leases without any
@@ -729,6 +729,9 @@ def run_supervisor(
             if not ready:
                 return _report(status="blocked", reason="blocked", next_action="resolve dependency or write conflict blockers", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
             return _report(status="blocked", reason="blocked", next_action="resolve resource or write conflicts", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
+
+        if current.elapsed_seconds + cycle_seconds > policy.max_wall_time_seconds:
+            return _report(status="blocked", reason="wall_time", next_action="resume from the saved state after a bounded restart", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
 
         attempts = current.attempt_map
         external_delta = sum(item.external_actions for item in selected)

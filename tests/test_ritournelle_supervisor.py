@@ -367,6 +367,34 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(dispatched.state.completed, frozenset())
         self.assertIn(lane.task_id, dispatched.state.lease_map)
 
+    def test_projected_cycle_cannot_cross_wall_time_before_leasing(self) -> None:
+        lane = TaskLane("late")
+        state = SupervisorState(elapsed_seconds=3599)
+        policy = SupervisorPolicy(max_wall_time_seconds=3600)
+
+        blocked = run_supervisor(
+            [lane],
+            state=state,
+            policy=policy,
+            cycle_seconds=10,
+        )
+        self.assertEqual(blocked.stop_reason, "wall_time")
+        self.assertEqual(blocked.selected_task_ids, ())
+        self.assertEqual(blocked.dispatched_task_ids, ())
+        self.assertEqual(blocked.state, state)
+        self.assertEqual(blocked.state.active_leases, ())
+        self.assertEqual(blocked.state.steps, 0)
+
+        exact_boundary = run_supervisor(
+            [lane],
+            state=state,
+            policy=policy,
+            cycle_seconds=1,
+        )
+        self.assertEqual(exact_boundary.stop_reason, "pending")
+        self.assertEqual(exact_boundary.state.elapsed_seconds, 3600)
+        self.assertIn(lane.task_id, exact_boundary.state.lease_map)
+
     def test_pending_lease_expires_after_observed_time_on_restart(self) -> None:
         lane = TaskLane("pending")
         policy = SupervisorPolicy(lease_ttl_seconds=10)
