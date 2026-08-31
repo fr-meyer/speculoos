@@ -788,9 +788,9 @@ def collect_supervisor_run(args: Any) -> dict[str, Any]:
     """Build a CLI report from bound task contracts; never writes a repo."""
 
     task_ids = tuple(dict.fromkeys(_safe(item, field="task_id") for item in (getattr(args, "task_ids", None) or ())))
-    project_id = getattr(args, "project_id", None)
-    policy_path = getattr(args, "policy", None)
     raw_lanes = tuple(getattr(args, "lanes", None) or ())
+    if not raw_lanes and not task_ids:
+        raise ValueError("ritournelle run requires at least one --task-id or --lane contract")
     if raw_lanes:
         lanes = tuple(
             item if isinstance(item, TaskLane) else TaskLane.from_mapping(item)

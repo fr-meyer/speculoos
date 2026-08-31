@@ -2604,7 +2604,7 @@ def ritournelle_command(args: Namespace) -> int:
         "status": "blocked",
         "facts": {},
         "warnings": [],
-        "blockers": ["ritournelle command needs a subcommand such as project-init or step"],
+        "blockers": ["ritournelle command needs a subcommand such as project-init, run, or step"],
         "checks": [_check("ritournelle_subcommand", "blocked", "missing")],
     }
     emit_report(report, bool(getattr(args, "json", False)))

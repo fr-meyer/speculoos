@@ -766,6 +766,26 @@ class RitournelleSupervisorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "control is unsupported"):
             run_supervisor([TaskLane("lane")], controls=("execute",))
 
+
+    def test_cli_run_rejects_empty_selection(self) -> None:
+        class Args:
+            task_ids = ()
+            project_id = "project-loop"
+            policy = None
+            lanes = ()
+            max_parallel = 4
+            max_steps = 100
+            max_attempts = 3
+            max_external_calls = 0
+            max_wall_time_seconds = 3600
+            lease_ttl_seconds = 300
+            pause = False
+            cancel = False
+            kill_switch = False
+
+        with self.assertRaisesRegex(ValueError, "at least one --task-id or --lane contract"):
+            collect_supervisor_run(Args())
+
     def test_cli_run_rejects_multiple_bare_task_ids_without_contracts(self) -> None:
         class Args:
             task_ids = ("lane-a", "lane-b")
