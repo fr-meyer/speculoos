@@ -711,8 +711,11 @@ def plan_reconciliation(
                     blockers.append("remote_head_missing")
                 elif remote.head_sha != action.expected_head_sha:
                     blockers.append(f"remote_head:{remote.head_sha}!={action.expected_head_sha}")
-            if action.payload_sha256 and remote.payload_sha256 and remote.payload_sha256 != action.payload_sha256:
-                blockers.append("remote_payload_drift")
+            if action.payload_sha256 and remote.status in REMOTE_OBJECT_STATUSES:
+                if not remote.payload_sha256:
+                    blockers.append("remote_payload_missing")
+                elif remote.payload_sha256 != action.payload_sha256:
+                    blockers.append("remote_payload_drift")
 
         if blockers:
             decisions.append(

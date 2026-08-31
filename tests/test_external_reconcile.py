@@ -252,6 +252,23 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(decision.outcome, "completed")
         self.assertEqual(plan.as_dict()["mutation_performed"], False)
 
+    def test_completed_remote_without_payload_digest_is_unbound(self) -> None:
+        action = self.action(kind="review")
+        observation = RemoteObservation(
+            idempotency_key=action.idempotency_key,
+            kind=action.kind,
+            status="completed",
+            remote_id="remote-1",
+            head_sha=HEAD,
+            payload_sha256="",
+        )
+        plan = self.reconcile([action], observations=[observation])
+        decision = plan.decision_for(action.action_id)
+        self.assertEqual(decision.action, "blocked")
+        self.assertIn("remote_payload_missing", decision.blockers)
+        self.assertFalse(plan.mutation_performed)
+        self.assertFalse(plan.external_call_performed)
+
     def test_completed_journal_with_explicit_absent_requires_inspection(self) -> None:
         action = self.action(kind="review")
         journal = [self.event(1, action=action, status="started"), self.event(2, action=action, status="completed")]
