@@ -151,6 +151,7 @@ class IntegrationLane:
     impacted_tests: tuple[str, ...]
     validation_commands: tuple[str, ...]
     integration_class: str
+    status: str = ""
     priority: int = 0
 
     @classmethod
@@ -194,6 +195,7 @@ class IntegrationLane:
             impacted_tests=_names(raw_tests, field=f"impacted_tests for {task_id}"),
             validation_commands=_commands(raw_commands, field=f"validation_commands for {task_id}"),
             integration_class=lane_class,
+            status=_text(value.get("status") or value.get("lifecycle_status")),
             priority=_non_negative(value.get("priority"), field=f"priority for {task_id}"),
         )
 
@@ -212,6 +214,7 @@ class IntegrationLane:
             "impacted_tests": list(self.impacted_tests),
             "validation_commands": list(self.validation_commands),
             "integration_class": self.integration_class,
+            "status": self.status,
             "priority": self.priority,
         }
 
@@ -355,6 +358,8 @@ def plan_integration_train(
         blockers: list[str] = []
         if lane.base_sha256 != train_base_sha:
             blockers.append("stale_base")
+        if lane.status not in _VALID_STATUSES:
+            blockers.append("lane_status_ineligible")
         if lane.review_status not in _VALID_REVIEW_STATUSES:
             blockers.append("review_missing")
         if policy.require_exact_review and lane.reviewed_head_sha256 != lane.head_sha256:

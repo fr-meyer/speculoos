@@ -27,6 +27,7 @@ def lane(task_id: str, head: str, **overrides: object) -> dict[str, object]:
         "shared_barriers": [],
         "impacted_tests": [f"tests/test_{task_id}.py"],
         "validation_commands": [f"test-{task_id}"],
+        "status": "ready",
     }
     value.update(overrides)
     return value
@@ -41,6 +42,24 @@ class IntegrationTrainTests(unittest.TestCase):
         self.assertFalse(plan.mutation_performed)
         self.assertFalse(plan.integration_performed)
         self.assertEqual(plan.accepted_task_ids, ("task-a",))
+
+
+    def test_ineligible_lifecycle_status_is_blocked_before_batching(self) -> None:
+        for status in ("failed", "blocked", "cancelled", "rejected", ""):
+            with self.subTest(status=status):
+                plan = plan_integration_train(
+                    [lane("task-a", HEAD_A, status=status)],
+                    train_base_sha256=BASE,
+                )
+                self.assertEqual(plan.accepted_task_ids, ())
+                self.assertEqual(plan.decisions[0].action, "blocked")
+                self.assertIn("lane_status_ineligible", plan.decisions[0].blockers)
+
+        ready = plan_integration_train(
+            [lane("task-a", HEAD_A, status="accepted")],
+            train_base_sha256=BASE,
+        )
+        self.assertEqual(ready.accepted_task_ids, ("task-a",))
 
     def test_disjoint_lanes_share_one_deterministic_batch(self) -> None:
         left = plan_integration_train(
