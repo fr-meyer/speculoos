@@ -8,6 +8,7 @@ monolithic block to :mod:`speculoos.cli`.
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -250,6 +251,17 @@ def _build_ritournelle_step_parser(
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
 
+
+def _parse_lane_json(value: str) -> dict[str, object]:
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise argparse.ArgumentTypeError(f"lane must be JSON: {exc.msg}") from exc
+    if not isinstance(parsed, dict):
+        raise argparse.ArgumentTypeError("lane must be a JSON object")
+    return parsed
+
+
 def _build_ritournelle_run_parser(
     parser: argparse.ArgumentParser,
     add_common_repo_options: Callable[[argparse.ArgumentParser], None],
@@ -274,6 +286,14 @@ def _build_ritournelle_run_parser(
         default=[],
         dest="task_ids",
         help="Explicit ready task id for a provider-free dogfood run. Repeatable.",
+    )
+    parser.add_argument(
+        "--lane",
+        action="append",
+        default=[],
+        dest="lanes",
+        type=_parse_lane_json,
+        help="JSON TaskLane contract object. Repeatable. Required when selecting multiple task ids.",
     )
     parser.add_argument("--max-parallel", type=int, default=4)
     parser.add_argument("--max-steps", type=int, default=100)

@@ -802,10 +802,6 @@ def collect_supervisor_run(args: Any) -> dict[str, Any]:
             missing = wanted.difference(item.task_id for item in lanes)
             if missing:
                 raise ValueError("ritournelle run task ids are missing bound contracts")
-    elif project_id or policy_path:
-        raise ValueError(
-            "ritournelle run cannot apply a project policy to bare --task-id lanes; bind task contracts"
-        )
     elif len(task_ids) > 1:
         raise ValueError(
             "ritournelle run requires bound task contracts before selecting multiple lanes"

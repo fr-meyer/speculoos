@@ -717,13 +717,34 @@ class RitournelleSupervisorTests(unittest.TestCase):
                 "3",
                 "--task-id",
                 "lane-a",
-                "--task-id",
-                "lane-b",
                 "--json",
             ]
         )
-        with self.assertRaisesRegex(ValueError, "bare --task-id lanes; bind task contracts"):
-            collect_supervisor_run(args)
+        report = collect_supervisor_run(args)
+        self.assertEqual(report["command"], "ritournelle run")
+        self.assertEqual(report["project_id"], "project-loop")
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["stop_reason"], "pending")
+        self.assertFalse(report["writes"])
+        self.assertFalse(report["workers_started"])
+        self.assertNotIn("until", report)
+
+        bound = build_parser().parse_args(
+            [
+                "ritournelle",
+                "run",
+                "--project",
+                "project-loop",
+                "--lane",
+                '{"task_id":"lane-a","write_paths":["a.txt"]}',
+                "--lane",
+                '{"task_id":"lane-b","write_paths":["b.txt"]}',
+                "--json",
+            ]
+        )
+        bound_report = collect_supervisor_run(bound)
+        self.assertFalse(bound_report["writes"])
+        self.assertLessEqual(len(set(bound_report.get("selected") or ())), 2)
 
         with self.assertRaises(SystemExit):
             build_parser().parse_args(
