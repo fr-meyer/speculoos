@@ -585,13 +585,11 @@ def _reject_unleased_terminal_results(
     result_statuses: Mapping[str, str],
     result_evidence: Mapping[str, tuple[int, str]],
 ) -> None:
-    """Terminal evidence must close an active lease or replay it exactly."""
+    """Pending or terminal evidence must bind an active lease or replay it exactly."""
 
     leased = set(state.lease_map)
     lanes_by_id = {lane.task_id: lane for lane in lanes}
     for task_id, status in result_statuses.items():
-        if status == "pending":
-            continue
         if task_id not in result_evidence:
             raise ValueError(
                 f"ritournelle supervisor terminal result for {task_id} "

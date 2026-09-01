@@ -202,7 +202,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertEqual(exhausted.stop_reason, "max_attempts")
 
     def test_pending_and_failed_lane_results_stop_with_safe_next_action(self) -> None:
-        pending = run_supervisor([TaskLane("pending")], results={"pending": "pending"})
+        pending = run_supervisor([TaskLane("pending")])
         self.assertEqual(pending.stop_reason, "pending")
         self.assertIn("inspect", pending.next_safe_action)
 
@@ -266,14 +266,14 @@ class RitournelleSupervisorTests(unittest.TestCase):
         self.assertNotIn("retry", still_blocked.state.completed)
 
     def test_pending_lane_cannot_be_readmitted_from_saved_state(self) -> None:
-        first = run_supervisor([TaskLane("pending")], results={"pending": "pending"})
+        first = run_supervisor([TaskLane("pending")])
         resumed = run_supervisor([TaskLane("pending")], state=first.state)
         self.assertEqual(resumed.stop_reason, "blocked")
         self.assertNotIn("pending", resumed.selected_task_ids)
 
     def test_active_lease_consumes_exact_terminal_result_on_restart(self) -> None:
         lane = TaskLane("pending")
-        first = run_supervisor([lane], results={lane.task_id: "pending"})
+        first = run_supervisor([lane])
         lease_id = first.state.lease_map[lane.task_id]
         exact_result = {
             "status": "completed",
@@ -317,10 +317,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
                         results={dependency.task_id: terminal_status},
                     )
 
-        report = run_supervisor(
-            lanes,
-            results={dependency.task_id: "pending"},
-        )
+        report = run_supervisor(lanes)
         self.assertEqual(report.stop_reason, "pending")
         self.assertEqual(report.state.completed, frozenset())
         self.assertEqual(report.state.attempt_map[dependency.task_id], 1)
@@ -354,6 +351,29 @@ class RitournelleSupervisorTests(unittest.TestCase):
                         lanes,
                         results={dependency.task_id: untrusted_result},
                     )
+
+    def test_pending_observation_requires_an_active_lease(self) -> None:
+        lane = TaskLane("pending")
+        with self.assertRaisesRegex(
+            ValueError, "requires attempt and lease evidence"
+        ):
+            run_supervisor([lane], results={lane.task_id: "pending"})
+
+        with self.assertRaisesRegex(ValueError, "requires an active lease"):
+            run_supervisor(
+                [lane],
+                results={lane.task_id: self.terminal_result(lane, "pending")},
+            )
+
+        first = run_supervisor([lane])
+        bound = run_supervisor(
+            [lane],
+            state=first.state,
+            results=self.exact_results(first.state, {lane.task_id: "pending"}),
+        )
+        self.assertEqual(bound.stop_reason, "blocked")
+        self.assertEqual(bound.state.lease_map, first.state.lease_map)
+        self.assertNotIn(lane.task_id, bound.selected_task_ids)
 
     def test_precomputed_terminal_result_cannot_complete_fresh_dispatch(self) -> None:
         lane = TaskLane("fresh")
@@ -398,7 +418,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
     def test_pending_lease_expires_after_observed_time_on_restart(self) -> None:
         lane = TaskLane("pending")
         policy = SupervisorPolicy(lease_ttl_seconds=10)
-        first = run_supervisor([lane], policy=policy, results={lane.task_id: "pending"})
+        first = run_supervisor([lane], policy=policy)
         self.assertEqual(first.state.elapsed_seconds, 1)
         self.assertEqual(first.state.lease_expirations, ((lane.task_id, 10),))
 
@@ -406,7 +426,6 @@ class RitournelleSupervisorTests(unittest.TestCase):
             [lane],
             state=first.state.canonical_payload,
             policy=policy,
-            results={lane.task_id: "pending"},
             observed_elapsed_seconds=10,
         )
         self.assertEqual(readmitted.stop_reason, "pending")
@@ -430,9 +449,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
     def test_terminal_result_at_or_after_lease_expiry_is_rejected(self) -> None:
         lane = TaskLane("lease-race")
         policy = SupervisorPolicy(lease_ttl_seconds=10)
-        first = run_supervisor(
-            [lane], policy=policy, results={lane.task_id: "pending"}
-        )
+        first = run_supervisor([lane], policy=policy)
         result = {
             "status": "completed",
             "attempt": 1,
