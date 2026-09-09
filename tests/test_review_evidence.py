@@ -309,6 +309,20 @@ class ReviewEvidenceTests(unittest.TestCase):
             ["mergeguez", "pr-state", "speculoos", "33", "--expected-sha", "a" * 40, "--json"],
         )
 
+    def test_project_token_restriction_blocks_before_broker_execution(self) -> None:
+        args = self.args(
+            self.make_repo(),
+            broker_with_project_token=True,
+            repo_slug="fr-meyer/openclaw",
+            expected_target_repository="openclaw/openclaw",
+            broker_repo="openclaw",
+        )
+        with patch("speculoos.github_pr_state.subprocess.run") as run:
+            payload, error = _run_broker(args, "33")
+        run.assert_not_called()
+        self.assertIsNone(payload)
+        self.assertEqual(error, "cross-repository PR readback cannot use the project-scoped token lane")
+
     def test_live_check_accepts_policy_resolved_cross_fork_identity(self) -> None:
         repo = self.make_repo(github_status="pending-live-read")
         payload = self.broker_payload()

@@ -80,6 +80,18 @@ def _repository_matches(left: str, right: str) -> bool:
     return bool(left and right and left.lower() == right.lower())
 
 
+def _declared_cross_repository(args: Namespace) -> bool:
+    expected_source_repository = _canonical_repository(getattr(args, "repo_slug", None))
+    explicit_target_repository = _canonical_repository(
+        getattr(args, "expected_target_repository", None) or getattr(args, "expected_target_repo", None)
+    )
+    return bool(
+        expected_source_repository
+        and explicit_target_repository
+        and not _repository_matches(expected_source_repository, explicit_target_repository)
+    )
+
+
 def _author_payload(payload: dict[str, Any]) -> dict[str, Any]:
     author = payload.get("author")
     if isinstance(author, dict):
@@ -325,6 +337,8 @@ def _mergeguez_evidence(payload: dict[str, Any], checks_payload: dict[str, Any],
 
 
 def _run_broker(args: Namespace, pr_number: str) -> tuple[dict[str, Any] | None, str | None]:
+    if getattr(args, "broker_with_project_token", False) and _declared_cross_repository(args):
+        return None, "cross-repository PR readback cannot use the project-scoped token lane"
     broker = getattr(args, "broker_command", None) or "mergeguez"
     command = [broker, "pr-state", _broker_repo_alias(args), pr_number]
     expected_head_sha = _safe_text(getattr(args, "expected_head_sha", None)).lower()
