@@ -66,30 +66,66 @@ def _safe_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
 
 
-def _canonical_repository(value: object) -> str:
+def _repository_identity(value: object) -> tuple[str, bool]:
+    """Return (canonical owner/name, malformed).
+
+    Absent or blank values are ("", False). A present non-canonical value is
+    ("", True) so callers can fail closed instead of falling back.
+    """
+
     if isinstance(value, dict):
+        if not any(key in value for key in ("full_name", "repo", "name")):
+            return "", False
         value = value.get("full_name") or value.get("repo") or value.get("name")
+    if value is None:
+        return "", False
     repository = _safe_text(value).strip("/")
+    if not repository:
+        return "", False
     if not REPOSITORY_RE.fullmatch(repository):
-        return ""
+        return "", True
     owner, name = repository.split("/", 1)
-    return f"{owner}/{name}"
+    return f"{owner}/{name}", False
+
+
+def _first_repository(*values: object) -> tuple[str, bool]:
+    for value in values:
+        canonical, malformed = _repository_identity(value)
+        if malformed:
+            return "", True
+        if canonical:
+            return canonical, False
+    return "", False
+
+
+def _optional_repository(value: object, *, fallback: str = "") -> tuple[str, bool]:
+    canonical, malformed = _repository_identity(value)
+    if malformed:
+        return "", True
+    return canonical or fallback, False
+
+
+def _explicit_target_repository(args: Namespace) -> tuple[str, bool]:
+    canonical, malformed = _repository_identity(getattr(args, "expected_target_repository", None))
+    if malformed or canonical:
+        return canonical, malformed
+    return _repository_identity(getattr(args, "expected_target_repo", None))
 
 
 def _repository_matches(left: str, right: str) -> bool:
     return bool(left and right and left.lower() == right.lower())
 
 
-def _declared_cross_repository(args: Namespace) -> bool:
-    expected_source_repository = _canonical_repository(getattr(args, "repo_slug", None))
-    explicit_target_repository = _canonical_repository(
-        getattr(args, "expected_target_repository", None) or getattr(args, "expected_target_repo", None)
-    )
-    return bool(
-        expected_source_repository
-        and explicit_target_repository
-        and not _repository_matches(expected_source_repository, explicit_target_repository)
-    )
+def _project_token_broker_error(args: Namespace) -> str | None:
+    if not getattr(args, "broker_with_project_token", False):
+        return None
+    source, source_malformed = _repository_identity(getattr(args, "repo_slug", None))
+    target, target_malformed = _explicit_target_repository(args)
+    if source_malformed or target_malformed or not source or not target:
+        return "project-scoped token lane requires a canonical target repository that matches the source"
+    if not _repository_matches(source, target):
+        return "cross-repository PR readback cannot use the project-scoped token lane"
+    return None
 
 
 def _author_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -337,8 +373,9 @@ def _mergeguez_evidence(payload: dict[str, Any], checks_payload: dict[str, Any],
 
 
 def _run_broker(args: Namespace, pr_number: str) -> tuple[dict[str, Any] | None, str | None]:
-    if getattr(args, "broker_with_project_token", False) and _declared_cross_repository(args):
-        return None, "cross-repository PR readback cannot use the project-scoped token lane"
+    token_error = _project_token_broker_error(args)
+    if token_error:
+        return None, token_error
     broker = getattr(args, "broker_command", None) or "mergeguez"
     command = [broker, "pr-state", _broker_repo_alias(args), pr_number]
     expected_head_sha = _safe_text(getattr(args, "expected_head_sha", None)).lower()
@@ -423,15 +460,21 @@ def collect_github_pr_state(
     base_sha = _safe_text(base.get("sha")).lower()
     head_ref = _safe_text(head.get("ref"))
     head_sha = _safe_text(head.get("sha")).lower()
-    payload_repository = _canonical_repository(payload.get("repo"))
-    base_repository = _canonical_repository(base.get("repo") or base.get("repository"))
-    head_repository = _canonical_repository(head.get("repo") or head.get("repository"))
-    target_repository = _canonical_repository(payload.get("target_repository")) or payload_repository
-    source_repository = _canonical_repository(payload.get("source_repository")) or head_repository
-    expected_source_repository = _canonical_repository(getattr(args, "repo_slug", None))
-    explicit_target_repository = _canonical_repository(
-        getattr(args, "expected_target_repository", None) or getattr(args, "expected_target_repo", None)
+    payload_repository, payload_malformed = _repository_identity(payload.get("repo"))
+    base_repository, base_malformed = _first_repository(base.get("repo"), base.get("repository"))
+    head_repository, head_malformed = _first_repository(head.get("repo"), head.get("repository"))
+    target_repository, target_malformed = _optional_repository(
+        payload.get("target_repository"),
+        fallback=payload_repository,
     )
+    source_repository, source_malformed = _optional_repository(
+        payload.get("source_repository"),
+        fallback=head_repository,
+    )
+    expected_source_repository, expected_source_malformed = _repository_identity(
+        getattr(args, "repo_slug", None)
+    )
+    explicit_target_repository, explicit_target_malformed = _explicit_target_repository(args)
     base_owner = _safe_text(base.get("owner")) or (
         base_repository.split("/", 1)[0] if base_repository else ""
     )
@@ -504,15 +547,21 @@ def collect_github_pr_state(
         checks.append(_check("live_pr_draft", "passed", "not draft"))
 
     identity_blockers: list[str] = []
-    for label, repository in (
-        ("broker repository", payload_repository),
-        ("target repository", target_repository),
-        ("source repository", source_repository),
-        ("base repository", base_repository),
-        ("head repository", head_repository),
+    for label, repository, malformed in (
+        ("broker repository", payload_repository, payload_malformed),
+        ("target repository", target_repository, target_malformed),
+        ("source repository", source_repository, source_malformed),
+        ("base repository", base_repository, base_malformed),
+        ("head repository", head_repository, head_malformed),
     ):
-        if not repository:
+        if malformed:
+            identity_blockers.append(f"live PR {label} identity is malformed")
+        elif not repository:
             identity_blockers.append(f"live PR {label} is missing or not canonical owner/name")
+    if expected_source_malformed:
+        identity_blockers.append("live PR expected source repository identity is malformed")
+    if explicit_target_malformed:
+        identity_blockers.append("live PR expected target repository identity is malformed")
     if target_repository and base_repository and not _repository_matches(target_repository, base_repository):
         identity_blockers.append(
             f"live PR target/base repository mismatch: target {target_repository}, base {base_repository}"

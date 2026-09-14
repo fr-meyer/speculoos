@@ -323,6 +323,106 @@ class ReviewEvidenceTests(unittest.TestCase):
         self.assertIsNone(payload)
         self.assertEqual(error, "cross-repository PR readback cannot use the project-scoped token lane")
 
+    def test_project_token_restriction_blocks_unspecified_target_before_broker_execution(self) -> None:
+        args = self.args(self.make_repo(), broker_with_project_token=True)
+        with patch("speculoos.github_pr_state.subprocess.run") as run:
+            payload, error = _run_broker(args, "33")
+        run.assert_not_called()
+        self.assertIsNone(payload)
+        self.assertEqual(
+            error,
+            "project-scoped token lane requires a canonical target repository that matches the source",
+        )
+
+    def test_project_token_restriction_blocks_invalid_target_before_broker_execution(self) -> None:
+        args = self.args(
+            self.make_repo(),
+            broker_with_project_token=True,
+            expected_target_repository="not-a-canonical-repo",
+            expected_target_repo="fr-meyer/speculoos",
+        )
+        with patch("speculoos.github_pr_state.subprocess.run") as run:
+            payload, error = _run_broker(args, "33")
+        run.assert_not_called()
+        self.assertIsNone(payload)
+        self.assertEqual(
+            error,
+            "project-scoped token lane requires a canonical target repository that matches the source",
+        )
+
+    def test_project_token_allows_broker_when_canonical_target_matches_source(self) -> None:
+        result = SimpleNamespace(returncode=0, stdout=json.dumps(self.broker_payload()), stderr="")
+        args = self.args(
+            self.make_repo(),
+            broker_with_project_token=True,
+            expected_target_repository="fr-meyer/speculoos",
+        )
+        with patch("speculoos.github_pr_state.subprocess.run", return_value=result) as run:
+            payload, error = _run_broker(args, "33")
+        self.assertIsNone(error)
+        self.assertIsInstance(payload, dict)
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "mergeguez",
+                "pr-state",
+                "speculoos",
+                "33",
+                "--expected-sha",
+                "a" * 40,
+                "--with-project-token",
+                "--json",
+            ],
+        )
+
+    def test_live_check_does_not_replace_malformed_target_with_fallback(self) -> None:
+        payload = self.broker_payload()
+        payload["target_repository"] = "not/a/canonical/repo"
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("live PR target repository identity is malformed", blockers)
+        self.assertNotIn("live PR target/base repository mismatch", blockers)
+        self.assertEqual(report["facts"]["live_pr_target_repository"], "unknown")
+
+    def test_live_check_does_not_replace_malformed_source_with_fallback(self) -> None:
+        payload = self.broker_payload()
+        payload["source_repository"] = "not-a-canonical-repo"
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
+        self.assertEqual(exit_code, 1)
+        blockers = " ".join(report["blockers"])
+        self.assertIn("live PR source repository identity is malformed", blockers)
+        self.assertEqual(report["facts"]["live_pr_source_repository"], "unknown")
+
+    def test_live_check_still_uses_fallback_when_target_identity_is_absent(self) -> None:
+        payload = self.broker_payload()
+        payload.pop("target_repository", None)
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(self.make_repo(), live_check=True)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(report["facts"]["live_pr_target_repository"], "fr-meyer/speculoos")
+        identity_check = [
+            check for check in report["checks"] if check["name"] == "live_pr_repository_identity"
+        ][0]
+        self.assertEqual(identity_check["status"], "passed")
+
+    def test_live_check_rejects_malformed_expected_target_without_fallback(self) -> None:
+        payload = self.broker_payload()
+        with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+            exit_code, report = self.run_review_evidence(
+                self.make_repo(),
+                live_check=True,
+                expected_target_repository="not-a-canonical-repo",
+                expected_target_repo="fr-meyer/speculoos",
+            )
+        self.assertEqual(exit_code, 1)
+        self.assertIn(
+            "live PR expected target repository identity is malformed",
+            " ".join(report["blockers"]),
+        )
+
     def test_live_check_accepts_policy_resolved_cross_fork_identity(self) -> None:
         repo = self.make_repo(github_status="pending-live-read")
         payload = self.broker_payload()
