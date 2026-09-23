@@ -443,6 +443,16 @@ class ExternalReconciliationTests(unittest.TestCase):
         self.assertEqual(duplicate.decision_for(action.action_id).reason, "duplicate_remote_state")
         self.assertEqual(duplicate.decision_for(action.action_id).remote_ids, ("remote-1", "remote-2"))
 
+    def test_current_head_repository_normalization_collision_fails_closed(self) -> None:
+        action = self.action()
+        for current_heads in (
+            {action.repository: HEAD, f" {action.repository} ": OTHER_HEAD},
+            {f" {action.repository} ": OTHER_HEAD, action.repository: HEAD},
+        ):
+            with self.subTest(current_heads=current_heads):
+                with self.assertRaisesRegex(ValueError, "duplicate normalized repository"):
+                    self.reconcile([action], current_heads=current_heads)
+
     def test_manual_merge_cleanup_gates_and_orphan_remote_are_explicit(self) -> None:
         merge = self.action(kind="merge")
         merge_plan = self.reconcile([merge], observations=[self.observation(merge, status="failed")])

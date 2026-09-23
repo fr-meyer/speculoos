@@ -904,7 +904,7 @@ class WorkerPoolTests(unittest.TestCase):
         )
         self.assertEqual(direct.contract_sha256, direct.admission_claims_sha256)
 
-    def test_from_contract_round_trips_distinct_full_contract_digest(self) -> None:
+    def test_from_contract_keeps_distinct_full_contract_digest(self) -> None:
         contract = {
             "task_id": "bound",
             "episode_id": "bound",
@@ -923,11 +923,8 @@ class WorkerPoolTests(unittest.TestCase):
         self.assertNotEqual(
             candidate.normalized_contract_sha256, candidate.contract_sha256
         )
-        restored = AdmissionCandidate.from_mapping(candidate.canonical_payload())
-        self.assertEqual(restored, candidate)
-        self.assertEqual(
-            restored.normalized_contract_sha256, candidate.normalized_contract_sha256
-        )
+        with self.assertRaisesRegex(ValueError, "requires verified scheduler contracts"):
+            AdmissionCandidate.from_mapping(candidate.canonical_payload())
         changed = AdmissionCandidate.from_contract(
             {**contract, "exclusive_write_paths": ["src/changed.py"]}
         )
@@ -987,6 +984,16 @@ class WorkerPoolTests(unittest.TestCase):
             changed_resources.decision_for("task-a").reason, "contract_identity_mismatch"
         )
 
+    def test_raw_frontier_rejects_unverified_normalized_contract_digest(self) -> None:
+        candidate = {
+            **self.candidate("task-a"),
+            "normalized_contract_sha256": "e" * 64,
+        }
+        with self.assertRaisesRegex(ValueError, "requires verified scheduler contracts"):
+            plan_worker_admission(
+                [candidate], policy=WorkerPoolPolicy(max_workers=1), now=100
+            )
+
     def test_mapping_candidates_keep_admission_digest_as_dispatch_identity(self) -> None:
         candidate = self.candidate("task-a")
         plan = plan_worker_admission(
@@ -1022,13 +1029,22 @@ class WorkerPoolTests(unittest.TestCase):
         )
 
         policy = WorkerPoolPolicy(max_workers=1)
+        original_frontier = select_ready_frontier(
+            [contract], policy=SchedulerPolicy(max_parallel=1)
+        )
+        changed_contract = {**contract, "exclusive_write_paths": ["src/changed.py"]}
+        changed_frontier = select_ready_frontier(
+            [changed_contract], policy=SchedulerPolicy(max_parallel=1)
+        )
         original_plan = plan_worker_admission(
-            [original.canonical_payload()],
+            original_frontier,
+            contracts=[contract],
             policy=policy,
             now=100,
         )
         changed_plan = plan_worker_admission(
-            [changed.canonical_payload()],
+            changed_frontier,
+            contracts=[changed_contract],
             policy=policy,
             now=100,
         )
@@ -1046,7 +1062,8 @@ class WorkerPoolTests(unittest.TestCase):
         )
 
         mismatched = plan_worker_admission(
-            [original.canonical_payload()],
+            original_frontier,
+            contracts=[contract],
             policy=policy,
             now=300,
             active_attempts=[
@@ -1059,7 +1076,8 @@ class WorkerPoolTests(unittest.TestCase):
         )
 
         matched = plan_worker_admission(
-            [original.canonical_payload()],
+            original_frontier,
+            contracts=[contract],
             policy=policy,
             now=300,
             active_attempts=[

@@ -643,7 +643,12 @@ def _parse_actions(actions: Iterable[ExternalAction | Mapping[str, Any]]) -> tup
 def _parse_heads(current_heads: Mapping[str, str] | None) -> dict[str, str]:
     normalized: dict[str, str] = {}
     for repository, head in (current_heads or {}).items():
-        normalized[_safe(repository, field="current repository")] = _head(head, field="current head_sha", allow_empty=False)
+        canonical_repository = _safe(repository, field="current repository")
+        if canonical_repository in normalized:
+            raise ValueError(
+                f"external reconciliation current_heads contain duplicate normalized repository: {canonical_repository}"
+            )
+        normalized[canonical_repository] = _head(head, field="current head_sha", allow_empty=False)
     return normalized
 
 

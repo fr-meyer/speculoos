@@ -373,11 +373,11 @@ class AdmissionCandidate:
             raise ValueError(
                 f"worker pool normalized_contract_sha256 is invalid for {task_id}"
             )
-        return replace(
-            candidate,
-            contract_sha256=derived_contract_sha256,
-            normalized_contract_sha256=supplied_normalized,
-        )
+        if supplied_normalized:
+            raise ValueError(
+                f"worker pool normalized_contract_sha256 requires verified scheduler contracts for {task_id}"
+            )
+        return replace(candidate, contract_sha256=derived_contract_sha256)
 
     @classmethod
     def from_contract(cls, contract: Mapping[str, Any], *, queue_position: int = 0) -> "AdmissionCandidate":
