@@ -13,9 +13,9 @@ observed Workboard attempts. The result is replay-stable and includes:
 
 - bounded dispatch proposals keyed by the existing card idempotency key;
 - explicit missing-card, missing-workspace, and card-identity blockers;
-- running/stale attempt reconciliation using heartbeat deadlines;
+- running attempt reconciliation and stale-heartbeat detection;
 - duplicate-attempt rejection;
-- proof and closeout gates before Speculoos can treat an attempt as complete;
+- fail-closed admission and verified-stop blockers before closeout or retry;
 - immutable `plan_sha256`, `mutation_performed: false`, and
   `dispatch_performed: false` fields.
 
@@ -32,6 +32,14 @@ authority must also list the matching action in `allowed_actions`.
 
 Application requires a writer implementing only the scoped methods. It must
 not be used as a substitute for Speculoos status or closeout verification.
+A stale heartbeat is insufficient proof that a worker stopped, so the planner
+never marks that attempt failed. A failed or cancelled Workboard status alone
+cannot authorize a retry. A `passed` Workboard proof alone cannot close a
+completed card, including one whose observed closeout status says `closed`.
+The operational adapter must read the Workboard task/run/session ledger and
+claim heartbeat, verify the previous worker stopped before retry, and read back
+canonical Manège admission evidence before card completion. Until that adapter
+exists, these transitions remain blocked rather than issuing writer operations.
 
 Existing worktrees are required by default. Workboard-managed worktree
 creation is intentionally outside this seam so Manège/Speculoos do not create
