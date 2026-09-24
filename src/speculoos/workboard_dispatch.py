@@ -11,15 +11,18 @@ from __future__ import annotations
 
 import os
 import posixpath
+import re
 import stat
+import subprocess
 import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
+from .workboard_receipt import DispatchReceiptContext, persist_dispatch_intent
 
-WORKBOARD_DISPATCH_INTERFACE_VERSION = "5"
+WORKBOARD_DISPATCH_INTERFACE_VERSION = "6"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
 WORKBOARD_RECONCILE_ACTION = "workboard_dispatch_reconcile"
 _VALID_ATTEMPT_STATUSES = {"running", "completed", "failed", "cancelled"}
@@ -969,12 +972,81 @@ def _open_dispatch_workspace(
     ) from last_error
 
 
+def _trusted_git_executable() -> str:
+    """Use a root-owned Git binary reached only through trusted directories."""
+
+    for candidate in ("/usr/bin/git", "/bin/git"):
+        try:
+            executable = os.path.realpath(candidate, strict=True)
+            metadata = os.stat(executable)
+            if (
+                not stat.S_ISREG(metadata.st_mode)
+                or metadata.st_uid != 0
+                or metadata.st_mode & 0o022
+                or not metadata.st_mode & 0o111
+            ):
+                continue
+            directory = os.path.dirname(executable)
+            while True:
+                parent = os.stat(directory)
+                if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
+                    break
+                if directory == "/":
+                    return executable
+                directory = os.path.dirname(directory)
+        except (OSError, ValueError):
+            continue
+    raise PermissionError("Workboard dispatch requires a trusted system Git executable")
+
+
+def _workspace_git_head(workspace: VerifiedWorkspace) -> str:
+    """Read HEAD through the held directory descriptor with Git overrides removed."""
+
+    git_executable = _trusted_git_executable()
+    environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+    try:
+        result = subprocess.run(
+            [git_executable, "rev-parse", "--verify", "HEAD"],
+            cwd=workspace.descriptor_path,
+            pass_fds=(workspace.directory_fd,),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise PermissionError("Workboard dispatch cannot verify live workspace HEAD") from exc
+    head = result.stdout.strip()
+    if result.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise PermissionError("Workboard dispatch requires a valid live Git HEAD")
+    try:
+        top_level = subprocess.run(
+            [git_executable, "rev-parse", "--show-toplevel"],
+            cwd=workspace.descriptor_path,
+            pass_fds=(workspace.directory_fd,),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        top_stat = os.stat(top_level.stdout.strip()) if top_level.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise PermissionError("Workboard dispatch cannot verify workspace Git root") from exc
+    if top_stat is None or (top_stat.st_dev, top_stat.st_ino) != (workspace.device, workspace.inode):
+        raise PermissionError("Workboard dispatch workspace must be the exact Git worktree root")
+    return head
+
+
 def apply_workboard_dispatch(
     plan: WorkboardDispatchPlan,
     *,
     writer: WorkboardDispatchWriter,
     policy_authority: object,
     workspace_root_fds: Iterable[int] = (),
+    receipt_directory_fd: int | None = None,
+    receipt_contexts: Mapping[str, DispatchReceiptContext] | None = None,
     confirm: bool = False,
 ) -> DispatchResult:
     """Apply dispatch/reconciliation only after explicit policy confirmation."""
@@ -1005,15 +1077,40 @@ def apply_workboard_dispatch(
             )
     if not isinstance(writer, WorkboardDispatchWriter):
         raise TypeError("writer must implement dispatch_card/reconcile_attempt")
+    if plan.dispatches:
+        dispatch_tasks = {operation.task_id for operation in plan.dispatches}
+        if not plan.policy.require_existing_workspace:
+            raise PermissionError("Workboard dispatch requires a verified existing Manège workspace")
+        if (
+            receipt_directory_fd is None
+            or not isinstance(receipt_contexts, Mapping)
+            or set(receipt_contexts) != dispatch_tasks
+            or any(not isinstance(item, DispatchReceiptContext) for item in receipt_contexts.values())
+        ):
+            raise PermissionError("Workboard dispatch requires exact durable receipt contexts")
     dispatched: list[str] = []
     reconciled: list[str] = []
     mutation_performed = False
     dispatch_performed = False
     roots: tuple[_WorkspaceRoot, ...] = ()
     verified_workspaces: dict[str, VerifiedWorkspace] = {}
+    receipt_fd: int | None = None
+    launch_fds: list[int] = []
+    stable_contexts: dict[str, DispatchReceiptContext] = {}
     apply_error: Exception | None = None
     apply_traceback = None
     try:
+        if plan.dispatches:
+            assert receipt_directory_fd is not None and receipt_contexts is not None
+            receipt_fd = os.dup(receipt_directory_fd)
+            for task_id, context in receipt_contexts.items():
+                launch_fd = os.dup(context.launch_evidence_fd)
+                launch_fds.append(launch_fd)
+                stable_contexts[task_id] = DispatchReceiptContext(
+                    context.project_id,
+                    context.reservation_id,
+                    launch_fd,
+                )
         if plan.dispatches and plan.policy.require_existing_workspace:
             roots = _duplicate_workspace_roots(workspace_root_fds)
             for operation in plan.dispatches:
@@ -1025,9 +1122,24 @@ def apply_workboard_dispatch(
             if operation.action == "dispatch":
                 workspace = verified_workspaces.get(operation.task_id)
                 dispatch_payload = dict(operation.payload or {})
-                if workspace is not None:
-                    dispatch_payload["workspace"] = workspace.descriptor_path
-                    dispatch_payload["workspace_identity"] = workspace.canonical_payload
+                if workspace is None or receipt_fd is None:
+                    raise PermissionError("Workboard dispatch has no verified receipt workspace")
+                receipt = persist_dispatch_intent(
+                    directory_fd=receipt_fd,
+                    plan_sha256=plan.plan_sha256,
+                    policy_digest=policy_digest,
+                    operation=operation.canonical_payload,
+                    workspace=workspace.canonical_payload,
+                    context=stable_contexts[operation.task_id],
+                    actual_head_sha=_workspace_git_head(workspace),
+                )
+                dispatch_payload["workspace"] = workspace.descriptor_path
+                dispatch_payload["workspace_identity"] = workspace.canonical_payload
+                dispatch_payload["run_id"] = receipt.run_id
+                dispatch_payload["dispatch_receipt_sha256"] = receipt.sha256
+                dispatch_payload["launch_evidence_sha256"] = receipt.payload["launch_sha256"]
+                dispatch_payload["launch_head_sha"] = receipt.payload["launch_head_sha"]
+                dispatch_payload["runtime_profile_sha256"] = receipt.payload["runtime_profile_sha256"]
                 # Crossing into the writer is the external-mutation boundary.
                 # If it raises, the remote write may still have completed (for
                 # example, a timeout or response-decoding failure after submit),
@@ -1065,6 +1177,16 @@ def apply_workboard_dispatch(
         apply_error = exc
         apply_traceback = exc.__traceback__
     finally:
+        for launch_fd in launch_fds:
+            try:
+                os.close(launch_fd)
+            except OSError:
+                pass
+        if receipt_fd is not None:
+            try:
+                os.close(receipt_fd)
+            except OSError:
+                pass
         for workspace in verified_workspaces.values():
             try:
                 os.close(workspace.directory_fd)
