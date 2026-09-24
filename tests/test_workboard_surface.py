@@ -99,6 +99,19 @@ class WorkboardSurfaceTests(unittest.TestCase):
                 existing_card_ids={"a": "same-card", "b": "same-card"},
             )
 
+    def test_observed_statuses_must_be_safe_ids(self) -> None:
+        for status in ("/home/private", "token=secret", "in progress", "", "x" * 129):
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "status must be a safe id"):
+                plan_workboard_surface(
+                    project_id="project", contracts=[self.contract("task")],
+                    observed_statuses={"task": status},
+                )
+        with self.assertRaisesRegex(ValueError, "status must be a safe id"):
+            plan_workboard_surface(
+                project_id="project", contracts=[self.contract("task")],
+                observed_statuses={"unknown": "/home/private"},
+            )
+
     def test_no_sensitive_configuration_is_emitted(self) -> None:
         plan = plan_workboard_surface(project_id="project", contracts=[self.contract("a")])
         payload = str(plan.as_dict()).lower()

@@ -202,6 +202,7 @@ class SyncResult:
     dispatch_performed: bool
     policy_digest: str
     plan_sha256: str
+    indeterminate_operation: CardSyncOperation | None
 
 
 class WorkboardSyncPartialFailure(RuntimeError):
@@ -463,14 +464,21 @@ def apply_workboard_card_sync(
         raise TypeError("writer must implement card-only create_card/update_card")
     created: list[str] = []
     updated: list[str] = []
+    assigned_card_ids = set(plan.unmanaged_card_ids)
+    assigned_card_ids.update(card_id for item in plan.operations for card_id in item.card_ids)
     mutation_performed = False
+    current_operation: CardSyncOperation | None = None
     try:
         for operation in plan.operations:
+            current_operation = operation
             if operation.action == "create":
                 mutation_performed = True
-                card_id = writer.create_card(operation.spec.payload)
+                card_id = _text(writer.create_card(operation.spec.payload))
                 if not _safe_external_id(card_id):
                     raise RuntimeError("Workboard writer returned an unsafe card id")
+                if card_id in assigned_card_ids:
+                    raise RuntimeError("Workboard writer returned a duplicate card id")
+                assigned_card_ids.add(card_id)
                 created.append(card_id)
             elif operation.action == "update":
                 mutation_performed = True
@@ -483,12 +491,14 @@ def apply_workboard_card_sync(
     except Exception as exc:
         if mutation_performed:
             result = SyncResult(
-                tuple(created), tuple(updated), True, False, policy_digest, plan.plan_sha256
+                tuple(created), tuple(updated), True, False, policy_digest, plan.plan_sha256,
+                current_operation,
             )
             raise WorkboardSyncPartialFailure(result) from exc
         raise
     return SyncResult(
-        tuple(created), tuple(updated), mutation_performed, False, policy_digest, plan.plan_sha256
+        tuple(created), tuple(updated), mutation_performed, False, policy_digest, plan.plan_sha256,
+        None,
     )
 
 

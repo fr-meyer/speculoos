@@ -287,7 +287,79 @@ class WorkboardSyncTests(unittest.TestCase):
             )
         self.assertEqual(caught.exception.result.created_card_ids, ("card-1",))
         self.assertTrue(caught.exception.result.mutation_performed)
+        self.assertEqual(caught.exception.result.indeterminate_operation.action, "create")
+        self.assertEqual(caught.exception.result.indeterminate_operation.spec.task_id, "b")
         self.assertEqual(len(writer.created), 2)
+
+    def test_writer_duplicate_card_id_is_indeterminate(self) -> None:
+        plan = plan_workboard_card_sync(
+            repo_slug="fr-meyer/speculoos", project_id="project",
+            contracts=[self.contract("a"), self.contract("b")],
+        )
+
+        class DuplicateWriter(FakeWriter):
+            def create_card(self, payload: dict[str, object]) -> str:
+                super().create_card(payload)
+                return "same-card"
+
+        writer = DuplicateWriter()
+        with self.assertRaises(WorkboardSyncPartialFailure) as caught:
+            apply_workboard_card_sync(plan, writer=writer, policy_authority=self.policy(plan), confirm=True)
+        self.assertIn("duplicate card id", str(caught.exception.__cause__))
+        self.assertEqual(caught.exception.result.created_card_ids, ("same-card",))
+        self.assertEqual(caught.exception.result.indeterminate_operation.spec.task_id, "b")
+        self.assertEqual(len(writer.created), 2)
+
+    def test_writer_cannot_reuse_an_observed_card_id(self) -> None:
+        contract_a = self.contract("a")
+        contract_b = self.contract("b")
+        key_b = idempotency_key(
+            repo_slug="fr-meyer/speculoos", project_id="project", task_id="b",
+            contract_sha256=task_contract_payload_sha256(contract_b),
+        )
+        plan = plan_workboard_card_sync(
+            repo_slug="fr-meyer/speculoos", project_id="project",
+            contracts=[contract_a, contract_b],
+            observed_cards=[{"card_id": "existing", "idempotency_key": key_b, "status": "planned"}],
+        )
+
+        class ReusingWriter(FakeWriter):
+            def create_card(self, payload: dict[str, object]) -> str:
+                super().create_card(payload)
+                return "existing"
+
+        with self.assertRaises(WorkboardSyncPartialFailure) as caught:
+            apply_workboard_card_sync(
+                plan, writer=ReusingWriter(), policy_authority=self.policy(plan), confirm=True
+            )
+        self.assertIn("duplicate card id", str(caught.exception.__cause__))
+        self.assertEqual(caught.exception.result.created_card_ids, ())
+        self.assertEqual(caught.exception.result.indeterminate_operation.spec.task_id, "a")
+
+    def test_update_failure_identifies_indeterminate_operation(self) -> None:
+        contract = self.contract("task")
+        key = idempotency_key(
+            repo_slug="fr-meyer/speculoos", project_id="project", task_id="task",
+            contract_sha256=task_contract_payload_sha256(contract),
+        )
+        plan = plan_workboard_card_sync(
+            repo_slug="fr-meyer/speculoos", project_id="project", contracts=[contract],
+            observed_cards=[{"card_id": "card-current", "idempotency_key": key, "status": "blocked"}],
+        )
+
+        class FailingUpdateWriter(FakeWriter):
+            def update_card(self, card_id: str, payload: dict[str, object]) -> None:
+                super().update_card(card_id, payload)
+                raise OSError("readback failed after update")
+
+        writer = FailingUpdateWriter()
+        with self.assertRaises(WorkboardSyncPartialFailure) as caught:
+            apply_workboard_card_sync(plan, writer=writer, policy_authority=self.policy(plan), confirm=True)
+        self.assertEqual(caught.exception.result.updated_card_ids, ())
+        self.assertEqual(caught.exception.result.indeterminate_operation.action, "update")
+        self.assertEqual(caught.exception.result.indeterminate_operation.spec.task_id, "task")
+        self.assertEqual(caught.exception.result.indeterminate_operation.card_ids, ("card-current",))
+        self.assertEqual(len(writer.updated), 1)
 
     def test_duplicate_observed_card_identity_fails_closed(self) -> None:
         with self.assertRaisesRegex(ValueError, "card ids must be unique"):

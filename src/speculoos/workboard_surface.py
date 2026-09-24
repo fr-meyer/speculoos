@@ -115,7 +115,20 @@ def plan_workboard_surface(
     if not TASK_ID_RE.fullmatch(project_id):
         raise ValueError("project_id must be a safe id")
     existing_card_ids = existing_card_ids or {}
-    observed_statuses = observed_statuses or {}
+    if observed_statuses is None:
+        observed_statuses = {}
+    if not isinstance(observed_statuses, Mapping):
+        raise ValueError("observed Workboard statuses must be a task-to-status mapping")
+    safe_observed_statuses: dict[str, str] = {}
+    for task_id, value in observed_statuses.items():
+        if not isinstance(task_id, str) or not TASK_ID_RE.fullmatch(task_id):
+            raise ValueError("observed Workboard status task_id must be a safe id")
+        if value is None:
+            continue
+        status = _text(value)
+        if len(status) > 128 or not TASK_ID_RE.fullmatch(status):
+            raise ValueError("observed Workboard status must be a safe id")
+        safe_observed_statuses[task_id] = status
     parsed: list[tuple[str, str, str, str | None]] = []
     for contract in contracts:
         if not isinstance(contract, Mapping):
@@ -163,7 +176,7 @@ def plan_workboard_surface(
     )
     reconciliations: list[SurfaceReconciliation] = []
     for binding in registry.bindings:
-        observed = observed_statuses.get(binding.task_id)
+        observed = safe_observed_statuses.get(binding.task_id)
         if binding.replaceable_id is None:
             action, reason = "create_plan", "no local card identity is recorded"
         elif observed is None:

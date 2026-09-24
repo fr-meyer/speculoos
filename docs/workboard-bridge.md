@@ -91,12 +91,12 @@ digest, and each create/update payload through `allowed_operation_digests`.
 Plan integrity is checked again before any write. The injected
 writer exposes only `create_card` and `update_card`; there is deliberately no
 dispatch method. Duplicate mappings, missing authority, missing confirmation,
-unsafe returned ids, and status ambiguity fail closed. A no-op result reports
-no mutation. A writer error after a possible write raises a partial-failure
-result with the known created/updated ids and indeterminate current operation.
-The current
-implementation uses no live Workboard client; a later adapter may supply one
-behind this gate.
+unsafe or duplicate returned ids, and status ambiguity fail closed. A no-op
+result reports no mutation. A writer error after a possible write raises a
+partial-failure result with the known created/updated ids and the exact
+indeterminate current operation. Observed statuses in read-only surface reports
+must be bounded safe IDs. The current implementation uses no live Workboard
+client; a later adapter may supply one behind this gate.
 
 The live transport adapter and Manège admission handoff belong to later bridge
 slices. Worker success cannot complete a card before successful Speculoos
