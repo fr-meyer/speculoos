@@ -74,6 +74,14 @@ that the model and output were attested. The operational adapter must still
 bind the real task/run/session, canonical model/output digests, verified stop,
 and Manège admission before completion or retry.
 
+`read_dispatch_intent` is the no-write restart readback for one exact run id.
+It accepts only a private owned directory and a single regular, owned receipt
+with canonical bytes, a closed schema, a matching content digest, and the
+deterministic attempt identity. A missing, partial, altered, or unsafe file
+cannot be treated as a successful dispatch. The readback returns the recorded
+intent only; the operational adapter must compare it with Workboard's actual
+card, launch, run, session, and claim ledger before reporting a start or retry.
+
 ## Surface contract v1
 
 `speculoos.workboard_surface` is a no-write adapter contract. Speculoos remains

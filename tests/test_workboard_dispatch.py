@@ -25,6 +25,7 @@ from speculoos.workboard_receipt import (
     DispatchReceiptContext,
     WorkboardDispatchReplay,
     build_dispatch_intent,
+    read_dispatch_intent,
 )
 
 
@@ -1161,6 +1162,11 @@ class WorkboardDispatchTests(unittest.TestCase):
             recorded = json.load(handle)
         self.assertEqual(recorded["run_id"], run_id)
         self.assertNotIn(self.workspace, json.dumps(recorded))
+        loaded = read_dispatch_intent(
+            directory_fd=receipt_args["receipt_directory_fd"], run_id=run_id
+        )
+        self.assertEqual(loaded.payload, recorded)
+        self.assertEqual(loaded.sha256, recorded["receipt_sha256"])
         with self.assertRaises(WorkboardDispatchReplay):
             apply_workboard_dispatch(
                 plan,
@@ -1170,6 +1176,63 @@ class WorkboardDispatchTests(unittest.TestCase):
                 **receipt_args,
                 confirm=True,
             )
+        self.assertEqual(len(writer.dispatched), 1)
+
+    def test_receipt_readback_rejects_tamper_and_unsafe_file(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        receipt_args = self.receipt_args(plan)
+        apply_workboard_dispatch(
+            plan,
+            writer=writer,
+            policy_authority=self.authority_for(plan),
+            workspace_root_fds=[self.workspace_root_fd],
+            **receipt_args,
+            confirm=True,
+        )
+        directory_fd = receipt_args["receipt_directory_fd"]
+        run_id = writer.dispatched[0]["run_id"]
+        name = f"{run_id}.json"
+        with self.assertRaisesRegex(ValueError, "run_id is invalid"):
+            read_dispatch_intent(directory_fd=directory_fd, run_id="../escape")
+        public_dir = tempfile.TemporaryDirectory(prefix="speculoos-public-receipts-")
+        self.addCleanup(public_dir.cleanup)
+        os.chmod(public_dir.name, 0o755)
+        with self.assertRaisesRegex(PermissionError, "directory must be private"):
+            public_fd = os.open(public_dir.name, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                read_dispatch_intent(directory_fd=public_fd, run_id=run_id)
+            finally:
+                os.close(public_fd)
+
+        os.chmod(name, 0o644, dir_fd=directory_fd)
+        with self.assertRaisesRegex(PermissionError, "file is unsafe"):
+            read_dispatch_intent(directory_fd=directory_fd, run_id=run_id)
+        os.chmod(name, 0o600, dir_fd=directory_fd)
+        original = read_dispatch_intent(directory_fd=directory_fd, run_id=run_id).payload
+        tampered = {**original, "policy_digest": "c" * 64}
+        with open(f"/proc/self/fd/{directory_fd}/{name}", "w", encoding="utf-8") as handle:
+            json.dump(tampered, handle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            handle.write("\n")
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            read_dispatch_intent(directory_fd=directory_fd, run_id=run_id)
+        os.unlink(name, dir_fd=directory_fd)
+        os.symlink("missing-target", name, dir_fd=directory_fd)
+        with self.assertRaises(OSError):
+            read_dispatch_intent(directory_fd=directory_fd, run_id=run_id)
+        os.unlink(name, dir_fd=directory_fd)
+        partial_fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory_fd)
+        try:
+            os.write(partial_fd, b"{broken")
+        finally:
+            os.close(partial_fd)
+        with self.assertRaisesRegex(ValueError, "invalid JSON"):
+            read_dispatch_intent(directory_fd=directory_fd, run_id=run_id)
         self.assertEqual(len(writer.dispatched), 1)
 
     def test_changed_launch_conflicts_with_recorded_attempt(self) -> None:

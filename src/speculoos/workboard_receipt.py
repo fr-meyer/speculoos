@@ -25,6 +25,18 @@ MAX_RECEIPT_BYTES = 8_192
 MAX_ATTEMPT = 10_000
 _SAFE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 _GIT_SHA_RE = re.compile(r"[0-9a-f]{40}\Z")
+_RUN_ID_RE = re.compile(r"wb-[0-9a-f]{40}\Z")
+_RECEIPT_FIELDS = frozenset(
+    {
+        "kind", "schema_version", "project_id", "task_id", "card_id",
+        "contract_sha256", "lease_id", "reservation_id", "attempt",
+        "launch_id", "launch_head_sha", "launch_sha256",
+        "runtime_profile_sha256", "allowed_paths_sha256",
+        "workspace_path_sha256", "workspace_device", "workspace_inode",
+        "run_id", "idempotency_key", "operation_sha256", "plan_sha256",
+        "policy_digest", "dispatch_state", "receipt_sha256",
+    }
+)
 
 
 def _safe_id(value: object, field: str) -> str:
@@ -92,6 +104,41 @@ class DispatchIntentReceipt:
 
 class WorkboardDispatchReplay(RuntimeError):
     """A prior intent exists; reconcile Workboard before any new dispatch."""
+
+
+def _run_id_for_attempt(
+    project_id: str, task_id: str, card_id: str, lease_id: str,
+    reservation_id: str, attempt: int,
+) -> str:
+    return "wb-" + canonical_payload_sha256(
+        {
+            "project_id": project_id,
+            "task_id": task_id,
+            "card_id": card_id,
+            "lease_id": lease_id,
+            "reservation_id": reservation_id,
+            "attempt": attempt,
+        }
+    )[:40]
+
+
+def _require_private_directory(directory_fd: int) -> None:
+    if isinstance(directory_fd, bool) or not isinstance(directory_fd, int) or directory_fd < 0:
+        raise PermissionError("Workboard receipt requires a private directory descriptor")
+    directory = os.fstat(directory_fd)
+    if (
+        not stat.S_ISDIR(directory.st_mode)
+        or directory.st_uid != os.geteuid()
+        or directory.st_mode & 0o077
+    ):
+        raise PermissionError("Workboard receipt directory must be private and owned")
+
+
+def _file_identity(metadata: os.stat_result) -> tuple[int, ...]:
+    return (
+        metadata.st_dev, metadata.st_ino, metadata.st_mode, metadata.st_nlink,
+        metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns,
+    )
 
 
 def _launch_facts(fd: int, *, task_id: str) -> dict[str, str]:
@@ -264,16 +311,9 @@ def build_dispatch_intent(
     # The filename must remain stable when mutable launch/workspace facts drift.
     # A changed receipt then conflicts with the existing file instead of
     # creating a second run identity for the same reserved attempt.
-    run_id = "wb-" + canonical_payload_sha256(
-        {
-            "project_id": context.project_id,
-            "task_id": task_id,
-            "card_id": card_id,
-            "lease_id": lease_id,
-            "reservation_id": context.reservation_id,
-            "attempt": attempt,
-        }
-    )[:40]
+    run_id = _run_id_for_attempt(
+        context.project_id, task_id, card_id, lease_id, context.reservation_id, attempt
+    )
     receipt_payload = {
         "kind": RECEIPT_KIND,
         "schema_version": RECEIPT_VERSION,
@@ -301,15 +341,7 @@ def persist_dispatch_intent(
 ) -> DispatchIntentReceipt:
     """Create once and fsync before writer submission; replay never submits."""
 
-    if isinstance(directory_fd, bool) or not isinstance(directory_fd, int) or directory_fd < 0:
-        raise PermissionError("Workboard receipt requires a private directory descriptor")
-    directory = os.fstat(directory_fd)
-    if (
-        not stat.S_ISDIR(directory.st_mode)
-        or directory.st_uid != os.geteuid()
-        or directory.st_mode & 0o077
-    ):
-        raise PermissionError("Workboard receipt directory must be private and owned")
+    _require_private_directory(directory_fd)
     receipt = build_dispatch_intent(
         plan_sha256=plan_sha256,
         policy_digest=policy_digest,
@@ -360,7 +392,83 @@ def persist_dispatch_intent(
     return receipt
 
 
+def read_dispatch_intent(*, directory_fd: int, run_id: str) -> DispatchIntentReceipt:
+    """Read an exact private intent for ledger reconciliation, without dispatching."""
+
+    _require_private_directory(directory_fd)
+    if not isinstance(run_id, str) or not _RUN_ID_RE.fullmatch(run_id):
+        raise ValueError("Workboard receipt run_id is invalid")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(f"{run_id}.json", flags, dir_fd=directory_fd)
+    try:
+        before = os.fstat(fd)
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or before.st_uid != os.geteuid()
+            or before.st_nlink != 1
+            or before.st_mode & 0o077
+            or not 1 <= before.st_size <= MAX_RECEIPT_BYTES
+        ):
+            raise PermissionError("Workboard receipt file is unsafe")
+        raw = os.pread(fd, MAX_RECEIPT_BYTES + 1, 0)
+        after = os.fstat(fd)
+        if len(raw) != before.st_size or _file_identity(before) != _file_identity(after):
+            raise PermissionError("Workboard receipt changed during read")
+    finally:
+        os.close(fd)
+    try:
+        payload = json.loads(
+            raw, object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
+        raise ValueError("Workboard receipt is invalid JSON") from exc
+    if not isinstance(payload, dict) or set(payload) != _RECEIPT_FIELDS:
+        raise ValueError("Workboard receipt schema is not closed")
+    if (
+        payload["kind"] != RECEIPT_KIND
+        or payload["schema_version"] != RECEIPT_VERSION
+        or payload["dispatch_state"] != "intent_recorded_submission_unknown"
+        or payload["run_id"] != run_id
+        or raw != _canonical_bytes(payload)
+    ):
+        raise ValueError("Workboard receipt content is not canonical")
+    project_id = _task_id(payload["project_id"], "project_id")
+    task_id = _task_id(payload["task_id"], "task_id")
+    card_id = _safe_id(payload["card_id"], "card_id")
+    lease_id = _safe_id(payload["lease_id"], "lease_id")
+    reservation_id = _safe_id(payload["reservation_id"], "reservation_id")
+    _safe_id(payload["launch_id"], "launch_id")
+    _safe_id(payload["idempotency_key"], "idempotency_key")
+    if not isinstance(payload["launch_head_sha"], str) or not _GIT_SHA_RE.fullmatch(
+        payload["launch_head_sha"]
+    ):
+        raise ValueError("Workboard receipt launch_head_sha is invalid")
+    for key in (
+        "contract_sha256", "launch_sha256", "runtime_profile_sha256",
+        "allowed_paths_sha256", "workspace_path_sha256", "operation_sha256",
+        "plan_sha256", "policy_digest", "receipt_sha256",
+    ):
+        _sha256(payload[key], key)
+    attempt = payload["attempt"]
+    if isinstance(attempt, bool) or not isinstance(attempt, int) or not 1 <= attempt <= MAX_ATTEMPT:
+        raise ValueError("Workboard receipt attempt is out of bounds")
+    for key in ("workspace_device", "workspace_inode"):
+        value = payload[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"Workboard receipt {key} is invalid")
+    if run_id != _run_id_for_attempt(
+        project_id, task_id, card_id, lease_id, reservation_id, attempt
+    ):
+        raise ValueError("Workboard receipt run identity mismatch")
+    digest = payload["receipt_sha256"]
+    unsigned = {key: value for key, value in payload.items() if key != "receipt_sha256"}
+    if canonical_payload_sha256(unsigned) != digest:
+        raise ValueError("Workboard receipt digest mismatch")
+    return DispatchIntentReceipt(run_id, digest, payload)
+
+
 __all__ = [
     "DispatchIntentReceipt", "DispatchReceiptContext", "WorkboardDispatchReplay",
-    "build_dispatch_intent", "persist_dispatch_intent",
+    "build_dispatch_intent", "persist_dispatch_intent", "read_dispatch_intent",
 ]
