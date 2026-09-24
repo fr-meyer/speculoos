@@ -350,14 +350,18 @@ def plan_workboard_card_sync(
             )
 
     remaining = {spec.task_id: set(spec.parent_task_ids) for spec in specs}
+    ordered_task_ids: list[str] = []
     while remaining:
-        ready = {task_id for task_id, parents in remaining.items() if not parents}
+        ready = sorted(task_id for task_id, parents in remaining.items() if not parents)
         if not ready:
             raise ValueError("workboard sync dependency graph contains a cycle")
+        ordered_task_ids.extend(ready)
         for task_id in ready:
             del remaining[task_id]
         for parents in remaining.values():
             parents.difference_update(ready)
+    task_order = {task_id: index for index, task_id in enumerate(ordered_task_ids)}
+    specs.sort(key=lambda item: task_order[item.task_id])
 
     observed = tuple(ObservedCard.from_mapping(item) for item in observed_cards)
     card_ids = [card.card_id for card in observed]

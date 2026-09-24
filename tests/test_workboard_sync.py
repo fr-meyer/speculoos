@@ -133,6 +133,28 @@ class WorkboardSyncTests(unittest.TestCase):
         self.assertIn("dependency parents differ", by_task["child"].reason)
         self.assertEqual(plan.unmanaged_card_ids, ("card-unmanaged",))
 
+    def test_apply_creates_parents_before_dependent_children(self) -> None:
+        contracts = [self.contract("child", dependencies=["parent"]), self.contract("parent")]
+        plan = plan_workboard_card_sync(
+            repo_slug="fr-meyer/speculoos", project_id="project", contracts=contracts,
+        )
+        self.assertEqual([item.spec.task_id for item in plan.operations], ["parent", "child"])
+
+        class ParentCheckingWriter(FakeWriter):
+            def create_card(self, payload: dict[str, object]) -> str:
+                created_tasks = {item["task_id"] for item in self.created}
+                if not set(payload["parent_task_ids"]).issubset(created_tasks):
+                    raise RuntimeError("parent card is missing")
+                return super().create_card(payload)
+
+        writer = ParentCheckingWriter()
+        result = apply_workboard_card_sync(
+            plan, writer=writer, policy_authority=self.policy(plan), confirm=True,
+        )
+        self.assertEqual([item["task_id"] for item in writer.created], ["parent", "child"])
+        self.assertEqual(result.created_card_ids, ("card-1", "card-2"))
+        self.assertIsNone(result.indeterminate_operation)
+
     def test_duplicate_cards_block_sync(self) -> None:
         contract = self.contract("task")
         key = idempotency_key(

@@ -82,7 +82,8 @@ Duplicate unmanaged keys reject the observed snapshot before any operations
 are planned. Unique unmanaged cards are reported without deletion.
 
 Planning rejects forged or stale contract digests, missing dependency tasks,
-dependency cycles, and duplicate observed card ids.
+dependency cycles, and duplicate observed card ids. Operations follow a
+deterministic dependency order so parent cards are created before children.
 
 Applying a plan is a separate boundary requiring a policy authority that
 allows each exact `workboard_card_sync` operation in the exact plan, plus an
