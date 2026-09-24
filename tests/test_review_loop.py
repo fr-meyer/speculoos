@@ -490,12 +490,14 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                 )
             ],
             observed_attempts=[
-                self.observed_workboard_attempt(
-                    "task-a",
-                    status="failed",
-                    started_at=90,
-                    last_heartbeat_at=90,
-                )
+                {
+                    **self.observed_workboard_attempt(
+                        "task-a",
+                        started_at=90,
+                        last_heartbeat_at=100,
+                    ),
+                    "lease_id": pool.decision_for("task-a").lease_id,
+                }
             ],
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=False),
             now=100,
@@ -563,12 +565,12 @@ class ReviewLoopSafetyTests(unittest.TestCase):
                 {
                     **self.observed_workboard_attempt(
                         "task-b",
-                        status="failed",
                         started_at=90,
-                        last_heartbeat_at=90,
+                        last_heartbeat_at=100,
                         attempt_id="attempt-b",
                     ),
                     "card_id": "card-b",
+                    "lease_id": pool.decision_for("task-b").lease_id,
                 }
             ],
             policy=WorkboardDispatchPolicy(max_dispatch=2, allow_dispatch=True),

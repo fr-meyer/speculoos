@@ -197,8 +197,9 @@ class WorkboardDispatchTests(unittest.TestCase):
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True, heartbeat_timeout_seconds=20),
             now=110,
         )
-        self.assertEqual(stale.operation_for("task-a").reason, "stale_attempt")
-        self.assertEqual(stale.operation_for("task-a").payload["desired_status"], "failed")
+        self.assertEqual(stale.operation_for("task-a").action, "blocked")
+        self.assertEqual(stale.operation_for("task-a").reason, "stale_attempt_requires_verified_stop")
+        self.assertEqual(stale.reconciliations, ())
 
     def test_admitted_running_attempt_requires_exact_identity(self) -> None:
         admitted_lease = self.pool.decision_for("task-a").lease_id
@@ -357,10 +358,10 @@ class WorkboardDispatchTests(unittest.TestCase):
             ),
             now=110,
         )
-        self.assertEqual(authorized.operation_for("task-a").action, "reconcile")
-        self.assertEqual(authorized.operation_for("task-a").reason, "stale_attempt")
+        self.assertEqual(authorized.operation_for("task-a").action, "blocked")
+        self.assertEqual(authorized.operation_for("task-a").reason, "stale_attempt_requires_verified_stop")
 
-    def test_terminal_attempt_dispatches_only_exact_admitted_retry(self) -> None:
+    def test_terminal_attempt_requires_verified_stop_before_retry(self) -> None:
         previous_decision = self.pool.decision_for("task-a")
         observed_failed = {
             **self.attempt(
@@ -377,7 +378,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
             now=110,
         )
-        self.assertEqual(unretried.operation_for("task-a").action, "reconcile")
+        self.assertEqual(unretried.operation_for("task-a").action, "noop")
         self.assertEqual(unretried.operation_for("task-a").reason, "terminal_attempt")
 
         retry_pool = plan_worker_admission(
@@ -417,15 +418,10 @@ class WorkboardDispatchTests(unittest.TestCase):
             now=110,
         )
         operation = retry.operation_for("task-a")
-        self.assertEqual(operation.action, "dispatch")
-        self.assertEqual(operation.reason, "retry_admitted_and_gated")
-        self.assertEqual(operation.payload["attempt"], 2)
-        self.assertEqual(
-            operation.payload["lease_id"],
-            retry_pool.decision_for("task-a").lease_id,
-        )
-        self.assertNotEqual(operation.idempotency_key, self.mapping["idempotency_key"])
-        self.assertEqual(len(operation.idempotency_key or ""), 64)
+        self.assertEqual(operation.action, "blocked")
+        self.assertEqual(operation.reason, "retry_requires_verified_stop")
+        self.assertEqual(retry.dispatches, ())
+        self.assertIn("verified_worker_stop_required", operation.blockers)
 
     def test_proof_and_closeout_gates_are_explicit(self) -> None:
         missing = plan_workboard_dispatch(
@@ -453,7 +449,17 @@ class WorkboardDispatchTests(unittest.TestCase):
             policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
             now=110,
         )
-        self.assertEqual(closeout.operation_for("task-a").reason, "closeout_ready")
+        self.assertEqual(closeout.operation_for("task-a").reason, "admission_required_before_closeout")
+        self.assertEqual(closeout.reconciliations, ())
+        claimed_closed = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[self.attempt(status="completed", proof_status="passed", closeout_status="closed")],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=110,
+        )
+        self.assertEqual(claimed_closed.operation_for("task-a").action, "blocked")
+        self.assertEqual(claimed_closed.operation_for("task-a").reason, "admission_required_before_closeout")
 
     def test_duplicate_attempts_and_card_identity_drift_fail_closed(self) -> None:
         duplicate = plan_workboard_dispatch(
@@ -614,7 +620,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             now=110,
         )
         operation = plan.operation_for("task-a")
-        self.assertEqual(operation.reason, "closeout_ready")
+        self.assertEqual(operation.reason, "admission_required_before_closeout")
         self.assertEqual(operation.attempt_id, "attempt-b")
 
         conflict = plan_workboard_dispatch(
@@ -1024,31 +1030,15 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertIsInstance(invalid_id.exception.__cause__, ValueError)
 
     def test_reconcile_writer_exception_reports_indeterminate_mutation(self) -> None:
-        recovery_pool = plan_worker_admission(
-            [{"task_id": "task-a", "priority": 3, "queue_position": 1}],
-            policy=WorkerPoolPolicy(
-                max_workers=1,
-                heartbeat_timeout_seconds=20,
-            ),
-            now=110,
-            active_attempts=[
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            observed_attempts=[
                 {
-                    "task_id": "task-a",
-                    "worker_id": "worker-a",
-                    "lease_id": "lease-a",
-                    "attempt": 1,
-                    "acquired_at": 0,
-                    "lease_expires_at": 400,
-                    "last_heartbeat_at": 50,
-                    "status": "running",
-                    "resources": [],
+                    **self.attempt(),
+                    "lease_id": self.pool.decision_for("task-a").lease_id,
                 }
             ],
-        )
-        plan = plan_workboard_dispatch(
-            recovery_pool,
-            card_mappings=[self.mapping],
-            observed_attempts=[self.attempt(started_at=0, last_heartbeat_at=50)],
             policy=WorkboardDispatchPolicy(
                 max_dispatch=1,
                 allow_dispatch=True,

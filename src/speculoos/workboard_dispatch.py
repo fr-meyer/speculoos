@@ -660,19 +660,20 @@ def plan_workboard_dispatch(
                     )
                 )
                 continue
-        retrying_terminal = False
         if current is not None:
             if current.status == "running" and now - current.last_heartbeat_at > policy.heartbeat_timeout_seconds:
                 operations.append(
                     DispatchOperation(
                         task_id,
-                        "reconcile",
-                        "stale_attempt",
-                        (f"heartbeat_timeout:{policy.heartbeat_timeout_seconds}",),
+                        "blocked",
+                        "stale_attempt_requires_verified_stop",
+                        (
+                            f"heartbeat_timeout:{policy.heartbeat_timeout_seconds}",
+                            "workboard_task_run_session_and_claim_readback_required",
+                            "verified_worker_stop_required",
+                        ),
                         card_id=mapping.card_id,
                         attempt_id=current.attempt_id,
-                        idempotency_key=mapping.idempotency_key,
-                        payload={"desired_status": "failed", "reason": "stale_heartbeat"},
                     )
                 )
             elif current.status == "completed":
@@ -688,22 +689,16 @@ def plan_workboard_dispatch(
                             attempt_id=current.attempt_id,
                         )
                     )
-                elif current.closeout_status != "closed":
+                else:
                     operations.append(
                         DispatchOperation(
                             task_id,
-                            "reconcile",
-                            "closeout_ready",
-                            ("closeout_pending",),
+                            "blocked",
+                            "admission_required_before_closeout",
+                            ("manege_admit_worker_readback_required",),
                             card_id=mapping.card_id,
                             attempt_id=current.attempt_id,
-                            idempotency_key=mapping.idempotency_key,
-                            payload={"desired_status": "completed", "closeout_status": "closed"},
                         )
-                    )
-                else:
-                    operations.append(
-                        DispatchOperation(task_id, "noop", "closeout_current", (), card_id=mapping.card_id, attempt_id=current.attempt_id)
                     )
             elif current.status in {"failed", "cancelled"}:
                 decision = (
@@ -717,7 +712,19 @@ def plan_workboard_dispatch(
                     and decision.attempt == expected_attempt
                     and decision.lease_id
                 ):
-                    retrying_terminal = True
+                    operations.append(
+                        DispatchOperation(
+                            task_id,
+                            "blocked",
+                            "retry_requires_verified_stop",
+                            (
+                                "workboard_task_run_session_and_claim_readback_required",
+                                "verified_worker_stop_required",
+                            ),
+                            card_id=mapping.card_id,
+                            attempt_id=current.attempt_id,
+                        )
+                    )
                 elif (
                     decision is not None
                     and decision.attempt is not None
@@ -741,13 +748,11 @@ def plan_workboard_dispatch(
                     operations.append(
                         DispatchOperation(
                             task_id,
-                            "reconcile",
+                            "noop",
                             "terminal_attempt",
                             (f"attempt_status:{current.status}",),
                             card_id=mapping.card_id,
                             attempt_id=current.attempt_id,
-                            idempotency_key=mapping.idempotency_key,
-                            payload={"desired_status": current.status},
                         )
                     )
             elif task_id not in pool_plan.admitted_task_ids:
@@ -758,8 +763,7 @@ def plan_workboard_dispatch(
                 operations.append(
                     DispatchOperation(task_id, "reconcile", "attempt_running", (), card_id=mapping.card_id, attempt_id=current.attempt_id, idempotency_key=mapping.idempotency_key)
                 )
-            if not retrying_terminal:
-                continue
+            continue
         if task_id not in pool_plan.admitted_task_ids:
             continue
         decision = pool_plan.decision_for(task_id)
@@ -805,7 +809,7 @@ def plan_workboard_dispatch(
             DispatchOperation(
                 task_id,
                 "dispatch",
-                "retry_admitted_and_gated" if retrying_terminal else "admitted_and_gated",
+                "admitted_and_gated",
                 (),
                 card_id=mapping.card_id,
                 idempotency_key=dispatch_idempotency_key,
