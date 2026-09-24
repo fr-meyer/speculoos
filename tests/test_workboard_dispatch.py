@@ -1249,6 +1249,20 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(linked.accepted_run_id, "worker-run-1")
         self.assertEqual(linked.linked_attempt_id, "worker-run-1")
 
+        terminal = json.loads(json.dumps(accepted))
+        terminal["card"]["status"] = "review"
+        terminal["card"].pop("execution")
+        terminal["card"].pop("runId")
+        terminal["card"].pop("sessionKey")
+        self.assertEqual(inspect_workboard_launch(receipt, terminal).phase, "accepted")
+        terminal["card"]["runId"] = "unrelated-run"
+        with self.assertRaisesRegex(ValueError, "terminal launch association"):
+            inspect_workboard_launch(receipt, terminal)
+        terminal["card"].pop("runId")
+        terminal["card"]["execution"] = {"runId": "unrelated-run"}
+        with self.assertRaisesRegex(ValueError, "terminal execution association"):
+            inspect_workboard_launch(receipt, terminal)
+
         accepted["card"]["metadata"]["claim"]["claimedAt"] = 102
         accepted["card"]["metadata"]["claim"]["lastHeartbeatAt"] = 102
         self.assertFalse(inspect_workboard_launch(receipt, accepted).claim_generation_matches)

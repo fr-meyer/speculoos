@@ -131,7 +131,8 @@ def inspect_workboard_launch(
     if accepted_run is not None:
         accepted_run = _positive_text(accepted_run, "accepted run")
     current_run = accepted_run or expected_key
-    if card.get("status") == "running":
+    card_status = card.get("status")
+    if card_status == "running":
         execution = _object(card.get("execution"), "accepted execution")
         if (
             card.get("runId") != current_run
@@ -140,6 +141,18 @@ def inspect_workboard_launch(
             or execution.get("sessionKey") != accepted_session
         ):
             raise ValueError("Workboard accepted launch association is inconsistent")
+    elif card_status in {"review", "blocked", "done"}:
+        for field, expected in (("runId", current_run), ("sessionKey", accepted_session)):
+            if card.get(field) is not None and card[field] != expected:
+                raise ValueError("Workboard terminal launch association is inconsistent")
+        raw_execution = card.get("execution")
+        if raw_execution is not None:
+            execution = _object(raw_execution, "terminal execution")
+            for field, expected in (("runId", current_run), ("sessionKey", accepted_session)):
+                if execution.get(field) is not None and execution[field] != expected:
+                    raise ValueError("Workboard terminal execution association is inconsistent")
+    else:
+        raise ValueError("Workboard accepted launch card status is unsupported")
     linked_attempts = [
         item for item in attempts if item.get("runId") == current_run
     ]
