@@ -1225,7 +1225,7 @@ class WorkboardDispatchTests(unittest.TestCase):
         }
         observed = inspect_workboard_launch(receipt, prepared)
         self.assertEqual(observed.phase, "prepared")
-        self.assertTrue(observed.claim_generation_matches)
+        self.assertEqual(observed.claim_claimed_at, 90)
         self.assertIsNone(observed.accepted_run_id)
 
         accepted = json.loads(json.dumps(prepared))
@@ -1265,7 +1265,7 @@ class WorkboardDispatchTests(unittest.TestCase):
 
         accepted["card"]["metadata"]["claim"]["claimedAt"] = 102
         accepted["card"]["metadata"]["claim"]["lastHeartbeatAt"] = 102
-        self.assertFalse(inspect_workboard_launch(receipt, accepted).claim_generation_matches)
+        self.assertEqual(inspect_workboard_launch(receipt, accepted).claim_claimed_at, 102)
         accepted["card"]["metadata"]["automation"]["launch"]["provisionalRunId"] = "foreign"
         with self.assertRaisesRegex(ValueError, "different dispatch intent"):
             inspect_workboard_launch(receipt, accepted)

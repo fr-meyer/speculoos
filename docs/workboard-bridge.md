@@ -167,7 +167,9 @@ the surface and card-sync modules above do not implement it.
    prepared launch key from `sha256(cardId + NUL + intentRunId)`, prefixed with
    `workboard:intent:`. `inspect_workboard_launch` compares a private receipt
    with one `workboard.cards.runs` readback, rejecting a different card, launch
-   key, or inconsistent run/session association. A missing launch remains
+   key, or inconsistent run/session association. Claim owner and timestamps
+   are observations only; the launch has no immutable claim-generation id to
+   prove a match. A missing launch remains
    indeterminate. A matching prepared or accepted launch identifies an
    association only; it never proves worker start, verified stop, safe retry,
    or Speculoos admission. The transport must reject an absent or mismatched

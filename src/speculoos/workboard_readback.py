@@ -22,7 +22,7 @@ class WorkboardLaunchReadback:
     accepted_session_key: str | None = None
     linked_attempt_id: str | None = None
     claim_owner_id: str | None = None
-    claim_generation_matches: bool = False
+    claim_claimed_at: int | None = None
 
 
 def _object(value: object, field: str) -> Mapping[str, Any]:
@@ -90,7 +90,7 @@ def inspect_workboard_launch(
     prepared_at = _timestamp(launch.get("preparedAt"), "preparedAt")
 
     claim_owner: str | None = None
-    claim_matches = False
+    claim_claimed_at: int | None = None
     raw_claim = metadata.get("claim")
     if raw_claim is not None:
         claim = _object(raw_claim, "claim")
@@ -99,7 +99,7 @@ def inspect_workboard_launch(
         heartbeat_at = _timestamp(claim.get("lastHeartbeatAt"), "claim heartbeat")
         if heartbeat_at < claimed_at:
             raise ValueError("Workboard claim heartbeat predates its claim")
-        claim_matches = claimed_at <= prepared_at
+        claim_claimed_at = claimed_at
 
     if phase == "prepared":
         execution = _object(card.get("execution"), "prepared execution")
@@ -112,7 +112,7 @@ def inspect_workboard_launch(
             raise ValueError("Workboard prepared launch association is inconsistent")
         return WorkboardLaunchReadback(
             phase, expected_key, claim_owner_id=claim_owner,
-            claim_generation_matches=claim_matches,
+            claim_claimed_at=claim_claimed_at,
         )
 
     if phase == "failed":
@@ -120,7 +120,7 @@ def inspect_workboard_launch(
             raise ValueError("Workboard launch failure predates preparation")
         return WorkboardLaunchReadback(
             phase, expected_key, claim_owner_id=claim_owner,
-            claim_generation_matches=claim_matches,
+            claim_claimed_at=claim_claimed_at,
         )
 
     accepted_at = _timestamp(launch.get("acceptedAt"), "acceptedAt")
@@ -166,7 +166,7 @@ def inspect_workboard_launch(
             raise ValueError("Workboard linked attempt session is inconsistent")
     return WorkboardLaunchReadback(
         phase, expected_key, accepted_run, accepted_session, linked_id,
-        claim_owner, claim_matches,
+        claim_owner, claim_claimed_at,
     )
 
 
