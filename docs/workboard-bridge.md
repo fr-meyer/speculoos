@@ -36,3 +36,96 @@ not be used as a substitute for Speculoos status or closeout verification.
 Existing worktrees are required by default. Workboard-managed worktree
 creation is intentionally outside this seam so Manège/Speculoos do not create
 dual ownership of a workspace.
+
+## Surface contract v1
+
+`speculoos.workboard_surface` is a no-write adapter contract. Speculoos remains
+the authority for project artifacts, task contracts, status, dependencies,
+validation, reservations, review, integration, and advancement. Workboard card
+state is only a replaceable operational mapping and later evidence surface.
+
+For each project task, the adapter derives one stable `workboard-<digest>` key
+from:
+
+- the Workboard surface name;
+- the Speculoos project id;
+- the task id; and
+- the verified task-contract payload SHA-256 digest.
+
+The digest is derived from the contract payload, excluding its self-describing
+identity. Every supplied contract digest must match that derived value. A
+checksum identifies content; it does not grant write authority. Reusing one
+observed card id for multiple tasks is rejected.
+
+An observed Workboard card id is optional and replaceable. Replacing that id
+does not change the stable key. `plan_workboard_surface` produces mapping and
+reconciliation reports only; `status_workboard_surface` is also read-only.
+Neither function calls Workboard, writes a card, dispatches a worker, or
+changes source status. A status mismatch is reported as drift, with the
+Speculoos status remaining authoritative.
+
+The surface registry rejects Gateway/API tokens, private keys, raw worker logs,
+session transcripts, host-private paths, and unsupported sensitive fields.
+Committed mappings contain only safe ids, contract digests, statuses, stable
+keys, and deterministic report digests.
+
+## Card sync v1
+
+`speculoos.workboard_sync` builds an idempotent card DAG from exact task
+contracts. Each card key hashes the repository slug, project id, task id, and
+contract digest. Dependency task ids become `parent_task_ids`; observed card
+status is only evidence, while `source_status` and `status_authority:
+speculoos` remain authoritative. A missing card produces a rebuildable
+`create` operation, one matching card produces `noop` or `update`, and multiple
+cards with the same key produce a blocking `duplicate` operation. Unmanaged
+observed cards are reported without deletion.
+
+Planning rejects forged or stale contract digests, missing dependency tasks,
+dependency cycles, and duplicate observed card ids.
+
+Applying a plan is a separate boundary requiring a policy authority that
+allows each exact `workboard_card_sync` operation in the exact plan, plus an
+explicit confirmation flag. The authority binds its policy digest, the plan
+digest, and each create/update payload through `allowed_operation_digests`.
+Plan integrity is checked again before any write. The injected
+writer exposes only `create_card` and `update_card`; there is deliberately no
+dispatch method. Duplicate mappings, missing authority, missing confirmation,
+unsafe returned ids, and status ambiguity fail closed. A no-op result reports
+no mutation. A writer error after a possible write raises a partial-failure
+result with the known created/updated ids and indeterminate current operation.
+The current
+implementation uses no live Workboard client; a later adapter may supply one
+behind this gate.
+
+The live transport adapter and Manège admission handoff belong to later bridge
+slices. Worker success cannot complete a card before successful Speculoos
+admission.
+
+## Operational handoff still required
+
+The next adapter belongs to OpenClaw and must use Workboard's existing claim,
+heartbeat, release, review, and completion operations. It must use an existing
+Manège directory workspace (`kind=dir`) and reject Workboard-managed worktree
+creation for the same attempt. This section specifies the pending integration;
+the surface and card-sync modules above do not implement it.
+
+1. Speculoos reserves the exact task, lease, resources, and Manège worktree,
+   then records launch and runtime evidence before a Workboard dispatch.
+2. The adapter stores a durable dispatch receipt binding the project, task,
+   contract, reservation, lease, attempt, launch head, workspace identity,
+   runtime profile, and Workboard card/run/session identities. A restart reads
+   both this receipt and the Workboard task ledger before any retry.
+3. Workboard owns the claim token, live task/run/session linkage, heartbeat,
+   cancellation, timeout, and verified stop. A missing Gateway is a no-dispatch
+   result; it cannot create a running card or consume a new attempt.
+4. Terminal worker success moves the claimed card to `review`. It cannot set
+   `done`, even if a Workboard proof field says `passed`.
+5. The adapter runs `manege admit-worker` in dry-run mode, then with explicit
+   confirmation. Manège validates the canonical worker output and completed
+   session evidence against the launch, actual worktree HEAD, actual Git diff,
+   and allowed paths. The adapter reads back the admitted run evidence and
+   exact dispatch identity before attaching a Workboard proof.
+6. Only an admitted run may complete the Workboard card. Speculoos validation,
+   independent review, integration, and task advancement remain separate later
+   transitions. Admission failure leaves the card in review or blocked with a
+   precise reason and never turns a worker claim into source authority.
