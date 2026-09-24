@@ -139,3 +139,44 @@ Readback:
   read-only dogfood. A future onboarding helper could copy or propose minimal
   profile files as part of the bootstrap plan.
 - No blocking Speculoos product gap was found in these no-write runs.
+
+## 2026-07-26 Parallel Recovery Simulation
+
+Goal: exercise the local recovery and reconciliation seams against deterministic
+concurrency failures before any publication or merge.
+
+Scenarios covered by `tests/test_parallel_recovery_simulation.py` and the
+versioned fixture under `tests/fixtures/ritournelle/`:
+
+- conflicting claims: exactly one active owner is admitted;
+- worker loss: replacement claims are blocked until lease expiry, then admitted;
+- base drift and review-after-head-drift: exact-head reconciliation blocks;
+- duplicate webhook: duplicate remote observations fail closed;
+- ambiguous external write: indeterminate state requires inspection before retry;
+- restart/replay: pending journal state produces the same inspect plan on replay;
+- completed PR/review/merge/advancement/cleanup-like records never authorize a
+  second write.
+
+The harness is provider-free and asserts `mutation_performed: false` and
+`external_call_performed: false` for every reconciliation plan. It exercises
+the completed local reconciliation head only; no GitHub, Workboard, worker,
+publish, review, or merge action is performed.
+
+## 2026-07-26 Ritournelle Supervisor Dogfood
+
+Goal: compose the local recovery/simulation seams into one bounded, machine-
+readable supervisor run without granting worker or external authority.
+
+The supervisor dogfood covers:
+
+- three independent lanes selected in one conflict-free cycle;
+- dependency completion returning to queue selection;
+- shared-write and resource-limit exclusion;
+- max-step, max-attempt, external-call, pause, cancel, and kill-switch gates;
+- pending/failed lane stop reasons with explicit next-safe actions;
+- restart from an identical state fingerprint without duplicate completion events.
+
+All reports retain `workers_started: false`, `writes: false`,
+`external_call_performed: false`, and `mutation_performed: false`. The branch is
+stacked locally on the simulation head; no publication, review, merge, or
+external service call is performed.

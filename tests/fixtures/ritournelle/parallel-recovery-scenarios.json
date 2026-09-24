@@ -1,0 +1,65 @@
+{
+  "schema_version": "1",
+  "expected": {
+    "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "scenarios": [
+    {
+      "name": "conflicting_claims",
+      "kind": "claim",
+      "task_id": "task-conflict",
+      "first_owner": "worker-a",
+      "second_owner": "worker-b",
+      "expected": "second_claim_blocked"
+    },
+    {
+      "name": "worker_loss",
+      "kind": "lease",
+      "task_id": "task-worker-loss",
+      "first_owner": "worker-a",
+      "replacement_owner": "worker-b",
+      "expected": "replacement_allowed_after_expiry"
+    },
+    {
+      "name": "base_drift",
+      "kind": "external",
+      "action_kind": "push",
+      "task_id": "task-base-drift",
+      "current_head": "cccccccccccccccccccccccccccccccccccccccc",
+      "expected": "blocked_exact_head"
+    },
+    {
+      "name": "duplicate_webhook",
+      "kind": "external",
+      "action_kind": "review",
+      "task_id": "task-duplicate-webhook",
+      "remote_ids": ["review-1", "review-2"],
+      "expected": "blocked_duplicate_remote"
+    },
+    {
+      "name": "ambiguous_external_write",
+      "kind": "external",
+      "action_kind": "pr",
+      "task_id": "task-ambiguous-write",
+      "remote_status": "indeterminate",
+      "expected": "inspect_before_retry"
+    },
+    {
+      "name": "review_after_head_drift",
+      "kind": "external",
+      "action_kind": "review",
+      "task_id": "task-review-drift",
+      "current_head": "dddddddddddddddddddddddddddddddddddddddd",
+      "expected": "blocked_exact_head"
+    },
+    {
+      "name": "restart_replay",
+      "kind": "external",
+      "action_kind": "advancement",
+      "task_id": "task-restart",
+      "journal_status": "started",
+      "expected": "inspect_pending_journal"
+    }
+  ]
+}

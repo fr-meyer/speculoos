@@ -55,7 +55,7 @@ class CommandRegistryTests(unittest.TestCase):
         subparsers = parser.add_subparsers(dest="ritournelle_command")
         registry.install(subparsers)
 
-        self.assertEqual(registry.names(), ("future", "project-init", "step"))
+        self.assertEqual(registry.names(), ("future", "project-init", "run", "step"))
         args = parser.parse_args(["future", "--flag"])
         self.assertEqual(registry.dispatch(args), 11)
 

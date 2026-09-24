@@ -1810,6 +1810,52 @@ journal, whose path entries make each namespaced contract discoverable.
 `validate_task_contract` revalidates the full immutable identity before a
 contract is consumed.
 
+### Parallel task-contract claims (schema 0.2)
+
+The versioned `speculoos.task_contracts` seam extends a contract with:
+
+```yaml
+schema_version: '0.2'
+dependencies:
+- episode_id: prerequisite
+  task_id: prerequisite-task
+read_paths:
+- src/speculoos/artifacts.py
+exclusive_write_paths:
+- src/speculoos/task_contracts.py
+generated_namespaces:
+- .speculoos/task-contracts
+resource_claims:
+- name: task-contract-schema
+  mode: exclusive
+integration_class: feature_to_dev
+```
+
+Normalization sorts and deduplicates path, dependency, namespace, and resource
+claims before computing a canonical SHA-256 binding. Supported integration
+classes are `feature_to_dev`, `parallel_frontier`, `serial_train`, and
+`manual_gate`; resource claims are explicitly `exclusive` or `shared`.
+Schema-0.1 contracts remain readable and normalize with empty claims plus the
+safe historical `feature_to_dev` default, but expose `migration_required` so a
+ready/executable gate can require explicit schema-0.2 claims. Partial schema-0.2
+claims fail with an explicit migration error rather than silently receiving
+inferred authority. Feuilleton and Ritournelle artifact validation applies the
+same claim checks whenever the fields are present.
+
+### Dependency decomposition and ready frontier
+
+`speculoos.decomposition_planner` consumes the normalized schema-0.2 task
+contracts and returns a pure `FrontierPlan`. It sorts task ids, validates
+unique identities, explains `dependency_pending`, `dependency_failed`,
+`unknown_dependency`, and `dependency_cycle` blockers, and retains completed
+tasks as evidence rather than silently dropping them. `max_parallel` is a
+bounded policy input; tasks beyond it receive a visible `max_parallel` reason.
+`serial_train` and explicitly listed serial tasks occupy the frontier alone,
+while `manual_gate` tasks remain blocked unless `allow_manual_gate` is
+explicitly set. The plan exposes stable graph and plan SHA-256 digests, making
+replayed decomposition decisions comparable without dispatching workers or
+acquiring leases.
+
 The private project artifact is deterministic JSON at the stable logical path
 `git-private:speculoos/ritournelle/<project-id>/journal.json`. Its physical path
 is resolved through `git rev-parse --path-format=absolute --git-path`, including
@@ -2055,3 +2101,49 @@ release_flow:
 
 Feature PRs target `dev`; release and promotion PRs target `main`; tags and
 releases come from `main`; worktrees are execution isolation, not review units.
+
+## Ritournelle supervisor report
+
+The no-write `ritournelle run` surface emits a bounded supervisor report with
+`status`, `stop_reason`, `next_safe_action`, `state`, `selected_task_ids`,
+`skipped_conflicts`, and `plan_sha256`. The state records completed and blocked
+lanes, attempts, leases, steps, external-call count, elapsed budget, lease
+renewals, event ids, and replay history. `external_call_performed` and
+`mutation_performed` must remain false for this planning-only surface.
+Dispatch planning without an explicit execution result is `pending`, not
+successful completion; only supplied `completed` results may authorize a
+dependent lane. Task contracts that declare schema `0.2` must include every
+parallel-execution claim field. Integration batching treats both exact and
+ancestor/descendant path relationships as conflicts, so directory claims are
+not bypassed by narrower child-path claims. Production lease ownership remains
+fail-closed for foreign owners and expired claims.
+The supervisor applies the same ancestor/descendant rule to lane read/write
+paths. Dependency-cycle reports identify only cycle members; descendants are
+blocked by the cycle without being mislabeled as cycle members. Unknown schema
+versions and v0.1 payloads that smuggle v0.2 claims are rejected, and terminal
+worker attempts do not continue to consume active admission capacity.
+When a task is readmitted after any observed terminal attempt, the planner
+advances the attempt number and derives a new lease identity from it; terminal
+history therefore cannot silently reuse an earlier execution identity.
+Supervisor lanes with an active lease are not ready for selection, including
+lanes resumed from a pending or in-progress state. External action keys are
+recomputed from repository, project, task, kind, expected head, and payload;
+caller-supplied keys that do not match that immutable identity are rejected.
+Historical duplicate lease IDs remain blocking evidence even when every
+matching attempt is terminal. Serialized supervisor state accepts the same
+canonical pair-list form emitted by reports, rejects duplicate task keys, and
+rejects terminal tasks that still carry active leases, so restart parsing cannot
+silently lose or collapse attempts or active leases. Workboard mappings require globally unique
+idempotency identities. Worker admission rejects inconsistent or future running
+attempt timestamps, refuses new work when observed capacity already exceeds the
+policy, applies the retry budget to historical attempt numbers as well as
+caller-reported retry counts, and never re-admits a task after an observed
+successful attempt. Failed or cancelled attempts may be retried with a new
+monotonic identity. Workboard application recomputes the plan digest before any
+writer call, and Workboard observations reject inverted or future running
+timestamps. Supervisor state persists lease expiry timestamps and releases expired leases before selecting work; missing or mismatched expiry evidence is rejected. Journal replay binds each action id to exactly one idempotency key. Worker observations with mixed statuses for one task or future terminal timestamps are blocked rather than selected.
+Dependency readiness requires successful completion; blocked or unknown
+dependencies never authorize a dependent lane. Reservations reject both
+write/write and read/write path overlap. Exact-head reconciliation blocks when
+the expected, local, or observed head is missing or mismatched rather than
+assuming an absent value is safe.
