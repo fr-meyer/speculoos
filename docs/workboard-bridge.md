@@ -50,9 +50,10 @@ dual ownership of a workspace.
 The dispatch writer now requires a private, owned receipt-directory descriptor
 and one exact `DispatchReceiptContext` per proposed dispatch. The context holds
 Speculoos's project and reservation ids plus an open Manège launch-evidence
-file descriptor. The launch must be ready for the exact task and head, use the
-Cursor backend and private-output boundary, and report no provider or GitHub
-publication action. The writer receives a fixed-length `wb-<40 hex>` run id,
+file descriptor. The held launch file must be owned, single-linked, and not
+writable by another user. The launch must be ready for the exact task and head,
+use the Cursor backend and private-output boundary, and report no provider or
+GitHub publication action. The writer receives a fixed-length `wb-<40 hex>` run id,
 receipt digest, launch-file digest, launch head, and runtime-profile digest.
 Before recording an intent, the seam also checks that the held directory is the
 Git worktree root and its live HEAD matches the launch head.

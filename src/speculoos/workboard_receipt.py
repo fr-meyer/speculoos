@@ -99,6 +99,8 @@ def _launch_facts(fd: int, *, task_id: str) -> dict[str, str]:
     if (
         not stat.S_ISREG(before.st_mode)
         or before.st_uid != os.geteuid()
+        or before.st_mode & 0o022
+        or before.st_nlink != 1
         or before.st_size < 1
         or before.st_size > MAX_LAUNCH_BYTES
     ):
@@ -107,8 +109,8 @@ def _launch_facts(fd: int, *, task_id: str) -> dict[str, str]:
     after = os.fstat(fd)
     if (
         len(raw) != before.st_size
-        or (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-        != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        or (before.st_dev, before.st_ino, before.st_mode, before.st_nlink, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        != (after.st_dev, after.st_ino, after.st_mode, after.st_nlink, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
     ):
         raise PermissionError("Workboard receipt launch evidence changed during read")
     try:

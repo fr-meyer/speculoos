@@ -1227,6 +1227,39 @@ class WorkboardDispatchTests(unittest.TestCase):
             apply_workboard_dispatch(plan, **kwargs)
         self.assertEqual(writer.dispatched, [])
 
+    def test_writable_or_hardlinked_launch_evidence_blocks_dispatch(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        receipt_args = self.receipt_args(plan)
+        kwargs = {
+            "writer": writer,
+            "policy_authority": self.authority_for(plan),
+            "workspace_root_fds": [self.workspace_root_fd],
+            **receipt_args,
+            "confirm": True,
+        }
+        launch_path = self.launch_paths["task-a"]
+        original_mode = os.stat(launch_path).st_mode & 0o777
+        os.chmod(launch_path, 0o666)
+        try:
+            with self.assertRaisesRegex(PermissionError, "owned bounded regular file"):
+                apply_workboard_dispatch(plan, **kwargs)
+        finally:
+            os.chmod(launch_path, original_mode)
+        hardlink = os.path.join(self.workspace_root, "other-launch-link.json")
+        os.link(launch_path, hardlink)
+        try:
+            with self.assertRaisesRegex(PermissionError, "owned bounded regular file"):
+                apply_workboard_dispatch(plan, **kwargs)
+        finally:
+            os.unlink(hardlink)
+        self.assertEqual(writer.dispatched, [])
+
     def test_writer_timeout_leaves_intent_and_blocks_replay(self) -> None:
         plan = plan_workboard_dispatch(
             self.pool,
