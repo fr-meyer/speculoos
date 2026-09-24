@@ -45,6 +45,31 @@ Existing worktrees are required by default. Workboard-managed worktree
 creation is intentionally outside this seam so Manège/Speculoos do not create
 dual ownership of a workspace.
 
+## Private dispatch intent receipt
+
+The dispatch writer now requires a private, owned receipt-directory descriptor
+and one exact `DispatchReceiptContext` per proposed dispatch. The context holds
+Speculoos's project and reservation ids plus an open Manège launch-evidence
+file descriptor. The launch must be ready for the exact task and head, use the
+Cursor backend and private-output boundary, and report no provider or GitHub
+publication action. The writer receives a fixed-length `wb-<40 hex>` run id,
+receipt digest, launch-file digest, launch head, and runtime-profile digest.
+Before recording an intent, the seam also checks that the held directory is the
+Git worktree root and its live HEAD matches the launch head.
+The receipt itself binds the operation and plan, contract, lease, reservation,
+attempt, launch, allowed paths, and live no-follow workspace identity. It
+stores a workspace-path digest rather than a host-private path.
+
+The receipt is created with `O_EXCL` and fsynced before the external writer is
+called. A second call for the same project/task/card/lease/reservation/attempt
+never calls the writer: an identical receipt requires Workboard task-ledger
+reconciliation, while changed launch or workspace facts conflict and block.
+A partial file after a crash also blocks. A receipt is content identity and an
+indeterminate-submission marker, not proof that Workboard started a worker or
+that the model and output were attested. The operational adapter must still
+bind the real task/run/session, canonical model/output digests, verified stop,
+and Manège admission before completion or retry.
+
 ## Surface contract v1
 
 `speculoos.workboard_surface` is a no-write adapter contract. Speculoos remains

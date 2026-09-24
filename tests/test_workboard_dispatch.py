@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import json
 import os
+import subprocess
 import tempfile
 import unittest
 
@@ -17,6 +19,11 @@ from speculoos.workboard_dispatch import (
     apply_workboard_dispatch,
     plan_workboard_dispatch,
     workboard_operation_authorization_digest,
+)
+from speculoos.workboard_receipt import (
+    DispatchReceiptContext,
+    WorkboardDispatchReplay,
+    build_dispatch_intent,
 )
 
 
@@ -60,6 +67,23 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.workspace_root = os.path.realpath(self.workspace_root_context.name)
         self.workspace = os.path.join(self.workspace_root, "task-a")
         os.mkdir(self.workspace)
+        subprocess.run(["git", "init", "-q", self.workspace], check=True, capture_output=True)
+        subprocess.run(
+            [
+                "git", "-C", self.workspace,
+                "-c", "user.name=Speculoos Test",
+                "-c", "user.email=speculoos@example.invalid",
+                "commit", "--allow-empty", "-qm", "initial",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        self.workspace_head = subprocess.run(
+            ["git", "-C", self.workspace, "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
         self.workspace_root_fd = os.open(
             self.workspace_root,
             os.O_RDONLY
@@ -68,6 +92,47 @@ class WorkboardDispatchTests(unittest.TestCase):
             | getattr(os, "O_CLOEXEC", 0),
         )
         self.addCleanup(os.close, self.workspace_root_fd)
+        self.launch_fds: dict[str, int] = {}
+        self.launch_paths: dict[str, str] = {}
+        for task_id in ("task-a", "task-b"):
+            launch_path = os.path.join(self.workspace_root, f"launch-{task_id}.json")
+            launch = {
+                "schema_version": "0.1",
+                "kind": "manege_compagnon_launch_evidence",
+                "status": "launch_ready",
+                "launch_id": f"launch-{task_id}",
+                "lane": {"task": task_id},
+                "head_sha": self.workspace_head,
+                "current_head_sha": self.workspace_head,
+                "launch_policy": {
+                    "launch_authorized": True,
+                    "runtime_backend": "cursor-composer",
+                    "operator_action_required": True,
+                    "external_worker_output_expected": "private_ref_only",
+                },
+                "executor_profile": {"adapter_key": "cursor-composer"},
+                "request": {"allowed_paths": ["src/speculoos"]},
+                "private_boundary": {
+                    "committed_command_material": False,
+                    "transcript": "private_ref_only",
+                },
+                "safety_boundary": {
+                    "launch_evidence_written": True,
+                    "branch_pushed": False,
+                    "provider_call_performed": False,
+                    "pull_request_opened": False,
+                    "merge_performed": False,
+                    "executor_spawned": False,
+                    "host_session_spawned": False,
+                    "shell_command_executed": False,
+                },
+            }
+            with open(launch_path, "w", encoding="utf-8") as handle:
+                json.dump(launch, handle)
+            fd = os.open(launch_path, os.O_RDONLY | os.O_NOFOLLOW)
+            self.launch_fds[task_id] = fd
+            self.launch_paths[task_id] = launch_path
+            self.addCleanup(os.close, fd)
         self.mapping = {
             "task_id": "task-a",
             "card_id": "card-a",
@@ -75,6 +140,23 @@ class WorkboardDispatchTests(unittest.TestCase):
             "contract_sha256": self.pool.contract_sha256_for("task-a"),
             "workspace": self.workspace,
             "workspace_owner": "speculoos",
+        }
+
+    def receipt_args(self, plan: WorkboardDispatchPlan) -> dict[str, object]:
+        directory = tempfile.TemporaryDirectory(prefix="speculoos-dispatch-receipts-")
+        self.addCleanup(directory.cleanup)
+        fd = os.open(directory.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        self.addCleanup(os.close, fd)
+        return {
+            "receipt_directory_fd": fd,
+            "receipt_contexts": {
+                operation.task_id: DispatchReceiptContext(
+                    project_id="test-project",
+                    reservation_id=f"reservation-{operation.task_id}",
+                    launch_evidence_fd=self.launch_fds[operation.task_id],
+                )
+                for operation in plan.dispatches
+            },
         }
 
     def authority_for(
@@ -675,6 +757,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             writer=writer,
             policy_authority=dispatch_authority,
             workspace_root_fds=[self.workspace_root_fd],
+            **self.receipt_args(plan),
             confirm=True,
         )
         self.assertEqual(result.dispatched_attempt_ids, ("attempt-new",))
@@ -752,6 +835,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 writer=FakeWriter(),
                 policy_authority=self.authority_for(missing_plan),
                 workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(missing_plan),
                 confirm=True,
             )
 
@@ -769,6 +853,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 writer=FakeWriter(),
                 policy_authority=self.authority_for(symlink_plan),
                 workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(symlink_plan),
                 confirm=True,
             )
 
@@ -779,6 +864,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 writer=FakeWriter(),
                 policy_authority=self.authority_for(unauthorized_plan),
                 workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(unauthorized_plan),
                 confirm=True,
             )
 
@@ -828,6 +914,7 @@ class WorkboardDispatchTests(unittest.TestCase):
             writer=writer,
             policy_authority=self.authority_for(plan),
             workspace_root_fds=[self.workspace_root_fd],
+            **self.receipt_args(plan),
             confirm=True,
         )
         self.assertTrue(result.dispatch_performed)
@@ -920,7 +1007,11 @@ class WorkboardDispatchTests(unittest.TestCase):
 
     def test_later_writer_failure_preserves_earlier_dispatch_evidence(self) -> None:
         workspace_b = os.path.join(self.workspace_root, "task-b")
-        os.mkdir(workspace_b)
+        subprocess.run(
+            ["git", "clone", "-q", self.workspace, workspace_b],
+            check=True,
+            capture_output=True,
+        )
         pool = plan_worker_admission(
             [
                 {"task_id": "task-a", "priority": 3, "queue_position": 1},
@@ -970,6 +1061,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 writer=writer,
                 policy_authority=self.authority_for(plan),
                 workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(plan),
                 confirm=True,
             )
         self.assertEqual(raised.exception.result.dispatched_attempt_ids, ("attempt-new",))
@@ -995,6 +1087,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 writer=first_fail_writer,
                 policy_authority=self.authority_for(plan),
                 workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(plan),
                 confirm=True,
             )
         self.assertEqual(first_fail_writer.dispatched, [])
@@ -1020,6 +1113,7 @@ class WorkboardDispatchTests(unittest.TestCase):
                 writer=invalid_id_writer,
                 policy_authority=self.authority_for(plan),
                 workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(plan),
                 confirm=True,
             )
         self.assertEqual(invalid_id.exception.result.dispatched_attempt_ids, ())
@@ -1028,6 +1122,259 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertTrue(invalid_id.exception.result.dispatch_performed)
         self.assertEqual(len(invalid_id_writer.dispatched), 1)
         self.assertIsInstance(invalid_id.exception.__cause__, ValueError)
+
+    def test_dispatch_requires_durable_receipt_and_replay_stops_writer(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        authority = self.authority_for(plan)
+        with self.assertRaisesRegex(PermissionError, "durable receipt"):
+            apply_workboard_dispatch(
+                plan,
+                writer=writer,
+                policy_authority=authority,
+                workspace_root_fds=[self.workspace_root_fd],
+                confirm=True,
+            )
+        self.assertEqual(writer.dispatched, [])
+
+        receipt_args = self.receipt_args(plan)
+        apply_workboard_dispatch(
+            plan,
+            writer=writer,
+            policy_authority=authority,
+            workspace_root_fds=[self.workspace_root_fd],
+            **receipt_args,
+            confirm=True,
+        )
+        run_id = writer.dispatched[0]["run_id"]
+        self.assertEqual(len(run_id), 43)
+        self.assertEqual(len(writer.dispatched[0]["dispatch_receipt_sha256"]), 64)
+        names = os.listdir(f"/proc/self/fd/{receipt_args['receipt_directory_fd']}")
+        self.assertEqual(names, [f"{run_id}.json"])
+        with open(f"/proc/self/fd/{receipt_args['receipt_directory_fd']}/{run_id}.json", encoding="utf-8") as handle:
+            recorded = json.load(handle)
+        self.assertEqual(recorded["run_id"], run_id)
+        self.assertNotIn(self.workspace, json.dumps(recorded))
+        with self.assertRaises(WorkboardDispatchReplay):
+            apply_workboard_dispatch(
+                plan,
+                writer=writer,
+                policy_authority=authority,
+                workspace_root_fds=[self.workspace_root_fd],
+                **receipt_args,
+                confirm=True,
+            )
+        self.assertEqual(len(writer.dispatched), 1)
+
+    def test_changed_launch_conflicts_with_recorded_attempt(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        receipt_args = self.receipt_args(plan)
+        kwargs = {
+            "writer": writer,
+            "policy_authority": self.authority_for(plan),
+            "workspace_root_fds": [self.workspace_root_fd],
+            **receipt_args,
+            "confirm": True,
+        }
+        apply_workboard_dispatch(plan, **kwargs)
+        with open(self.launch_paths["task-a"], encoding="utf-8") as handle:
+            launch = json.load(handle)
+        launch["executor_profile"]["boussole_profile"] = "changed-profile"
+        with open(self.launch_paths["task-a"], "w", encoding="utf-8") as handle:
+            json.dump(launch, handle)
+        with self.assertRaisesRegex(PermissionError, "conflicts with recorded intent"):
+            apply_workboard_dispatch(plan, **kwargs)
+        self.assertEqual(len(writer.dispatched), 1)
+
+    def test_wrong_launch_task_and_public_receipt_directory_block_dispatch(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        receipt_args = self.receipt_args(plan)
+        kwargs = {
+            "writer": writer,
+            "policy_authority": self.authority_for(plan),
+            "workspace_root_fds": [self.workspace_root_fd],
+            **receipt_args,
+            "confirm": True,
+        }
+        os.fchmod(receipt_args["receipt_directory_fd"], 0o755)
+        with self.assertRaisesRegex(PermissionError, "private and owned"):
+            apply_workboard_dispatch(plan, **kwargs)
+        os.fchmod(receipt_args["receipt_directory_fd"], 0o700)
+        with open(self.launch_paths["task-a"], encoding="utf-8") as handle:
+            launch = json.load(handle)
+        launch["lane"]["task"] = "other-task"
+        with open(self.launch_paths["task-a"], "w", encoding="utf-8") as handle:
+            json.dump(launch, handle)
+        with self.assertRaisesRegex(ValueError, "launch task does not match"):
+            apply_workboard_dispatch(plan, **kwargs)
+        self.assertEqual(writer.dispatched, [])
+
+    def test_writer_timeout_leaves_intent_and_blocks_replay(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+
+        class LostResponseWriter(FakeWriter):
+            def dispatch_card(self, payload, *, workspace):
+                super().dispatch_card(payload, workspace=workspace)
+                raise TimeoutError("response lost after submit")
+
+        writer = LostResponseWriter()
+        receipt_args = self.receipt_args(plan)
+        kwargs = {
+            "writer": writer,
+            "policy_authority": self.authority_for(plan),
+            "workspace_root_fds": [self.workspace_root_fd],
+            **receipt_args,
+            "confirm": True,
+        }
+        with self.assertRaises(WorkboardDispatchPartialFailure):
+            apply_workboard_dispatch(plan, **kwargs)
+        with self.assertRaises(WorkboardDispatchReplay):
+            apply_workboard_dispatch(plan, **kwargs)
+        self.assertEqual(len(writer.dispatched), 1)
+
+    def test_run_identity_is_bounded_and_partial_receipt_blocks_dispatch(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        operation = plan.dispatches[0].canonical_payload
+        workspace_stat = os.stat(self.workspace)
+        root_stat = os.fstat(self.workspace_root_fd)
+        workspace = {
+            "requested_path": self.workspace,
+            "device": workspace_stat.st_dev,
+            "inode": workspace_stat.st_ino,
+            "root_device": root_stat.st_dev,
+            "root_inode": root_stat.st_ino,
+        }
+        receipt_args = self.receipt_args(plan)
+        context = receipt_args["receipt_contexts"]["task-a"]
+        first = build_dispatch_intent(
+            plan_sha256=plan.plan_sha256,
+            policy_digest="b" * 64,
+            operation=operation,
+            workspace=workspace,
+            context=context,
+        )
+        self.assertEqual(len(first.run_id), 43)
+        changed_payload = {
+            **operation["payload"],
+            "attempt": 2,
+            "lease_id": "second-lease",
+        }
+        later = build_dispatch_intent(
+            plan_sha256=plan.plan_sha256,
+            policy_digest="b" * 64,
+            operation={**operation, "payload": changed_payload},
+            workspace=workspace,
+            context=context,
+        )
+        self.assertNotEqual(first.run_id, later.run_id)
+        with self.assertRaisesRegex(ValueError, "out of bounds"):
+            build_dispatch_intent(
+                plan_sha256=plan.plan_sha256,
+                policy_digest="b" * 64,
+                operation={**operation, "payload": {**operation["payload"], "attempt": 10_001}},
+                workspace=workspace,
+                context=context,
+            )
+        with self.assertRaisesRegex(ValueError, "schema is not closed"):
+            build_dispatch_intent(
+                plan_sha256=plan.plan_sha256,
+                policy_digest="b" * 64,
+                operation={**operation, "payload": {**operation["payload"], "token": "secret"}},
+                workspace=workspace,
+                context=context,
+            )
+
+        fd = receipt_args["receipt_directory_fd"]
+        partial_name = f"{first.run_id}.json"
+        partial_fd = os.open(partial_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=fd)
+        os.write(partial_fd, b"{broken")
+        os.close(partial_fd)
+        writer = FakeWriter()
+        with self.assertRaisesRegex(PermissionError, "conflicts with recorded intent"):
+            apply_workboard_dispatch(
+                plan,
+                writer=writer,
+                policy_authority=self.authority_for(plan),
+                workspace_root_fds=[self.workspace_root_fd],
+                **receipt_args,
+                confirm=True,
+            )
+        self.assertEqual(writer.dispatched, [])
+
+    def test_dispatch_rejects_drifted_head_and_nested_git_directory(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        with self.assertRaisesRegex(PermissionError, "launch head differs"):
+            subprocess.run(
+                [
+                    "git", "-C", self.workspace,
+                    "-c", "user.name=Speculoos Test",
+                    "-c", "user.email=speculoos@example.invalid",
+                    "commit", "--allow-empty", "-qm", "drifted",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            apply_workboard_dispatch(
+                plan,
+                writer=writer,
+                policy_authority=self.authority_for(plan),
+                workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(plan),
+                confirm=True,
+            )
+        self.assertEqual(writer.dispatched, [])
+
+        nested = os.path.join(self.workspace, "nested")
+        os.mkdir(nested)
+        nested_plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[{**self.mapping, "workspace": nested}],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        with self.assertRaisesRegex(PermissionError, "exact Git worktree root"):
+            apply_workboard_dispatch(
+                nested_plan,
+                writer=writer,
+                policy_authority=self.authority_for(nested_plan),
+                workspace_root_fds=[self.workspace_root_fd],
+                **self.receipt_args(nested_plan),
+                confirm=True,
+            )
+        self.assertEqual(writer.dispatched, [])
 
     def test_reconcile_writer_exception_reports_indeterminate_mutation(self) -> None:
         plan = plan_workboard_dispatch(
