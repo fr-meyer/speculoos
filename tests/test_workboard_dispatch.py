@@ -26,7 +26,9 @@ from speculoos.workboard_receipt import (
     WorkboardDispatchReplay,
     build_dispatch_intent,
     read_dispatch_intent,
+    workboard_launch_key,
 )
+from speculoos.workboard_readback import inspect_workboard_launch
 
 
 class FakeWriter:
@@ -1155,6 +1157,7 @@ class WorkboardDispatchTests(unittest.TestCase):
         )
         run_id = writer.dispatched[0]["run_id"]
         self.assertEqual(len(run_id), 43)
+        self.assertEqual(writer.dispatched[0]["intentRunId"], run_id)
         self.assertEqual(len(writer.dispatched[0]["dispatch_receipt_sha256"]), 64)
         names = os.listdir(f"/proc/self/fd/{receipt_args['receipt_directory_fd']}")
         self.assertEqual(names, [f"{run_id}.json"])
@@ -1177,6 +1180,123 @@ class WorkboardDispatchTests(unittest.TestCase):
                 confirm=True,
             )
         self.assertEqual(len(writer.dispatched), 1)
+
+    def test_receipt_correlates_exact_workboard_launch_without_start_authority(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        receipt_args = self.receipt_args(plan)
+        apply_workboard_dispatch(
+            plan,
+            writer=writer,
+            policy_authority=self.authority_for(plan),
+            workspace_root_fds=[self.workspace_root_fd],
+            **receipt_args,
+            confirm=True,
+        )
+        run_id = writer.dispatched[0]["run_id"]
+        receipt = read_dispatch_intent(
+            directory_fd=receipt_args["receipt_directory_fd"], run_id=run_id
+        )
+        key = workboard_launch_key(receipt)
+        self.assertEqual(len(key), len("workboard:intent:") + 64)
+        self.assertEqual(inspect_workboard_launch(receipt, None).phase, "unobserved")
+        prepared = {
+            "card": {
+                "id": self.mapping["card_id"],
+                "status": "running",
+                "runId": key,
+                "sessionKey": "session-requested",
+                "execution": {"runId": key, "sessionKey": "session-requested"},
+                "metadata": {
+                    "automation": {"launch": {
+                        "phase": "prepared", "provisionalRunId": key,
+                        "requestedSessionKey": "session-requested", "preparedAt": 100,
+                    }},
+                    "claim": {"ownerId": "worker", "claimedAt": 90, "lastHeartbeatAt": 100},
+                    "attempts": [],
+                },
+            },
+            "attempts": [],
+        }
+        observed = inspect_workboard_launch(receipt, prepared)
+        self.assertEqual(observed.phase, "prepared")
+        self.assertTrue(observed.claim_generation_matches)
+        self.assertIsNone(observed.accepted_run_id)
+
+        accepted = json.loads(json.dumps(prepared))
+        accepted["card"]["runId"] = "worker-run-1"
+        accepted["card"]["sessionKey"] = "session-accepted"
+        accepted["card"]["execution"] = {
+            "runId": "worker-run-1", "sessionKey": "session-accepted"
+        }
+        accepted["card"]["metadata"]["automation"]["launch"].update({
+            "phase": "accepted", "acceptedAt": 101,
+            "acceptedRunId": "worker-run-1", "acceptedSessionKey": "session-accepted",
+        })
+        attempt = {
+            "id": "worker-run-1", "runId": "worker-run-1",
+            "sessionKey": "session-accepted", "status": "running",
+        }
+        accepted["attempts"] = [attempt]
+        accepted["card"]["metadata"]["attempts"] = [attempt]
+        linked = inspect_workboard_launch(receipt, accepted)
+        self.assertEqual(linked.phase, "accepted")
+        self.assertEqual(linked.accepted_run_id, "worker-run-1")
+        self.assertEqual(linked.linked_attempt_id, "worker-run-1")
+
+        accepted["card"]["metadata"]["claim"]["claimedAt"] = 102
+        accepted["card"]["metadata"]["claim"]["lastHeartbeatAt"] = 102
+        self.assertFalse(inspect_workboard_launch(receipt, accepted).claim_generation_matches)
+        accepted["card"]["metadata"]["automation"]["launch"]["provisionalRunId"] = "foreign"
+        with self.assertRaisesRegex(ValueError, "different dispatch intent"):
+            inspect_workboard_launch(receipt, accepted)
+
+    def test_receipt_readback_rejects_inconsistent_workboard_ledger(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        writer = FakeWriter()
+        receipt_args = self.receipt_args(plan)
+        apply_workboard_dispatch(
+            plan,
+            writer=writer,
+            policy_authority=self.authority_for(plan),
+            workspace_root_fds=[self.workspace_root_fd],
+            **receipt_args,
+            confirm=True,
+        )
+        receipt = read_dispatch_intent(
+            directory_fd=receipt_args["receipt_directory_fd"],
+            run_id=writer.dispatched[0]["run_id"],
+        )
+        key = workboard_launch_key(receipt)
+        with self.assertRaisesRegex(ValueError, "card does not match"):
+            inspect_workboard_launch(receipt, {"card": {"id": "wrong"}, "attempts": []})
+        with self.assertRaisesRegex(ValueError, "bounded list"):
+            inspect_workboard_launch(
+                receipt, {"card": {"id": self.mapping["card_id"]}, "attempts": "wrong"}
+            )
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            inspect_workboard_launch(receipt, {
+                "card": {
+                    "id": self.mapping["card_id"], "status": "running",
+                    "runId": "wrong", "sessionKey": "s",
+                    "execution": {"runId": key, "sessionKey": "s"},
+                    "metadata": {"automation": {"launch": {
+                        "phase": "prepared", "provisionalRunId": key,
+                        "requestedSessionKey": "s", "preparedAt": 100,
+                    }}},
+                },
+                "attempts": [],
+            })
 
     def test_receipt_readback_rejects_tamper_and_unsafe_file(self) -> None:
         plan = plan_workboard_dispatch(

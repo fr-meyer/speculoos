@@ -162,6 +162,16 @@ the surface and card-sync modules above do not implement it.
    contract, reservation, lease, attempt, launch head, workspace identity,
    runtime profile, and Workboard card/run/session identities. A restart reads
    both this receipt and the Workboard task ledger before any retry.
+   `apply_workboard_dispatch` passes the receipt's `wb-<40 hex>` run id to the
+   writer as `intentRunId`. An exact-card Workboard dispatch derives its
+   prepared launch key from `sha256(cardId + NUL + intentRunId)`, prefixed with
+   `workboard:intent:`. `inspect_workboard_launch` compares a private receipt
+   with one `workboard.cards.runs` readback, rejecting a different card, launch
+   key, or inconsistent run/session association. A missing launch remains
+   indeterminate. A matching prepared or accepted launch identifies an
+   association only; it never proves worker start, verified stop, safe retry,
+   or Speculoos admission. The transport must reject an absent or mismatched
+   launch key rather than silently falling back to an older dispatch method.
 3. Workboard owns the claim token, live task/run/session linkage, heartbeat,
    cancellation, timeout, and verified stop. A missing Gateway is a no-dispatch
    result; it cannot create a running card or consume a new attempt.

@@ -1136,6 +1136,7 @@ def apply_workboard_dispatch(
                 dispatch_payload["workspace"] = workspace.descriptor_path
                 dispatch_payload["workspace_identity"] = workspace.canonical_payload
                 dispatch_payload["run_id"] = receipt.run_id
+                dispatch_payload["intentRunId"] = receipt.run_id
                 dispatch_payload["dispatch_receipt_sha256"] = receipt.sha256
                 dispatch_payload["launch_evidence_sha256"] = receipt.payload["launch_sha256"]
                 dispatch_payload["launch_head_sha"] = receipt.payload["launch_head_sha"]

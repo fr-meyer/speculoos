@@ -468,7 +468,26 @@ def read_dispatch_intent(*, directory_fd: int, run_id: str) -> DispatchIntentRec
     return DispatchIntentReceipt(run_id, digest, payload)
 
 
+def workboard_launch_key(receipt: DispatchIntentReceipt) -> str:
+    """Derive OpenClaw's prepared-launch key from a verified dispatch intent."""
+
+    if not isinstance(receipt, DispatchIntentReceipt):
+        raise TypeError("Workboard launch key requires a dispatch intent receipt")
+    card_id = _safe_id(receipt.payload.get("card_id"), "card_id")
+    if (
+        not isinstance(receipt.run_id, str)
+        or not _RUN_ID_RE.fullmatch(receipt.run_id)
+        or receipt.payload.get("run_id") != receipt.run_id
+    ):
+        raise ValueError("Workboard launch key requires a matching dispatch run id")
+    digest = hashlib.sha256(
+        card_id.encode("utf-8") + b"\0" + receipt.run_id.encode("utf-8")
+    ).hexdigest()
+    return f"workboard:intent:{digest}"
+
+
 __all__ = [
     "DispatchIntentReceipt", "DispatchReceiptContext", "WorkboardDispatchReplay",
     "build_dispatch_intent", "persist_dispatch_intent", "read_dispatch_intent",
+    "workboard_launch_key",
 ]
