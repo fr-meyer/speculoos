@@ -160,6 +160,18 @@ class WorkboardSyncTests(unittest.TestCase):
                 confirm=True,
             )
 
+    def test_duplicate_unmanaged_keys_block_unrelated_sync(self) -> None:
+        with self.assertRaisesRegex(ValueError, "duplicate unmanaged"):
+            plan_workboard_card_sync(
+                repo_slug="fr-meyer/speculoos",
+                project_id="project",
+                contracts=[self.contract("task")],
+                observed_cards=[
+                    {"card_id": "unmanaged-a", "idempotency_key": "other-key"},
+                    {"card_id": "unmanaged-b", "idempotency_key": "other-key"},
+                ],
+            )
+
     def test_apply_requires_policy_authority_and_confirmation(self) -> None:
         plan = plan_workboard_card_sync(
             repo_slug="fr-meyer/speculoos", project_id="project", contracts=[self.contract("task")]

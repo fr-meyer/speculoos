@@ -365,6 +365,10 @@ def plan_workboard_card_sync(
     by_key: dict[str, list[ObservedCard]] = {}
     for card in observed:
         by_key.setdefault(card.idempotency_key, []).append(card)
+    managed_keys = {spec.idempotency_key for spec in specs}
+    if any(len(cards) > 1 and key not in managed_keys for key, cards in by_key.items()):
+        raise ValueError("duplicate unmanaged Workboard idempotency keys block synchronization")
+
     operations: list[CardSyncOperation] = []
     matched_card_ids: set[str] = set()
     duplicate_keys: list[str] = []

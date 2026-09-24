@@ -77,8 +77,9 @@ contract digest. Dependency task ids become `parent_task_ids`; observed card
 status is only evidence, while `source_status` and `status_authority:
 speculoos` remain authoritative. A missing card produces a rebuildable
 `create` operation, one matching card produces `noop` or `update`, and multiple
-cards with the same key produce a blocking `duplicate` operation. Unmanaged
-observed cards are reported without deletion.
+cards with a current task key produce a blocking `duplicate` operation.
+Duplicate unmanaged keys reject the observed snapshot before any operations
+are planned. Unique unmanaged cards are reported without deletion.
 
 Planning rejects forged or stale contract digests, missing dependency tasks,
 dependency cycles, and duplicate observed card ids.
