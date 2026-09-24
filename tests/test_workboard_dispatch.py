@@ -6,6 +6,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from speculoos.worker_pool import WorkerPoolPolicy, plan_worker_admission
 from speculoos.workboard_dispatch import (
@@ -1375,6 +1376,55 @@ class WorkboardDispatchTests(unittest.TestCase):
                 confirm=True,
             )
         self.assertEqual(writer.dispatched, [])
+
+    def test_path_injected_git_cannot_forge_live_head(self) -> None:
+        plan = plan_workboard_dispatch(
+            self.pool,
+            card_mappings=[self.mapping],
+            policy=WorkboardDispatchPolicy(max_dispatch=1, allow_dispatch=True),
+            now=100,
+        )
+        subprocess.run(
+            [
+                "git", "-C", self.workspace,
+                "-c", "user.name=Speculoos Test",
+                "-c", "user.email=speculoos@example.invalid",
+                "commit", "--allow-empty", "-qm", "drifted",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        with tempfile.TemporaryDirectory(prefix="speculoos-fake-git-") as fake_bin:
+            fake_git = os.path.join(fake_bin, "git")
+            with open(fake_git, "w", encoding="utf-8") as handle:
+                handle.write(
+                    "#!/bin/sh\n"
+                    "case \"$2\" in\n"
+                    "  --verify) printf '%s\\n' \"$FAKE_GIT_HEAD\" ;;\n"
+                    "  --show-toplevel) printf '%s\\n' \"$FAKE_GIT_ROOT\" ;;\n"
+                    "  *) exit 1 ;;\n"
+                    "esac\n"
+                )
+            os.chmod(fake_git, 0o755)
+            writer = FakeWriter()
+            with patch.dict(
+                os.environ,
+                {
+                    "PATH": f"{fake_bin}:/usr/bin:/bin",
+                    "FAKE_GIT_HEAD": self.workspace_head,
+                    "FAKE_GIT_ROOT": self.workspace,
+                },
+            ):
+                with self.assertRaisesRegex(PermissionError, "launch head differs"):
+                    apply_workboard_dispatch(
+                        plan,
+                        writer=writer,
+                        policy_authority=self.authority_for(plan),
+                        workspace_root_fds=[self.workspace_root_fd],
+                        **self.receipt_args(plan),
+                        confirm=True,
+                    )
+            self.assertEqual(writer.dispatched, [])
 
     def test_reconcile_writer_exception_reports_indeterminate_mutation(self) -> None:
         plan = plan_workboard_dispatch(

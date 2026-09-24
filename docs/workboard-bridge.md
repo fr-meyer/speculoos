@@ -56,6 +56,9 @@ publication action. The writer receives a fixed-length `wb-<40 hex>` run id,
 receipt digest, launch-file digest, launch head, and runtime-profile digest.
 Before recording an intent, the seam also checks that the held directory is the
 Git worktree root and its live HEAD matches the launch head.
+That check invokes an absolute, root-owned system Git binary through a minimal
+environment; an inherited `PATH` cannot replace the executable or forge the
+head and worktree-root readback.
 The receipt itself binds the operation and plan, contract, lease, reservation,
 attempt, launch, allowed paths, and live no-follow workspace identity. It
 stores a workspace-path digest rather than a host-private path.

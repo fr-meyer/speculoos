@@ -972,15 +972,41 @@ def _open_dispatch_workspace(
     ) from last_error
 
 
+def _trusted_git_executable() -> str:
+    """Use a root-owned Git binary reached only through trusted directories."""
+
+    for candidate in ("/usr/bin/git", "/bin/git"):
+        try:
+            executable = os.path.realpath(candidate, strict=True)
+            metadata = os.stat(executable)
+            if (
+                not stat.S_ISREG(metadata.st_mode)
+                or metadata.st_uid != 0
+                or metadata.st_mode & 0o022
+                or not metadata.st_mode & 0o111
+            ):
+                continue
+            directory = os.path.dirname(executable)
+            while True:
+                parent = os.stat(directory)
+                if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
+                    break
+                if directory == "/":
+                    return executable
+                directory = os.path.dirname(directory)
+        except (OSError, ValueError):
+            continue
+    raise PermissionError("Workboard dispatch requires a trusted system Git executable")
+
+
 def _workspace_git_head(workspace: VerifiedWorkspace) -> str:
     """Read HEAD through the held directory descriptor with Git overrides removed."""
 
-    environment = {
-        key: value for key, value in os.environ.items() if not key.startswith("GIT_")
-    }
+    git_executable = _trusted_git_executable()
+    environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
     try:
         result = subprocess.run(
-            ["git", "rev-parse", "--verify", "HEAD"],
+            [git_executable, "rev-parse", "--verify", "HEAD"],
             cwd=workspace.descriptor_path,
             pass_fds=(workspace.directory_fd,),
             env=environment,
@@ -996,7 +1022,7 @@ def _workspace_git_head(workspace: VerifiedWorkspace) -> str:
         raise PermissionError("Workboard dispatch requires a valid live Git HEAD")
     try:
         top_level = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
+            [git_executable, "rev-parse", "--show-toplevel"],
             cwd=workspace.descriptor_path,
             pass_fds=(workspace.directory_fd,),
             env=environment,
