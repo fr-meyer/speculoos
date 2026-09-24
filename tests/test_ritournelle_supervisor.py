@@ -268,8 +268,27 @@ class RitournelleSupervisorTests(unittest.TestCase):
     def test_pending_lane_cannot_be_readmitted_from_saved_state(self) -> None:
         first = run_supervisor([TaskLane("pending")])
         resumed = run_supervisor([TaskLane("pending")], state=first.state)
-        self.assertEqual(resumed.stop_reason, "blocked")
+        self.assertEqual(resumed.stop_reason, "pending")
+        self.assertIn("inspect active leased lanes", resumed.next_safe_action)
         self.assertNotIn("pending", resumed.selected_task_ids)
+        self.assertEqual(resumed.state, first.state)
+
+    def test_dependent_lane_waits_for_active_lease_on_resume(self) -> None:
+        lanes = [TaskLane("root"), TaskLane("child", dependencies=("root",))]
+        first = run_supervisor(lanes)
+        resumed = run_supervisor(lanes, state=first.state.canonical_payload)
+        self.assertEqual(resumed.stop_reason, "pending")
+        self.assertEqual(resumed.selected_task_ids, ())
+        self.assertEqual(resumed.state, first.state)
+        self.assertNotIn("child", resumed.dispatched_task_ids)
+
+        completed = run_supervisor(
+            lanes,
+            state=resumed.state,
+            results=self.exact_results(resumed.state),
+        )
+        self.assertEqual(completed.stop_reason, "pending")
+        self.assertIn("child", completed.selected_task_ids)
 
     def test_active_lease_consumes_exact_terminal_result_on_restart(self) -> None:
         lane = TaskLane("pending")
@@ -371,7 +390,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
             state=first.state,
             results=self.exact_results(first.state, {lane.task_id: "pending"}),
         )
-        self.assertEqual(bound.stop_reason, "blocked")
+        self.assertEqual(bound.stop_reason, "pending")
         self.assertEqual(bound.state.lease_map, first.state.lease_map)
         self.assertNotIn(lane.task_id, bound.selected_task_ids)
 
@@ -474,7 +493,7 @@ class RitournelleSupervisorTests(unittest.TestCase):
             attempts=(("running", 1),),
         )
         report = run_supervisor([TaskLane("running")], state=state)
-        self.assertEqual(report.stop_reason, "blocked")
+        self.assertEqual(report.stop_reason, "pending")
         self.assertNotIn("running", report.selected_task_ids)
 
     def test_active_leases_consume_admission_capacity_on_resume(self) -> None:

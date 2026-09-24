@@ -725,6 +725,8 @@ def run_supervisor(
                     return _report(status="blocked", reason="blocked", next_action="resolve blocked lane evidence", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
                 return _report(status="ok", reason="exhausted", next_action="none", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
             if not ready:
+                if current.lease_map:
+                    return _report(status="blocked", reason="pending", next_action="inspect active leased lanes before the next transition", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
                 return _report(status="blocked", reason="blocked", next_action="resolve dependency or write conflict blockers", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
             return _report(status="blocked", reason="blocked", next_action="resolve resource or write conflicts", state=current, selected=(), skipped=skipped, lanes=lane_items, policy=policy)
 
