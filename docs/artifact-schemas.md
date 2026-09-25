@@ -2167,3 +2167,15 @@ the worker or write the project journal. An adapter must persist and replay the
 events in order, validate the referenced stop evidence, and only then admit a
 conflicting worker. This lease ledger does not dispatch workers or change task
 status.
+
+### Explicit parallel claims in Feuilleton episodes
+
+An episode may declare all five execution claims: `read_paths`,
+`exclusive_write_paths`, `generated_namespaces`, `resource_claims`, and
+`integration_class`. Project initialization preserves these exact claims in
+a schema 0.2 task contract, binds them to the existing source commit and task
+identity, and rejects an incomplete or invalid set. Episode `dependencies`
+remain episode ids in Feuilleton and become exact episode/task bindings in the
+task contract. Episodes without these claims continue to materialize schema
+0.1 contracts; parallel planning rejects them until the source supplies
+explicit claims. Allowed paths alone never imply write or resource ownership.

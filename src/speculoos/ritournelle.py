@@ -30,6 +30,7 @@ from .ritournelle_integration import binding_for_task
 from .ritournelle_scheduler import select_next_contract
 from .ritournelle_supervisor import StopPolicy, stop_reasons
 from .status import collect_status
+from .task_contracts import PARALLEL_CLAIM_FIELDS
 from .task_metadata import (
     RITOURNELLE_TASK_KIND,
     RITOURNELLE_TASK_SCHEMA_VERSION,
@@ -637,6 +638,12 @@ def _build_task_contract(
             "delivery_policy_sha256": canonical_payload_sha256(DELIVERY_POLICY),
         },
     }
+    claim_markers = tuple(field for field in PARALLEL_CLAIM_FIELDS if field != "dependencies")
+    if any(field in episode for field in claim_markers):
+        payload["schema_version"] = "0.2"
+        for field in claim_markers:
+            if field in episode:
+                payload[field] = episode[field]
     payload["identity"]["contract_payload_sha256"] = task_contract_payload_sha256(payload)
     return payload
 

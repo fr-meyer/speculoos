@@ -17,6 +17,7 @@ HEX_SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 GIT_OID_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 RITOURNELLE_TASK_KIND = "ritournelle_task"
 RITOURNELLE_TASK_SCHEMA_VERSION = "0.1"
+RITOURNELLE_TASK_SCHEMA_VERSIONS = {"0.1", "0.2"}
 RITOURNELLE_TASK_STATUSES = {"planned", "in_progress", "blocked", "completed", "skipped"}
 _ACTIVE_EXECUTOR_STATUSES = {"active", "enabled", "primary", "required", "selected"}
 _EXECUTOR_ALIASES = {
@@ -150,8 +151,14 @@ def validate_task_contract(payload: dict[str, Any]) -> tuple[str, ...]:
     if errors:
         return tuple(errors)
 
-    if str(payload.get("schema_version")) != RITOURNELLE_TASK_SCHEMA_VERSION:
-        errors.append(f"task contract schema_version must be {RITOURNELLE_TASK_SCHEMA_VERSION}")
+    schema_version = str(payload.get("schema_version"))
+    if schema_version not in RITOURNELLE_TASK_SCHEMA_VERSIONS:
+        errors.append("task contract schema_version must be 0.1 or 0.2")
+    else:
+        # Imported locally because task_contracts uses this module's digest helpers.
+        from .task_contracts import validate_task_contract_claims
+
+        errors.extend(validate_task_contract_claims(payload))
     if payload.get("kind") != RITOURNELLE_TASK_KIND:
         errors.append(f"task contract kind must be {RITOURNELLE_TASK_KIND}")
     for field in ("id", "project_id", "episode_id"):
