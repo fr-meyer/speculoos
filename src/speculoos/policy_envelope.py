@@ -466,37 +466,6 @@ def authorize_action(
     ):
         blockers.append("path_outside_policy")
 
-    verified_scope_sha256: str | None = None
-    if scope_required:
-        try:
-            scope = read_verified_scope(intent)
-        except Exception:
-            scope = None
-        if (
-            not isinstance(scope, VerifiedActionScope)
-            or not isinstance(scope.action, str)
-            or scope.action != intent.action
-            or not isinstance(scope.paths, tuple)
-            or any(not isinstance(path, str) for path in scope.paths)
-            or len(scope.paths) != len(set(scope.paths))
-            or not isinstance(scope.source_sha256, str)
-            or not re.fullmatch(r"[0-9a-f]{64}", scope.source_sha256)
-        ):
-            blockers.append("verified_scope_unavailable")
-        else:
-            if (
-                not scope.paths
-                or set(scope.paths) != set(intent.paths)
-                or any(
-                    not _safe_repo_path(path)
-                    or not _path_in_scope(path, policy.allowed_paths)
-                    for path in scope.paths
-                )
-            ):
-                blockers.append("verified_scope_mismatch")
-            else:
-                verified_scope_sha256 = scope.source_sha256
-
     try:
         approval = read_verified_approval(policy.policy_digest)
     except Exception:
@@ -559,6 +528,37 @@ def authorize_action(
     if intent.action in {"dispatch_worker", "execute_worker"}:
         if usage.attempts_started >= policy.budget("max_attempts"):
             blockers.append("attempt_budget_exhausted")
+    verified_scope_sha256: str | None = None
+    if scope_required and not blockers:
+        try:
+            scope = read_verified_scope(intent)
+        except Exception:
+            scope = None
+        if (
+            not isinstance(scope, VerifiedActionScope)
+            or not isinstance(scope.action, str)
+            or scope.action != intent.action
+            or not isinstance(scope.paths, tuple)
+            or any(not isinstance(path, str) for path in scope.paths)
+            or len(scope.paths) != len(set(scope.paths))
+            or not isinstance(scope.source_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", scope.source_sha256)
+        ):
+            blockers.append("verified_scope_unavailable")
+        else:
+            if (
+                not scope.paths
+                or set(scope.paths) != set(intent.paths)
+                or any(
+                    not _safe_repo_path(path)
+                    or not _path_in_scope(path, policy.allowed_paths)
+                    for path in scope.paths
+                )
+            ):
+                blockers.append("verified_scope_mismatch")
+            else:
+                verified_scope_sha256 = scope.source_sha256
+
     return PolicyDecision(
         not blockers, tuple(sorted(set(blockers))), policy.policy_digest,
         observed_sequence, verified_scope_sha256,

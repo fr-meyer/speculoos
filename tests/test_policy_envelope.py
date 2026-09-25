@@ -261,6 +261,33 @@ class PolicyEnvelopeTests(unittest.TestCase):
                 )
                 self.assertIn("verified_scope_unavailable", missing.blockers)
 
+    def test_untrusted_intents_do_not_invoke_scope_reader(self) -> None:
+        policy = materialize_policy(self.payload(), now=1000)
+        invalid_intents = (
+            self.intent(repository="other/repo"),
+            self.intent(base_branch="main"),
+            self.intent(project_plan_sha256="d" * 64),
+            self.intent(action="release"),
+            self.intent(action="push"),
+            self.intent(paths=("docs/outside.md",)),
+            self.intent(paths=("src/speculoos/../unsafe",)),
+            self.intent(paths=()),
+        )
+        for intent in invalid_intents:
+            with self.subTest(intent=intent):
+                calls = []
+                decision = authorize_action(
+                    policy, intent,
+                    read_verified_approval=lambda _: VerifiedApproval(
+                        policy.policy_digest, "approval-1", 900, 1900,
+                    ),
+                    read_project_usage=lambda _: self.usage(policy.policy_digest),
+                    read_verified_scope=lambda value: calls.append(value),
+                    clock=lambda: 1000,
+                )
+                self.assertFalse(decision.allowed)
+                self.assertEqual(calls, [])
+
     def test_malformed_verified_scope_fails_closed(self) -> None:
         intent = self.intent(action="push")
         payload = self.payload()
