@@ -2147,3 +2147,23 @@ dependencies never authorize a dependent lane. Reservations reject both
 write/write and read/write path overlap. Exact-head reconciliation blocks when
 the expected, local, or observed head is missing or mismatched rather than
 assuming an absent value is safe.
+
+## Parallel path and resource lease ledger
+
+`speculoos.parallel_reservations` reduces explicit acquire, renew, expire,
+and release events against one immutable conflict graph and resource policy.
+Each lease binds the task's reservation digest, a derived lease id, acquisition
+time, and bounded expiry. A replayed event with identical content is a no-op;
+reuse of its id with changed content, a stale timestamp, a different graph or
+policy, or a different lease id is rejected. Shared resource claims consume
+one configured slot; path and exclusive-resource conflicts come from the
+pre-execution conflict graph.
+
+Expiry marks a lease stale but **does not free** its path or resource hold.
+The worker owner must verify that the old worker stopped before recording a
+release with the digest of that canonical stop evidence. The digest records
+identity only; it is not proof by itself, and this pure reducer does not inspect
+the worker or write the project journal. An adapter must persist and replay the
+events in order, validate the referenced stop evidence, and only then admit a
+conflicting worker. This lease ledger does not dispatch workers or change task
+status.
