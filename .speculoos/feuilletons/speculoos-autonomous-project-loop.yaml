@@ -125,7 +125,7 @@ episodes:
   - https://github.com/fr-meyer/speculoos/pull/301
   - https://github.com/fr-meyer/speculoos/commit/5197785594dc179cd0c56238b36d787949af0240
 - id: parallel-module-boundaries-v1
-  status: planned
+  status: completed
   objective: Split CLI and Ritournelle hotspots into stable registration state
     scheduling execution integration and supervision boundaries
   dependencies:
@@ -155,8 +155,11 @@ episodes:
     branch: speculoos/pr-autonomy-module-boundaries-v1
   task_id: parallel-module-boundaries-v1
   base_branch: dev
+  evidence_refs:
+  - https://github.com/fr-meyer/speculoos/pull/321
+  - https://github.com/fr-meyer/speculoos/commit/422e1474077c8fbe1d000cfa171c61bb9fbbfec3
 - id: parallel-task-contract-v2
-  status: planned
+  status: completed
   objective: Extend task contracts with dependency DAG read write generated
     resource and integration claims
   dependencies:
@@ -180,6 +183,9 @@ episodes:
     branch: speculoos/pr-parallel-task-contract-v2
   task_id: parallel-task-contract-v2
   base_branch: dev
+  evidence_refs:
+  - https://github.com/fr-meyer/speculoos/pull/319
+  - https://github.com/fr-meyer/speculoos/commit/7d5625c646ae8c896a3f8d0141084078d3403958
 - id: parallel-conflict-reservations-v1
   status: planned
   objective: Build a deterministic conflict graph and lease path and resource
