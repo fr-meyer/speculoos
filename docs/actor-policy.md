@@ -206,13 +206,17 @@ SHA-256 digest. A policy document or its digest is not an approval.
 Before each autonomous action, the execution owner must read a verified,
 unexpired approval for that exact policy digest and current counters from the
 Speculoos project journal. The journal reader must verify every subsequent dev
-head descends through authorized integration events. authorize_action rejects
-source drift, undeclared
-actions or paths, profile drift, exhausted budgets, active stop gates, missing
-approval, and missing or mismatched journal readback. Its decision includes the
-observed journal sequence; a writer must compare that sequence at its mutation
-boundary. External writes still require their own durable intent receipts and
-reconciliation after indeterminate results.
+head descends through authorized integration events. Every mutation also
+requires a trusted scope reader that identifies the action's actual paths and
+binds that observation to a source digest. For push and merge, this means the
+changed paths in the exact commit or PR diff, not merely paths supplied by the
+caller. authorize_action rejects source drift, undeclared actions or paths,
+profile drift, exhausted budgets, active stop gates, missing approval, missing
+or mismatched journal readback, and missing or mismatched action scope. Its
+decision includes the observed journal sequence and verified scope digest; a
+writer must compare both at its mutation boundary. External writes still
+require their own durable intent receipts and reconciliation after
+indeterminate results.
 
 Stable promotion, releases, deployment, credentials, rulesets, app permissions,
 model routes, broad deletion, and destructive cleanup cannot be placed inside

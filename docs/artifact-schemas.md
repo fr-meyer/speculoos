@@ -2206,11 +2206,13 @@ produce a canonical policy_digest; a supplied digest must match exactly.
 Stable promotion, release, deployment, credentials, rulesets, app permissions,
 model routes, broad deletion, and destructive cleanup are manual-only actions.
 
-authorize_action reads approval evidence from a trusted approval owner and
-current usage from the project journal for each proposed action. It requires
-matching policy, source-plan digest, verified dev-head lineage, unexpired
-approval, declared
-action/path/profile, available budgets and parallel capacity, and no active
-stop gate. It returns the observed journal sequence so the eventual writer can
-recheck authority at its mutation boundary. The policy payload and this
-read-only decision never perform or independently authorize an external write.
+authorize_action reads approval evidence from a trusted approval owner,
+current usage from the project journal, and verified action scope for each
+proposed mutation. The scope reader must bind the action's actual paths to a
+source digest; push and merge scope comes from the exact changed-path diff. It
+requires matching policy, source-plan digest, verified dev-head lineage,
+unexpired approval, declared action/path/profile, available budgets and
+parallel capacity, and no active stop gate. It returns the observed journal
+sequence and verified scope digest so the eventual writer can recheck both at
+its mutation boundary. The policy payload and this read-only decision never
+perform or independently authorize an external write.

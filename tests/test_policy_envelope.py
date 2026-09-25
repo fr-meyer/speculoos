@@ -7,6 +7,7 @@ from speculoos.policy_envelope import (
     ActionIntent,
     PolicyUsage,
     VerifiedApproval,
+    VerifiedActionScope,
     authorize_action,
     PolicyValidationError,
     materialize_policy,
@@ -157,17 +158,21 @@ class PolicyEnvelopeTests(unittest.TestCase):
         values.update(overrides)
         return PolicyUsage(**values)
 
-    def decide(self, *, policy=None, intent=None, usage=None, approval=None, now=1000):
+    def decide(self, *, policy=None, intent=None, usage=None, approval=None, scope=None, now=1000):
         policy = policy or materialize_policy(self.payload(), now=now)
         intent = intent or self.intent()
         usage = usage if usage is not None else self.usage(policy.policy_digest)
         approval = approval if approval is not None else VerifiedApproval(
             policy.policy_digest, "user-approval-1", 900, 1900,
         )
+        scope = scope if scope is not None else VerifiedActionScope(
+            intent.action, intent.paths, "c" * 64,
+        )
         return authorize_action(
             policy, intent,
             read_verified_approval=lambda digest: approval,
             read_project_usage=lambda digest: usage,
+            read_verified_scope=lambda _: scope,
             clock=lambda: now,
         )
 
@@ -175,6 +180,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
         decision = self.decide()
         self.assertTrue(decision.allowed, decision.blockers)
         self.assertEqual(decision.observed_sequence, 7)
+        self.assertEqual(decision.verified_scope_sha256, "c" * 64)
         self.assertEqual(decision.blockers, ())
 
     def test_malformed_action_values_fail_closed(self) -> None:
@@ -221,12 +227,62 @@ class PolicyEnvelopeTests(unittest.TestCase):
             ).blockers,
         )
 
+    def test_push_and_merge_require_trusted_changed_path_evidence(self) -> None:
+        payload = self.payload()
+        payload["allowed_actions"] = ["push", "merge_dev"]
+        policy = materialize_policy(payload, now=1000)
+        for action in ("push", "merge_dev"):
+            with self.subTest(action=action):
+                intent = self.intent(action=action)
+                self.assertTrue(self.decide(policy=policy, intent=intent).allowed)
+                self.assertIn(
+                    "write_scope_missing",
+                    self.decide(
+                        policy=policy, intent=self.intent(action=action, paths=()),
+                    ).blockers,
+                )
+                self.assertIn(
+                    "verified_scope_mismatch",
+                    self.decide(
+                        policy=policy, intent=intent,
+                        scope=VerifiedActionScope(
+                            action, ("docs/outside.md",), "c" * 64,
+                        ),
+                    ).blockers,
+                )
+                missing = authorize_action(
+                    policy, intent,
+                    read_verified_approval=lambda _: VerifiedApproval(
+                        policy.policy_digest, "approval-1", 900, 1900,
+                    ),
+                    read_project_usage=lambda _: self.usage(policy.policy_digest),
+                    read_verified_scope=lambda _: None,
+                    clock=lambda: 1000,
+                )
+                self.assertIn("verified_scope_unavailable", missing.blockers)
+
+    def test_malformed_verified_scope_fails_closed(self) -> None:
+        intent = self.intent(action="push")
+        payload = self.payload()
+        payload["allowed_actions"] = ["push"]
+        policy = materialize_policy(payload, now=1000)
+        for scope in (
+            VerifiedActionScope("push", ([],), "c" * 64),
+            VerifiedActionScope("push", ("src/speculoos/new.py",), "bad-digest"),
+            VerifiedActionScope("push", (), "c" * 64),
+        ):
+            with self.subTest(scope=scope):
+                decision = self.decide(policy=policy, intent=intent, scope=scope)
+                self.assertFalse(decision.allowed)
+                self.assertIsNone(decision.verified_scope_sha256)
+
     def test_approval_and_usage_readbacks_are_required(self) -> None:
         policy = materialize_policy(self.payload(), now=1000)
         missing_approval = authorize_action(
             policy, self.intent(),
             read_verified_approval=lambda _: None,
             read_project_usage=lambda _: self.usage(policy.policy_digest),
+            read_verified_scope=lambda _: VerifiedActionScope("commit", ("src/speculoos/new.py",), "c" * 64),
             clock=lambda: 1000,
         )
         self.assertIn("verified_approval_missing_or_stale", missing_approval.blockers)
@@ -234,6 +290,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
             policy, self.intent(),
             read_verified_approval=lambda _: VerifiedApproval(policy.policy_digest, "a", 900, 1900),
             read_project_usage=lambda _: None,
+            read_verified_scope=lambda _: VerifiedActionScope("commit", ("src/speculoos/new.py",), "c" * 64),
             clock=lambda: 1000,
         )
         self.assertIn("project_usage_unavailable", missing_usage.blockers)

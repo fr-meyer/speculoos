@@ -377,11 +377,21 @@ class ActionIntent:
 
 
 @dataclass(frozen=True)
+class VerifiedActionScope:
+    """Actual action paths read from the task owner or live external diff."""
+
+    action: str
+    paths: tuple[str, ...]
+    source_sha256: str
+
+
+@dataclass(frozen=True)
 class PolicyDecision:
     allowed: bool
     blockers: tuple[str, ...]
     policy_digest: str
     observed_sequence: int | None
+    verified_scope_sha256: str | None = None
 
 
 def _valid_counter(value: object) -> bool:
@@ -394,6 +404,7 @@ def authorize_action(
     *,
     read_verified_approval: Callable[[str], VerifiedApproval | None],
     read_project_usage: Callable[[str], PolicyUsage | None],
+    read_verified_scope: Callable[[ActionIntent], VerifiedActionScope | None],
     clock: Callable[[], int] = lambda: int(time.time()),
 ) -> PolicyDecision:
     """Recheck one bounded action against trusted approval and journal readers.
@@ -441,10 +452,8 @@ def authorize_action(
         blockers.append("model_profile_mismatch")
     if intent.executor_profile != policy.executor_profile:
         blockers.append("executor_profile_mismatch")
-    if (
-        intent.action in {"commit", "prepare_lane", "execute_worker", "dispatch_worker", "acquire_lease"}
-        and not intent.paths
-    ):
+    scope_required = intent.action not in {"read", "validate"}
+    if scope_required and not intent.paths:
         blockers.append("write_scope_missing")
     if (
         not isinstance(intent.paths, tuple)
@@ -456,6 +465,37 @@ def authorize_action(
         )
     ):
         blockers.append("path_outside_policy")
+
+    verified_scope_sha256: str | None = None
+    if scope_required:
+        try:
+            scope = read_verified_scope(intent)
+        except Exception:
+            scope = None
+        if (
+            not isinstance(scope, VerifiedActionScope)
+            or not isinstance(scope.action, str)
+            or scope.action != intent.action
+            or not isinstance(scope.paths, tuple)
+            or any(not isinstance(path, str) for path in scope.paths)
+            or len(scope.paths) != len(set(scope.paths))
+            or not isinstance(scope.source_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", scope.source_sha256)
+        ):
+            blockers.append("verified_scope_unavailable")
+        else:
+            if (
+                not scope.paths
+                or set(scope.paths) != set(intent.paths)
+                or any(
+                    not _safe_repo_path(path)
+                    or not _path_in_scope(path, policy.allowed_paths)
+                    for path in scope.paths
+                )
+            ):
+                blockers.append("verified_scope_mismatch")
+            else:
+                verified_scope_sha256 = scope.source_sha256
 
     try:
         approval = read_verified_approval(policy.policy_digest)
@@ -520,7 +560,8 @@ def authorize_action(
         if usage.attempts_started >= policy.budget("max_attempts"):
             blockers.append("attempt_budget_exhausted")
     return PolicyDecision(
-        not blockers, tuple(sorted(set(blockers))), policy.policy_digest, observed_sequence,
+        not blockers, tuple(sorted(set(blockers))), policy.policy_digest,
+        observed_sequence, verified_scope_sha256,
     )
 
 
@@ -530,6 +571,7 @@ __all__ = [
     "PolicyDecision",
     "PolicyUsage",
     "VerifiedApproval",
+    "VerifiedActionScope",
     "authorize_action",
     "MANUAL_ONLY_ACTIONS",
     "POLICY_SCHEMA_VERSION",
