@@ -181,10 +181,10 @@ class RitournelleProjectInitTests(unittest.TestCase):
 
         repo = self.make_repo()
         feuilleton = self.feuilleton_payload()
-        for index, episode in enumerate(feuilleton["episodes"]):
+        for episode in feuilleton["episodes"]:
             episode.update({
                 "read_paths": ["docs/roadmap.md"],
-                "exclusive_write_paths": [f"src/{'first' if index == 0 else 'second'}.py"],
+                "exclusive_write_paths": list(episode["allowed_paths"]),
                 "generated_namespaces": [],
                 "resource_claims": [{"name": "provider", "mode": "shared"}],
                 "integration_class": "parallel_frontier",
@@ -195,7 +195,10 @@ class RitournelleProjectInitTests(unittest.TestCase):
         self.assertEqual(report["status"], "ok", report["blockers"])
         contracts = [item["payload"] for item in report["task_contracts"]]
         self.assertEqual([item["schema_version"] for item in contracts], ["0.2", "0.2"])
-        self.assertEqual(contracts[0]["exclusive_write_paths"], ["src/first.py"])
+        self.assertEqual(
+            contracts[0]["exclusive_write_paths"],
+            ["src/first.py", "tests/test_first.py"],
+        )
         self.assertEqual(contracts[1]["dependencies"], [
             {"episode_id": "first", "task_id": "pr-101-first"},
         ])
@@ -205,6 +208,25 @@ class RitournelleProjectInitTests(unittest.TestCase):
         self.assertEqual(
             report["facts"]["project_plan_sha256"],
             collect_project_init(self.args(repo))["facts"]["project_plan_sha256"],
+        )
+
+    def test_unreserved_allowed_path_blocks_parallel_project_init(self) -> None:
+        repo = self.make_repo()
+        feuilleton = self.feuilleton_payload()
+        feuilleton["episodes"][0].update({
+            "read_paths": [],
+            "exclusive_write_paths": ["src/first.py"],
+            "generated_namespaces": [],
+            "resource_claims": [],
+            "integration_class": "parallel_frontier",
+        })
+        self.commit_payload(repo, self.feuilleton_file, feuilleton)
+
+        report = collect_project_init(self.args(repo))
+        self.assertNotEqual(report["status"], "ok")
+        self.assertIn(
+            "allowed write path lacks a reservation claim: tests/test_first.py",
+            " ".join(report["blockers"]),
         )
 
     def test_incomplete_parallel_claims_block_project_init(self) -> None:
