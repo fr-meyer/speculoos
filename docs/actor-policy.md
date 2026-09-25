@@ -208,9 +208,10 @@ unexpired approval for that exact policy digest and current counters from the
 Speculoos project journal. The journal reader must verify every subsequent dev
 head descends through authorized integration events. Every mutation also
 requires a trusted scope reader that identifies the action's actual paths and
-binds that observation to a source digest. For push and merge, this means the
-changed paths in the exact commit or PR diff, not merely paths supplied by the
-caller. authorize_action rejects source drift, undeclared actions or paths,
+source digest. The digest must equal the caller's expected source digest. For
+push and merge, the reader must inspect the changed paths and source identity
+of the exact commit or PR diff, not merely values supplied by the caller.
+authorize_action rejects source drift, undeclared actions or paths,
 profile drift, exhausted budgets, active stop gates, missing approval, missing
 or mismatched journal readback, and missing or mismatched action scope. Its
 decision includes the observed journal sequence and verified scope digest; a

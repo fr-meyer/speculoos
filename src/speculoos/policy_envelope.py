@@ -371,6 +371,7 @@ class ActionIntent:
     base_branch: str
     base_head_sha: str
     project_plan_sha256: str
+    expected_source_sha256: str
     paths: tuple[str, ...]
     model_profile: str
     executor_profile: str
@@ -421,7 +422,8 @@ def authorize_action(
         for value in (
             intent.action, intent.repository, intent.base_branch,
             intent.base_head_sha, intent.project_plan_sha256,
-            intent.model_profile, intent.executor_profile,
+            intent.expected_source_sha256, intent.model_profile,
+            intent.executor_profile,
         )
     ) or not isinstance(intent.paths, tuple) or any(
         not isinstance(path, str) for path in intent.paths
@@ -444,6 +446,8 @@ def authorize_action(
         blockers.append("base_branch_mismatch")
     if intent.project_plan_sha256 != policy.project_plan_sha256:
         blockers.append("project_plan_mismatch")
+    if not re.fullmatch(r"[0-9a-f]{64}", intent.expected_source_sha256):
+        blockers.append("expected_source_invalid")
     if intent.action in MANUAL_ONLY_ACTIONS:
         blockers.append("manual_only_action")
     elif intent.action not in policy.allowed_actions or intent.action not in SUPPORTED_ACTIONS:
@@ -548,6 +552,7 @@ def authorize_action(
         else:
             if (
                 not scope.paths
+                or scope.source_sha256 != intent.expected_source_sha256
                 or set(scope.paths) != set(intent.paths)
                 or any(
                     not _safe_repo_path(path)

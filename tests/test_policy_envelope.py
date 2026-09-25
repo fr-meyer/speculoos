@@ -134,6 +134,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
             "base_branch": "dev",
             "base_head_sha": "a" * 40,
             "project_plan_sha256": "b" * 64,
+            "expected_source_sha256": "c" * 64,
             "paths": ("src/speculoos/new.py",),
             "model_profile": "implementation",
             "executor_profile": "codex-only",
@@ -261,12 +262,20 @@ class PolicyEnvelopeTests(unittest.TestCase):
                 )
                 self.assertIn("verified_scope_unavailable", missing.blockers)
 
+    def test_same_path_source_drift_is_denied(self) -> None:
+        intent = self.intent(expected_source_sha256="d" * 64)
+        decision = self.decide(intent=intent)
+        self.assertFalse(decision.allowed)
+        self.assertIn("verified_scope_mismatch", decision.blockers)
+        self.assertIsNone(decision.verified_scope_sha256)
+
     def test_untrusted_intents_do_not_invoke_scope_reader(self) -> None:
         policy = materialize_policy(self.payload(), now=1000)
         invalid_intents = (
             self.intent(repository="other/repo"),
             self.intent(base_branch="main"),
             self.intent(project_plan_sha256="d" * 64),
+            self.intent(expected_source_sha256="bad"),
             self.intent(action="release"),
             self.intent(action="push"),
             self.intent(paths=("docs/outside.md",)),
