@@ -143,6 +143,8 @@ def validate_policy_payload(
     errors: list[str] = []
     if not isinstance(payload, Mapping):
         return ("policy must be an object",)
+    if any(not isinstance(key, str) for key in payload):
+        return ("policy keys must be strings",)
     if now is not None and (not _is_int(now) or now < 0):
         return ("policy now must be a nonnegative Unix timestamp",)
     missing = [field for field in REQUIRED_FIELDS if field not in payload]
@@ -203,6 +205,8 @@ def validate_policy_payload(
     budgets = payload.get("budgets")
     if not isinstance(budgets, Mapping):
         errors.append("policy budgets must be an object")
+    elif any(not isinstance(key, str) for key in budgets):
+        errors.append("policy budget keys must be strings")
     else:
         missing_budgets = [key for key in REQUIRED_BUDGETS if key not in budgets]
         errors.extend(f"policy budgets is missing {key}" for key in missing_budgets)

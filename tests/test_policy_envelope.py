@@ -101,6 +101,21 @@ class PolicyEnvelopeTests(unittest.TestCase):
         payload["policy_digest"] = policy.policy_digest
         self.assertEqual(validate_policy_payload(payload), ())
 
+    def test_non_string_mapping_keys_fail_closed(self) -> None:
+        malformed_top = self.payload()
+        malformed_top[7] = "unexpected"
+        self.assertEqual(validate_policy_payload(malformed_top), ("policy keys must be strings",))
+        with self.assertRaises(PolicyValidationError):
+            materialize_policy(malformed_top)
+
+        malformed_budget = self.payload()
+        malformed_budget["budgets"] = {
+            "max_tasks": 20, "max_attempts": 30, "max_minutes": 120, 7: 1,
+        }
+        self.assertIn("policy budget keys must be strings", validate_policy_payload(malformed_budget))
+        with self.assertRaises(PolicyValidationError):
+            materialize_policy(malformed_budget)
+
     def test_unknown_fields_and_missing_required_fields_are_rejected(self) -> None:
         payload = self.payload()
         payload["unexpected"] = True
