@@ -193,3 +193,39 @@ execution when `stop_after_review` is selected.
 Mergeguez may add `Co-authored-by:` trailers to a merge commit message when it
 is explicitly selected, but those trailers do not change the real GitHub merge
 actor.
+
+
+## Bounded autonomous project authority
+
+The pure policy envelope in speculoos.policy_envelope describes an opt-in
+dev project run. It binds the repository, initial dev head, exact project-plan
+digest, actions, repository paths, model and executor profiles, concurrency,
+task/attempt/time budgets, expiry, and manual stop gates into one canonical
+SHA-256 digest. A policy document or its digest is not an approval.
+
+Before each autonomous action, the execution owner must read a verified,
+unexpired approval for that exact policy digest and current counters from the
+Speculoos project journal. The journal reader must verify every subsequent dev
+head descends through authorized integration events. Every mutation also
+requires a trusted scope reader that identifies the action's actual paths and
+source digest. The digest must equal the caller's expected source digest. For
+push and merge, the reader must inspect the changed paths and source identity
+of the exact commit or PR diff, not merely values supplied by the caller.
+The trusted reader must also classify all effects of that source. An unknown
+classification fails closed; any manual-only effect (including broad deletion,
+destructive cleanup, deployment, or release) is denied even under a routine
+commit, push, or merge action. authorize_action rejects source drift,
+undeclared actions or paths,
+profile drift, exhausted budgets, active stop gates, missing approval, missing
+or mismatched journal readback, and missing or mismatched action scope. Its
+decision includes the observed journal sequence and verified scope digest; a
+writer must compare both at its mutation boundary. External writes still
+require their own durable intent receipts and reconciliation after
+indeterminate results.
+
+Stable promotion, releases, deployment, credentials, rulesets, app permissions,
+model routes, broad deletion, and destructive cleanup cannot be placed inside
+an autonomous envelope. Routine commit, push, PR publication, review request,
+and eligible dev merge require explicit action entries. No live approval
+reader, journal usage adapter, or autonomous dispatch is installed by this
+contract alone.
