@@ -11,7 +11,7 @@ import yaml
 
 from .reporting import emit_report
 from .status import collect_status
-from .task_contracts import validate_task_contract_claims
+from .task_contracts import PARALLEL_CLAIM_FIELDS, validate_task_contract_claims
 
 SUPPORTED_KINDS = (
     "fresque",
@@ -1402,8 +1402,13 @@ def _validate_feuilleton_episodes(
         if not _text(episode.get("objective")):
             blockers.append(f"{label}.objective must not be empty")
 
-        for claim_error in validate_task_contract_claims(episode):
-            blockers.append(f"{label}.{claim_error}")
+        # Feuilleton remains schema 0.1; explicit task claims describe the
+        # schema 0.2 contract that project-init will materialize.
+        claim_markers = tuple(field for field in PARALLEL_CLAIM_FIELDS if field != "dependencies")
+        if any(field in episode for field in claim_markers):
+            claim_source = {**episode, "schema_version": "0.2", "dependencies": []}
+            for claim_error in validate_task_contract_claims(claim_source):
+                blockers.append(f"{label}.{claim_error}")
 
         dependencies = episode.get("dependencies")
         if not isinstance(dependencies, list):

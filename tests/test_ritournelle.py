@@ -176,6 +176,47 @@ class RitournelleProjectInitTests(unittest.TestCase):
         values.update(overrides)
         return argparse.Namespace(**values)
 
+    def test_explicit_parallel_claims_materialize_exact_v02_contracts(self) -> None:
+        from speculoos.conflict_reservations import build_conflict_graph
+
+        repo = self.make_repo()
+        feuilleton = self.feuilleton_payload()
+        for index, episode in enumerate(feuilleton["episodes"]):
+            episode.update({
+                "read_paths": ["docs/roadmap.md"],
+                "exclusive_write_paths": [f"src/{'first' if index == 0 else 'second'}.py"],
+                "generated_namespaces": [],
+                "resource_claims": [{"name": "provider", "mode": "shared"}],
+                "integration_class": "parallel_frontier",
+            })
+        self.commit_payload(repo, self.feuilleton_file, feuilleton)
+
+        report = collect_project_init(self.args(repo))
+        self.assertEqual(report["status"], "ok", report["blockers"])
+        contracts = [item["payload"] for item in report["task_contracts"]]
+        self.assertEqual([item["schema_version"] for item in contracts], ["0.2", "0.2"])
+        self.assertEqual(contracts[0]["exclusive_write_paths"], ["src/first.py"])
+        self.assertEqual(contracts[1]["dependencies"], [
+            {"episode_id": "first", "task_id": "pr-101-first"},
+        ])
+        graph = build_conflict_graph(contracts)
+        self.assertEqual(len(graph.tasks), 2)
+        self.assertNotEqual(graph.tasks[0].reservation_id, graph.tasks[1].reservation_id)
+        self.assertEqual(
+            report["facts"]["project_plan_sha256"],
+            collect_project_init(self.args(repo))["facts"]["project_plan_sha256"],
+        )
+
+    def test_incomplete_parallel_claims_block_project_init(self) -> None:
+        repo = self.make_repo()
+        feuilleton = self.feuilleton_payload()
+        feuilleton["episodes"][0]["read_paths"] = ["docs/roadmap.md"]
+        self.commit_payload(repo, self.feuilleton_file, feuilleton)
+
+        report = collect_project_init(self.args(repo))
+        self.assertNotEqual(report["status"], "ok")
+        self.assertIn("v0.2 claims are incomplete", " ".join(report["blockers"]))
+
     def test_dry_run_accepts_sha256_git_object_format(self) -> None:
         repo = self.make_repo(object_format="sha256")
         head = git(repo, "rev-parse", "HEAD").stdout.strip()
