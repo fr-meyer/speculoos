@@ -2194,6 +2194,26 @@ write or generated namespace claim. An expired lease keeps its path and
 resource hold. Release, worker dispatch, and task advancement remain blocked
 until the operational adapter verifies worker stop and admission evidence.
 
+### Exact-run worker-stop candidate (read-only)
+
+`inspect_worker_stop_candidate` compares one private dispatch receipt, its
+accepted Workboard launch readback, and a proposed owner stop claim. The claim
+must bind the project, task, card, reservation, lease, attempt, receipt digest,
+launch key, run, and session. It also names an owner instance, claim and fence
+generations, ordered stop/read times, a stopped session, a released claim, and
+no active run or session. Drift or malformed fields fail closed. An incomplete
+claim has no candidate digest. A complete claim gets a stable candidate digest
+for review, while `release_authorized` remains false.
+
+The current `workboard.cards.runs` readback has no immutable claim generation
+or authenticated session-stop/fence readback. A caller can construct the
+proposed claim, so it is not trusted stop evidence. The worker owner must
+expose a durable, authenticated exact-run stop/fence record and bind its
+claim generation to the accepted launch. A live adapter must verify that
+record against the owner at release time and on journal replay. Until then
+`collect_parallel_reservation_step` rejects every release event, including
+one carrying the candidate digest.
+
 
 ### Bounded autonomy policy envelope
 
