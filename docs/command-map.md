@@ -78,6 +78,7 @@ test surfaces.
 | PR-author app setup | `speculoos le-commis plan` | emits approval-gated GitHub App identity, permission, SecretRef, forced-bridge, and dogfood requirements without creating the app |
 | GitHub ruleset proposal | `speculoos ruleset plan` | emits dry-run branch/ruleset requirements for Mergeguez review and conversation gates without applying GitHub admin settings |
 | reusable workflow command | `speculoos enchainements plan` | emits workflow-command file layout, arguments, steps, next-step suggestions, and safety policy without writing files |
+| parallel decomposition proposal | `python -m speculoos.parallel_planner < request.json` | reads schema-0.2 task claims and explicit time/review estimates from JSON, then emits a deterministic dependency/conflict stage proposal with reasons, source digests, and no mutation; requires human review before any materialization |
 | parallel worktree coordination | `speculoos manege plan` | emits lane, worktree, evidence, budget, conflict-policy, and merge-sequencing proposals without creating worktrees |
 | parallel worktree preparation | `speculoos manege apply` | creates local isolated lane worktrees and sanitized lane manifests only after `--confirm-apply`; no executors, pushes, PRs, merges, releases, or provider calls |
 | parallel lane run evidence | `speculoos manege run` | runs explicit argv-only local commands inside one prepared lane worktree after `--confirm-run`, optionally gates the run with a Compagnon profile, writes bounded run evidence, and reports changed files without remote or provider actions |
@@ -220,3 +221,23 @@ contract is present and the base branch is exactly at the verified merge commit.
 Use `--no-post-merge-metadata-commit` to opt out deliberately. The design requirement is stable: exact
 PR/head-SHA checks first, explicit approval second, private host-side
 authorization third, and sanitized evidence after execution.
+
+### Parallel decomposition proposal input
+
+`python -m speculoos.parallel_planner` reads one JSON object from stdin with
+`contracts` (the source-bound schema-0.2 task contracts), `estimates` (one
+`estimated_minutes` and `estimated_review_lines` object per task id),
+`max_parallel`, and `resource_limits` (capacity for each shared resource).
+Changing estimates produces a new proposal digest. The report retains every
+declared dependency, explains claim conflicts and stage delays, and separately
+shows the DAG critical path and the duration of its proposed stages. Selection
+uses a deterministic heuristic over critical path, immediate claim overlap,
+shared test commands, review size, and integration class; estimates are advisory,
+not a guarantee of elapsed time or an optimal schedule. It treats completed
+contracts as satisfied evidence and schedules only planned/ready contracts.
+Shared test commands are reported by digest rather than copied into the report.
+The input validator checks each contract's internal source identity; it does
+not read Git to prove current blob freshness. It does not create tasks, change
+the Feuilleton, reserve resources, or authorize workers. A reviewer may revise
+the JSON and rerun or reject the proposal; a later materialization boundary
+must revalidate live source blobs, contract identity, and approval.
