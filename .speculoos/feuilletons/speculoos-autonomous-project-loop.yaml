@@ -1,3 +1,5 @@
+# Each episode explicitly reserves its full permitted write scope.
+# Shared runtime resources can be claimed when their limits are specified.
 schema_version: '0.1'
 kind: feuilleton
 id: speculoos-autonomous-project-loop
@@ -33,6 +35,20 @@ episodes:
   - docs/artifact-schemas.md
   - docs/command-map.md
   - docs/carte-blanche-roadmap.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/feuilleton.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/cli.py
+  - tests/test_feuilleton.py
+  - tests/test_artifacts.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_feuilleton tests.test_artifacts
     tests.test_cli -q
@@ -73,6 +89,23 @@ episodes:
   - docs/command-map.md
   - docs/carte-blanche-roadmap.md
   - .gitignore
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/artifacts.py
+  - src/speculoos/task_metadata.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_artifacts.py
+  - tests/test_task_metadata.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - .gitignore
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_artifacts
     tests.test_task_metadata tests.test_cli -q
@@ -110,6 +143,18 @@ episodes:
   - docs/artifact-schemas.md
   - docs/command-map.md
   - docs/carte-blanche-roadmap.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli -q
   - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py
@@ -147,6 +192,22 @@ episodes:
   - tests/test_command_registry.py
   - tests/test_ritournelle_core.py
   - docs/command-map.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/cli.py
+  - src/speculoos/command_registry.py
+  - src/speculoos/ritournelle.py
+  - src/speculoos/ritournelle_core.py
+  - src/speculoos/ritournelle_scheduler.py
+  - src/speculoos/ritournelle_execution.py
+  - src/speculoos/ritournelle_integration.py
+  - src/speculoos/ritournelle_supervisor.py
+  - tests/test_command_registry.py
+  - tests/test_ritournelle_core.py
+  - docs/command-map.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_command_registry
     tests.test_ritournelle_core tests.test_cli -q
@@ -175,6 +236,16 @@ episodes:
   - tests/test_task_contracts.py
   - tests/test_artifacts.py
   - docs/artifact-schemas.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/task_contracts.py
+  - src/speculoos/artifacts.py
+  - tests/test_task_contracts.py
+  - tests/test_artifacts.py
+  - docs/artifact-schemas.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_task_contracts
     tests.test_artifacts -q
@@ -201,6 +272,14 @@ episodes:
   - src/speculoos/parallel_reservations.py
   - tests/test_parallel_reservations.py
   - docs/artifact-schemas.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/parallel_reservations.py
+  - tests/test_parallel_reservations.py
+  - docs/artifact-schemas.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_parallel_reservations -q
   run_location:
@@ -226,6 +305,18 @@ episodes:
   - tests/test_fresque.py
   - tests/test_feuilleton.py
   - docs/command-map.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/parallel_planner.py
+  - src/speculoos/fresque.py
+  - src/speculoos/feuilleton.py
+  - tests/test_parallel_planner.py
+  - tests/test_fresque.py
+  - tests/test_feuilleton.py
+  - docs/command-map.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_parallel_planner
     tests.test_fresque tests.test_feuilleton -q
@@ -252,6 +343,15 @@ episodes:
   - tests/test_autonomy_policy.py
   - docs/actor-policy.md
   - docs/artifact-schemas.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/autonomy_policy.py
+  - tests/test_autonomy_policy.py
+  - docs/actor-policy.md
+  - docs/artifact-schemas.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_autonomy_policy -q
   run_location:
@@ -281,6 +381,17 @@ episodes:
   - tests/test_surface_registry.py
   - docs/workboard-bridge.md
   - docs/command-map.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/workboard_surface.py
+  - src/speculoos/surface_registry.py
+  - tests/test_workboard_surface.py
+  - tests/test_surface_registry.py
+  - docs/workboard-bridge.md
+  - docs/command-map.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_workboard_surface
     tests.test_surface_registry -q
@@ -303,6 +414,14 @@ episodes:
   - src/speculoos/ritournelle_status.py
   - tests/test_ritournelle_status.py
   - docs/command-map.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle_status.py
+  - tests/test_ritournelle_status.py
+  - docs/command-map.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle_status -q
   run_location:
@@ -339,6 +458,25 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - src/speculoos/ritournelle_execution.py
   - tests/test_ritournelle_execution.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/task_metadata.py
+  - src/speculoos/preflight.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_workflow_plans.py
+  - tests/test_task_metadata.py
+  - tests/test_preflight.py
+  - tests/test_cli.py
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/ritournelle_execution.py
+  - tests/test_ritournelle_execution.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle
     tests.test_workflow_plans tests.test_task_metadata tests.test_preflight
@@ -388,6 +526,24 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - src/speculoos/ritournelle_execution.py
   - tests/test_ritournelle_execution.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/runtime_gate.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_runtime_gate.py
+  - tests/test_workflow_plans.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/ritournelle_execution.py
+  - tests/test_ritournelle_execution.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle
     tests.test_runtime_gate tests.test_workflow_plans tests.test_cli -q
@@ -432,6 +588,20 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - src/speculoos/moulinette_commit.py
   - tests/test_moulinette_commit.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/moulinette.py
+  - src/speculoos/cli.py
+  - tests/test_moulinette.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/moulinette_commit.py
+  - tests/test_moulinette_commit.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_moulinette tests.test_cli -q
   - ruff check src/speculoos/moulinette.py src/speculoos/cli.py
@@ -472,6 +642,20 @@ episodes:
   - docs/actor-policy.md
   - docs/command-map.md
   - docs/carte-blanche-roadmap.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/publication.py
+  - src/speculoos/publish_check.py
+  - src/speculoos/cli.py
+  - tests/test_publication.py
+  - tests/test_publish_check.py
+  - tests/test_cli.py
+  - docs/actor-policy.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_publication
     tests.test_publish_check tests.test_cli -q
@@ -515,6 +699,24 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - src/speculoos/review_reconcile.py
   - tests/test_review_reconcile.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/request_review.py
+  - src/speculoos/review_evidence.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_request_review.py
+  - tests/test_review_evidence.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/review_reconcile.py
+  - tests/test_review_reconcile.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle
     tests.test_request_review tests.test_review_evidence tests.test_cli -q
@@ -562,6 +764,26 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - src/speculoos/reprise_execute.py
   - tests/test_reprise_execute.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/reprise.py
+  - src/speculoos/workflow_plans.py
+  - src/speculoos/fil_ariane.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_reprise.py
+  - tests/test_workflow_plans.py
+  - tests/test_fil_ariane.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/reprise_execute.py
+  - tests/test_reprise_execute.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_reprise
     tests.test_workflow_plans tests.test_fil_ariane tests.test_cli -q
@@ -616,6 +838,30 @@ episodes:
   - docs/carte-blanche-roadmap.md
   - src/speculoos/ritournelle_integration.py
   - tests/test_ritournelle_integration.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/auto_merge_execute.py
+  - src/speculoos/branch_cleanup_execute.py
+  - src/speculoos/planners.py
+  - src/speculoos/closeout_contract.py
+  - src/speculoos/closeout_evidence.py
+  - src/speculoos/feuilleton.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_auto_merge_execute.py
+  - tests/test_branch_cleanup_execute.py
+  - tests/test_closeout_evidence.py
+  - tests/test_feuilleton.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/ritournelle_integration.py
+  - tests/test_ritournelle_integration.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle
     tests.test_auto_merge_execute tests.test_branch_cleanup_execute
@@ -651,6 +897,14 @@ episodes:
   - src/speculoos/ritournelle_scheduler.py
   - tests/test_ritournelle_scheduler.py
   - docs/command-map.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle_scheduler.py
+  - tests/test_ritournelle_scheduler.py
+  - docs/command-map.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle_scheduler -q
   run_location:
@@ -679,6 +933,16 @@ episodes:
   - tests/test_workboard_sync.py
   - tests/test_workboard_surface.py
   - docs/workboard-bridge.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/workboard_sync.py
+  - src/speculoos/workboard_surface.py
+  - tests/test_workboard_sync.py
+  - tests/test_workboard_surface.py
+  - docs/workboard-bridge.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_workboard_sync
     tests.test_workboard_surface -q
@@ -705,6 +969,15 @@ episodes:
   - src/speculoos/worker_pool.py
   - tests/test_worker_pool.py
   - tests/test_ritournelle_execution.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle_execution.py
+  - src/speculoos/worker_pool.py
+  - tests/test_worker_pool.py
+  - tests/test_ritournelle_execution.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_worker_pool
     tests.test_ritournelle_execution -q
@@ -733,6 +1006,15 @@ episodes:
   - src/speculoos/ritournelle_integration.py
   - tests/test_integration_train.py
   - tests/test_ritournelle_integration.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/integration_train.py
+  - src/speculoos/ritournelle_integration.py
+  - tests/test_integration_train.py
+  - tests/test_ritournelle_integration.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_integration_train
     tests.test_ritournelle_integration -q
@@ -762,6 +1044,15 @@ episodes:
   - src/speculoos/ritournelle_core.py
   - tests/test_external_reconcile.py
   - tests/test_ritournelle_core.py
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/external_reconcile.py
+  - src/speculoos/ritournelle_core.py
+  - tests/test_external_reconcile.py
+  - tests/test_ritournelle_core.py
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_external_reconcile
     tests.test_ritournelle_core -q
@@ -798,6 +1089,17 @@ episodes:
   - tests/test_workboard_reconcile.py
   - docs/workboard-bridge.md
   - docs/command-map.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/workboard_dispatch.py
+  - src/speculoos/workboard_reconcile.py
+  - tests/test_workboard_dispatch.py
+  - tests/test_workboard_reconcile.py
+  - docs/workboard-bridge.md
+  - docs/command-map.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_workboard_dispatch
     tests.test_workboard_reconcile -q
@@ -823,6 +1125,14 @@ episodes:
   - tests/test_parallel_recovery_simulation.py
   - tests/fixtures/ritournelle
   - docs/carte-blanche-dogfood.md
+  read_paths: []
+  exclusive_write_paths:
+  - tests/test_parallel_recovery_simulation.py
+  - tests/fixtures/ritournelle
+  - docs/carte-blanche-dogfood.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_parallel_recovery_simulation -q
   run_location:
@@ -868,6 +1178,21 @@ episodes:
   - src/speculoos/ritournelle_supervisor.py
   - tests/test_ritournelle_supervisor.py
   - docs/carte-blanche-dogfood.md
+  read_paths: []
+  exclusive_write_paths:
+  - src/speculoos/ritournelle.py
+  - src/speculoos/cli.py
+  - tests/test_ritournelle.py
+  - tests/test_cli.py
+  - docs/artifact-schemas.md
+  - docs/command-map.md
+  - docs/carte-blanche-roadmap.md
+  - src/speculoos/ritournelle_supervisor.py
+  - tests/test_ritournelle_supervisor.py
+  - docs/carte-blanche-dogfood.md
+  generated_namespaces: []
+  resource_claims: []
+  integration_class: feature_to_dev
   validation:
   - ./.venv/bin/python -m unittest tests.test_ritournelle tests.test_cli -q
   - ruff check src/speculoos/ritournelle.py src/speculoos/cli.py
