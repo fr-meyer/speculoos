@@ -2193,3 +2193,24 @@ Every path in a task's allowed write scope must be covered by an exclusive
 write or generated namespace claim. An expired lease keeps its path and
 resource hold. Release, worker dispatch, and task advancement remain blocked
 until the operational adapter verifies worker stop and admission evidence.
+
+
+### Bounded autonomy policy envelope
+
+speculoos.policy_envelope validates a schema-0.1 policy with an exact
+repository, base_branch of dev, base_head_sha, project_plan_sha256,
+allowed_actions, allowed_paths, max_parallel, positive budgets
+(max_tasks, max_attempts, max_minutes), expires_at, manual_stop_gates,
+model_profile, and executor_profile. Normalized actions, paths, and gates
+produce a canonical policy_digest; a supplied digest must match exactly.
+Stable promotion, release, deployment, credentials, rulesets, app permissions,
+model routes, broad deletion, and destructive cleanup are manual-only actions.
+
+authorize_action reads approval evidence from a trusted approval owner and
+current usage from the project journal for each proposed action. It requires
+matching policy, source-plan digest, verified dev-head lineage, unexpired
+approval, declared
+action/path/profile, available budgets and parallel capacity, and no active
+stop gate. It returns the observed journal sequence so the eventual writer can
+recheck authority at its mutation boundary. The policy payload and this
+read-only decision never perform or independently authorize an external write.

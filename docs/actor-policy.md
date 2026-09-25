@@ -193,3 +193,30 @@ execution when `stop_after_review` is selected.
 Mergeguez may add `Co-authored-by:` trailers to a merge commit message when it
 is explicitly selected, but those trailers do not change the real GitHub merge
 actor.
+
+
+## Bounded autonomous project authority
+
+The pure policy envelope in speculoos.policy_envelope describes an opt-in
+dev project run. It binds the repository, initial dev head, exact project-plan
+digest, actions, repository paths, model and executor profiles, concurrency,
+task/attempt/time budgets, expiry, and manual stop gates into one canonical
+SHA-256 digest. A policy document or its digest is not an approval.
+
+Before each autonomous action, the execution owner must read a verified,
+unexpired approval for that exact policy digest and current counters from the
+Speculoos project journal. The journal reader must verify every subsequent dev
+head descends through authorized integration events. authorize_action rejects
+source drift, undeclared
+actions or paths, profile drift, exhausted budgets, active stop gates, missing
+approval, and missing or mismatched journal readback. Its decision includes the
+observed journal sequence; a writer must compare that sequence at its mutation
+boundary. External writes still require their own durable intent receipts and
+reconciliation after indeterminate results.
+
+Stable promotion, releases, deployment, credentials, rulesets, app permissions,
+model routes, broad deletion, and destructive cleanup cannot be placed inside
+an autonomous envelope. Routine commit, push, PR publication, review request,
+and eligible dev merge require explicit action entries. No live approval
+reader, journal usage adapter, or autonomous dispatch is installed by this
+contract alone.
