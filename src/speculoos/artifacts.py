@@ -1406,7 +1406,10 @@ def _validate_feuilleton_episodes(
         # schema 0.2 contract that project-init will materialize.
         claim_markers = tuple(field for field in PARALLEL_CLAIM_FIELDS if field != "dependencies")
         if any(field in episode for field in claim_markers):
-            claim_source = {**episode, "schema_version": "0.2", "dependencies": []}
+            claim_source = {
+                **episode, "schema_version": "0.2", "dependencies": [],
+                "scope": {"allowed_paths": episode.get("allowed_paths")},
+            }
             for claim_error in validate_task_contract_claims(claim_source):
                 blockers.append(f"{label}.{claim_error}")
 

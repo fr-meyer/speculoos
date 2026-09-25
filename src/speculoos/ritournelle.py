@@ -2114,6 +2114,9 @@ def _reducer_stop_reasons(
             "stale base branch: "
             f"expected bound head {source_head or 'missing'}, found {resolved_base_head or 'missing'}"
         )
+    journal = envelope.get("journal")
+    if isinstance(journal, dict) and "parallel_reservations" in journal:
+        blockers.append("parallel reservation journal owns project execution")
     if state.cancelled:
         blockers.append("ritournelle reducer is cancelled")
     if state.paused:
@@ -2405,6 +2408,7 @@ def collect_reducer_step(args: Namespace) -> dict[str, Any]:
         # automatic transitions continue to enforce every stop reason below.
         invariant_markers = (
             "immutable ",
+            "parallel reservation journal",
             "selected task contract ",
             "stale base branch:",
             "supports feature_to_dev delivery only",

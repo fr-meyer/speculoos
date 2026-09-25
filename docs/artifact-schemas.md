@@ -2179,3 +2179,17 @@ remain episode ids in Feuilleton and become exact episode/task bindings in the
 task contract. Episodes without these claims continue to materialize schema
 0.1 contracts; parallel planning rejects them until the source supplies
 explicit claims. Allowed paths alone never imply write or resource ownership.
+
+### Private parallel reservation journal
+
+`collect_parallel_reservation_step` appends acquire, renew, or expiry events
+inside the existing Git-private Ritournelle project journal. It reconstructs
+the graph from the exact source-bound schema 0.2 task contracts, replays the
+saved events and state digest, and requires the exact dry-run content digest
+before its atomic apply. A duplicate event is a no-write replay. The serial
+Ritournelle step refuses a project once this parallel journal exists.
+
+Every path in a task's allowed write scope must be covered by an exclusive
+write or generated namespace claim. An expired lease keeps its path and
+resource hold. Release, worker dispatch, and task advancement remain blocked
+until the operational adapter verifies worker stop and admission evidence.

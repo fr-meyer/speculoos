@@ -231,6 +231,25 @@ def validate_task_contract_claims(payload: dict[str, Any]) -> tuple[str, ...]:
                 errors.append(f"task contract resource_claims[{index}].mode must be exclusive or shared")
     if payload["integration_class"] not in INTEGRATION_CLASSES:
         errors.append("task contract integration_class is not supported")
+
+    # A materialized task may write any path in its execution scope. Every
+    # permitted path must therefore be held by a write or generated claim.
+    scope = payload.get("scope")
+    allowed_paths = scope.get("allowed_paths") if isinstance(scope, dict) else None
+    writes = payload["exclusive_write_paths"]
+    generated = payload["generated_namespaces"]
+    if (
+        isinstance(allowed_paths, list)
+        and all(_safe_repo_path(path) for path in allowed_paths)
+        and isinstance(writes, list)
+        and isinstance(generated, list)
+        and all(_safe_repo_path(path) for path in writes)
+        and all(_safe_namespace(path) for path in generated)
+    ):
+        claims = [*writes, *generated]
+        for path in allowed_paths:
+            if not any(path == claim or path.startswith(claim + "/") for claim in claims):
+                errors.append(f"task contract allowed write path lacks a reservation claim: {path}")
     return tuple(errors)
 
 
