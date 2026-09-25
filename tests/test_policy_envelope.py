@@ -162,6 +162,13 @@ class PolicyEnvelopeTests(unittest.TestCase):
         self.assertEqual(decision.observed_sequence, 7)
         self.assertEqual(decision.blockers, ())
 
+    def test_malformed_action_values_fail_closed(self) -> None:
+        for action in ([], {}, 123, None):
+            with self.subTest(action=action):
+                decision = self.decide(intent=self.intent(action=action))
+                self.assertFalse(decision.allowed)
+                self.assertEqual(decision.blockers, ("action_intent_invalid",))
+
     def test_source_scope_profile_and_manual_action_drift_block(self) -> None:
         for intent in (
             self.intent(repository="other/repo"),

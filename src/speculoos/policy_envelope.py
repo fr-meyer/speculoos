@@ -401,7 +401,16 @@ def authorize_action(
 
     if not isinstance(policy, AutonomyPolicy):
         return PolicyDecision(False, ("policy_invalid_or_expired",), "", None)
-    if not isinstance(intent, ActionIntent):
+    if not isinstance(intent, ActionIntent) or not all(
+        isinstance(value, str)
+        for value in (
+            intent.action, intent.repository, intent.base_branch,
+            intent.base_head_sha, intent.project_plan_sha256,
+            intent.model_profile, intent.executor_profile,
+        )
+    ) or not isinstance(intent.paths, tuple) or any(
+        not isinstance(path, str) for path in intent.paths
+    ):
         return PolicyDecision(False, ("action_intent_invalid",), policy.policy_digest, None)
     blockers: list[str] = []
     try:
