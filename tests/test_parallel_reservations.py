@@ -120,6 +120,57 @@ class ParallelReservationTests(unittest.TestCase):
                 self.event(graph, "three", "start-three", "acquire", 3, expires_at=13),
             )
 
+    def test_exclusive_resource_needs_no_shared_slot_policy(self) -> None:
+        exclusive = [{"name": "provider", "mode": "exclusive"}]
+        graph = build_conflict_graph([
+            contract("one", resources=exclusive),
+            contract("two", resources=exclusive),
+        ])
+        policy = ReservationPolicy()
+        ledger = new_reservation_ledger(graph, policy)
+        ledger = reduce_reservation_event(
+            graph, policy, ledger,
+            self.event(graph, "one", "start-one", "acquire", 1, expires_at=11),
+        )
+        with self.assertRaisesRegex(ValueError, "conflicts with held task"):
+            reduce_reservation_event(
+                graph, policy, ledger,
+                self.event(graph, "two", "start-two", "acquire", 2, expires_at=12),
+            )
+
+    def test_mixed_shared_and_exclusive_resource_claims(self) -> None:
+        shared = [{"name": "provider", "mode": "shared"}]
+        exclusive = [{"name": "provider", "mode": "exclusive"}]
+        graph = build_conflict_graph([
+            contract("one", resources=shared),
+            contract("two", resources=shared),
+            contract("exclusive", resources=exclusive),
+        ])
+        policy = ReservationPolicy(resource_limits=(("provider", 2),))
+        ledger = replay_reservation_events(graph, policy, [
+            self.event(graph, "one", "start-one", "acquire", 1, expires_at=11),
+            self.event(graph, "two", "start-two", "acquire", 2, expires_at=12),
+        ])
+        with self.assertRaisesRegex(ValueError, "conflicts with held task"):
+            reduce_reservation_event(
+                graph, policy, ledger,
+                self.event(graph, "exclusive", "start-exclusive", "acquire", 3, expires_at=13),
+            )
+        release_events = [
+            self.event(
+                graph, lease.task_id, f"stop-{lease.task_id}", "release", 4,
+                lease_id=lease.lease_id, stop_evidence_sha256="a" * 64,
+            )
+            for lease in ledger.leases
+        ]
+        for event in release_events:
+            ledger = reduce_reservation_event(graph, policy, ledger, event)
+        ledger = reduce_reservation_event(
+            graph, policy, ledger,
+            self.event(graph, "exclusive", "start-exclusive", "acquire", 5, expires_at=15),
+        )
+        self.assertEqual(ledger.leases[0].task_id, "exclusive")
+
     def test_renewal_is_fenced_and_replay_is_idempotent(self) -> None:
         graph = build_conflict_graph([contract("one", writes=["src/one.py"])])
         policy = ReservationPolicy(max_ttl_seconds=20)

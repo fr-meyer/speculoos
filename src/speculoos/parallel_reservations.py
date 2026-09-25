@@ -114,7 +114,12 @@ class ReservationLedger:
 
 def _check_graph_policy(graph: ConflictGraph, policy: ReservationPolicy) -> None:
     limits = dict(policy.resource_limits)
-    claimed = {resource.name for task in graph.tasks for resource in task.resource_claims}
+    claimed = {
+        resource.name
+        for task in graph.tasks
+        for resource in task.resource_claims
+        if resource.mode == "shared"
+    }
     missing = claimed - set(limits)
     if missing:
         raise ValueError("reservation policy lacks resource limits: " + ", ".join(sorted(missing)))
@@ -170,9 +175,10 @@ def _available(
     usage: dict[str, int] = {}
     for lease in leases:
         for resource in tasks[lease.task_id].resource_claims:
-            usage[resource.name] = usage.get(resource.name, 0) + 1
+            if resource.mode == "shared":
+                usage[resource.name] = usage.get(resource.name, 0) + 1
     for resource in tasks[task_id].resource_claims:
-        if usage.get(resource.name, 0) >= limits[resource.name]:
+        if resource.mode == "shared" and usage.get(resource.name, 0) >= limits[resource.name]:
             raise ValueError(f"reservation resource capacity exhausted: {resource.name}")
 
 
