@@ -384,6 +384,7 @@ class VerifiedActionScope:
     action: str
     paths: tuple[str, ...]
     source_sha256: str
+    effect_classes: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -547,9 +548,19 @@ def authorize_action(
             or len(scope.paths) != len(set(scope.paths))
             or not isinstance(scope.source_sha256, str)
             or not re.fullmatch(r"[0-9a-f]{64}", scope.source_sha256)
+            or not isinstance(scope.effect_classes, tuple)
+            or not scope.effect_classes
+            or any(not isinstance(value, str) for value in scope.effect_classes)
+            or len(scope.effect_classes) != len(set(scope.effect_classes))
+            or any(
+                value not in MANUAL_ONLY_ACTIONS and value != "bounded_task_mutation"
+                for value in scope.effect_classes
+            )
         ):
             blockers.append("verified_scope_unavailable")
         else:
+            if any(value in MANUAL_ONLY_ACTIONS for value in scope.effect_classes):
+                blockers.append("manual_only_effect")
             if (
                 not scope.paths
                 or scope.source_sha256 != intent.expected_source_sha256

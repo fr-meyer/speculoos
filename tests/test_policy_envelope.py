@@ -167,7 +167,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
             policy.policy_digest, "user-approval-1", 900, 1900,
         )
         scope = scope if scope is not None else VerifiedActionScope(
-            intent.action, intent.paths, "c" * 64,
+            intent.action, intent.paths, "c" * 64, ("bounded_task_mutation",),
         )
         return authorize_action(
             policy, intent,
@@ -248,6 +248,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
                         policy=policy, intent=intent,
                         scope=VerifiedActionScope(
                             action, ("docs/outside.md",), "c" * 64,
+                            ("bounded_task_mutation",),
                         ),
                     ).blockers,
                 )
@@ -297,15 +298,36 @@ class PolicyEnvelopeTests(unittest.TestCase):
                 self.assertFalse(decision.allowed)
                 self.assertEqual(calls, [])
 
+    def test_manual_only_effects_block_routine_action_names(self) -> None:
+        for action in ("commit", "push", "merge_dev"):
+            payload = self.payload()
+            payload["allowed_actions"] = [action]
+            policy = materialize_policy(payload, now=1000)
+            for effect in ("broad_deletion", "destructive_cleanup", "deployment", "release"):
+                with self.subTest(action=action, effect=effect):
+                    decision = self.decide(
+                        policy=policy, intent=self.intent(action=action),
+                        scope=VerifiedActionScope(
+                            action, ("src/speculoos/new.py",), "c" * 64,
+                            ("bounded_task_mutation", effect),
+                        ),
+                    )
+                    self.assertFalse(decision.allowed)
+                    self.assertIn("manual_only_effect", decision.blockers)
+        invalid = self.decide(scope=VerifiedActionScope(
+            "commit", ("src/speculoos/new.py",), "c" * 64, (),
+        ))
+        self.assertIn("verified_scope_unavailable", invalid.blockers)
+
     def test_malformed_verified_scope_fails_closed(self) -> None:
         intent = self.intent(action="push")
         payload = self.payload()
         payload["allowed_actions"] = ["push"]
         policy = materialize_policy(payload, now=1000)
         for scope in (
-            VerifiedActionScope("push", ([],), "c" * 64),
-            VerifiedActionScope("push", ("src/speculoos/new.py",), "bad-digest"),
-            VerifiedActionScope("push", (), "c" * 64),
+            VerifiedActionScope("push", ([],), "c" * 64, ("bounded_task_mutation",)),
+            VerifiedActionScope("push", ("src/speculoos/new.py",), "bad-digest", ("bounded_task_mutation",)),
+            VerifiedActionScope("push", (), "c" * 64, ("bounded_task_mutation",)),
         ):
             with self.subTest(scope=scope):
                 decision = self.decide(policy=policy, intent=intent, scope=scope)
@@ -318,7 +340,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
             policy, self.intent(),
             read_verified_approval=lambda _: None,
             read_project_usage=lambda _: self.usage(policy.policy_digest),
-            read_verified_scope=lambda _: VerifiedActionScope("commit", ("src/speculoos/new.py",), "c" * 64),
+            read_verified_scope=lambda _: VerifiedActionScope("commit", ("src/speculoos/new.py",), "c" * 64, ("bounded_task_mutation",)),
             clock=lambda: 1000,
         )
         self.assertIn("verified_approval_missing_or_stale", missing_approval.blockers)
@@ -326,7 +348,7 @@ class PolicyEnvelopeTests(unittest.TestCase):
             policy, self.intent(),
             read_verified_approval=lambda _: VerifiedApproval(policy.policy_digest, "a", 900, 1900),
             read_project_usage=lambda _: None,
-            read_verified_scope=lambda _: VerifiedActionScope("commit", ("src/speculoos/new.py",), "c" * 64),
+            read_verified_scope=lambda _: VerifiedActionScope("commit", ("src/speculoos/new.py",), "c" * 64, ("bounded_task_mutation",)),
             clock=lambda: 1000,
         )
         self.assertIn("project_usage_unavailable", missing_usage.blockers)

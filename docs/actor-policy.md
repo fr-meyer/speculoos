@@ -211,7 +211,11 @@ requires a trusted scope reader that identifies the action's actual paths and
 source digest. The digest must equal the caller's expected source digest. For
 push and merge, the reader must inspect the changed paths and source identity
 of the exact commit or PR diff, not merely values supplied by the caller.
-authorize_action rejects source drift, undeclared actions or paths,
+The trusted reader must also classify all effects of that source. An unknown
+classification fails closed; any manual-only effect (including broad deletion,
+destructive cleanup, deployment, or release) is denied even under a routine
+commit, push, or merge action. authorize_action rejects source drift,
+undeclared actions or paths,
 profile drift, exhausted budgets, active stop gates, missing approval, missing
 or mismatched journal readback, and missing or mismatched action scope. Its
 decision includes the observed journal sequence and verified scope digest; a

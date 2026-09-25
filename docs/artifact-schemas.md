@@ -2210,8 +2210,10 @@ authorize_action reads approval evidence from a trusted approval owner,
 current usage from the project journal, and verified action scope for each
 proposed mutation. ActionIntent pins an expected source digest, which must
 match the trusted reader's digest of the actual action source and paths. Push
-and merge scope comes from the exact commit or PR diff. It requires matching
-policy, source-plan digest, verified dev-head lineage,
+and merge scope comes from the exact commit or PR diff. The reader must
+classify all effects of the exact source; unknown classes fail closed and
+manual-only effects remain blocked under routine action names. It requires
+matching policy, source-plan digest, verified dev-head lineage,
 unexpired approval, declared action/path/profile, available budgets and
 parallel capacity, and no active stop gate. It returns the observed journal
 sequence and verified scope digest so the eventual writer can recheck both at
