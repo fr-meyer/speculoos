@@ -915,6 +915,48 @@ speculoos moulinette pause --run-id pr-223-run --reason "operator review" --json
 speculoos moulinette resume --run-id pr-223-run --json
 ```
 
+
+## Cockpit Task Runtime Gate
+
+`cockpit-plan` and `cockpit-run` also enforce a required `runtime_gate`
+declared in the selected task's fixed metadata path,
+`.speculoos/tasks/<task-id>.yaml`. The file must be a regular, non-symlink
+artifact whose bytes and executable mode match the captured repository HEAD.
+Its `id` and the gate's `task` must both match `--task`. A Ritournelle task
+also has to satisfy its existing task contract.
+
+```yaml
+id: pr-236-runtime-gate-wiring
+runtime_gate:
+  required: true
+  task: pr-236-runtime-gate-wiring
+  step: implementation_handoff
+  mode: implementation_handoff
+  boussole_profile: balanced
+  compagnon: local-command
+  boussole_evidence: .speculoos/evidence/boussole/pr-236-handoff.json
+  require_executor_available: true
+```
+
+Both `step` and `mode` must be `implementation_handoff`. The shared gate
+checks the declared Boussole evidence and Compagnon profile; the resolved
+Compagnon adapter must also match Cockpit's actual `--executor`. Missing or
+mismatched required evidence blocks planning and worker execution. Planning
+performs no model call or executor launch.
+
+Immediately before launching the worker, `cockpit-run` rechecks the captured
+HEAD for every task selection, including tasks with no metadata file or no
+required gate. A changed HEAD blocks launch. Tasks without a declaration and
+committed gates with `required: false` retain the existing behavior when HEAD
+is unchanged. A dirty or uncommitted task file cannot remove the committed gate.
+
+For required gates, the report includes the gate result plus the task metadata
+path, selected task id and captured HEAD. A launched run records that same
+preflight result in its private immutable per-run evidence and latest view.
+Cockpit currently accepts declared direct Boussole evidence; its CLI does not
+provide Moulinette's dynamic advisory bundle pins. Automatic model-evidence
+capture and advisory bundle support remain separate work.
+
 ## Compagnonnage Run Verification
 
 `compagnonnage verify-run` consumes one private immutable `cockpit-run` `0.2`

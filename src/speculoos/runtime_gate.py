@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from argparse import Namespace
+from dataclasses import dataclass
 from pathlib import Path
+import subprocess
 from typing import Any
 
 from .boussole import (
@@ -15,6 +17,9 @@ from .boussole import (
 )
 from .compagnonnage import COMPAGNONNAGE_MODES, collect_compagnonnage_detect, collect_compagnonnage_resolve
 from .reporting import emit_report
+from .artifacts import _validate_runtime_gate
+from .committed_artifact import HEX40_RE, load_committed_mapping
+from .task_metadata import TASK_ID_RE, RITOURNELLE_TASK_KIND, validate_task_contract
 from .status import collect_status
 
 
@@ -315,6 +320,214 @@ def collect_runtime_gate_check(args: Namespace) -> dict[str, Any]:
         "compagnonnage": compagnonnage_report,
         "availability": availability_report,
     }
+
+
+def _runtime_override(
+    args: Namespace,
+    name: str,
+    fallback: object,
+    *,
+    exact: bool = False,
+) -> str | None:
+    value = getattr(args, name, None)
+    selected = value if value is not None else fallback
+    if exact:
+        return selected if isinstance(selected, str) and selected else None
+    return _text(selected) or None
+
+
+def _runtime_gate_args(
+    args: Namespace,
+    artifact: dict[str, Any],
+    gate: dict[str, Any],
+) -> Namespace:
+    profiles = artifact.get("profiles") if isinstance(artifact.get("profiles"), dict) else {}
+    task = _text(gate.get("task")) or _text(artifact.get("task_id")) or _text(getattr(args, "task", None))
+    boussole_profile = _text(gate.get("boussole_profile")) or _text(profiles.get("boussole_profile"))
+    compagnon = _text(gate.get("compagnon")) or _text(profiles.get("compagnon"))
+    return Namespace(
+        repo=getattr(args, "repo", "."),
+        base=getattr(args, "base", "dev"),
+        repo_slug=getattr(args, "repo_slug", None),
+        task=task or None,
+        step=_text(gate.get("step")) or None,
+        mode=_text(gate.get("mode")) or None,
+        boussole_profile=boussole_profile or None,
+        compagnon=compagnon or None,
+        boussole_evidence_file=_runtime_override(
+            args, "boussole_evidence_file", gate.get("boussole_evidence")
+        ),
+        boussole_evidence_sha256=_runtime_override(
+            args,
+            "boussole_evidence_sha256",
+            gate.get("boussole_evidence_sha256"),
+            exact=True,
+        ),
+        boussole_advisory_selection=_runtime_override(
+            args,
+            "boussole_advisory_selection",
+            gate.get("boussole_advisory_selection"),
+            exact=True,
+        ),
+        boussole_advisory_context_digest=_runtime_override(
+            args,
+            "boussole_advisory_context_digest",
+            gate.get("boussole_advisory_context_digest"),
+            exact=True,
+        ),
+        boussole_advisory_request_digest=_runtime_override(
+            args,
+            "boussole_advisory_request_digest",
+            gate.get("boussole_advisory_request_digest"),
+            exact=True,
+        ),
+        boussole_config_file=_text(gate.get("boussole_file")) or None,
+        compagnonnage_config_file=_text(gate.get("compagnonnage_file")) or None,
+        require_executor_available=bool(gate.get("require_executor_available")),
+        json=True,
+    )
+
+
+def collect_declared_runtime_gate(
+    args: Namespace,
+    artifact: dict[str, Any] | None,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+    *,
+    label: str,
+) -> dict[str, Any] | None:
+    if not isinstance(artifact, dict):
+        return None
+    gate = artifact.get("runtime_gate")
+    if gate is None:
+        checks.append(_check(f"{label}_runtime_gate", "passed", "not declared"))
+        return None
+    if not isinstance(gate, dict):
+        blockers.append(f"{label} runtime_gate must be an object")
+        checks.append(_check(f"{label}_runtime_gate", "blocked", "not object"))
+        return None
+    if gate.get("required") is not True:
+        checks.append(_check(f"{label}_runtime_gate", "passed", "declared but not required"))
+        return None
+    report = collect_runtime_gate_check(_runtime_gate_args(args, artifact, gate))
+    gate_blockers = list(report.get("blockers", []))
+    blockers.extend(f"runtime gate blocked: {blocker}" for blocker in gate_blockers)
+    checks.append(
+        _check(
+            f"{label}_runtime_gate",
+            "blocked" if gate_blockers else "passed",
+            report.get("status", "unknown"),
+        )
+    )
+    return report
+
+
+@dataclass(frozen=True)
+class TaskRuntimeGateReadback:
+    head_sha: str
+    report: dict[str, Any] | None = None
+
+
+def collect_task_runtime_gate(
+    args: Namespace,
+    repo: Path,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+    warnings: list[str],
+) -> TaskRuntimeGateReadback | None:
+    """Bind Cockpit's preflight to the selected task's committed declaration."""
+
+    task = _text(getattr(args, "task", None))
+    if not task:
+        return None
+    if not TASK_ID_RE.fullmatch(task):
+        blockers.append("cockpit runtime gate needs a path-safe task id")
+        return None
+    relative = f".speculoos/tasks/{task}.yaml"
+    path = repo / relative
+    head = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "HEAD^{commit}"],
+        check=False, capture_output=True, text=True,
+    )
+    head_sha = head.stdout.strip() if head.returncode == 0 else ""
+    if not HEX40_RE.fullmatch(head_sha):
+        blockers.append("cockpit runtime gate could not capture exact repository HEAD")
+        return None
+    readback = TaskRuntimeGateReadback(head_sha)
+    tree = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "-z", head_sha, "--", relative],
+        check=False, capture_output=True,
+    )
+    if tree.returncode != 0:
+        blockers.append("cockpit runtime gate could not inspect the selected task at HEAD")
+        return readback
+    if not tree.stdout and not path.exists() and not path.is_symlink():
+        checks.append(_check("cockpit_runtime_gate", "passed", "task has no declaration"))
+        return readback
+
+    starting_blockers = len(blockers)
+    artifact = load_committed_mapping(
+        repo, path, blockers, checks,
+        owner="cockpit runtime gate", noun="task runtime gate artifact",
+        check_name="cockpit_task_exact_head", head_sha=head_sha,
+    )
+    if artifact is None:
+        return readback
+    if artifact.get("id") != task:
+        blockers.append("cockpit runtime gate task metadata id does not match --task")
+    if artifact.get("kind") == RITOURNELLE_TASK_KIND:
+        blockers.extend(
+            f"cockpit runtime gate task contract: {error}"
+            for error in validate_task_contract(artifact)
+        )
+    gate = artifact.get("runtime_gate")
+    _validate_runtime_gate(gate, "cockpit runtime gate", blockers, checks)
+    if isinstance(gate, dict) and gate.get("required") is True:
+        if gate.get("task") != task:
+            blockers.append("cockpit runtime gate task does not match --task")
+        for field in ("step", "mode"):
+            if gate.get(field) != "implementation_handoff":
+                blockers.append(
+                    f"cockpit runtime gate {field} must be implementation_handoff"
+                )
+    if len(blockers) != starting_blockers:
+        return readback
+    report = collect_declared_runtime_gate(args, artifact, blockers, checks, label="cockpit")
+    if report is None:
+        return readback
+    report["task_contract"] = {"path": relative, "head_sha": head_sha, "task": task}
+    warnings.extend(report.get("warnings", []))
+    if not report.get("blockers"):
+        adapter = report.get("facts", {}).get("runtime_gate_compagnon_adapter")
+        if adapter != _text(getattr(args, "executor", None)):
+            message = "cockpit runtime gate Compagnon adapter does not match --executor"
+            blockers.append(message)
+            report["blockers"].append(message)
+            report["status"] = "blocked"
+            checks.append(_check("cockpit_runtime_gate_executor", "blocked", "mismatched"))
+        else:
+            checks.append(_check("cockpit_runtime_gate_executor", "passed", adapter))
+    return TaskRuntimeGateReadback(head_sha, report)
+
+
+def recheck_task_runtime_gate_head(
+    repo: Path,
+    readback: TaskRuntimeGateReadback | None,
+    blockers: list[str],
+    checks: list[dict[str, str]],
+) -> None:
+    if readback is None:
+        return
+    head = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "HEAD^{commit}"],
+        check=False, capture_output=True, text=True,
+    )
+    expected = readback.head_sha
+    if head.returncode != 0 or head.stdout.strip() != expected:
+        blockers.append("cockpit runtime gate repository HEAD changed before worker launch")
+        checks.append(_check("cockpit_runtime_gate_current_head", "blocked", "changed"))
+    else:
+        checks.append(_check("cockpit_runtime_gate_current_head", "passed", expected))
 
 
 def runtime_gate_command(args: Namespace) -> int:

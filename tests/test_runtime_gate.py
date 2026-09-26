@@ -23,6 +23,8 @@ from speculoos.boussole import (
     collect_boussole_resolve,
 )
 from speculoos.runtime_gate import runtime_gate_command
+from speculoos.executors import cockpit_run_command
+from speculoos.planners import cockpit_plan_command
 
 
 def git(repo: Path, *args: str) -> None:
@@ -309,6 +311,207 @@ class RuntimeGateCommandTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout):
             exit_code = runtime_gate_command(args)
         return exit_code, json.loads(stdout.getvalue())
+
+    def write_cockpit_task_gate(self, repo: Path, **overrides: object) -> Path:
+        task = "pr-236-runtime-gate-wiring"
+        path = repo / ".speculoos/tasks" / f"{task}.yaml"
+        path.parent.mkdir(exist_ok=True)
+        gate = {
+            "required": True, "task": task,
+            "step": "implementation_handoff", "mode": "implementation_handoff",
+            "boussole_profile": "balanced", "compagnon": "local-command",
+            "boussole_evidence": ".speculoos/boussole-evidence.json",
+        }
+        gate.update(overrides)
+        path.write_text(yaml.safe_dump({"id": task, "runtime_gate": gate}), encoding="utf-8")
+        config_path = repo / ".speculoos/compagnonnage.yaml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        config["compagnons"]["local-command"]["modes"].append("implementation_handoff")
+        config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "declare task runtime gate")
+        return path
+
+    def cockpit_args(self, repo: Path) -> argparse.Namespace:
+        return argparse.Namespace(
+            repo=str(repo), base="dev", repo_slug=None,
+            task="pr-236-runtime-gate-wiring", branch=None, title="Bounded worker",
+            executor="local-command", worker_command="synthetic-worker",
+            allowed_paths=["README.md"], evidence_dir="tmp/run",
+            run_id="bounded-worker", resume_from_run=None,
+            timeout_seconds="30", validations=["python3 --version"],
+            merge_approval="strict-user-api", json=True,
+        )
+
+    def invoke_cockpit(self, command, args):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            result = command(args)
+        return result, json.loads(output.getvalue())
+
+    def test_cockpit_required_task_gate_blocks_missing_evidence_before_worker(self):
+        repo = self.make_repo()
+        self.write_cockpit_task_gate(repo)
+        original_run = subprocess.run
+        workers = []
+        def intercept(argv, *args, **kwargs):
+            if argv == ["synthetic-worker"]:
+                workers.append(argv)
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            return original_run(argv, *args, **kwargs)
+        with mock.patch("speculoos.executors.subprocess.run", side_effect=intercept):
+            result, report = self.invoke_cockpit(cockpit_run_command, self.cockpit_args(repo))
+        self.assertEqual(result, 1)
+        self.assertEqual(workers, [])
+        self.assertTrue(any("runtime gate" in blocker for blocker in report["blockers"]))
+        self.assertFalse((repo / "tmp/run").exists())
+
+    def test_cockpit_plan_reports_required_gate_without_launch(self):
+        repo = self.make_repo()
+        self.write_cockpit_task_gate(repo)
+        result, report = self.invoke_cockpit(cockpit_plan_command, self.cockpit_args(repo))
+        self.assertEqual(result, 1)
+        self.assertTrue(any("runtime gate" in blocker for blocker in report["blockers"]))
+        self.assertIn("runtime_gate", report)
+
+    def test_cockpit_task_gate_rejects_wrong_task_mode_and_malformed_required(self):
+        for drift, expected in (
+            ({"task": "different-task"}, "task does not match --task"),
+            ({"mode": "validation"}, "mode must be implementation_handoff"),
+            ({"step": "review"}, "step must be implementation_handoff"),
+            ({"required": "yes"}, "required must be boolean"),
+        ):
+            with self.subTest(drift=drift):
+                repo = self.make_repo()
+                self.write_cockpit_task_gate(repo, **drift)
+                result, report = self.invoke_cockpit(cockpit_plan_command, self.cockpit_args(repo))
+                self.assertEqual(result, 1)
+                self.assertTrue(any(expected in blocker for blocker in report["blockers"]))
+
+    def test_cockpit_matching_task_gate_records_bound_preflight_and_launches_once(self):
+        repo = self.make_repo()
+        self.write_cockpit_task_gate(repo)
+        self.write_boussole_evidence(
+            repo, step="implementation_handoff", capability="implementation_handoff",
+        )
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "add synthetic runtime evidence")
+        original_run = subprocess.run
+        workers = []
+        def intercept(argv, *args, **kwargs):
+            if argv == ["synthetic-worker"]:
+                workers.append(argv)
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            return original_run(argv, *args, **kwargs)
+        plan_result, plan = self.invoke_cockpit(cockpit_plan_command, self.cockpit_args(repo))
+        self.assertEqual(plan_result, 0, plan["blockers"])
+        self.assertEqual(plan["runtime_gate"]["status"], "ok")
+        with mock.patch("speculoos.executors.subprocess.run", side_effect=intercept):
+            result, report = self.invoke_cockpit(cockpit_run_command, self.cockpit_args(repo))
+        self.assertEqual(result, 0, report["blockers"])
+        self.assertEqual(workers, [["synthetic-worker"]])
+        evidence = json.loads((repo / "tmp/run/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(evidence["runtime_gate"], report["runtime_gate"])
+        self.assertEqual(report["runtime_gate"]["task_contract"]["head_sha"], _git_head(repo))
+        self.assertEqual(report["runtime_gate"]["facts"]["runtime_gate_compagnon_adapter"], "local-command")
+
+    def test_cockpit_task_gate_must_match_actual_executor(self):
+        repo = self.make_repo()
+        self.write_cockpit_task_gate(repo)
+        self.write_boussole_evidence(
+            repo, step="implementation_handoff", capability="implementation_handoff",
+        )
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "add synthetic runtime evidence")
+        args = self.cockpit_args(repo)
+        args.executor = "cursor-composer"
+        result, report = self.invoke_cockpit(cockpit_plan_command, args)
+        self.assertEqual(result, 1)
+        self.assertIn(
+            "cockpit runtime gate Compagnon adapter does not match --executor",
+            report["blockers"],
+        )
+
+    def test_cockpit_rechecks_task_head_before_worker_launch(self):
+        import speculoos.executors as executors_module
+        repo = self.make_repo()
+        self.write_cockpit_task_gate(repo)
+        self.write_boussole_evidence(
+            repo, step="implementation_handoff", capability="implementation_handoff",
+        )
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "add synthetic runtime evidence")
+        original_gate = executors_module.collect_task_runtime_gate
+        def advance_head(*args, **kwargs):
+            report = original_gate(*args, **kwargs)
+            (repo / "README.md").write_text("# New head\n", encoding="utf-8")
+            git(repo, "add", "README.md")
+            git(repo, "commit", "-m", "advance after preflight")
+            return report
+        with mock.patch.object(executors_module, "collect_task_runtime_gate", side_effect=advance_head):
+            result, report = self.invoke_cockpit(cockpit_run_command, self.cockpit_args(repo))
+        self.assertEqual(result, 1)
+        self.assertIn(
+            "cockpit runtime gate repository HEAD changed before worker launch",
+            report["blockers"],
+        )
+        self.assertFalse((repo / "tmp/run").exists())
+
+    def test_cockpit_rechecks_head_when_preflight_does_not_require_gate(self):
+        import speculoos.executors as executors_module
+
+        for declaration in ("absent", "optional", "no-gate"):
+            with self.subTest(declaration=declaration):
+                repo = self.make_repo()
+                if declaration == "optional":
+                    self.write_cockpit_task_gate(repo, required=False)
+                elif declaration == "no-gate":
+                    task = "pr-236-runtime-gate-wiring"
+                    path = repo / ".speculoos/tasks" / f"{task}.yaml"
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_text(yaml.safe_dump({"id": task}), encoding="utf-8")
+                    git(repo, "add", ".")
+                    git(repo, "commit", "-m", "declare task without runtime gate")
+                original_gate = executors_module.collect_task_runtime_gate
+                original_run = subprocess.run
+                workers = []
+
+                def advance_head(*args, **kwargs):
+                    readback = original_gate(*args, **kwargs)
+                    self.write_cockpit_task_gate(repo)
+                    return readback
+
+                def intercept(argv, *args, **kwargs):
+                    if argv == ["synthetic-worker"]:
+                        workers.append(argv)
+                        return subprocess.CompletedProcess(argv, 0, "", "")
+                    return original_run(argv, *args, **kwargs)
+
+                with mock.patch.object(
+                    executors_module, "collect_task_runtime_gate", side_effect=advance_head,
+                ), mock.patch("speculoos.executors.subprocess.run", side_effect=intercept):
+                    result, report = self.invoke_cockpit(cockpit_run_command, self.cockpit_args(repo))
+                self.assertEqual(result, 1)
+                self.assertEqual(workers, [])
+                self.assertIn(
+                    "cockpit runtime gate repository HEAD changed before worker launch",
+                    report["blockers"],
+                )
+                self.assertFalse((repo / "tmp/run").exists())
+
+    def test_cockpit_optional_committed_gate_does_not_require_evidence(self):
+        repo = self.make_repo()
+        self.write_cockpit_task_gate(repo, required=False)
+        result, report = self.invoke_cockpit(cockpit_plan_command, self.cockpit_args(repo))
+        self.assertEqual(result, 0, report["blockers"])
+
+    def test_cockpit_task_gate_cannot_be_removed_in_worktree(self):
+        repo = self.make_repo()
+        path = self.write_cockpit_task_gate(repo)
+        path.write_text("id: pr-236-runtime-gate-wiring\n", encoding="utf-8")
+        result, report = self.invoke_cockpit(cockpit_plan_command, self.cockpit_args(repo))
+        self.assertEqual(result, 1)
+        self.assertTrue(any("runtime gate" in blocker for blocker in report["blockers"]))
 
     def test_runtime_gate_accepts_matching_model_and_executor_contracts(self) -> None:
         repo = self.make_repo()

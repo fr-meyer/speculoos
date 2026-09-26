@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from .artifacts import SAFE_ALIAS_RE
-from .executors import RESUMABLE_STATUSES, RUN_ID_RE
+RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+RESUMABLE_STATUSES = {"failed", "not_started", "out_of_scope", "timed_out"}
 
 COCKPIT_RUN_STATUSES = {"failed", "not_started", "out_of_scope", "succeeded", "timed_out"}
 MAX_RUN_EVIDENCE_BYTES = 1_048_576
