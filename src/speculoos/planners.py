@@ -15,6 +15,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from .preflight import collect_preflight
 from .reporting import emit_report
+from .runtime_gate import collect_task_runtime_gate
 from .status import collect_status
 from .surfaces import add_project_content, broker_repo_alias, load_github_surface, needs_project_sync, update_issue
 from .validation import metadata_closeout_residue_gate
@@ -325,7 +326,11 @@ def cockpit_plan_command(args: Namespace) -> int:
         "require exact strict user_api merge approval before merge",
         "close out task, Project item, and repo-local metadata after merge",
     ]
+    task_gate = collect_task_runtime_gate(args, repo_root, blockers, checks, warnings)
+    runtime_gate_report = task_gate.report if task_gate is not None else None
     report = _plan_report("cockpit-plan", args, facts, checks, blockers, warnings, planned)
+    if runtime_gate_report is not None:
+        report["runtime_gate"] = runtime_gate_report
     report["executor_contract"] = {
         "executor": args.executor or "unknown",
         "allowed_paths": allowed_paths,

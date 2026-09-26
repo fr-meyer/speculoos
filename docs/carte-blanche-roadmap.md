@@ -152,8 +152,9 @@ Target progression:
    verification, summarization, and
    implementation handoff can therefore enforce direct or advisory evidence
    without trusting a bundle's own approval claim. Moulinette already calls the
-   shared runtime gate; Cockpit, review request, and future executor adapters
-   still need equivalent automatic model-evidence capture and enforcement.
+   shared runtime gate; Cockpit planning and execution now enforce declared
+   direct evidence from exact-HEAD task metadata. Automatic model-evidence
+   capture, review-request enforcement, and future executor adapters remain.
 2. **Cursor Composer Compagnon.** Landed profile metadata records allowed modes,
    compatible Boussole profiles, permission tier, timeout and evidence
    expectations, while private host command material stays outside the repo.
@@ -164,9 +165,13 @@ Target progression:
    `speculoos runtime-gate check`, which combines Boussole evidence-check with
    Compagnonnage profile/mode/availability checks, plus `moulinette run`
    enforcement when a committed artifact declares `runtime_gate.required: true`.
-   Remaining work is to have `cockpit-plan`, `cockpit-run`, `request-review`,
-   and future executor adapters call the same gate automatically. Worker output
-   remains evidence, not merge authority.
+   Cockpit planning and execution now call the same gate for required
+   `.speculoos/tasks/<task-id>.yaml` declarations, bind the actual executor
+   adapter and both implementation-handoff dimensions, and recheck HEAD before
+   worker launch even when no gate is required. Remaining work includes
+   review-request task/artifact binding, automatic model-evidence capture,
+   Cockpit advisory pins, and future executor adapters. Worker output remains
+   evidence, not merge authority.
 4. **Manège apply.** Landed as `speculoos manege apply`: a dry-run-by-default,
    `--confirm-apply`-gated adapter that creates isolated local worktrees and
    per-lane manifests from a safe lane plan. It avoids executor spawn, push, PR,
@@ -511,8 +516,9 @@ Remaining Boussole work:
 
 - record runtime model evidence from Cockpit, review request, and selected
   executor adapters without committing provider credentials or raw prompts
-- make those execution and review gates reject missing, stale, or mismatched
-  model evidence before worker output can count as task evidence
+- extend the landed Cockpit direct-evidence gate to automatic capture and
+  advisory pins; bind review requests and future adapters to the same gate
+  before their evidence can count as task evidence
 
 ### Compagnonnage
 

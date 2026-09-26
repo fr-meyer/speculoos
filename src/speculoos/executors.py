@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import shlex
 import subprocess
 import time
@@ -14,13 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from .planners import _check, _missing, _positive_int
+from .cockpit_evidence import RESUMABLE_STATUSES, RUN_ID_RE
 from .reporting import emit_report
+from .runtime_gate import collect_task_runtime_gate, recheck_task_runtime_gate_head
 from .status import collect_status
 from .validation import changed_files
 
 
-RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-RESUMABLE_STATUSES = {"failed", "not_started", "out_of_scope", "timed_out"}
 
 
 def _normalize_relative(path: str) -> str:
@@ -302,6 +301,10 @@ def cockpit_run_command(args: Namespace) -> int:
         ]
     )
 
+    task_gate = collect_task_runtime_gate(args, repo, blockers, checks, warnings)
+    recheck_task_runtime_gate_head(repo, task_gate, blockers, checks)
+    runtime_gate_report = task_gate.report if task_gate is not None else None
+
     if blockers:
         report = {
             "command": "cockpit-run",
@@ -314,6 +317,8 @@ def cockpit_run_command(args: Namespace) -> int:
             "blockers": blockers,
             "checks": checks,
         }
+        if runtime_gate_report is not None:
+            report["runtime_gate"] = runtime_gate_report
         emit_report(report, args.json)
         return 1
 
@@ -426,6 +431,8 @@ def cockpit_run_command(args: Namespace) -> int:
         "worker_may_publish": False,
         "worker_output_role": "evidence",
     }
+    if runtime_gate_report is not None:
+        evidence["runtime_gate"] = runtime_gate_report
     if resume_from_run:
         evidence["resume"] = {
             "from_run_id": resume_from_run,
@@ -472,5 +479,7 @@ def cockpit_run_command(args: Namespace) -> int:
             "worker_output_role": "evidence",
         },
     }
+    if runtime_gate_report is not None:
+        report["runtime_gate"] = runtime_gate_report
     emit_report(report, args.json)
     return 1 if blockers else 0

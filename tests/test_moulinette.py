@@ -16,6 +16,8 @@ import yaml
 
 import speculoos.boussole as boussole_module
 import speculoos.moulinette as moulinette_module
+import speculoos.committed_artifact as committed_artifact_module
+from speculoos.committed_artifact import load_committed_mapping
 from speculoos.artifacts import validate_artifact
 from speculoos.boussole import _advisory_request, _git_head, _resolve_profile, collect_boussole_resolve
 from speculoos.moulinette import moulinette_command
@@ -869,8 +871,8 @@ class MoulinettePlanTests(unittest.TestCase):
         git(repo, "add", ".")
         git(repo, "commit", "-m", "add moulinette artifact")
         replacement = self.write_artifact(repo, "replacement-moulinette.yaml", payload)
-        original_open = moulinette_module.os.open
-        original_read = moulinette_module.os.read
+        original_open = committed_artifact_module.os.open
+        original_read = committed_artifact_module.os.read
         raced_descriptors: set[int] = set()
         raced_reads: list[tuple[int, int]] = []
 
@@ -891,19 +893,21 @@ class MoulinettePlanTests(unittest.TestCase):
         blockers: list[str] = []
         checks: list[dict[str, str]] = []
         with (
-            mock.patch.object(moulinette_module.os, "open", side_effect=substituted_open),
-            mock.patch.object(moulinette_module.os, "read", side_effect=guarded_read),
+            mock.patch.object(committed_artifact_module.os, "open", side_effect=substituted_open),
+            mock.patch.object(committed_artifact_module.os, "read", side_effect=guarded_read),
             mock.patch.object(
                 moulinette_module.yaml,
                 "safe_load",
                 side_effect=AssertionError("raced Moulinette artifact must not be parsed"),
             ) as safe_load,
         ):
-            loaded = moulinette_module._load_committed_moulinette_artifact(
+            loaded = load_committed_mapping(
                 repo,
                 artifact,
                 blockers,
                 checks,
+                owner="moulinette run", noun="moulinette artifact",
+                check_name="moulinette_artifact_exact_head",
             )
 
         self.assertIsNone(loaded)
@@ -954,11 +958,13 @@ class MoulinettePlanTests(unittest.TestCase):
             "run",
             side_effect=move_head_after_capture,
         ):
-            loaded = moulinette_module._load_committed_moulinette_artifact(
+            loaded = load_committed_mapping(
                 repo,
                 artifact,
                 blockers,
                 checks,
+                owner="moulinette run", noun="moulinette artifact",
+                check_name="moulinette_artifact_exact_head",
             )
 
         self.assertTrue(moved_head)
