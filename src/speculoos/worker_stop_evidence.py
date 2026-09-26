@@ -62,9 +62,10 @@ def inspect_worker_stop_candidate(
 ) -> WorkerStopCandidate:
     """Inspect an owner claim without granting permission to release a lease.
 
-    An authenticated owner reader is still required. The current Workboard
-    launch readback has no immutable claim generation to bind to a stop fence,
-    so even a structurally complete candidate remains insufficient proof.
+    An authenticated owner reader is still required. When Workboard supplies
+    a saved launch claim identity, the proposed claim must match it as well as
+    any current claim. This correlation never authenticates the supplied
+    payload or verifies the owner's stop/fence readback.
     """
 
     if not isinstance(receipt, DispatchIntentReceipt):
@@ -124,6 +125,16 @@ def inspect_worker_stop_candidate(
     fence_generation = _number(
         owner_claim.get("fence_generation"), "fence generation", positive=True,
     )
+    if launch.launch_claim_generation is not None:
+        if owner_id != launch.launch_claim_owner_id:
+            raise ValueError("worker stop owner does not match launch claim")
+        if claim_generation != launch.launch_claim_generation:
+            raise ValueError("worker stop generation does not match launch claim")
+        if (
+            launch.claim_claimed_at is not None
+            and launch.claim_claimed_at != launch.launch_claim_generation
+        ):
+            raise ValueError("worker stop current Workboard claim differs from launch identity")
     if fence_generation < claim_generation:
         raise ValueError("worker stop fence predates the claim generation")
     stopped_at = _number(owner_claim.get("stopped_at"), "stopped_at")
@@ -132,6 +143,8 @@ def inspect_worker_stop_candidate(
         raise ValueError("worker stop observation predates stop")
     if launch.claim_claimed_at is not None and stopped_at < launch.claim_claimed_at:
         raise ValueError("worker stop predates Workboard claim")
+    if launch.launch_claim_generation is not None and stopped_at < launch.launch_claim_generation:
+        raise ValueError("worker stop predates launch claim")
     if (
         owner_claim.get("session_state") != "stopped"
         or owner_claim.get("claim_state") != "released"
@@ -149,7 +162,10 @@ def inspect_worker_stop_candidate(
         "candidate",
         (
             "trusted_owner_authentication_required",
-            "immutable_launch_claim_generation_required",
+            *(
+                ("immutable_launch_claim_generation_required",)
+                if launch.launch_claim_generation is None else ()
+            ),
             "owner_fence_readback_required",
         ),
         candidate_sha256,
