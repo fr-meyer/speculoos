@@ -2205,10 +2205,19 @@ no active run or session. Drift or malformed fields fail closed. An incomplete
 claim has no candidate digest. A complete claim gets a stable candidate digest
 for review, while `release_authorized` remains false.
 
-The current `workboard.cards.runs` readback has no immutable claim generation
-or authenticated session-stop/fence readback. A caller can construct the
-proposed claim, so it is not trusted stop evidence. The worker owner must
-expose a durable, authenticated exact-run stop/fence record and bind its
+A `workboard.cards.runs` readback may now contain the saved preparing claim
+owner and generation. If present, the proposed owner and claim generation must
+match that snapshot, the stop time cannot predate it, and a replacement current
+claim cannot stand in for the original launch claim. The snapshot survives
+active-claim removal; current claim observations remain separate. Older launches
+without the complete pair still report
+`immutable_launch_claim_generation_required`. A matching snapshot removes
+that correlation blocker, while `trusted_owner_authentication_required` and
+`owner_fence_readback_required` remain.
+
+This readback is supplied operational data, not authenticated session-stop/fence
+evidence. A caller can construct the proposed claim, so it is not trusted stop
+evidence. The worker owner must expose a durable, authenticated exact-run stop/fence record and bind its
 claim generation to the accepted launch. A live adapter must verify that
 record against the owner at release time and on journal replay. Until then
 `collect_parallel_reservation_step` rejects every release event, including

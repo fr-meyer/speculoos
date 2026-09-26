@@ -167,11 +167,17 @@ the surface and card-sync modules above do not implement it.
    prepared launch key from `sha256(cardId + NUL + intentRunId)`, prefixed with
    `workboard:intent:`. `inspect_workboard_launch` compares a private receipt
    with one `workboard.cards.runs` readback, rejecting a different card, launch
-   key, or inconsistent run/session association. Claim owner and timestamps
-   are observations only; the launch has no immutable claim-generation id to
-   prove a match. A missing launch remains
-   indeterminate. A matching prepared or accepted launch identifies an
-   association only; it never proves worker start, verified stop, safe retry,
+   key, or inconsistent run/session association. When Workboard supplies
+   `metadata.automation.launch.claimOwnerId` and `claimGeneration`, readback
+   preserves them as `launch_claim_owner_id` and `launch_claim_generation`.
+   The generation is the preparing claim's immutable `claimedAt` timestamp,
+   and both fields remain readable after the active claim is released. They
+   are distinct from the current `claim_owner_id` and `claim_claimed_at`
+   observations. The owner is bounded to 120 UTF-16 code units, matching the
+   Gateway, and the generation must be a positive JavaScript-safe integer.
+   A partial, malformed, or out-of-bounds snapshot is rejected; older records with neither field never infer it from a current claim.
+   A missing launch remains indeterminate. A matching prepared or accepted
+   launch identifies an association only; it never proves worker start, verified stop, safe retry,
    or Speculoos admission. The transport must reject an absent or mismatched
    launch key rather than silently falling back to an older dispatch method.
 3. Workboard owns the claim token, live task/run/session linkage, heartbeat,

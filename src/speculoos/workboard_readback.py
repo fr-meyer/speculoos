@@ -23,6 +23,23 @@ class WorkboardLaunchReadback:
     linked_attempt_id: str | None = None
     claim_owner_id: str | None = None
     claim_claimed_at: int | None = None
+    launch_claim_owner_id: str | None = None
+    launch_claim_generation: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.launch_claim_owner_id is None and self.launch_claim_generation is None:
+            return
+        owner = _positive_text(self.launch_claim_owner_id, "launch claim owner")
+        # Match the Gateway's JavaScript string.length bound in UTF-16 units.
+        if len(owner.encode("utf-16-le")) // 2 > 120:
+            raise ValueError("Workboard runs launch claim owner exceeds its bound")
+        generation = self.launch_claim_generation
+        if (
+            isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or not 0 < generation <= 2 ** 53 - 1
+        ):
+            raise ValueError("Workboard runs launch claim generation must be a positive safe integer")
 
 
 def _object(value: object, field: str) -> Mapping[str, Any]:
@@ -88,6 +105,16 @@ def inspect_workboard_launch(
         raise ValueError("Workboard launch phase is invalid")
     requested_session = _positive_text(launch.get("requestedSessionKey"), "requested session")
     prepared_at = _timestamp(launch.get("preparedAt"), "preparedAt")
+    launch_claim = {}
+    if "claimOwnerId" in launch or "claimGeneration" in launch:
+        owner = launch.get("claimOwnerId")
+        generation = launch.get("claimGeneration")
+        if owner is None or generation is None:
+            raise ValueError("Workboard runs launch claim identity must contain both fields")
+        launch_claim = {
+            "launch_claim_owner_id": owner,
+            "launch_claim_generation": generation,
+        }
 
     claim_owner: str | None = None
     claim_claimed_at: int | None = None
@@ -112,7 +139,7 @@ def inspect_workboard_launch(
             raise ValueError("Workboard prepared launch association is inconsistent")
         return WorkboardLaunchReadback(
             phase, expected_key, claim_owner_id=claim_owner,
-            claim_claimed_at=claim_claimed_at,
+            claim_claimed_at=claim_claimed_at, **launch_claim,
         )
 
     if phase == "failed":
@@ -120,7 +147,7 @@ def inspect_workboard_launch(
             raise ValueError("Workboard launch failure predates preparation")
         return WorkboardLaunchReadback(
             phase, expected_key, claim_owner_id=claim_owner,
-            claim_claimed_at=claim_claimed_at,
+            claim_claimed_at=claim_claimed_at, **launch_claim,
         )
 
     accepted_at = _timestamp(launch.get("acceptedAt"), "acceptedAt")
@@ -166,7 +193,7 @@ def inspect_workboard_launch(
             raise ValueError("Workboard linked attempt session is inconsistent")
     return WorkboardLaunchReadback(
         phase, expected_key, accepted_run, accepted_session, linked_id,
-        claim_owner, claim_claimed_at,
+        claim_owner, claim_claimed_at, **launch_claim,
     )
 
 
