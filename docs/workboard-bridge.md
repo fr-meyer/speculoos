@@ -120,6 +120,32 @@ reader. Results report `correlation_only: true` and
 `redispatch_performed: false`. Persisted JSON, a terminal status or producer
 settlement never authenticates a physical cleanup owner.
 
+## Three-lane recovery validation
+
+The provider-free suite in tests/test_workboard_parallel_recovery.py exercises
+three independent tasks through project initialization, conflict reservations,
+scheduler admission, three separate temporary Git workspaces, actual private
+dispatch receipts, and the canonical journal transaction.
+
+A simulated writer loses its third launch reply after observing the request.
+All three intents survive. Out-of-order prepared/accepted readback can recover
+that launch without another dispatch. Reopened directory descriptors preserve
+byte-identical replay, including after mutable card claims change.
+
+Three fresh recovery processes start together with stale planning confirmations.
+Exactly one binding commits; competing owners fail closed and must read and
+plan again. Fresh replanning retains the union of all three bindings.
+Missing readback or a different card cannot overwrite other lanes.
+Cleared execution fields on blocked, review and done cards, expired leases,
+and terminal worker attempts still cannot authorize release or retry.
+Even three admitted retry proposals remain blocked without verified stop.
+
+These five integration cases use simulated Workboard responses. They validate
+persisted recovery and contention; they do not complete the authenticated
+Gateway transport, physical owner fencing, or the live three-worker trial.
+The older pure claim-ledger simulation is a planning model, not evidence that
+an expired real reservation may be released.
+
 ## Surface contract v1
 
 `speculoos.workboard_surface` is a no-write adapter contract. Speculoos remains

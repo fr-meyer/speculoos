@@ -11,6 +11,7 @@ github:
 scope:
 - persist durable Workboard launch correlation in the canonical reservation journal
 - preserve reservation holds and immutable prepared/accepted identity through recovery
+- validate three-lane durable recovery and genuine cross-process journal contention
 non_goals:
 - authenticated Gateway transport
 - physical resource-owner mapping or fencing
@@ -25,6 +26,8 @@ acceptance:
 - reopened intent descriptors and fresh operational readback replay exact bindings without redispatch
 - drift, changed source, changed receipt and competing canonical journal writes fail before replacement
 - release and output admission remain false
+- three independent receipts recover after a lost launch reply and cross-process contention without lost bindings
+- missing readback, post-run card state, expiry and retry proposals retain every reservation without verified stop
 write_paths:
 - .speculoos/tasks/workboard-durable-launch-correlation.yaml
 - docs/artifact-schemas.md
@@ -36,8 +39,10 @@ write_paths:
 - src/speculoos/workboard_dispatch.py
 - src/speculoos/workboard_readback.py
 - tests/test_workboard_durable_correlation.py
+- tests/test_workboard_parallel_recovery.py
 validation:
 - PYTHONPATH=src .venv/bin/python -m unittest tests.test_workboard_durable_correlation -v
+- PYTHONPATH=src .venv/bin/python -m unittest tests.test_workboard_parallel_recovery -v
 - PYTHONPATH=src .venv/bin/python -m unittest tests.test_parallel_reservation_journal tests.test_workboard_dispatch
   tests.test_workboard_claim_readback tests.test_worker_stop_evidence -q
 - PYTHONPATH=src .venv/bin/python -m unittest tests.test_ritournelle.RitournelleReducerTests.test_failed_journal_replacement_restores_exact_prior_bytes
@@ -59,3 +64,7 @@ evidence:
 - Authenticated transport is an explicit reader seam; no physical fencing or release authority is claimed.
 - Canonical publish-check passed on the exact current dev base with this task and the reviewed publication body;
   hosted/native review and GitHub check results are not claimed.
+- Five additional three-lane integration cases passed on GCP in 12.44 seconds wall; test SHA256 378551fe058925a31e1d1b4f35114d57c0b33f7b640318c2023f24bc27f556e8
+  and saved log SHA256 023f5c8b1fd1c8aca6a7ef033bfa34e497c724e5f89cdabfa523449aa22df371. Contention losers must
+  match an actual CAS/lock conflict, not a generic IO failure. Original 60 cases remain retained validation on unchanged
+  implementation bytes; no fresh 65-case invocation is claimed.
