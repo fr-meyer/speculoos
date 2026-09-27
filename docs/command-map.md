@@ -119,6 +119,7 @@ test surfaces.
 | ready frontier scheduler | `speculoos ritournelle ready-frontier --json` (planned CLI surface) | deterministic dependency/conflict/resource/budget selection with explicit starvation and blocker reasons; no dispatch |
 | worker-pool admission/backpressure | `speculoos ritournelle worker-pool --json` (planned CLI surface) | deterministic capacity/queue/lease/heartbeat/retry/recovery proposal; no worker launch, lease mutation, or Workboard dispatch |
 | Workboard dispatch/reconciliation | `speculoos ritournelle workboard-dispatch --json` (planned CLI surface) | policy/confirmation-gated dispatch plus claim/session/attempt/heartbeat/proof/closeout reconciliation proposals; no implicit worker launch |
+| Workboard launch recovery | `speculoos.workboard_dispatch.reconcile_workboard_dispatch` (Python seam) | private intent + injected runs reader + confirmed reservation-journal correlation; no authenticated transport, release, worker-output admission or redispatch |
 | Workboard surface plan/status | `speculoos workboard-surface --json` (planned CLI surface) | no-write deterministic task/contract digest mapping; Workboard card ids remain replaceable and Speculoos remains authoritative; see `docs/workboard-bridge.md` |
 | local Plancha surface status | `speculoos plancha-status --json` | read-only local Vibe HTTP probe plus SQLite status/mapping report |
 | local Plancha task mapping | `speculoos plancha-task --task <id> --title <title> --json` | dry-run local Vibe task/workspace mapping plan; no Vibe writes |

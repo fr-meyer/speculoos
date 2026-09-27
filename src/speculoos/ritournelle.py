@@ -2216,6 +2216,8 @@ def _transactional_replace_journal(
     project_id: str,
     expected_content: bytes,
     new_content: bytes,
+    *,
+    before_commit: Callable[[], None] | None = None,
 ) -> tuple[bool, list[str]]:
     if not _descriptor_transaction_supported():
         return False, ["Ritournelle journal update requires no-follow directory descriptor support"]
@@ -2269,6 +2271,8 @@ def _transactional_replace_journal(
         )
         if existing_state != "identical":
             raise OSError("Ritournelle private journal no longer matches the dry-run state")
+        if before_commit is not None:
+            before_commit()
         os.replace(
             item.temporary_name,
             destination_name,
