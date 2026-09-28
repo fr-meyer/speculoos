@@ -25,6 +25,9 @@ class WorkboardLaunchReadback:
     claim_claimed_at: int | None = None
     launch_claim_owner_id: str | None = None
     launch_claim_generation: int | None = None
+    requested_session_key: str | None = None
+    prepared_at: int | None = None
+    accepted_at: int | None = None
 
     def __post_init__(self) -> None:
         if self.launch_claim_owner_id is None and self.launch_claim_generation is None:
@@ -139,7 +142,8 @@ def inspect_workboard_launch(
             raise ValueError("Workboard prepared launch association is inconsistent")
         return WorkboardLaunchReadback(
             phase, expected_key, claim_owner_id=claim_owner,
-            claim_claimed_at=claim_claimed_at, **launch_claim,
+            claim_claimed_at=claim_claimed_at, requested_session_key=requested_session,
+            prepared_at=prepared_at, **launch_claim,
         )
 
     if phase == "failed":
@@ -147,7 +151,8 @@ def inspect_workboard_launch(
             raise ValueError("Workboard launch failure predates preparation")
         return WorkboardLaunchReadback(
             phase, expected_key, claim_owner_id=claim_owner,
-            claim_claimed_at=claim_claimed_at, **launch_claim,
+            claim_claimed_at=claim_claimed_at, requested_session_key=requested_session,
+            prepared_at=prepared_at, **launch_claim,
         )
 
     accepted_at = _timestamp(launch.get("acceptedAt"), "acceptedAt")
@@ -193,7 +198,8 @@ def inspect_workboard_launch(
             raise ValueError("Workboard linked attempt session is inconsistent")
     return WorkboardLaunchReadback(
         phase, expected_key, accepted_run, accepted_session, linked_id,
-        claim_owner, claim_claimed_at, **launch_claim,
+        claim_owner, claim_claimed_at, requested_session_key=requested_session,
+        prepared_at=prepared_at, accepted_at=accepted_at, **launch_claim,
     )
 
 

@@ -1069,6 +1069,14 @@ Remaining implementation order:
    cards use Manège-prepared workspaces to avoid dual worktree ownership; local
    Gateway card ids remain replaceable derived mappings.
 
+   The Python Workboard recovery entry now binds a private dispatch intent and
+   an injected runs readback to the existing durable reservation journal.
+   Prepared-to-accepted correlation preserves the original launch identity,
+   keeps reservation and admission lease identities separate, and replays
+   without another dispatch. The authenticated live transport, physical
+   resource-owner mapping, verified cleanup/fencing and worker-output admission
+   remain required before retries or reservation release.
+
    The final control wave adds worker-pool backpressure and heartbeat recovery,
    deterministic integration trains, idempotent external reconciliation, and
    concurrency/restart simulations before composing `ritournelle run`. Dogfood must

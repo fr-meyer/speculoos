@@ -82,6 +82,70 @@ cannot be treated as a successful dispatch. The readback returns the recorded
 intent only; the operational adapter must compare it with Workboard's actual
 card, launch, run, session, and claim ledger before reporting a start or retry.
 
+## Durable launch correlation and restart recovery
+
+`reconcile_workboard_dispatch` is the Python recovery entry in
+`speculoos.workboard_dispatch`. It reads one exact private dispatch intent,
+calls the required `WorkboardRunsReader.read_card_runs(card_id)` seam, validates
+the response with the canonical launch parser, and plans a correlation in the
+existing Git-private Ritournelle reservation journal. It never calls the
+dispatch writer.
+
+The caller supplies the held durable `reservation_lease_id` separately from
+the receipt's worker-admission lease and attempt. The owner reconstructs the
+source-bound task, checks its raw file digest and normalized contract digest
+separately, and validates the receipt's project, task and reservation against
+that held or expired lease. Expiry continues to retain the hold.
+
+A complete prepared launch records its requested session, preparation time and
+saved claim owner/generation as pending correlation. Acceptance may advance
+that same tuple once, retaining acceptance time, explicit optional accepted
+run, effective run and accepted session. A mutable current claim cannot replace
+the saved launch identity. Missing or incomplete readback leaves the hold
+unchanged; accepted drift, downgrade, another admission attempt or another
+reservation lease cannot overwrite the association.
+
+Planning returns an exact content `confirmation` digest. Applying requires
+that digest and `apply=True`. The canonical journal transaction revalidates
+source, intent and reservation facts immediately before replacement.
+An identical recovery is a byte-preserving replay. Legacy reservation schema
+v1 is verified before a confirmed binding write migrates it to v2; acquire,
+renew and expiry continue to preserve and validate v2 bindings.
+
+This is an operational reader seam, not an implemented authenticated Gateway
+transport. A saved caller-supplied runs file is offline evidence, not a live
+reader. Results report `correlation_only: true` and
+`authenticated_transport_implemented: false`. They always report
+`release_authorized: false`, `worker_output_admitted: false`, and
+`redispatch_performed: false`. Persisted JSON, a terminal status or producer
+settlement never authenticates a physical cleanup owner.
+
+## Three-lane recovery validation
+
+The provider-free suite in tests/test_workboard_parallel_recovery.py exercises
+three independent tasks through project initialization, conflict reservations,
+scheduler admission, three separate temporary Git workspaces, actual private
+dispatch receipts, and the canonical journal transaction.
+
+A simulated writer loses its third launch reply after observing the request.
+All three intents survive. Out-of-order prepared/accepted readback can recover
+that launch without another dispatch. Reopened directory descriptors preserve
+byte-identical replay, including after mutable card claims change.
+
+Three fresh recovery processes start together with stale planning confirmations.
+Exactly one binding commits; competing owners fail closed and must read and
+plan again. Fresh replanning retains the union of all three bindings.
+Missing readback or a different card cannot overwrite other lanes.
+Cleared execution fields on blocked, review and done cards, expired leases,
+and terminal worker attempts still cannot authorize release or retry.
+Even three admitted retry proposals remain blocked without verified stop.
+
+These five integration cases use simulated Workboard responses. They validate
+persisted recovery and contention; they do not complete the authenticated
+Gateway transport, physical owner fencing, or the live three-worker trial.
+The older pure claim-ledger simulation is a planning model, not evidence that
+an expired real reservation may be released.
+
 ## Surface contract v1
 
 `speculoos.workboard_surface` is a no-write adapter contract. Speculoos remains

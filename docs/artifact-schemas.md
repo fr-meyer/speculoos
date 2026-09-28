@@ -2236,6 +2236,37 @@ write or generated namespace claim. An expired lease keeps its path and
 resource hold. Release, worker dispatch, and task advancement remain blocked
 until the operational adapter verifies worker stop and admission evidence.
 
+### Durable Workboard launch correlations
+
+The existing private parallel reservation section accepts verified legacy
+schema `1` without a binding. A confirmed correlation write uses schema `2`,
+which adds an ordered `launch_bindings` list and its
+`launch_bindings_sha256`. Legacy events, ledger digest, leases and held or
+expired status remain intact. The existing reservation writer validates and
+preserves these fields during later acquire, renew and expiry operations.
+
+Each closed binding records the project, task and reservation; the durable
+reservation lease separately from the worker-admission lease and attempt;
+private intent/run and receipt identity; the raw task-file digest separately
+from its normalized contract digest; and the immutable Workboard launch tuple.
+The tuple includes requested session, preparation time, saved launch claim
+owner/generation, and, after acceptance, acceptance time, optional accepted run,
+effective run and accepted session. Current active claim observations are
+excluded from this immutable record.
+
+A prepared binding is pending correlation only and may advance to acceptance
+with the original prepared tuple unchanged. An accepted binding cannot be
+replaced or downgraded. Exact replay leaves journal bytes unchanged. Missing,
+malformed, conflicting or stale evidence cannot release or replace the held
+reservation. The readback owner uses the same exact-byte journal transaction,
+with source/intent/reservation checks at its replacement boundary.
+
+`reconcile_workboard_dispatch` requires an injected operational runs reader.
+It does not implement authenticated Gateway transport and does not accept
+stored JSON as live authority. Its result explicitly reports correlation only,
+no release authorization, no worker-output admission and no redispatch.
+Physical owner mapping and authenticated cleanup/fencing remain required.
+
 ### Exact-run worker-stop candidate (read-only)
 
 `inspect_worker_stop_candidate` compares one private dispatch receipt, its

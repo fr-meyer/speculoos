@@ -16,11 +16,17 @@ import stat
 import subprocess
 import unicodedata
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
-from .workboard_receipt import DispatchReceiptContext, persist_dispatch_intent
+from .parallel_reservation_journal import collect_parallel_launch_binding
+from .parallel_reservations import ReservationPolicy
+from .workboard_readback import inspect_workboard_launch
+from .workboard_receipt import (
+    DispatchReceiptContext, persist_dispatch_intent, read_dispatch_intent,
+)
 
 WORKBOARD_DISPATCH_INTERFACE_VERSION = "6"
 WORKBOARD_DISPATCH_ACTION = "workboard_dispatch"
@@ -360,6 +366,62 @@ class WorkboardDispatchWriter(Protocol):
 
     def reconcile_attempt(self, attempt_id: str, payload: Mapping[str, Any]) -> None:
         ...
+
+
+@runtime_checkable
+class WorkboardRunsReader(Protocol):
+    """Operational read seam; its implementation must authenticate the Gateway.
+
+    This protocol is not an authenticated transport implementation. Saved JSON
+    belongs to offline inspection and cannot substitute for a fresh reader call.
+    """
+
+    def read_card_runs(self, card_id: str) -> Mapping[str, Any] | None:
+        ...
+
+
+def reconcile_workboard_dispatch(
+    repo: Path,
+    *,
+    project_id: str,
+    reservation_policy: ReservationPolicy,
+    reservation_lease_id: str,
+    receipt_directory_fd: int,
+    run_id: str,
+    reader: WorkboardRunsReader,
+    apply: bool = False,
+    confirmation: str | None = None,
+) -> dict[str, Any]:
+    """Correlate an existing intent on restart without invoking a dispatch writer.
+
+    Every call obtains a fresh operational read, then uses the canonical private
+    journal CAS. Only exact prepared/accepted launch association is persisted.
+    The live authenticated Gateway adapter and resource fencing remain pending.
+    """
+    if not isinstance(reader, WorkboardRunsReader):
+        raise TypeError("Workboard reconciliation requires an operational runs reader")
+    receipt_fd = os.dup(receipt_directory_fd)
+    try:
+        receipt = read_dispatch_intent(directory_fd=receipt_fd, run_id=run_id)
+
+        def verify_receipt() -> None:
+            current = read_dispatch_intent(directory_fd=receipt_fd, run_id=run_id)
+            if current != receipt:
+                raise ValueError("Workboard dispatch intent changed during readback")
+
+        def read_launch():
+            runs = reader.read_card_runs(receipt.payload["card_id"])
+            verify_receipt()
+            return inspect_workboard_launch(receipt, runs)
+
+        return collect_parallel_launch_binding(
+            repo, project_id, reservation_policy,
+            receipt=receipt, reservation_lease_id=reservation_lease_id,
+            read_launch=read_launch, verify_receipt=verify_receipt,
+            apply=apply, confirmation=confirmation,
+        )
+    finally:
+        os.close(receipt_fd)
 
 
 def _policy_digest(policy_authority: object) -> str:
@@ -1227,6 +1289,8 @@ __all__ = [
     "WorkboardDispatchWriter",
     "VerifiedWorkspace",
     "apply_workboard_dispatch",
+    "reconcile_workboard_dispatch",
+    "WorkboardRunsReader",
     "plan_workboard_dispatch",
     "workboard_operation_authorization_digest",
 ]
