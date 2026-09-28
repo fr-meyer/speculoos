@@ -17,6 +17,7 @@ from speculoos.ritournelle import collect_project_init
 from speculoos.ritournelle_scheduler import SchedulerPolicy, select_ready_frontier
 from speculoos.task_metadata import canonical_payload_sha256
 from speculoos.worker_pool import AdmissionCandidate, WorkerPoolPolicy, plan_worker_admission
+from speculoos.workboard_gateway_reader import VerifiedGatewayRunsReader
 from speculoos.workboard_dispatch import (
     WorkboardDispatchPolicy, apply_workboard_dispatch, plan_workboard_dispatch,
     reconcile_workboard_dispatch,
@@ -187,6 +188,50 @@ class WorkboardDurableCorrelationTests(unittest.TestCase):
 
     def saved(self):
         return json.loads(self.journal_path.read_text())["journal"]["parallel_reservations"]
+
+    def test_installed_gateway_reader_proves_transport_without_release(self):
+        image = "sha256:" + "a" * 64
+        namespace = {"bootId": "boot-1", "namespace": "gateway-" + "b" * 32}
+
+        def proof(method, result):
+            return {
+                "kind": "gateway-verified-read", "method": method,
+                "connection": {
+                    "server": {"bootId": "boot-1", "connId": "connection-1"},
+                    "auth": {"method": "token", "role": "operator",
+                             "scopes": ["operator.read"]},
+                    "endpointMatch": True, "bootMatch": True,
+                },
+                "result": result,
+            }
+
+        reader = VerifiedGatewayRunsReader(
+            container="openclaw-openclaw-gateway-1", image_id=image,
+        )
+        reader.last_evidence = object()  # A prior caller cannot replace this read's proof.
+        with patch.object(reader, "_container_state", side_effect=[
+            (image, "2026-09-28T18:47:34Z"),
+            (image, "2026-09-28T18:47:34Z"),
+        ]), patch.object(reader, "_call", side_effect=[
+            namespace,
+            proof("gateway.workerNamespace.get", namespace),
+            proof("workboard.cards.runs", self.runs()),
+        ]):
+            result = reconcile_workboard_dispatch(
+                self.repo, project_id="project", reservation_policy=self.policy,
+                reservation_lease_id=self.reservation_lease_id,
+                receipt_directory_fd=self.receipt_fd, run_id=self.run_id,
+                reader=reader,
+            )
+        self.assertEqual(result["status"], "planned")
+        self.assertTrue(result["authenticated_transport_implemented"])
+        self.assertEqual(result["gateway_readback"]["boot_id"], "boot-1")
+        self.assertEqual(
+            result["gateway_readback"]["worker_namespace"], namespace["namespace"],
+        )
+        self.assertFalse(result["release_authorized"])
+        self.assertFalse(result["worker_output_admitted"])
+        self.assertFalse(result["redispatch_performed"])
 
     def test_real_dispatch_migrates_v1_preserves_distinct_identities_and_restarts(self):
         before = self.journal_path.read_bytes()
