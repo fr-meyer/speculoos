@@ -112,13 +112,19 @@ An identical recovery is a byte-preserving replay. Legacy reservation schema
 v1 is verified before a confirmed binding write migrates it to v2; acquire,
 renew and expiry continue to preserve and validate v2 bindings.
 
-This is an operational reader seam, not an implemented authenticated Gateway
-transport. A saved caller-supplied runs file is offline evidence, not a live
-reader. Results report `correlation_only: true` and
-`authenticated_transport_implemented: false`. They always report
-`release_authorized: false`, `worker_output_admitted: false`, and
-`redispatch_performed: false`. Persisted JSON, a terminal status or producer
-settlement never authenticates a physical cleanup owner.
+The operational seam accepts `VerifiedGatewayRunsReader` for a fresh installed
+Gateway read. That reader pins the Docker image and container start, reads the
+worker namespace, then uses `gateway call --verified-read` for both namespace
+and `workboard.cards.runs` on the same Gateway boot with configured
+authentication and exactly `operator.read`. It rejects image, boot, namespace,
+destination, card and authentication drift. The resulting reconciliation
+reports `authenticated_transport_implemented: true` and the observed boot,
+namespace, image and container start for that call; those observations are not
+persisted as physical-owner authority. Caller-supplied readers remain offline
+evidence and report `authenticated_transport_implemented: false`. Neither
+route authorizes release, worker output, or redispatch; persisted JSON, a
+terminal status and producer settlement never authenticate a physical cleanup
+owner.
 
 ## Three-lane recovery validation
 

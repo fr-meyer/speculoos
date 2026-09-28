@@ -24,6 +24,7 @@ from .worker_pool import WorkerPoolPlan
 from .parallel_reservation_journal import collect_parallel_launch_binding
 from .parallel_reservations import ReservationPolicy
 from .workboard_readback import inspect_workboard_launch
+from .workboard_gateway_reader import VerifiedGatewayRunsReader
 from .workboard_receipt import (
     DispatchReceiptContext, persist_dispatch_intent, read_dispatch_intent,
 )
@@ -396,7 +397,7 @@ def reconcile_workboard_dispatch(
 
     Every call obtains a fresh operational read, then uses the canonical private
     journal CAS. Only exact prepared/accepted launch association is persisted.
-    The live authenticated Gateway adapter and resource fencing remain pending.
+    The installed Gateway reader is available; physical resource fencing remains pending.
     """
     if not isinstance(reader, WorkboardRunsReader):
         raise TypeError("Workboard reconciliation requires an operational runs reader")
@@ -409,17 +410,41 @@ def reconcile_workboard_dispatch(
             if current != receipt:
                 raise ValueError("Workboard dispatch intent changed during readback")
 
+        transport_evidence = None
+
         def read_launch():
-            runs = reader.read_card_runs(receipt.payload["card_id"])
+            nonlocal transport_evidence
+            if isinstance(reader, VerifiedGatewayRunsReader):
+                runs, transport_evidence = reader.read_card_runs_with_evidence(
+                    receipt.payload["card_id"],
+                )
+            else:
+                runs = reader.read_card_runs(receipt.payload["card_id"])
             verify_receipt()
             return inspect_workboard_launch(receipt, runs)
 
-        return collect_parallel_launch_binding(
+        result = collect_parallel_launch_binding(
             repo, project_id, reservation_policy,
             receipt=receipt, reservation_lease_id=reservation_lease_id,
             read_launch=read_launch, verify_receipt=verify_receipt,
             apply=apply, confirmation=confirmation,
         )
+        if isinstance(reader, VerifiedGatewayRunsReader):
+            if transport_evidence is None:
+                raise RuntimeError("Authenticated Gateway readback has no transport proof")
+            evidence = transport_evidence
+            return {
+                **result,
+                "authenticated_transport_implemented": True,
+                "gateway_readback": {
+                    "boot_id": evidence.boot_id,
+                    "worker_namespace": evidence.worker_namespace,
+                    "auth_method": evidence.auth_method,
+                    "image_id": evidence.image_id,
+                    "started_at": evidence.started_at,
+                },
+            }
+        return result
     finally:
         os.close(receipt_fd)
 
