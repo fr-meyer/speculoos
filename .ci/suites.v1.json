@@ -1,0 +1,101 @@
+{
+  "schema_version": "independent-ci-registry/v1",
+  "policy_id": "speculoos-independent-ci-v1",
+  "semantics": [
+    "head",
+    "integration"
+  ],
+  "suites": [
+    {
+      "id": "python-unit",
+      "kind": "unit",
+      "platform": "linux",
+      "required": "always",
+      "paths": [
+        "**"
+      ],
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "minimum_tests": 1340
+    },
+    {
+      "id": "review-contract",
+      "kind": "integration",
+      "platform": "linux",
+      "required": "when_paths_match",
+      "paths": [
+        "src/**",
+        ".speculoos/**",
+        "tests/**"
+      ],
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_request_review.py",
+        "-v"
+      ],
+      "minimum_tests": 15
+    },
+    {
+      "id": "review-boundary",
+      "kind": "security",
+      "platform": "linux",
+      "required": "always",
+      "paths": [
+        "**"
+      ],
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_pullfrog_review_transition.py",
+        "-v"
+      ],
+      "minimum_tests": 4
+    },
+    {
+      "id": "native-platform",
+      "kind": "platform",
+      "platform": "qualified-native",
+      "required": "when_paths_match",
+      "paths": [
+        "src/speculoos/*tmux*",
+        "src/speculoos/*terminal*",
+        "src/speculoos/*node*",
+        "src/speculoos/*platform*"
+      ],
+      "command": null,
+      "minimum_tests": 1
+    },
+    {
+      "id": "external-e2e",
+      "kind": "e2e",
+      "platform": "approved-external",
+      "required": "when_paths_match",
+      "paths": [
+        "src/speculoos/request_review.py",
+        "src/speculoos/publish_review.py",
+        "src/speculoos/auto_merge*.py"
+      ],
+      "command": null,
+      "minimum_tests": 1
+    }
+  ],
+  "runtime_profiles": {}
+}

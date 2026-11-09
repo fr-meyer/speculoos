@@ -1,0 +1,34 @@
+id: cloud-development-c03-independent-ci-20261110
+title: Independent CI policy core and actual unittest execution checkpoint
+status: blocked_runtime_qualification
+delivery_policy:
+  mode: stop_after_review
+  reason: Local implementation only; runtime setup, workflow publication/activation and hosted qualification need separate authority. No automatic integration or cleanup.
+owner: fr-meyer
+branch: speculoos/pr-c03-independent-ci-20261110
+base_branch: dev
+base_sha: 2286b1966cd37fef935c7bcec5893a5ea24567ad
+local_parent_sha: facdd0ca6dac04172218416fcbadc1e0fad15fe3
+scope:
+  - .speculoos/manifest.yaml
+  - .speculoos/tasks/cloud-development-c03-independent-ci-20261110.yaml
+  - .ci/README.md
+  - README.md
+  - .ci/suites.v1.json
+  - scripts/ci/independent_ci.py
+  - scripts/ci/independent_ci_unittest.py
+  - tests/test_independent_ci.py
+  - tests/test_independent_ci_runner.py
+non_goals:
+  - qualifying an unapproved runtime or claiming native hosted CI is wired
+  - provider calls, secrets, settings, deployment, publication or merge
+acceptance:
+  - local registry/selection/aggregate rejects missing failed skipped cancelled and unqualified inputs
+  - actual existing tests execute and emit standard JUnit rather than an empty stub
+  - hosted acceptance remains blocked until C04 profile and native workflow qualification
+validation:
+  - python3 -m unittest discover -s tests -p test_independent_ci*.py -v
+  - git diff --check
+documentation_impact:
+  status: documented
+  rationale: Partial source checkpoint and operational admission gap are explicit.
