@@ -433,7 +433,7 @@ def validate_mergeguez_review_policy(repo_root: Path, binding: RoleBinding) -> l
     required = review_policy.get("required_pr_review") if isinstance(review_policy, dict) else None
     primary = required.get("primary") if isinstance(required, dict) else None
     if not isinstance(mergeguez, dict) or mergeguez.get("policy") != "primary":
-        errors.append("manifest mergeguez_review policy must remain primary")
+        errors.append("legacy Mergeguez review adapter is disabled unless the manifest explicitly opts in as primary")
     if not isinstance(primary, list) or primary != ["mergeguez_review"]:
-        errors.append("manifest required_pr_review.primary must contain only mergeguez_review")
+        errors.append("legacy Mergeguez request adapter cannot satisfy the current required review policy")
     return errors

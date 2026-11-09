@@ -54,12 +54,15 @@ class RoleModelsTmuxTests(unittest.TestCase):
         payload.update(overrides)
         return payload
 
-    def test_committed_contract_and_mergeguez_policy_match_canonical_bindings(self) -> None:
+    def test_legacy_contract_parses_but_committed_policy_refuses_its_reviewer(self) -> None:
         repo = Path(__file__).resolve().parents[1]
         _, contract_errors = validate_committed_role_contract(repo)
         review = canonical_role_bindings()["review_model"]
         self.assertEqual(contract_errors, [])
-        self.assertEqual(validate_mergeguez_review_policy(repo, review), [])
+        policy_errors = validate_mergeguez_review_policy(repo, review)
+        self.assertEqual(len(policy_errors), 2)
+        self.assertIn("legacy Mergeguez review adapter is disabled", policy_errors[0])
+        self.assertIn("cannot satisfy the current required review policy", policy_errors[1])
         self.assertEqual(len(binding_sha256(review)), 64)
 
     def test_cursor_catalog_evidence_accepts_only_exact_standard_entry(self) -> None:

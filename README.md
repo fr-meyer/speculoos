@@ -18,11 +18,33 @@ Initial scope:
 The current dry-run/read-only helper parity is summarized in
 `docs/loop-command-parity.md`.
 
-The planned first-party PR-review bot surface is documented in
-`docs/mergeguez-pr-command-protocol.md`. It defines `@mergeguez review` as a
-review-only command that can publish PR comments, reviews, checks, and sanitized
-review evidence without gaining push, merge, release, secret, or project-update
-authority.
+## Reviewer transition and separate publication authority
+
+Pullfrog is the sole intended AI reviewer. The committed manifest now disables
+Mergeguez review and self-managed fallback. The publication/merge broker is not
+review authority; publication or merge capability does not authorize an AI review.
+
+The Pullfrog request adapter is not implemented in this CLI yet. The retained
+Mergeguez request adapter and role/model schema are legacy compatibility surfaces,
+not a working substitute. On this repository's current manifest, the old request
+is blocked before any broker/provider call. Other repositories' explicit legacy
+fixtures remain testable; this change does not migrate their policies silently.
+Do not invent a `--reviewer pullfrog` command or claim a hosted Pullfrog receipt.
+Cloud-backend integration and exact-head acceptance remain separate work.
+
+`docs/mergeguez-pr-command-protocol.md` and old review records are historical
+protocol evidence. They are retained, not active reviewer instructions. Existing
+publication/merge adapters remain separately scope-gated; Pullfrog's review verdict
+never substitutes for explicit human merge approval.
+
+The role-model contract preserves the old code/fix and review binding grammar;
+its schema status does not enable a provider. The manifest is the current request-
+admission policy and fails closed on the retired reviewer. Qualified cloud worker
+adapters, rather than the legacy tmux/Composer binding, are the target architecture.
+Historical actor/branch review aliases also remain compatibility metadata, not
+evidence of an active Pullfrog adapter. Backend integration must migrate those
+aliases before managed execution; the task delivery boundary forbids inheriting
+the old automatic integration policy.
 
 ## Install
 
@@ -64,8 +86,10 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos feuilleton status --task pr-192-example --json
 ./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 ./.venv/bin/speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
-./.venv/bin/speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
-./.venv/bin/speculoos publish-review --repo . --repo-slug fr-meyer/speculoos --base dev --task pr-302-example --branch speculoos/pr-302-example --title "feat: example" --pr-body specs/pr-302-example/pr-body.md --commit-message specs/pr-302-example/commit-message.txt --broker-command mergeguez --broker-repo speculoos --as-user --expected-user-login fr-meyer --confirm-publish --confirm-request-review --json
+# Current manifest blocks the retired request-review adapter before any broker call.
+# No Pullfrog request command is advertised until its backend exists.
+# publish-review is a legacy workflow surface; do not request its retired review lane.
+# A supported publication path still requires explicit publication authority.
 ./.venv/bin/speculoos merge-plan --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-222/self-managed-review.json --live-check --json
 ./.venv/bin/speculoos merge-execute --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --approval "approve user_api merge PR #222 base dev head speculoos/pr-222-example sha <sha> as fr-meyer" --post-merge-metadata-commit --json
 ./.venv/bin/speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json

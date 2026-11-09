@@ -1,5 +1,8 @@
 schema_version: '0.1'
 kind: speculoos_role_model_contract
+# Schema-valid legacy compatibility contract, not current review admission.
+# The manifest disables the retired Mergeguez reviewer; keep these bindings only
+# for backward-compatible parsing/tests until the Pullfrog backend is implemented.
 status: active
 roles:
   code_model:

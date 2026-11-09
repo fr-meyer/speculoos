@@ -1,0 +1,40 @@
+id: cloud-development-c01-review-policy-20261110
+title: Reconcile sole Pullfrog review policy and retire legacy request admission
+status: local_preparation
+delivery_policy:
+  mode: stop_after_review
+  reason: Owner approved local implementation only; publication, provider review, hosted activation and merge each require separate scope authority. This task must never inherit automatic integration or cleanup.
+owner: fr-meyer
+branch: speculoos/pr-c01-review-policy-20261110
+base_branch: dev
+base_sha: 2286b1966cd37fef935c7bcec5893a5ea24567ad
+github:
+  issue: null
+  pull_request: null
+  url: null
+scope:
+  - .speculoos/manifest.yaml
+  - .speculoos/role-models.yaml
+  - .speculoos/tasks/cloud-development-c01-review-policy-20261110.yaml
+  - README.md
+  - src/speculoos/role_models.py
+  - tests/test_pullfrog_review_transition.py
+  - tests/test_request_review.py
+  - tests/test_role_models_tmux.py
+non_goals:
+  - implementing or advertising an unimplemented Pullfrog request adapter
+  - changing publication, merge or provider executors
+  - deleting historical protocol/evidence or weakening legacy adapter tests
+  - remote publication, provider calls, activation, credential or protection changes
+acceptance:
+  - committed metadata names Pullfrog as sole primary without legacy fallback
+  - actual committed-repo request is refused before any broker/provider call
+  - legacy compatibility remains tested only against explicit legacy policy fixtures
+  - missing Pullfrog backend remains explicit rather than called implemented
+validation:
+  - python -m unittest discover -s tests -p test_pullfrog_review_transition.py -v
+  - python -m unittest discover -s tests -v
+  - git diff --check
+documentation_impact:
+  status: documented
+  rationale: Review-policy retirement and pending backend are explicit without activation.
