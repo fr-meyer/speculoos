@@ -1,5 +1,5 @@
 id: cloud-development-c03-independent-ci-20261110
-title: Independent CI policy core and actual unittest execution checkpoint
+title: Independent CI policy, native metadata admission and actual unittest checkpoint
 status: blocked_runtime_qualification
 delivery_policy:
   mode: stop_after_review
@@ -19,12 +19,17 @@ scope:
   - scripts/ci/independent_ci_unittest.py
   - tests/test_independent_ci.py
   - tests/test_independent_ci_runner.py
+  - scripts/ci/independent_ci_native.py
+  - tests/test_independent_ci_native.py
+  - README.md
 non_goals:
   - qualifying an unapproved runtime or claiming native hosted CI is wired
   - provider calls, secrets, settings, deployment, publication or merge
 acceptance:
   - local registry/selection/aggregate rejects missing failed skipped cancelled and unqualified inputs
   - actual existing tests execute and emit standard JUnit rather than an empty stub
+  - native metadata collection binds trusted policy and exact PR merge parents without candidate execution
+  - callable-only admission aggregate never substitutes metadata for qualified execution
   - hosted acceptance remains blocked until C04 profile and native workflow qualification
 validation:
   - python3 -m unittest discover -s tests -p test_independent_ci*.py -v

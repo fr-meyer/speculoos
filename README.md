@@ -581,3 +581,12 @@ without writes. `manege teardown --confirm-teardown` removes local lane
 worktrees only after an explicit gate; it refuses non-evidence worktree changes
 unless `--allow-dirty-worktree` is set, and it never deletes local branches or
 performs remote actions.
+
+## Independent CI source checkpoint
+
+The unpublished C03 policy/runner now includes native read-only PR metadata
+admission: exact base/head/integration binding, trusted base suite registry and
+fail-closed aggregation. It does not execute candidate code or prove hosted CI.
+The toolkit callable-only admission workflow has no activated caller or variables.
+Runtime/supervisor qualification and authenticated hosted runs remain required;
+see [the CI policy and native admission boundary](.ci/README.md).
