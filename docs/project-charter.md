@@ -44,8 +44,9 @@ the new CLI reaches parity for `status`, `preflight`, and `validate`.
 ## Current Defaults
 
 - Repository: `fr-meyer/speculoos`
-- Visibility: private during bootstrap
-- Intended future visibility: public after documentation and red-list checks
+- Keep this repository private until the owner approves publication.
+- After documentation and red-list checks, seek approval to make the existing
+  repository public in place, preserving its history.
 - License: MIT
 - Runtime: Python package and console script
 - Default merge actor: generic `user_api`

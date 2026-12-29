@@ -42,10 +42,10 @@ write_paths:
   - tests/test_request_review.py
   - tests/test_review_evidence.py
 validation:
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/python -m unittest -v tests.test_request_review tests.test_review_evidence tests.test_role_models_tmux
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/python -m unittest discover -s tests
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/python -m compileall -q src tests
-  - PYTHONPATH=src /home/node/.openclaw/repos/speculoos/.venv/bin/ruff check tests/test_request_review.py tests/test_review_evidence.py
+  - PYTHONPATH=src .venv/bin/python -m unittest -v tests.test_request_review tests.test_review_evidence tests.test_role_models_tmux
+  - PYTHONPATH=src .venv/bin/python -m unittest discover -s tests
+  - PYTHONPATH=src .venv/bin/python -m compileall -q src tests
+  - PYTHONPATH=src .venv/bin/ruff check tests/test_request_review.py tests/test_review_evidence.py
   - git diff --check
 executor: openclaw-supervised
 branch_plan: PR #315 is the canonical delivery from branch speculoos/pr-313-review-gate-regression-tests; exact head bda36d4a6b52e5602a49b43474a696f3477f9762 merged as d88c0bb14b4b280b9b6b4a2b02e0c40353bff9c1 and the remote branch is absent

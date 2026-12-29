@@ -5,6 +5,10 @@ project from the repository tag. Do not publish it to PyPI or another package
 index until the repository visibility, security posture, and credential path are
 explicitly approved.
 
+While the repository is private, the install commands require GitHub access.
+Configure Git authentication through your local credential helper and keep
+credentials out of install URLs.
+
 ## Recommended Install
 
 Install the current release with `pipx` from the Git tag:

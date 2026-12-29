@@ -1,0 +1,29 @@
+id: public-readiness
+title: Make broker paths and bootstrap references portable
+status: pending_review
+branch: speculoos/pr-public-readiness
+base_branch: dev
+base_sha: 2286b1966cd37fef935c7bcec5893a5ea24567ad
+delivery_policy:
+  mode: stop_after_review
+  reason: Private cleanup branch and draft PR only. Keep this repository private until separate owner approval.
+scope:
+  - Remove host-specific broker paths from code, examples and validation commands.
+  - Use portable bootstrap examples and allow private configuration of reference names.
+  - Replace site-specific test fixtures and document migration for existing installations.
+acceptance:
+  - Broker lookup respects PATH and explicit commands. Release evidence remains opt-in.
+  - Bootstrap uses per-field CLI overrides before environment names and examples.
+  - Invalid overrides are blocked without reproducing the supplied values in the plan.
+  - Tests preserve the manual deployment gates and the dry-run worker.
+non_goals:
+  - Changing visibility, creating a new repository, rewriting history or editing past discussions.
+  - Requesting hosted review, merging, releasing, deploying or changing credentials.
+validation:
+  - PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -q
+  - PYTHONPATH=src .venv/bin/python -m compileall -q src tests
+  - ruff check src tests
+  - git diff --check
+documentation_impact:
+  status: documented
+  rationale: The broker examples, bootstrap reference configuration, private installation and publication boundary are documented.

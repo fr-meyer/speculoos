@@ -33,6 +33,31 @@ speculoos tourniquet bootstrap \
 Both commands intentionally return `blocked` until the manual App, endpoint,
 and SecretRef actions are complete.
 
+## Configure reference names
+
+The examples use placeholder names under `secretref:example/speculoos/le-commis/`.
+Before regenerating a plan for an existing installation, supply its reference
+names through the command line or the private process environment. Each option
+takes precedence over its environment variable. An unset pair uses the example.
+An empty or invalid override blocks the check and leaves that field blank.
+
+| Option | Environment variable |
+| --- | --- |
+| `--app-id-secret-ref` | `SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF` |
+| `--installation-id-secret-ref` | `SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF` |
+| `--private-key-secret-ref` | `SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF` |
+| `--webhook-secret-ref` | `SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF` |
+
+`le-commis bootstrap` reads all four settings. `tourniquet bootstrap` reads
+only the webhook setting and keeps example names for the other entries in
+the shared environment template. Neither command loads a local `.env` file
+or retrieves secret values.
+
+Pass reference names only. Generated plans and environment templates include
+the selected names. Keep configured output out of Git and public logs.
+The receiver reads the actual webhook secret separately at runtime, for
+example from the file named by `SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE`.
+
 ## Bootstrap Output
 
 `le-commis bootstrap` emits:
