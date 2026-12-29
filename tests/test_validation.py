@@ -381,7 +381,7 @@ documentation_impact:
         )
         with (
             mock.patch("speculoos.validation.broker_available", return_value=True),
-            mock.patch("speculoos.validation.default_broker_command", return_value="/home/node/.openclaw/bin/mergeguez"),
+            mock.patch("speculoos.validation.default_broker_command", return_value="/opt/example/bin/mergeguez"),
         ):
             report = collect_validate(self.args(repo, ["python3 --version"]))
         self.assertEqual(report["status"], "ok")

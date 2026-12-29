@@ -2369,11 +2369,13 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.task, "pr-140-pr-project-metadata-helper")
         self.assertEqual(args.pr, "140")
         self.assertEqual(args.head_sha, "a" * 40)
+        self.assertEqual(args.broker_command, "mergeguez")
         self.assertTrue(args.sync_github_project)
         self.assertTrue(args.apply)
 
     def test_release_evidence_arguments_are_registered(self) -> None:
         parser = build_parser()
+        self.assertIsNone(parser.parse_args(["release-evidence"]).broker_command)
         args = parser.parse_args(
             [
                 "release-evidence",
@@ -2384,7 +2386,7 @@ class CliTests(unittest.TestCase):
                 "--expected-target",
                 "c" * 40,
                 "--broker-command",
-                "/home/node/.openclaw/bin/mergeguez",
+                "/opt/example/bin/mergeguez",
                 "--broker-repo",
                 "speculoos",
                 "--output",
@@ -2395,7 +2397,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.command, "release-evidence")
         self.assertEqual(args.release_tag, "v0.6.0")
         self.assertEqual(args.expected_target, "c" * 40)
-        self.assertEqual(args.broker_command, "/home/node/.openclaw/bin/mergeguez")
+        self.assertEqual(args.broker_command, "/opt/example/bin/mergeguez")
         self.assertEqual(args.broker_repo, "speculoos")
         self.assertTrue(args.json)
 

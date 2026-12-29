@@ -1432,8 +1432,7 @@ def build_parser() -> argparse.ArgumentParser:
     tourniquet_bootstrap_parser.add_argument("--config-path", default="/etc/speculoos/le-commis-tourniquet.yaml")
     tourniquet_bootstrap_parser.add_argument(
         "--webhook-secret-ref",
-        default="secretref:openclaw/speculoos/le-commis/webhook-secret",
-        help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
+        help="Reference name only. Defaults to SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF or an example.",
     )
     tourniquet_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
@@ -1540,23 +1539,19 @@ def build_parser() -> argparse.ArgumentParser:
     le_commis_bootstrap_parser.add_argument("--config-path", default="/etc/speculoos/le-commis-tourniquet.yaml")
     le_commis_bootstrap_parser.add_argument(
         "--app-id-secret-ref",
-        default="secretref:openclaw/speculoos/le-commis/app-id",
-        help="SecretRef name for the GitHub App ID; never pass the secret value.",
+        help="Reference name only. Defaults to SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF or an example.",
     )
     le_commis_bootstrap_parser.add_argument(
         "--installation-id-secret-ref",
-        default="secretref:openclaw/speculoos/le-commis/installation-id",
-        help="SecretRef name for the installation ID; never pass the secret value.",
+        help="Reference name only. Defaults to SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF or an example.",
     )
     le_commis_bootstrap_parser.add_argument(
         "--private-key-secret-ref",
-        default="secretref:openclaw/speculoos/le-commis/private-key-pem",
-        help="SecretRef name for the private key PEM; never pass the secret value.",
+        help="Reference name only. Defaults to SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF or an example.",
     )
     le_commis_bootstrap_parser.add_argument(
         "--webhook-secret-ref",
-        default="secretref:openclaw/speculoos/le-commis/webhook-secret",
-        help="SecretRef name for the GitHub webhook secret; never pass the secret value.",
+        help="Reference name only. Defaults to SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF or an example.",
     )
     le_commis_bootstrap_parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
 
@@ -2289,7 +2284,7 @@ def build_parser() -> argparse.ArgumentParser:
     surface_parser.add_argument(
         "--broker-command",
         default=default_broker_command(),
-        help="Broker command for ProjectV2 sync. Defaults to the OpenClaw host-side wrapper when present.",
+        help="Broker command for ProjectV2 sync. Defaults to mergeguez on PATH.",
     )
     surface_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     surface_parser.add_argument(
@@ -2320,7 +2315,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr_sync_parser.add_argument(
         "--broker-command",
         default=default_broker_command(),
-        help="Broker command for ProjectV2 sync. Defaults to the OpenClaw host-side wrapper when present.",
+        help="Broker command for ProjectV2 sync. Defaults to mergeguez on PATH.",
     )
     pr_sync_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     pr_sync_parser.add_argument(
@@ -2352,7 +2347,7 @@ def build_parser() -> argparse.ArgumentParser:
     close_parser.add_argument(
         "--broker-command",
         default=default_broker_command(),
-        help="Broker command for issue closeout. Defaults to the OpenClaw host-side wrapper when present.",
+        help="Broker command for issue closeout. Defaults to mergeguez on PATH.",
     )
     close_parser.add_argument("--broker-repo", help="Broker repository alias. Defaults from repo slug/path.")
     close_parser.add_argument("--dry-run", action="store_true")
