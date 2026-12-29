@@ -19,10 +19,34 @@ from speculoos.planners import (
     start_command,
     surface_sync_command,
 )
+from speculoos.surfaces import broker_available, default_broker_command
 
 
 def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+
+
+class BrokerCommandTests(unittest.TestCase):
+    def test_default_uses_path_without_probing_a_host_wrapper(self) -> None:
+        with (
+            mock.patch("speculoos.surfaces.Path.exists", return_value=True) as exists,
+            mock.patch("speculoos.surfaces.shutil.which", return_value=None) as which,
+        ):
+            self.assertEqual(default_broker_command(), "mergeguez")
+            self.assertFalse(broker_available())
+            which.assert_called_once_with("mergeguez")
+            which.return_value = "/opt/example/bin/mergeguez"
+            self.assertTrue(broker_available())
+            exists.assert_not_called()
+
+    def test_explicit_broker_path_does_not_fall_back_to_path_lookup(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            wrapper = Path(folder) / "custom broker"
+            with mock.patch("speculoos.surfaces.shutil.which") as which:
+                self.assertFalse(broker_available(wrapper.as_posix()))
+                wrapper.touch(mode=0o700)
+                self.assertTrue(broker_available(wrapper.as_posix()))
+                which.assert_not_called()
 
 
 class PlannerTests(unittest.TestCase):
@@ -72,7 +96,7 @@ class PlannerTests(unittest.TestCase):
             "sync_github_issue": False,
             "github_issue_state": "closed",
             "github_issue_state_reason": "completed",
-            "broker_command": "/home/node/.openclaw/bin/mergeguez",
+            "broker_command": "/opt/example/bin/mergeguez",
             "broker_repo": "test",
             "release_tag": "v0.2.0",
             "release_source_branch": "dev",
@@ -566,7 +590,7 @@ notes:
 validation:
   private_data_check:
     status: passed
-    command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/ratelette
+    command: /opt/example/workflow-tools/scripts/speculoos-loop validate --repo /srv/example/repositories/sample-project
     result: passed for PR-041 closeout; 179 tests, compileall, diff check, and repo-level Speculoos validation passed
 surfaces:
 """,
@@ -638,7 +662,7 @@ notes:
             manifest_text,
         )
         self.assertIn(
-            "    command: /home/node/.openclaw/workspace-franck/scripts/speculoos-loop validate --repo /home/node/.openclaw/repos/ratelette\n"
+            "    command: /opt/example/workflow-tools/scripts/speculoos-loop validate --repo /srv/example/repositories/sample-project\n"
             "    result: passed for PR-041 closeout; 179 tests, compileall, diff check, and repo-level Speculoos validation passed\n",
             manifest_text,
         )
@@ -765,8 +789,8 @@ notes:
             sync_github_project=True,
             github_project_number=None,
             github_project_status="In Progress",
-            broker_command="/home/node/.openclaw/bin/mergeguez",
-            broker_repo="ratelette",
+            broker_command="/opt/example/bin/mergeguez",
+            broker_repo="sample-project",
             dry_run=False,
         )
         with mock.patch("speculoos.planners.add_project_content") as add:
@@ -774,7 +798,7 @@ notes:
                 {
                     "project_number": 3,
                     "item_id": "PVTI_example",
-                    "content_url": "https://github.com/fr-meyer/ratelette/issues/85",
+                    "content_url": "https://github.com/example/sample-project/issues/85",
                     "status": "In Progress",
                 },
                 None,
@@ -812,8 +836,8 @@ notes:
             sync_github_project=True,
             github_project_number=None,
             github_project_status="In Progress",
-            broker_command="/home/node/.openclaw/bin/mergeguez",
-            broker_repo="ratelette",
+            broker_command="/opt/example/bin/mergeguez",
+            broker_repo="sample-project",
             dry_run=True,
         )
         with mock.patch("speculoos.planners.add_project_content") as add:
@@ -854,7 +878,7 @@ notes:
             sync_github_project=True,
             github_project_number=None,
             github_project_status="In Progress",
-            broker_command="/home/node/.openclaw/bin/mergeguez",
+            broker_command="/opt/example/bin/mergeguez",
             broker_repo="speculoos",
             dry_run=False,
         )
@@ -900,7 +924,7 @@ notes:
             sync_github_project=True,
             github_project_number=None,
             github_project_status="In Progress",
-            broker_command="/home/node/.openclaw/bin/mergeguez",
+            broker_command="/opt/example/bin/mergeguez",
             broker_repo="speculoos",
             dry_run=True,
         )
@@ -1059,7 +1083,7 @@ notes:
         self.assertEqual(report["facts"]["dry_run"], "false")
         self.assertEqual(report["sync_results"][0]["kind"], "issue")
         update.assert_called_once_with(
-            broker_command="/home/node/.openclaw/bin/mergeguez",
+            broker_command="/opt/example/bin/mergeguez",
             broker_repo="speculoos",
             issue_number="51",
             state="closed",

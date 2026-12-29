@@ -160,13 +160,19 @@ the configured host-side broker:
 ```bash
 speculoos close --task pr-051-example --pr 52 --issue 51 \
   --sync-github-issue \
-  --broker-command /home/node/.openclaw/bin/mergeguez \
+  --broker-command mergeguez \
   --broker-repo speculoos \
   --json
 ```
 
-This path calls `mergeguez issue-update`; it does not use container `gh`, copied
-GitHub config, or a GitHub connector.
+Issue closeout and ProjectV2 sync look for `mergeguez` on `PATH`. If you
+relied on automatic detection of a host wrapper, add its directory to the
+trusted `PATH` or pass `--broker-command "$BROKER"` with `BROKER` set to the
+wrapper's absolute path in your local environment. Issue closeout runs
+`mergeguez issue-update` through that broker.
+
+`speculoos validate` checks for `mergeguez` on `PATH` before warning about
+an unsynced ProjectV2 item.
 
 ## user_api Merge Lane
 

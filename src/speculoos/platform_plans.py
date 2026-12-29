@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 from argparse import Namespace
 from pathlib import PurePosixPath
 from typing import Any
 
+from .artifacts import SECRET_RE
 from .reporting import emit_report
 from .status import collect_status
 from .tourniquet_runtime import (
@@ -48,10 +50,16 @@ DEFAULT_LE_COMMIS_EVENTS = (
     "check_suite",
 )
 DEFAULT_LE_COMMIS_SECRET_REFS = {
-    "app_id": "secretref:openclaw/speculoos/le-commis/app-id",
-    "installation_id": "secretref:openclaw/speculoos/le-commis/installation-id",
-    "private_key_pem": "secretref:openclaw/speculoos/le-commis/private-key-pem",
-    "webhook_secret": "secretref:openclaw/speculoos/le-commis/webhook-secret",
+    "app_id": "secretref:example/speculoos/le-commis/app-id",
+    "installation_id": "secretref:example/speculoos/le-commis/installation-id",
+    "private_key_pem": "secretref:example/speculoos/le-commis/private-key-pem",
+    "webhook_secret": "secretref:example/speculoos/le-commis/webhook-secret",
+}
+SECRET_REF_SOURCES = {
+    "app_id": ("app_id_secret_ref", "SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF"),
+    "installation_id": ("installation_id_secret_ref", "SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF"),
+    "private_key_pem": ("private_key_secret_ref", "SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF"),
+    "webhook_secret": ("webhook_secret_ref", "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF"),
 }
 PLACEHOLDER_WEBHOOK_URL = "https://example.invalid/speculoos/tourniquet/github/webhook"
 PLACEHOLDER_CALLBACK_URL = "https://example.invalid/speculoos/le-commis/manifest/callback"
@@ -168,12 +176,32 @@ def _validate_relative_path(value: str, label: str, blockers: list[str]) -> None
         blockers.append(f"{label} must stay relative and repo-safe")
 
 
-def _validate_secret_ref(value: str, label: str, blockers: list[str]) -> None:
-    if not value:
-        blockers.append(f"{label} SecretRef is required")
-        return
-    if not SECRET_REF_RE.fullmatch(value) or ".." in value or value.endswith("/"):
-        blockers.append(f"{label} must be a safe secretref:... name, not a secret value")
+def _bootstrap_secret_refs(
+    args: Namespace, blockers: list[str], *, webhook_only: bool = False,
+) -> dict[str, str]:
+    """Select reference names only. Invalid overrides must never enter a report."""
+    refs = DEFAULT_LE_COMMIS_SECRET_REFS.copy()
+    for key, (dest, env_name) in SECRET_REF_SOURCES.items():
+        if webhook_only and key != "webhook_secret":
+            continue
+        value = getattr(args, dest, None)
+        source = "--" + dest.replace("_", "-")
+        if value is None:
+            source = env_name
+            value = os.environ.get(env_name, refs[key])
+        if (
+            not isinstance(value, str)
+            or not SECRET_REF_RE.fullmatch(value)
+            or ".." in value
+            or value.endswith("/")
+            or SECRET_RE.search(value.removeprefix("secretref:"))
+            or "github_pat_" in value.lower()
+        ):
+            blockers.append(f"{source} must be a safe secretref:... name, not a secret value")
+            refs[key] = ""
+        else:
+            refs[key] = value
+    return refs
 
 
 def _validate_https_url(value: str, label: str, blockers: list[str], *, allow_placeholder: bool = False) -> None:
@@ -218,7 +246,7 @@ def _github_app_manifest(
     }
 
 
-def _service_templates(*, service_user: str, config_path: str) -> dict[str, str]:
+def _service_templates(*, service_user: str, config_path: str, secret_refs: dict[str, str]) -> dict[str, str]:
     receiver_exec = (
         "ExecStart=/usr/bin/env speculoos tourniquet receiver "
         f"--config {config_path} "
@@ -275,12 +303,11 @@ ReadWritePaths=/var/lib/speculoos-tourniquet
 [Install]
 WantedBy=multi-user.target
 """
-    env_template = """# Speculoos Le Commis + Tourniquet environment template.
+    ref_lines = "\n".join(f"{name}={secret_refs[key]}" for key, (_, name) in SECRET_REF_SOURCES.items())
+    env_template = f"""# Speculoos Le Commis + Tourniquet environment template.
 # Store secret VALUES in the approved host secret store only.
-SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF=secretref:openclaw/speculoos/le-commis/app-id
-SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF=secretref:openclaw/speculoos/le-commis/installation-id
-SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF=secretref:openclaw/speculoos/le-commis/private-key-pem
-SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF=secretref:openclaw/speculoos/le-commis/webhook-secret
+# Replace example names before deployment. Keep configured references private.
+{ref_lines}
 # Runtime secret injection. Prefer file-backed SecretRef material over env
 # values; do not commit the target file or secret value.
 SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_FILE=/run/secrets/speculoos-tourniquet-webhook-secret
@@ -336,12 +363,7 @@ def _le_commis_bootstrap(args: Namespace) -> int:
     config_path = _text(getattr(args, "config_path", None)) or "/etc/speculoos/le-commis-tourniquet.yaml"
     queue_root = _text(getattr(args, "queue_root", None)) or "state:speculoos-tourniquet/queue"
     budget_profile = _text(getattr(args, "budget_profile", None)) or "private-low"
-    secret_refs = {
-        "app_id": _text(getattr(args, "app_id_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["app_id"],
-        "installation_id": _text(getattr(args, "installation_id_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["installation_id"],
-        "private_key_pem": _text(getattr(args, "private_key_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["private_key_pem"],
-        "webhook_secret": _text(getattr(args, "webhook_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["webhook_secret"],
-    }
+    secret_refs = _bootstrap_secret_refs(args, blockers)
 
     if github_repo:
         _validate_repo_slug(github_repo, "--github-repo", blockers)
@@ -354,14 +376,6 @@ def _le_commis_bootstrap(args: Namespace) -> int:
     _validate_https_url(homepage_url, "--homepage-url", blockers)
     _validate_https_url(webhook_url, "--webhook-url", blockers)
     _validate_https_url(callback_url, "--callback-url", blockers)
-    secret_ref_labels = {
-        "app_id": "--app-id-secret-ref",
-        "installation_id": "--installation-id-secret-ref",
-        "private_key_pem": "--private-key-secret-ref",
-        "webhook_secret": "--webhook-secret-ref",
-    }
-    for label, secret_ref in secret_refs.items():
-        _validate_secret_ref(secret_ref, secret_ref_labels[label], blockers)
     for permission in permissions:
         _validate_safe_id(permission, "--permission", blockers)
     for event in events:
@@ -430,7 +444,7 @@ def _le_commis_bootstrap(args: Namespace) -> int:
     checks.extend(
         [
             _check("le_commis_manifest_draft", "passed", "manifest emitted; no registration performed"),
-            _check("le_commis_secret_ref_names", "blocked" if any("secret-ref" in blocker for blocker in blockers) else "passed", "SecretRef names only"),
+            _check("le_commis_secret_ref_names", "passed" if all(secret_refs.values()) else "blocked", "SecretRef names only"),
             _check("tourniquet_webhook_signature_contract", "passed", f"{GITHUB_SIGNATURE_HEADER}/{GITHUB_SIGNATURE_PREFIX}"),
             _check("tourniquet_worker_mode", "passed", "dry-run"),
             _check("systemd_templates", "passed", "templates emitted; not installed"),
@@ -449,7 +463,7 @@ def _le_commis_bootstrap(args: Namespace) -> int:
             "config_template": config_template,
             "github_app_manifest": manifest,
             "forced_bridge_contracts": forced_bridge_contracts,
-            "systemd_templates": _service_templates(service_user=service_user, config_path=config_path),
+            "systemd_templates": _service_templates(service_user=service_user, config_path=config_path, secret_refs=secret_refs),
             "dry_run_worker_plan": _dry_run_worker_plan(queue_root=queue_root, budget_profile=budget_profile),
         }
     )
@@ -465,12 +479,11 @@ def _tourniquet_bootstrap(args: Namespace) -> int:
     budget_profile = _text(getattr(args, "budget_profile", None)) or "private-low"
     service_user = _text(getattr(args, "service_user", None)) or "openclaw"
     config_path = _text(getattr(args, "config_path", None)) or "/etc/speculoos/le-commis-tourniquet.yaml"
-    webhook_secret_ref = _text(getattr(args, "webhook_secret_ref", None)) or DEFAULT_LE_COMMIS_SECRET_REFS["webhook_secret"]
+    secret_refs = _bootstrap_secret_refs(args, blockers, webhook_only=True)
 
     _validate_https_url(webhook_url, "--webhook-url", blockers)
     _validate_safe_id(budget_profile, "--budget-profile", blockers)
     _validate_safe_id(service_user, "--service-user", blockers)
-    _validate_secret_ref(webhook_secret_ref, "--webhook-secret-ref", blockers)
     if not queue_root or ".." in queue_root or queue_root.startswith("/"):
         blockers.append("--queue-root must be a non-absolute logical/state path")
 
@@ -484,6 +497,7 @@ def _tourniquet_bootstrap(args: Namespace) -> int:
     checks.extend(
         [
             _check("tourniquet_signature_algorithm", "passed", f"{GITHUB_SIGNATURE_HEADER} with HMAC-SHA256"),
+            _check("tourniquet_webhook_secret_ref", "passed" if secret_refs["webhook_secret"] else "blocked", "SecretRef name only"),
             _check("tourniquet_queue_plan", "passed", queue_root),
             _check("tourniquet_worker_mode", "passed", "dry-run"),
             _check("systemd_templates", "passed", "templates emitted; not installed"),
@@ -504,7 +518,7 @@ def _tourniquet_bootstrap(args: Namespace) -> int:
                 "verify_before_enqueue": True,
             },
             "dry_run_worker_plan": _dry_run_worker_plan(queue_root=queue_root, budget_profile=budget_profile),
-            "systemd_templates": _service_templates(service_user=service_user, config_path=config_path),
+            "systemd_templates": _service_templates(service_user=service_user, config_path=config_path, secret_refs=secret_refs),
         }
     )
     emit_report(report, bool(getattr(args, "json", False)))

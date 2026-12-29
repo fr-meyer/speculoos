@@ -78,7 +78,6 @@ write-capable machinery behind fresh approval gates:
 - live user-authenticated merge execution;
 - optional Plancha workspace/session creation after the local Vibe cockpit launch
   contract is verified;
-- optional package-index publishing;
-- public-readiness scan and repository visibility switch.
+- optional package-index publishing.
 
 Do not implement those as a background continuation of this parity step.

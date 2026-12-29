@@ -32,6 +32,8 @@ SECRET_RE = re.compile(
     r"(BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|"
     r"\bsk-[A-Za-z0-9_-]{8,}|"
     r"\bgh[pousr]_[A-Za-z0-9_]{8,}|"
+    r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|"
+    r"\bAIza[0-9A-Za-z_-]{35}\b|"
     r"\bxox[baprs]-[A-Za-z0-9-]{8,}|"
     r"\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]|"
     r"\bSecretRef\b)",
