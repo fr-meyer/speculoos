@@ -2432,6 +2432,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     merge_plan_parser.add_argument("--live-check", action="store_true", help="Read live PR state through the broker.")
     merge_plan_parser.add_argument(
+        "--release-pr", action="store_true", help="Verify a live promotion from dev to the configured stable branch."
+    )
+    merge_plan_parser.add_argument(
         "--self-review-artifact",
         action="append",
         default=[],

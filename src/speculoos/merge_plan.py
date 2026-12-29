@@ -13,6 +13,7 @@ from .branch_cleanup_policy import branch_cleanup_report
 from .closeout_contract import collect_post_merge_contract
 from .delivery_merge_plan import collect_merge_delivery_policy
 from .github_pr_state import collect_github_pr_state
+from .promotion_identity import promotion_identity
 from .reporting import emit_report
 from .review_evidence import collect_review_evidence
 from .status import collect_status
@@ -161,9 +162,6 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
                 warnings.append("live execution requires private host config; no credential lookup was performed")
 
     expected_base = args.expected_base or args.base
-    identity_checks, identity_blockers = commit_identity(repo, str(expected_base))
-    checks.extend(identity_checks)
-    blockers.extend(identity_blockers)
     if str(expected_base).strip().lower() in {"main", "master"}:
         closeout_check, closeout_blockers = metadata_closeout_residue_gate(repo)
         checks.append(closeout_check)
@@ -178,6 +176,14 @@ def collect_merge_plan(args: Namespace) -> dict[str, Any]:
         else None
     ) or args.expected_head_branch or ""
     branch_policy = select_branch_policy(data, base_ref=expected_base, head_ref=str(policy_head_branch))
+    if getattr(args, "release_pr", False):
+        identity_checks, identity_blockers = promotion_identity(
+            repo, args, expected_base, expected_head_sha, actor_name, branch_policy, live_state
+        )
+    else:
+        identity_checks, identity_blockers = commit_identity(repo, str(expected_base))
+    checks.extend(identity_checks)
+    blockers.extend(identity_blockers)
 
     evidence = collect_review_evidence(
         repo,

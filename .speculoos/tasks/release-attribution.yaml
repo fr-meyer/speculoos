@@ -1,0 +1,25 @@
+id: release-attribution
+title: Distinguish integrated release history from new branch work
+status: pending_review
+branch: speculoos/pr-release-attribution
+base_branch: dev
+base_sha: c77fedb304ea8fd1603dd358f51d402c2fb01148
+delivery_policy:
+  mode: inherit_branch_policy
+  reason: Allow integration into dev only after independent review of the final revision, passing checks and a clean dry run. Stop before stable promotion.
+scope:
+  - Validate the source of integrated history on explicit manual release promotions.
+  - Keep feature commit attribution and all existing review and approval checks.
+acceptance:
+  - A clean matching dev checkout with verified release ancestry can pass the attribution gate.
+  - Divergence, contradictory checks, incorrect refs or actor policy, and local edits block promotion.
+  - Ordinary branch work still requires the configured author and co-author.
+non_goals:
+  - Publishing a release, changing live routing, or rewriting integrated history.
+validation:
+  - python -m unittest discover -s tests -p test_promotion_identity.py -q
+  - python -m compileall -q src tests scripts
+  - git diff --check origin/dev...HEAD
+documentation_impact:
+  status: documented
+  rationale: The user API merge lane documents the manual release flag and its prerequisites.
