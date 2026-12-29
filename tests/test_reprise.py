@@ -351,7 +351,7 @@ class ReprisePlanTests(unittest.TestCase):
             repo,
             path,
             target_branch="../bad",
-            allowed_paths=["C:/Users/franck/private.txt"],
+            allowed_paths=["C:/Users/alice/private.txt"],
         )
 
         self.assertEqual(exit_code, 1)
@@ -431,7 +431,7 @@ class ReprisePlanTests(unittest.TestCase):
             target_branch="../bad",
             target_head_sha="not-a-sha",
             allowed_paths=["https://example.com/private.patch"],
-            evidence_refs=["file:///home/node/private.log"],
+            evidence_refs=["file:///home/alice/private.log"],
         )
 
         self.assertEqual(exit_code, 1)
@@ -2219,7 +2219,7 @@ for raw in sys.stdin:
             repo,
             path,
             selected_findings=["stale-doc"],
-            evidence_refs=["file:///home/node/private.log"],
+            evidence_refs=["file:///home/alice/private.log"],
         )
 
         self.assertEqual(exit_code, 1)

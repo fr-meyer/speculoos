@@ -4,18 +4,106 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
+from speculoos.cli import build_parser
 from speculoos.platform_plans import le_commis_command, ruleset_command, tourniquet_command
 from speculoos.webhooks import compute_github_signature, verify_github_signature
 
 
 def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE)
+
+
+class BootstrapReferenceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.parser = build_parser()
+
+    def bootstrap(self, command: str, env: dict[str, str], *options: str) -> dict[str, Any]:
+        local = {"repo": ".", "repo_slug": None, "checks": [], "facts": {}, "warnings": [], "blockers": []}
+        handler = le_commis_command if command == "le-commis" else tourniquet_command
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch("speculoos.platform_plans.collect_status", return_value=local),
+            patch("speculoos.tourniquet_runtime._load_secret", side_effect=AssertionError),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            args = self.parser.parse_args([command, "bootstrap", "--json", *options])
+            self.assertEqual(handler(args), 1)
+        self.assertEqual(stderr.getvalue(), "")
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(report["status"], "blocked")
+        self.assertFalse(any(report["write_boundary"].values()))
+        self.assertEqual(report["dry_run_worker_plan"]["mode"], "dry-run")
+        return report
+
+    def env_template(self, report: dict[str, Any]) -> str:
+        return report["systemd_templates"]["le-commis-tourniquet.env.example"]
+
+    def test_portable_examples_match_both_service_templates(self) -> None:
+        report = self.bootstrap("le-commis", {})
+        names = report["config_template"]["secret_refs"]
+        self.assertEqual(set(names), {"app_id", "installation_id", "private_key_pem", "webhook_secret"})
+        for name in names.values():
+            self.assertTrue(name.startswith("secretref:example/speculoos/le-commis/"))
+            self.assertIn("=" + name + "\n", self.env_template(report))
+        self.assertEqual(self.env_template(report), self.env_template(self.bootstrap("tourniquet", {})))
+
+    def test_precedence_is_per_field_and_resolved_only_at_bootstrap(self) -> None:
+        env = {
+            "SPECULOOS_LE_COMMIS_APP_ID_SECRET_REF": "secretref:example/team/app",
+            "SPECULOOS_LE_COMMIS_INSTALLATION_ID_SECRET_REF": "secretref:example/team/install",
+            "SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF": "secretref:example/team/key",
+            "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF": "secretref:example/team/hook",
+        }
+        report = self.bootstrap("le-commis", env, "--private-key-secret-ref", "secretref:example/cli/key")
+        refs = report["config_template"]["secret_refs"]
+        self.assertEqual(refs["app_id"], "secretref:example/team/app")
+        self.assertEqual(refs["installation_id"], "secretref:example/team/install")
+        self.assertEqual(refs["private_key_pem"], "secretref:example/cli/key")
+        self.assertEqual(refs["webhook_secret"], "secretref:example/team/hook")
+        self.assertNotIn("secretref:example/team/key", json.dumps(report))
+        self.assertIn("SPECULOOS_LE_COMMIS_PRIVATE_KEY_SECRET_REF=secretref:example/cli/key", self.env_template(report))
+        webhook = self.bootstrap("tourniquet", env)
+        self.assertIn("SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF=secretref:example/team/hook", self.env_template(webhook))
+        self.assertNotIn("secretref:example/team/key", json.dumps(webhook))
+        override = self.bootstrap("tourniquet", env, "--webhook-secret-ref", "secretref:example/cli/hook")
+        self.assertIn("SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF=secretref:example/cli/hook", self.env_template(override))
+        self.assertNotIn("secretref:example/team/hook", json.dumps(override))
+
+    def test_failed_validation_never_echoes_input_or_silently_falls_back(self) -> None:
+        env_name = "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF"
+        for command in ("le-commis", "tourniquet"):
+            for value in (
+                "", "invalid-sample", "secretref:example/../invalid-sample",
+                "secretref:example/name\ninvalid-sample", "secretref:example/" + "gh" + "p_" + "x" * 25,
+                "secretref:example/" + "AK" + "IA" + "X" * 16,
+                "secretref:example/" + "AS" + "IA" + "X" * 16,
+                "secretref:example/" + "AI" + "za" + "X" * 35,
+            ):
+                for source in ("cli", "environment"):
+                    with self.subTest(command=command, source=source):
+                        if source == "cli":
+                            report = self.bootstrap(command, {env_name: "secretref:example/env/hook"},
+                                                    "--webhook-secret-ref", value)
+                        else:
+                            report = self.bootstrap(command, {env_name: value})
+                        label = "--webhook-secret-ref" if source == "cli" else env_name
+                        self.assertIn(f"{label} must be a safe secretref", " ".join(report["blockers"]))
+                        self.assertIn(env_name + "=\n", self.env_template(report))
+                        if command == "le-commis":
+                            self.assertEqual(report["config_template"]["secret_refs"]["webhook_secret"], "")
+                        if value:
+                            self.assertNotIn(value, json.dumps(report))
 
 
 class PlatformPlanTests(unittest.TestCase):
@@ -151,10 +239,10 @@ class PlatformPlanTests(unittest.TestCase):
                 budget_profile="private-low",
                 service_user="openclaw",
                 config_path="/etc/speculoos/le-commis-tourniquet.yaml",
-                app_id_secret_ref="secretref:openclaw/speculoos/le-commis/app-id",
-                installation_id_secret_ref="secretref:openclaw/speculoos/le-commis/installation-id",
-                private_key_secret_ref="secretref:openclaw/speculoos/le-commis/private-key-pem",
-                webhook_secret_ref="secretref:openclaw/speculoos/le-commis/webhook-secret",
+                app_id_secret_ref="secretref:example/team/reviewer/app-id",
+                installation_id_secret_ref="secretref:example/team/reviewer/installation-id",
+                private_key_secret_ref="secretref:example/team/reviewer/private-key-pem",
+                webhook_secret_ref="secretref:example/team/reviewer/webhook-secret",
             ),
         )
 
@@ -166,7 +254,7 @@ class PlatformPlanTests(unittest.TestCase):
         self.assertIn("issue_comment", report["github_app_manifest"]["default_events"])
         self.assertEqual(
             report["config_template"]["secret_refs"]["private_key_pem"],
-            "secretref:openclaw/speculoos/le-commis/private-key-pem",
+            "secretref:example/team/reviewer/private-key-pem",
         )
         self.assertIn("tourniquet enqueue-review", report["forced_bridge_contracts"])
         self.assertIn("le-commis-tourniquet-worker.service", report["systemd_templates"])
@@ -209,15 +297,16 @@ class PlatformPlanTests(unittest.TestCase):
                 budget_profile="private-low",
                 service_user="openclaw",
                 config_path="/etc/speculoos/le-commis-tourniquet.yaml",
-                app_id_secret_ref="secretref:openclaw/speculoos/le-commis/app-id",
-                installation_id_secret_ref="secretref:openclaw/speculoos/le-commis/installation-id",
+                app_id_secret_ref="secretref:example/team/reviewer/app-id",
+                installation_id_secret_ref="secretref:example/team/reviewer/installation-id",
                 private_key_secret_ref="not-a-secret-ref",
-                webhook_secret_ref="secretref:openclaw/speculoos/le-commis/webhook-secret",
+                webhook_secret_ref="secretref:example/team/reviewer/webhook-secret",
             ),
         )
 
         self.assertEqual(exit_code, 1)
         self.assertIn("private-key-secret-ref must be a safe secretref", " ".join(report["blockers"]))
+        self.assertNotIn("not-a-secret-ref", json.dumps(report))
 
     def test_tourniquet_bootstrap_emits_webhook_verification_and_dry_run_worker_plan(self) -> None:
         repo = self.make_repo()
@@ -232,7 +321,7 @@ class PlatformPlanTests(unittest.TestCase):
                 budget_profile="private-low",
                 service_user="openclaw",
                 config_path="/etc/speculoos/le-commis-tourniquet.yaml",
-                webhook_secret_ref="secretref:openclaw/speculoos/le-commis/webhook-secret",
+                webhook_secret_ref="secretref:example/team/reviewer/webhook-secret",
             ),
         )
 

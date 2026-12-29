@@ -9,7 +9,7 @@ from speculoos.workboard_gateway_reader import VerifiedGatewayRunsReader
 
 
 IMAGE = "sha256:" + "a" * 64
-CONTAINER = "openclaw-openclaw-gateway-1"
+CONTAINER = "example-gateway-1"
 STARTED = "2026-09-28T18:47:34.624534226Z"
 
 

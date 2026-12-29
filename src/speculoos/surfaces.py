@@ -9,14 +9,10 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-DEFAULT_OPENCLAW_BROKER = "/home/node/.openclaw/bin/mergeguez"
-
 
 def default_broker_command() -> str:
-    """Prefer the OpenClaw host-side broker wrapper when it exists."""
+    """Let PATH select the broker unless the caller supplies an explicit command."""
 
-    if Path(DEFAULT_OPENCLAW_BROKER).exists():
-        return DEFAULT_OPENCLAW_BROKER
     return "mergeguez"
 
 

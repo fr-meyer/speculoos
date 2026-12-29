@@ -206,7 +206,7 @@ class WorkboardDurableCorrelationTests(unittest.TestCase):
             }
 
         reader = VerifiedGatewayRunsReader(
-            container="openclaw-openclaw-gateway-1", image_id=image,
+            container="example-gateway-1", image_id=image,
         )
         reader.last_evidence = object()  # A prior caller cannot replace this read's proof.
         with patch.object(reader, "_container_state", side_effect=[

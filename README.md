@@ -269,8 +269,12 @@ When a private clone cannot refresh the tag, enable broker readback explicitly:
 ```bash
 ./.venv/bin/speculoos release-evidence --repo . --repo-slug fr-meyer/speculoos \
   --release-tag v0.7.0 --expected-target <main-merge-sha> \
-  --broker-command /home/node/.openclaw/bin/mergeguez --broker-repo speculoos --json
+  --broker-command mergeguez --broker-repo speculoos --json
 ```
+
+This example expects `mergeguez` on a trusted `PATH`. If your installation
+uses a wrapper outside `PATH`, pass its full path with `--broker-command`.
+Release evidence still requires an explicit command to enable broker reads.
 
 The broker command is always invoked through its release `--dry-run` path.
 Broker evidence passes only when the tag and GitHub Release already exist and
