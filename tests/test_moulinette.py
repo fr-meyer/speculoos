@@ -293,7 +293,7 @@ class MoulinettePlanTests(unittest.TestCase):
             source_artifacts=["epingles:../outside.yaml"],
             target_branch="../bad",
             target_head_sha="not-a-sha",
-            allowed_paths=["C:/Users/franck/private.txt"],
+            allowed_paths=["C:/Users/alice/private.txt"],
         )
 
         self.assertEqual(exit_code, 1)

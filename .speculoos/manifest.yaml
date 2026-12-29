@@ -13,8 +13,8 @@ status:
   pret_a_coder: idle
   blocker_summary: []
 publication_policy:
-  repository_visibility: private-during-bootstrap
-  intended_public_visibility: public-after-red-list-scan
+  repository_visibility: public
+  intended_public_visibility: public
   license: MIT
 release_policy:
   branch_model: feature-branch-to-dev

@@ -2074,6 +2074,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.task, "pr-140-pr-project-metadata-helper")
         self.assertEqual(args.pr, "140")
         self.assertEqual(args.head_sha, "a" * 40)
+        self.assertEqual(args.broker_command, "mergeguez")
         self.assertTrue(args.sync_github_project)
         self.assertTrue(args.apply)
 
