@@ -14,9 +14,26 @@ from speculoos.request_review import request_review_command
 
 
 class RequestReviewTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # Exercise the legacy adapter against an explicit compatibility fixture,
+        # not the committed repository policy, which now refuses this reviewer.
+        self.legacy_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.legacy_temp.cleanup)
+        self.legacy_repo = Path(self.legacy_temp.name)
+        directory = self.legacy_repo / ".speculoos"
+        directory.mkdir()
+        (directory / "manifest.yaml").write_text(
+            "review_policy:\n"
+            "  mergeguez_review:\n"
+            "    policy: primary\n"
+            "  required_pr_review:\n"
+            "    primary: [mergeguez_review]\n",
+            encoding="utf-8",
+        )
+
     def args(self, **overrides: object) -> argparse.Namespace:
         values = {
-            "repo": ".",
+            "repo": str(self.legacy_repo),
             "base": "dev",
             "repo_slug": "fr-meyer/speculoos",
             "reviewer": "mergeguez",
@@ -73,6 +90,56 @@ class RequestReviewTests(unittest.TestCase):
             exit_code = request_review_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def test_legacy_request_cannot_ignore_explicit_task(self):
+        from speculoos.cli import build_parser
+
+        args = build_parser().parse_args([
+            "request-review", "--repo", str(self.legacy_repo), "--pr", "41",
+            "--expected-head-sha", "a" * 40, "--task", "missing-task",
+            "--confirm-request", "--json",
+        ])
+        with (
+            patch("speculoos.request_review._run_broker", return_value=(self.broker_payload(), None)) as read,
+            patch("speculoos.request_review._run_mergeguez_review_request", return_value=({}, None)) as dispatch,
+        ):
+            code, report = self.run_request_review(args)
+        self.assertEqual(code, 1)
+        self.assertIn("cannot honor", " ".join(report["blockers"]))
+        read.assert_not_called()
+        dispatch.assert_not_called()
+
+    def test_task_evidence_is_never_ignored_by_legacy_request(self):
+        with patch("speculoos.request_review._run_broker") as broker:
+            code, result = self.run_request_review(
+                self.args(confirm_request=True, boussole_advisory_selection="any")
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("cannot honor", " ".join(result["blockers"]))
+        broker.assert_not_called()
+
+    def test_pullfrog_evidence_cannot_be_routed_to_legacy_request(self):
+        for option in ({"pullfrog_receipt": "gate.json"}, {"check_review_threads": True}):
+            with patch("speculoos.request_review._run_broker") as broker:
+                code, result = self.run_request_review(self.args(confirm_request=True, **option))
+                self.assertEqual(code, 1)
+                self.assertIn("cannot honor", " ".join(result["blockers"]))
+                broker.assert_not_called()
+
+    def test_pullfrog_request_refuses_unpinned_base_before_broker_read(self):
+        from speculoos.cli import build_parser
+
+        args = build_parser().parse_args([
+            "request-review", "--reviewer", "pullfrog", "--repo", str(self.legacy_repo),
+            "--task", "test-1", "--pr", "1", "--repo-slug", "fr-meyer/speculoos",
+            "--expected-head-sha", "1" * 40, "--expected-head-branch", "feat/example",
+            "--confirm-request", "--json",
+        ])
+        with patch("speculoos.pullfrog_review._run_broker") as broker:
+            code, result = self.run_request_review(args)
+        self.assertEqual(code, 1)
+        self.assertIn("base and head", " ".join(result["blockers"]))
+        broker.assert_not_called()
+
     def test_dry_run_reports_ready_without_requesting(self) -> None:
         with patch("speculoos.request_review._run_broker", return_value=(self.broker_payload(), None)):
             with patch("speculoos.request_review._run_mergeguez_review_request") as request:
@@ -111,7 +178,7 @@ class RequestReviewTests(unittest.TestCase):
         broker.assert_not_called()
         request.assert_not_called()
         self.assertEqual(report["status"], "blocked")
-        self.assertIn("manifest mergeguez_review policy must remain primary", " ".join(report["blockers"]))
+        self.assertIn("legacy Mergeguez review adapter is disabled", " ".join(report["blockers"]))
 
     def test_blocks_when_live_broker_cli_is_unavailable(self) -> None:
         exit_code, report = self.run_request_review(
@@ -229,7 +296,7 @@ class RequestReviewTests(unittest.TestCase):
             speculoos_dir = Path(tmp) / ".speculoos"
             speculoos_dir.mkdir()
             shutil.copy(
-                Path(__file__).resolve().parents[1] / ".speculoos" / "manifest.yaml",
+                self.legacy_repo / ".speculoos" / "manifest.yaml",
                 speculoos_dir / "manifest.yaml",
             )
             (speculoos_dir / "actors.json").write_text(

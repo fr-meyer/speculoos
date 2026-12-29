@@ -4,7 +4,7 @@
     "commit_actor": "human_approved_agent_assisted",
     "push_actor": "franck_user_pr_author",
     "pr_actor": "franck_user_pr_author",
-    "review_actor": "mergeguez_review",
+    "review_actor": "pullfrog_review",
     "merge_actor": "user_api",
     "promotion_merge_actor": "user_api",
     "release_actor": "user_api"
@@ -28,7 +28,7 @@
       ],
       "pr_actor": "franck_user_pr_author",
       "future_pr_actor": "le_commis_app",
-      "review_actor": "mergeguez_review",
+      "review_actor": "pullfrog_review",
       "merge_actor": "mergeguez_dev_merge",
       "native_review_requires_distinct_author": true,
       "exact_pr_base_head_sha_required": true,
@@ -43,7 +43,7 @@
       "head_refs": ["dev"],
       "pr_actor": "franck_user_pr_author",
       "future_pr_actor": "le_commis_app",
-      "review_actor": "mergeguez_review",
+      "review_actor": "pullfrog_review",
       "merge_actor": "user_api",
       "native_review_requires_distinct_author": true,
       "exact_pr_base_head_sha_required": true,
@@ -83,10 +83,21 @@
       "secrets_in_repo": false,
       "attribution": "future GitHub App author/publisher lane; no review or merge authority"
     },
+    "pullfrog_review": {
+      "kind": "github_app_installation_broker",
+      "roles": ["review_actor"],
+      "status": "broker_adapter_host_qualification_pending",
+      "bot_login": "pullfrog[bot]",
+      "forbidden_pr_author_logins_for_native_review": ["pullfrog[bot]"],
+      "credential_location": "host_broker",
+      "requires_explicit_approval": true,
+      "secrets_in_repo": false,
+      "attribution": "exact-workflow review observation only"
+    },
     "mergeguez_review": {
       "kind": "github_app_installation_broker",
       "roles": ["review_actor"],
-      "status": "available_host_broker",
+      "status": "disabled_historical_only",
       "bot_login": "mergeguez[bot]",
       "forbidden_pr_author_logins_for_native_review": ["mergeguez[bot]"],
       "credential_location": "host_broker",
@@ -122,7 +133,7 @@
         "exact_base_branch",
         "exact_head_branch",
         "exact_head_sha",
-        "required_mergeguez_review_and_checks",
+        "required_pullfrog_review_and_independent_checks",
         "explicit_approval",
         "merged_by_verification"
       ]
@@ -139,7 +150,7 @@
     "self_managed_reviewer": {
       "kind": "review_service",
       "roles": ["review_actor"],
-      "status": "available_emergency_fallback",
+      "status": "disabled_historical_only",
       "credential_location": "private_byok_runtime",
       "requires_explicit_approval": false,
       "secrets_in_repo": false,

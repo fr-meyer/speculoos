@@ -232,6 +232,28 @@ class ReviewEvidenceTests(unittest.TestCase):
             payload["reviews"] = {"pull_request_reviews": review_items}
         return payload
 
+    def test_stored_or_untrusted_pullfrog_status_cannot_satisfy_merge_review(self):
+        from speculoos.review_evidence import collect_review_evidence
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / ".speculoos").mkdir()
+            (repo / ".speculoos/manifest.yaml").write_text(
+                "review_policy:\n  required_pr_review: {primary: [pullfrog_review]}\n"
+            )
+            fake = {"status": "approved", "reviewed_head_sha": "a" * 40}
+            (repo / ".speculoos/review-evidence.json").write_text(json.dumps({
+                "requirements": {"reviewers": {"pullfrog_review": {"policy": "disabled"}}},
+                "sources": {"pullfrog_review": fake, "self_managed": fake},
+            }))
+            result = collect_review_evidence(
+                repo, status_overrides={"pullfrog_review": fake}, expected_head_sha="a" * 40
+            )
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(result["facts"]["reviewer_policy_self_managed"], "disabled")
+            self.assertEqual(result["facts"]["reviewer_policy_pullfrog_review"], "required")
+            self.assertEqual(result["reviewer_groups"][0]["ready_sources"], [])
+
     def test_reports_ready_when_required_sources_pass(self) -> None:
         exit_code, report = self.run_review_evidence(self.make_repo())
         self.assertEqual(exit_code, 0)

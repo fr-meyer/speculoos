@@ -1094,6 +1094,13 @@ def _check_direct_runtime_evidence(
         )
         checks.append(_check("boussole_evidence_advisory_inputs", "blocked", "direct evidence"))
 
+    model_id = evidence.get("model_id")
+    if model_id is not None and (
+        not isinstance(model_id, str) or not SAFE_MODEL_ID_RE.fullmatch(model_id)
+        or "://" in model_id or SENSITIVE_VALUE_RE.search(model_id)
+    ):
+        blockers.append("Boussole direct evidence model_id must be a safe public model alias")
+
     schema_version = _string(evidence.get("schema_version"))
     kind = _string(evidence.get("kind"))
     source = _string(evidence.get("source"))

@@ -8,7 +8,10 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .github_pr_state import collect_github_pr_state
+from .role_models import requires_pullfrog_review
 from .reporting import emit_report
 from .self_review import validate_self_review_artifact
 from .status import collect_status
@@ -271,6 +274,30 @@ def collect_review_evidence(
     warnings.extend(group_warnings)
     blockers.extend(policy_blockers)
     blockers.extend(group_blockers)
+
+    try:
+        pullfrog_required = requires_pullfrog_review(root)
+    except (OSError, ValueError, yaml.YAMLError):
+        blockers.append("cannot establish review policy from the repository manifest")
+        pullfrog_required = False
+    if (pullfrog_required or reviewer_policies.get("pullfrog_review", {}).get("policy") == "required"
+            or "pullfrog_review" in reviewer_groups.get("required_pr_review", {}).get("primary", [])):
+        # Local status strings, retired broker evidence and even a previously
+        # observed gate cannot attest current thread freshness at merge time.
+        facts["required_review_backend"] = "pullfrog_review"
+        reviewer_policies.update({
+            "pullfrog_review": {"policy": "required", "allow_skipped": False},
+            "self_managed": {"policy": "disabled"},
+            "mergeguez_review": {"policy": "disabled"},
+        })
+        reviewer_groups["required_pr_review"] = {
+            "policy": "required", "primary": ["pullfrog_review"],
+            "any_of": ["pullfrog_review"], "fallback_any_of": [],
+        }
+        effective_overrides["pullfrog_review"] = {
+            "kind": "pullfrog_review", "status": "pending-live-read",
+            "summary": "Merge requires fresh Pullfrog base, head and thread verification.",
+        }
 
     disabled_reviewers = {
         name for name, config in reviewer_policies.items() if config.get("policy") == "disabled"

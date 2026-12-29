@@ -64,7 +64,8 @@ class RuntimeGateCommandTests(unittest.TestCase):
     def make_repo(self) -> Path:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        repo = Path(temp.name)
+        # Keep advisory fixtures on a physical path even when macOS aliases TMPDIR.
+        repo = Path(temp.name).resolve()
         subprocess.run(["git", "init", "-b", "dev", str(repo)], check=True, stdout=subprocess.PIPE)
         git(repo, "config", "user.name", "Franck MEYER")
         git(repo, "config", "user.email", "26621962+fr-meyer@users.noreply.github.com")

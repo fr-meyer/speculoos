@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .planners import _check, _missing, _positive_int
-from .cockpit_evidence import RESUMABLE_STATUSES, RUN_ID_RE
+from .cockpit_evidence import RESUMABLE_STATUSES, RUN_ID_RE, cockpit_model_evidence
 from .reporting import emit_report
 from .runtime_gate import collect_task_runtime_gate, recheck_task_runtime_gate_head
 from .status import collect_status
@@ -433,6 +433,7 @@ def cockpit_run_command(args: Namespace) -> int:
     }
     if runtime_gate_report is not None:
         evidence["runtime_gate"] = runtime_gate_report
+        evidence["model_evidence"] = cockpit_model_evidence(evidence)
     if resume_from_run:
         evidence["resume"] = {
             "from_run_id": resume_from_run,
@@ -481,5 +482,6 @@ def cockpit_run_command(args: Namespace) -> int:
     }
     if runtime_gate_report is not None:
         report["runtime_gate"] = runtime_gate_report
+        report["model_evidence"] = evidence["model_evidence"]
     emit_report(report, args.json)
     return 1 if blockers else 0

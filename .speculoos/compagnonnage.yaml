@@ -12,6 +12,7 @@ compagnons:
   local-command:
     description: Bounded local command adapter for deterministic validation and simple scripted checks.
     modes:
+      - implementation_handoff
       - validation
       - fallback
     compatible_boussole_profiles:
@@ -81,6 +82,20 @@ compagnons:
         executable: cursor
         live_check_runs_executor: false
         private_runtime_details: operator_local_only
+  pullfrog-review:
+    description: Review evidence from the separately authorized Pullfrog workflow.
+    modes: [review]
+    compatible_boussole_profiles: [balanced, cheap, frontier, advisory]
+    permission_tier: read_only
+    shell_policy: no_direct_shell_from_profile
+    timeout_policy: operator_managed
+    evidence:
+      required: true
+      structured_report: pullfrog-review-authority-gate.json
+    adapter:
+      key: pullfrog
+      private_command_required: false
+      committed_command_material: false
   manual:
     description: Explicit human/manual execution profile for tasks outside automation.
     modes:

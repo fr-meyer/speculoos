@@ -19,8 +19,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
+from . import workspace_descriptors
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
+from .worker_owner import WorkerOwnerReader, observe_worker_owner
+from .worker_owner_export import PinnedOwnerExport
 from .parallel_reservation_journal import collect_parallel_launch_binding
 from .parallel_reservations import ReservationPolicy
 from .workboard_readback import inspect_workboard_launch
@@ -390,22 +393,30 @@ def reconcile_workboard_dispatch(
     receipt_directory_fd: int,
     run_id: str,
     reader: WorkboardRunsReader,
+    owner_reader: WorkerOwnerReader | None = None,
     apply: bool = False,
     confirmation: str | None = None,
 ) -> dict[str, Any]:
     """Correlate an existing intent on restart without invoking a dispatch writer.
 
     Every call obtains a fresh operational read, then uses the canonical private
-    journal CAS. Only exact prepared/accepted launch association is persisted.
-    The installed Gateway reader is available; physical resource fencing remains pending.
+    journal CAS. Verified Gateway transport and optional producer-bound node
+    identities are observations only. Stop and release belong to the supervisor.
     """
     if not isinstance(reader, WorkboardRunsReader):
         raise TypeError("Workboard reconciliation requires an operational runs reader")
+    verified = isinstance(reader, VerifiedGatewayRunsReader)
+    if owner_reader is not None and not verified:
+        raise ValueError("worker owner correlation requires verified Gateway transport")
     receipt_fd = os.dup(receipt_directory_fd)
     try:
         receipt = read_dispatch_intent(directory_fd=receipt_fd, run_id=run_id)
 
+        export = owner_reader if isinstance(owner_reader, PinnedOwnerExport) else None
+
         def verify_receipt() -> None:
+            if export is not None:
+                export.verify()
             current = read_dispatch_intent(directory_fd=receipt_fd, run_id=run_id)
             if current != receipt:
                 raise ValueError("Workboard dispatch intent changed during readback")
@@ -423,10 +434,17 @@ def reconcile_workboard_dispatch(
             verify_receipt()
             return inspect_workboard_launch(receipt, runs)
 
+        def observe(launch):
+            if transport_evidence is None:
+                raise RuntimeError("Authenticated Gateway readback has no transport proof")
+            return observe_worker_owner(receipt, launch, transport_evidence, owner_reader)
+
         result = collect_parallel_launch_binding(
             repo, project_id, reservation_policy,
             receipt=receipt, reservation_lease_id=reservation_lease_id,
             read_launch=read_launch, verify_receipt=verify_receipt,
+            observe=observe if verified else None,
+            owner_export_sha256=export.sha256 if export is not None else None,
             apply=apply, confirmation=confirmation,
         )
         if isinstance(reader, VerifiedGatewayRunsReader):
@@ -436,6 +454,7 @@ def reconcile_workboard_dispatch(
             return {
                 **result,
                 "authenticated_transport_implemented": True,
+                "worker_owner_correlated": owner_reader is not None and result["status"] != "blocked",
                 "gateway_readback": {
                     "boot_id": evidence.boot_id,
                     "worker_namespace": evidence.worker_namespace,
@@ -965,12 +984,8 @@ def _duplicate_workspace_roots(
             if not stat.S_ISDIR(metadata.st_mode):
                 os.close(duplicate)
                 raise PermissionError("Workboard dispatch workspace root must be a directory")
-            descriptor_path = f"/proc/self/fd/{duplicate}"
             try:
-                root_path = os.readlink(descriptor_path)
-                if root_path.endswith(" (deleted)"):
-                    raise OSError("workspace root was deleted")
-                root_path = _workspace_path(root_path)
+                root_path = _workspace_path(workspace_descriptors.root_path(duplicate))
             except (OSError, ValueError) as exc:
                 os.close(duplicate)
                 raise PermissionError(
@@ -1041,7 +1056,7 @@ def _open_dispatch_workspace(
                 raise PermissionError("workspace identity or ownership is invalid")
             return VerifiedWorkspace(
                 requested_path=workspace,
-                descriptor_path=f"/proc/self/fd/{current_fd}",
+                descriptor_path=workspace_descriptors.descriptor_path(current_fd),
                 directory_fd=current_fd,
                 device=metadata.st_dev,
                 inode=metadata.st_ino,
@@ -1059,65 +1074,18 @@ def _open_dispatch_workspace(
     ) from last_error
 
 
-def _trusted_git_executable() -> str:
-    """Use a root-owned Git binary reached only through trusted directories."""
-
-    for candidate in ("/usr/bin/git", "/bin/git"):
-        try:
-            executable = os.path.realpath(candidate, strict=True)
-            metadata = os.stat(executable)
-            if (
-                not stat.S_ISREG(metadata.st_mode)
-                or metadata.st_uid != 0
-                or metadata.st_mode & 0o022
-                or not metadata.st_mode & 0o111
-            ):
-                continue
-            directory = os.path.dirname(executable)
-            while True:
-                parent = os.stat(directory)
-                if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
-                    break
-                if directory == "/":
-                    return executable
-                directory = os.path.dirname(directory)
-        except (OSError, ValueError):
-            continue
-    raise PermissionError("Workboard dispatch requires a trusted system Git executable")
-
-
 def _workspace_git_head(workspace: VerifiedWorkspace) -> str:
     """Read HEAD through the held directory descriptor with Git overrides removed."""
 
-    git_executable = _trusted_git_executable()
-    environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
     try:
-        result = subprocess.run(
-            [git_executable, "rev-parse", "--verify", "HEAD"],
-            cwd=workspace.descriptor_path,
-            pass_fds=(workspace.directory_fd,),
-            env=environment,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
+        result = workspace_descriptors.git_rev_parse(workspace.directory_fd, "--verify", "HEAD")
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PermissionError("Workboard dispatch cannot verify live workspace HEAD") from exc
     head = result.stdout.strip()
     if result.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", head):
         raise PermissionError("Workboard dispatch requires a valid live Git HEAD")
     try:
-        top_level = subprocess.run(
-            [git_executable, "rev-parse", "--show-toplevel"],
-            cwd=workspace.descriptor_path,
-            pass_fds=(workspace.directory_fd,),
-            env=environment,
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
+        top_level = workspace_descriptors.git_rev_parse(workspace.directory_fd, "--show-toplevel")
         top_stat = os.stat(top_level.stdout.strip()) if top_level.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PermissionError("Workboard dispatch cannot verify workspace Git root") from exc

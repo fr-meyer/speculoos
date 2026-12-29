@@ -16,6 +16,7 @@ import yaml
 
 from .artifacts import ID_RE
 from .conflict_reservations import ConflictGraph, build_conflict_graph
+from .git_safety import reject_context_overrides
 from .parallel_reservations import (
     ReservationEvent,
     ReservationLedger,
@@ -35,6 +36,7 @@ from .ritournelle import (
 )
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 from .worker_pool import AdmissionCandidate
+from .worker_owner import validate_observation
 from .workboard_readback import WorkboardLaunchReadback, _positive_text, _timestamp
 from .workboard_receipt import (
     DispatchIntentReceipt, MAX_ATTEMPT, _run_id_for_attempt, workboard_launch_key,
@@ -118,13 +120,15 @@ def _load_ledger(
     project_id: str,
     source_contracts: dict[str, tuple[dict[str, Any], str]],
 ) -> tuple[ReservationLedger, list[dict[str, Any]], list[dict[str, Any]]]:
+    if "local_execution" in journal:
+        raise ValueError("local execution owns the project journal")
     if "parallel_reservations" not in journal:
         return new_reservation_ledger(graph, policy), [], []
     saved = journal["parallel_reservations"]
     if not isinstance(saved, dict) or (
         (saved.get("schema_version") == "1" and set(saved) != _PARALLEL_KEYS)
-        or (saved.get("schema_version") == "2" and set(saved) != _PARALLEL_V2_KEYS)
-        or saved.get("schema_version") not in ("1", "2")
+        or (saved.get("schema_version") in ("2", "3") and set(saved) != _PARALLEL_V2_KEYS)
+        or saved.get("schema_version") not in ("1", "2", "3")
     ):
         raise ValueError("parallel reservation journal shape is invalid")
     if (
@@ -154,7 +158,7 @@ def _load_ledger(
     if ledger.state_sha256 != saved["state_sha256"]:
         raise ValueError("parallel reservation journal state digest mismatch")
     bindings: list[dict[str, Any]] = []
-    if saved["schema_version"] == "2":
+    if saved["schema_version"] in ("2", "3"):
         bindings = saved["launch_bindings"]
         if not isinstance(bindings, list) or len(bindings) > len(graph.tasks):
             raise ValueError("parallel launch bindings must be a bounded list")
@@ -166,6 +170,8 @@ def _load_ledger(
             if binding["task_id"] in seen_tasks:
                 raise ValueError("parallel launch journal repeats a reservation binding")
             seen_tasks.add(binding["task_id"])
+        if any("observation" in item for item in bindings) != (saved["schema_version"] == "3"):
+            raise ValueError("parallel launch observation schema changed")
         if bindings != sorted(bindings, key=lambda item: item["task_id"]):
             raise ValueError("parallel launch bindings must be in task order")
     return ledger, raw_events, bindings
@@ -189,6 +195,7 @@ def collect_parallel_reservation_step(
         raise ValueError("parallel reservation project id must be slug-safe")
     if event.kind == "release":
         raise ValueError("parallel reservation release requires a verified-stop adapter")
+    reject_context_overrides()
     blockers: list[str] = []
     loaded = _load_project_envelope(repo, project_id, blockers)
     _fail_if_blocked(blockers)
@@ -223,9 +230,10 @@ def collect_parallel_reservation_step(
         "events": [*events, asdict(event)],
         "state_sha256": next_ledger.state_sha256,
     }
-    if journal.get("parallel_reservations", {}).get("schema_version") == "2":
+    version = journal.get("parallel_reservations", {}).get("schema_version")
+    if version in ("2", "3"):
         revised_journal["parallel_reservations"].update({
-            "schema_version": "2",
+            "schema_version": version,
             "launch_bindings": bindings,
             "launch_bindings_sha256": _bindings_digest(bindings),
         })
@@ -264,8 +272,12 @@ def _validate_binding(
     ledger: ReservationLedger,
     source_contracts: dict[str, tuple[dict[str, Any], str]],
 ) -> None:
-    if not isinstance(binding, dict) or set(binding) != _BINDING_KEYS:
+    if not isinstance(binding, dict) or set(binding) not in (
+        _BINDING_KEYS, _BINDING_KEYS | {"observation"},
+    ):
         raise ValueError("parallel launch binding shape is invalid")
+    if "observation" in binding:
+        validate_observation(binding["observation"], phase=binding["phase"])
     task_id = binding["task_id"]
     if not isinstance(task_id, str) or task_id not in source_contracts:
         raise ValueError("parallel launch binding task is not in the source plan")
@@ -337,6 +349,8 @@ def collect_parallel_launch_binding(
     reservation_lease_id: str,
     read_launch: Callable[[], WorkboardLaunchReadback],
     verify_receipt: Callable[[], None],
+    observe: Callable[[WorkboardLaunchReadback], dict[str, Any]] | None = None,
+    owner_export_sha256: str | None = None,
     apply: bool = False,
     confirmation: str | None = None,
 ) -> dict[str, Any]:
@@ -347,6 +361,7 @@ def collect_parallel_launch_binding(
     """
     if not isinstance(project_id, str) or not ID_RE.fullmatch(project_id):
         raise ValueError("parallel launch project id must be slug-safe")
+    reject_context_overrides()
     blockers: list[str] = []
     loaded = _load_project_envelope(repo, project_id, blockers)
     _fail_if_blocked(blockers)
@@ -375,6 +390,7 @@ def collect_parallel_launch_binding(
     launch = read_launch()
 
     def verify_current() -> None:
+        reject_context_overrides()
         current = _load_project_envelope(repo, project_id, blockers)
         _fail_if_blocked(blockers)
         if current is None or current[1] != expected_content:
@@ -417,6 +433,9 @@ def collect_parallel_launch_binding(
             launch.accepted_run_id or launch.provisional_run_id
         ) if launch.phase == "accepted" else None,
     }
+    if observe is not None:
+        binding["observation"] = observe(launch)
+        verify_current()
     _validate_binding(binding, project_id, graph, ledger, contracts)
     prior = next((item for item in bindings if item["task_id"] == task_id), None)
     if prior is not None:
@@ -427,20 +446,28 @@ def collect_parallel_launch_binding(
                 "binding_sha256": canonical_payload_sha256(binding),
                 "pending": binding["phase"] == "prepared",
             }
-        if (
-            prior["phase"] != "prepared"
-            or binding["phase"] != "accepted"
-            or {key: value for key, value in prior.items() if key not in _ACCEPTED_KEYS}
-            != {key: value for key, value in binding.items() if key not in _ACCEPTED_KEYS}
-        ):
+        # A legacy correlation may acquire a verified Gateway binding, then
+        # an admitted node owner. Neither may be removed or silently replaced.
+        immutable = _BINDING_KEYS
+        if prior["phase"] == "prepared" and binding["phase"] == "accepted":
+            immutable = immutable - _ACCEPTED_KEYS
+        if any(prior[key] != binding[key] for key in immutable):
             raise ValueError("parallel launch immutable binding changed")
+        if "observation" in prior:
+            old = prior["observation"]
+            new = binding.get("observation")
+            if not new or new["gateway"] != old["gateway"] or (
+                old["worker"] is not None and new["worker"] != old["worker"]
+            ):
+                raise ValueError("parallel launch immutable owner observation changed")
     next_bindings = sorted(
         [item for item in bindings if item["task_id"] != task_id] + [binding],
         key=lambda item: item["task_id"],
     )
     revised = deepcopy(envelope)
     revised["journal"]["parallel_reservations"] = {
-        "schema_version": "2", "graph_sha256": graph.graph_sha256,
+        "schema_version": "3" if any("observation" in item for item in next_bindings) else "2",
+        "graph_sha256": graph.graph_sha256,
         "policy": _policy_payload(policy), "policy_sha256": policy.digest,
         "events": events, "state_sha256": ledger.state_sha256,
         "launch_bindings": next_bindings,
@@ -449,9 +476,22 @@ def collect_parallel_launch_binding(
     new_content = _serialize_json(revised)
     plan_sha256 = hashlib.sha256(new_content).hexdigest()
     written = False
+    if owner_export_sha256 is not None:
+        if observe is None or binding["observation"]["worker"] is None:
+            raise ValueError("owner export requires verified worker correlation")
+        plan_sha256 = canonical_payload_sha256({
+            "journal_sha256": plan_sha256, "owner_export_sha256": owner_export_sha256,
+        })
     if apply:
         if confirmation != plan_sha256:
             raise ValueError("parallel launch apply requires the exact dry-run confirmation")
+        if observe is not None:
+            # Repeat the authenticated read immediately before entering the
+            # journal transaction. Never hold its lock across an external call.
+            fresh = read_launch()
+            if fresh != launch or observe(fresh) != binding["observation"]:
+                raise ValueError("parallel launch observation changed before commit")
+        reject_context_overrides()
         written, transaction_blockers = _transactional_replace_journal(
             repo, project_id, expected_content, new_content, before_commit=verify_current,
         )

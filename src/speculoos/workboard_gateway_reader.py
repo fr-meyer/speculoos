@@ -1,4 +1,4 @@
-"""Read Workboard runs through the installed Gateway's verified CLI transport.
+"""Read Workboard runs through the installed Gateway's verified CLI or SDK.
 
 This adapter proves an authenticated connection to one Gateway boot and the
 runtime worker namespace before returning operational Workboard data. It does
@@ -12,6 +12,8 @@ import re
 import subprocess
 from dataclasses import dataclass
 from typing import Any, Mapping
+
+from .workboard_gateway_sdk import SDK_READ
 
 
 _IMAGE_RE = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -42,27 +44,35 @@ class AuthenticatedGatewayRead:
     started_at: str
 
 
+class GatewayReadIncompatible(RuntimeError):
+    """The selected reader cannot supply the required proof. Never retry without it."""
+
+
 class VerifiedGatewayRunsReader:
     """Local Docker adapter for the pinned installed Gateway image.
 
-    The CLI chooses its configured credentials inside the container. The
-    expected URL checks that selection without replacing its authentication.
+    The installed client chooses its credentials inside the container.
     Every invocation checks the exact image and container start identity.
     """
 
-    def __init__(self, *, container: str, image_id: str) -> None:
+    def __init__(self, *, container: str, image_id: str, expected_boot: str | None = None,
+                 transport: str = "cli") -> None:
         if not _CONTAINER_RE.fullmatch(container):
             raise ValueError("Gateway container name is invalid")
         if not _IMAGE_RE.fullmatch(image_id):
             raise ValueError("Gateway image digest is invalid")
+        if transport not in ("cli", "sdk"):
+            raise ValueError("Gateway transport is unsupported")
+        self.transport = transport
         self.container = container
         self.image_id = image_id
+        self.expected_boot = None if expected_boot is None else _bounded_identity(expected_boot)
         self.last_evidence: AuthenticatedGatewayRead | None = None
 
-    def _run(self, args: list[str]) -> str:
+    def _run(self, args: list[str], *, program: str | None = None) -> str:
         try:
             completed = subprocess.run(
-                args, check=False, capture_output=True, text=True, timeout=40,
+                args, input=program, check=False, capture_output=True, text=True, timeout=40,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise RuntimeError("Gateway read transport failed") from error
@@ -71,9 +81,45 @@ class VerifiedGatewayRunsReader:
             or len(completed.stdout) > _MAX_OUTPUT
             or len(completed.stderr) > _MAX_OUTPUT
         ):
+            # Map only the two documented incompatibilities. Never echo CLI output.
+            if completed.returncode and len(completed.stdout) <= _MAX_OUTPUT:
+                try:
+                    failure = json.loads(completed.stdout)
+                except ValueError:
+                    failure = None
+                error = failure.get("error") if isinstance(failure, dict) else None
+                if isinstance(error, dict) and error.get("type") == "cli_error":
+                    message = error.get("message")
+                    if message == "gateway.workerNamespace.get requires --verified-read <boot-id> and --expect-url <url>.":
+                        raise GatewayReadIncompatible("independent_gateway_boot_required")
+                    if message == "--verified-read is only available for gateway.workerNamespace.get.":
+                        raise GatewayReadIncompatible("verified_workboard_runs_unavailable")
             # CLI output can contain operational details; do not include it.
             raise RuntimeError("Gateway read transport failed")
         return completed.stdout
+
+    def _sdk_pair(self, card_id: str) -> tuple[str, Mapping[str, Any], Mapping[str, Any]]:
+        raw = self._run([
+            "docker", "exec", "-i", "-w", "/app", "-e", "NODE_DISABLE_COMPILE_CACHE=1",
+            self.container, "node", "--input-type=module", "-", card_id, self.expected_boot or "",
+        ], program=SDK_READ)
+        pair = json.loads(raw)
+        if not isinstance(pair, dict):
+            raise RuntimeError("Gateway SDK response is missing")
+        if pair.get("blocked") in (
+            "gateway_sdk_transport_unavailable", "gateway_sdk_proof_required",
+            "workboard_database_locked", "verified_workboard_runs_unavailable",
+        ):
+            raise GatewayReadIncompatible(pair["blocked"])
+        if set(pair) != {"namespace", "runs"} or not all(isinstance(v, dict) for v in pair.values()):
+            raise RuntimeError("Gateway SDK read pair is missing")
+        connection = pair["namespace"].get("connection")
+        if (not isinstance(connection, dict) or pair["runs"].get("connection") != connection
+                or type(connection.get("protocol")) is not int or connection["protocol"] < 1
+                or not isinstance(connection.get("server"), dict)):
+            raise RuntimeError("Gateway SDK connection proof changed")
+        boot_id = self.expected_boot or _bounded_identity(connection["server"].get("bootId"))
+        return boot_id, pair["namespace"], pair["runs"]
 
     def _container_state(self) -> tuple[str, str]:
         raw = self._run([
@@ -140,26 +186,38 @@ class VerifiedGatewayRunsReader:
         if not isinstance(card_id, str) or not _CARD_RE.fullmatch(card_id):
             raise ValueError("Workboard card id is invalid")
         before = self._container_state()
-        plain = self._call("gateway.workerNamespace.get", params={})
-        if not isinstance(plain, Mapping):
-            raise RuntimeError("Gateway namespace read is missing")
-        boot_id = _bounded_identity(plain.get("bootId"))
-        namespace = _bounded_identity(plain.get("namespace"))
+        observed_namespace = None
+        if self.transport == "sdk":
+            boot_id, namespace_reply, runs_reply = self._sdk_pair(card_id)
+        else:
+            boot_id = self.expected_boot
+            if boot_id is None:
+                plain = self._call("gateway.workerNamespace.get", params={})
+                if not isinstance(plain, Mapping):
+                    raise RuntimeError("Gateway namespace read is missing")
+                boot_id = _bounded_identity(plain.get("bootId"))
+                observed_namespace = _bounded_identity(plain.get("namespace"))
+            namespace_reply = self._call("gateway.workerNamespace.get", params={}, boot_id=boot_id)
         namespace_proof, auth_method = self._proof(
-            self._call("gateway.workerNamespace.get", params={}, boot_id=boot_id),
+            namespace_reply,
             method="gateway.workerNamespace.get", boot_id=boot_id,
         )
-        if namespace_proof.get("bootId") != boot_id or namespace_proof.get("namespace") != namespace:
+        namespace = _bounded_identity(namespace_proof.get("namespace"))
+        if namespace_proof.get("bootId") != boot_id or (
+            observed_namespace is not None and observed_namespace != namespace
+        ):
             raise RuntimeError("Gateway worker namespace changed")
-        runs, runs_auth = self._proof(
-            self._call("workboard.cards.runs", params={"id": card_id}, boot_id=boot_id),
-            method="workboard.cards.runs", boot_id=boot_id,
-        )
+        if self.transport == "cli":
+            runs_reply = self._call("workboard.cards.runs", params={"id": card_id}, boot_id=boot_id)
+        runs, runs_auth = self._proof(runs_reply, method="workboard.cards.runs", boot_id=boot_id)
         if runs_auth != auth_method:
             raise RuntimeError("Gateway authentication method changed")
         card = runs.get("card")
         if not isinstance(card, Mapping) or card.get("id") != card_id:
             raise RuntimeError("Gateway returned a different Workboard card")
+        attempts = runs.get("attempts")
+        if not isinstance(attempts, list) or len(attempts) > 200 or not all(isinstance(a, dict) for a in attempts):
+            raise RuntimeError("Gateway returned malformed Workboard attempts")
         if self._container_state() != before:
             raise RuntimeError("Gateway container changed during readback")
         evidence = AuthenticatedGatewayRead(
@@ -175,4 +233,4 @@ class VerifiedGatewayRunsReader:
         return runs
 
 
-__all__ = ["AuthenticatedGatewayRead", "VerifiedGatewayRunsReader"]
+__all__ = ["AuthenticatedGatewayRead", "GatewayReadIncompatible", "VerifiedGatewayRunsReader"]

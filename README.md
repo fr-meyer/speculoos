@@ -18,11 +18,46 @@ Initial scope:
 The current dry-run/read-only helper parity is summarized in
 `docs/loop-command-parity.md`.
 
-The planned first-party PR-review bot surface is documented in
-`docs/mergeguez-pr-command-protocol.md`. It defines `@mergeguez review` as a
-review-only command that can publish PR comments, reviews, checks, and sanitized
-review evidence without gaining push, merge, release, secret, or project-update
-authority.
+## Run a project locally
+
+On the development branch, [Ritournelle](docs/local-lane-execution.md) can now
+reserve a conflict-free batch, start trusted local processes in separate Git
+worktrees and test a detached integration candidate. The default is a dry run.
+An exact confirmation enables local execution. A successful batch can feed
+dependent work without moving `dev`. The final candidate still needs review.
+
+Use [Workboard recovery](docs/workboard-bridge.md) to check verified transport
+or correlate a private saved intent. The recovery command never sends another
+dispatch or releases capacity.
+
+## Testing pull requests
+
+The [public test workflow](.github/workflows/speculoos-tests.yml) checks the PR
+head and GitHub’s temporary merge with `dev` in separate Linux jobs. It verifies
+both parents before testing, compiles the code, runs Ruff and requires the full
+test suite to pass without skips. The tests run offline in disposable containers.
+
+The [independent CI policy](.ci/README.md) separately tracks which suites and
+runtime qualifications are required for automated delivery. A passing public
+test run does not register a cloud runtime or grant automatic merge authority.
+
+## Reviewer transition and separate publication authority
+
+Pullfrog is the sole intended AI reviewer. The committed manifest now disables
+Mergeguez review and self-managed fallback. The publication/merge broker is not
+review authority; publication or merge capability does not authorize an AI review.
+
+The [Pullfrog adapter](docs/pullfrog-review.md) binds the task, repository,
+PR, base and head to a broker request. Readback requires an independently
+pinned workflow receipt and corroborating live GitHub checks and review. It
+grants no merge authority. The host must separately allowlist the repository
+and qualify the default-branch workflow. This checkout contains no hosted
+qualification or review receipt.
+
+The older Mergeguez request and role schema remain for legacy compatibility.
+The manifest blocks their use for review here. The combined legacy
+`publish-review` checks reviewer policy before pushing a branch or creating a
+PR. Historical protocol and actor aliases confer no publication authority.
 
 ## Install
 
@@ -64,8 +99,10 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos feuilleton status --task pr-192-example --json
 ./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 ./.venv/bin/speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
-./.venv/bin/speculoos request-review --repo . --reviewer mergeguez --pr 150 --expected-base dev --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening --expected-head-sha <sha> --broker-command mergeguez --broker-repo speculoos --broker-with-project-token --confirm-request --json
-./.venv/bin/speculoos publish-review --repo . --repo-slug fr-meyer/speculoos --base dev --task pr-302-example --branch speculoos/pr-302-example --title "feat: example" --pr-body specs/pr-302-example/pr-body.md --commit-message specs/pr-302-example/commit-message.txt --broker-command mergeguez --broker-repo speculoos --as-user --expected-user-login fr-meyer --confirm-publish --confirm-request-review --json
+# Current manifest blocks the retired request-review adapter before any broker call.
+# See docs/pullfrog-review.md for exact-head request and receipt examples.
+# publish-review is a legacy workflow surface; do not request its retired review lane.
+# A supported publication path still requires explicit publication authority.
 ./.venv/bin/speculoos merge-plan --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-222/self-managed-review.json --live-check --json
 ./.venv/bin/speculoos merge-execute --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --approval "approve user_api merge PR #222 base dev head speculoos/pr-222-example sha <sha> as fr-meyer" --post-merge-metadata-commit --json
 ./.venv/bin/speculoos surface-sync --repo /path/to/repo --sync-github-project --github-project-status "In Progress" --json
@@ -252,6 +289,9 @@ evidence source.
 
 ## Self-Managed Reviewer Evidence
 
+This compatibility command is for other policies. Speculoos itself requires
+Pullfrog and refuses self-managed review as an alternative.
+
 `self-review-evidence` validates an ignored local reviewer artifact and returns
 the normalized `self_managed` evidence source that `review-evidence` and
 `merge-plan` can consume with `--self-review-artifact`. This keeps BYOK model
@@ -436,12 +476,13 @@ worktrees, branch checkouts elsewhere, supported branch/worktree strategies,
 and the default release-flow rule: feature PRs target `dev`, while release and
 promotion PRs target `main`.
 
-The runtime roadmap is to turn Boussole and Compagnonnage from advisory metadata
-into enforceable contracts: each workflow step can require a model profile, an
-executor profile, and matching evidence before its output counts. The committed
-`.speculoos/role-models.yaml` contract now binds `code_model` and `fix_model` to
-Cursor Composer 2.5 standard/non-Fast in tmux sessions and binds `review_model`
-to the existing primary Mergeguez review policy. Cursor execution fails closed
+Cockpit and Pullfrog use separate committed task gates. Each gate accepts
+direct evidence or an advisory selection with all four external pins. Runs
+capture the checked selection, evidence digest and operation in a
+[model receipt](docs/artifact-schemas.md#task-model-evidence).
+The legacy `.speculoos/role-models.yaml` contract binds `code_model` and
+`fix_model` to Cursor Composer 2.5 standard in tmux sessions. Its old review role
+cannot satisfy the current manifest. Cursor execution fails closed
 until repo-contained sanitized evidence identifies an exact current CLI catalog
 entry, proves `variant: standard` and `fast: false`, and matches the catalog and
 entry SHA-256 digests. Private host command material remains outside the
@@ -553,3 +594,12 @@ without writes. `manege teardown --confirm-teardown` removes local lane
 worktrees only after an explicit gate; it refuses non-evidence worktree changes
 unless `--allow-dirty-worktree` is set, and it never deletes local branches or
 performs remote actions.
+
+## Independent CI source checkpoint
+
+The unpublished C03 policy/runner now includes native read-only PR metadata
+admission: exact base/head/integration binding, trusted base suite registry and
+fail-closed aggregation. It does not execute candidate code or prove hosted CI.
+The toolkit callable-only admission workflow has no activated caller or variables.
+Runtime/supervisor qualification and authenticated hosted runs remain required;
+see [the CI policy and native admission boundary](.ci/README.md).

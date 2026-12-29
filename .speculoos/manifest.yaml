@@ -1,15 +1,15 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: null
+canonical_task: autonomous-local-execution
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: null
+  working_branch: speculoos/pr-autonomous-local-execution
   default_branch: main
 status:
-  phase: idle
+  phase: review
   pret_a_coder: idle
   blocker_summary: []
 publication_policy:
@@ -26,28 +26,32 @@ release_policy:
   latest_release_tag: v0.7.0
 review_policy:
   self_managed:
-    policy: optional
-    fallback_role: emergency_fallback
+    policy: disabled
+    fallback_role: none
     evidence_source: ignored local --self-review-artifact JSON
   mergeguez_review:
-    policy: primary
+    policy: disabled
+    lifecycle: retired_review_backend_historical_evidence_only
     evidence_source: broker pr-state reviewers/reviews/checks normalized by
       review-evidence and merge-plan
     protocol: docs/mergeguez-pr-command-protocol.md
+  pullfrog_review:
+    policy: primary
+    evidence_source: independent exact-head Pullfrog review and check readback
+    implementation_status: broker_adapter_available_host_qualification_pending
   required_pr_review:
     policy: required
     primary:
-      - mergeguez_review
-    fallback_any_of:
-      - self_managed
-    fallback_summary: self_managed is an emergency fallback when hosted
-      Mergeguez review is unavailable.
+      - pullfrog_review
+    fallback_any_of: []
+    fallback_summary: No legacy or self-managed reviewer may replace Pullfrog.
+      A missing Pullfrog adapter or exact-head proof blocks review-dependent execution.
 actor_policy:
   commit_actor: human_approved_agent_assisted
   push_actor: franck_user_pr_author
   pr_actor: franck_user_pr_author
   future_pr_actor: le_commis_app
-  review_actor: mergeguez_review
+  review_actor: pullfrog_review
   default_merge_actor: user_api
   feature_to_dev_merge_actor: mergeguez_dev_merge
   stable_promotion_merge_actor: user_api
@@ -85,14 +89,14 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: open
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-autonomous-local-execution
     default_branch: main
     stacked_on_pull_request: null
-    pull_request: null
+    pull_request: 345
     head_sha: null
-    head_sha_source: null
+    head_sha_source: live-pr-head
   vibe_kanban:
     enabled: planned
     status: local-apply-adapter-available
@@ -116,8 +120,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: null
-next_task: parallel-module-boundaries-v1
-current_task_metadata: null
+current_task: autonomous-local-execution
+next_task: workboard-dispatch-reconcile-v1
+current_task_metadata: .speculoos/tasks/autonomous-local-execution.yaml
 role_model_contract: .speculoos/role-models.yaml
 surfaces_local_only: false

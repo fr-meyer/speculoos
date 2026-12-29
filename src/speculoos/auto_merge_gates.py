@@ -58,6 +58,10 @@ def evidence_gate(evidence: dict[str, Any]) -> tuple[list[str], list[dict[str, s
         checks.append(check("auto_merge_review_evidence", "blocked", status))
     else:
         checks.append(check("auto_merge_review_evidence", "passed", "ready"))
+    if evidence["facts"].get("required_review_backend") == "pullfrog_review":
+        blockers.append("legacy auto_merge does not support Pullfrog review authority")
+        checks.append(check("auto_merge_reviewer", "blocked", "pullfrog_review"))
+        return blockers, checks
     mergeguez = source_named(evidence["sources"], "mergeguez_review")
     count = blocking_finding_count(mergeguez)
     if not mergeguez or count is None:

@@ -1,0 +1,111 @@
+name: Speculoos tests
+
+on:
+  pull_request:
+    branches: [dev]
+    types: [opened, reopened, synchronize]
+
+# Both commits are public. Nothing in the test container needs GitHub credentials.
+permissions: {}
+
+concurrency:
+  group: speculoos-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Linux / ${{ matrix.target }}
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [head, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      MERGE: ${{ github.sha }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Check advertised head, base and merge parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+          for sha in "$BASE" "$HEAD" "$MERGE"; do [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; done
+          git init --bare -q "$RUNNER_TEMP/source.git"
+          cd "$RUNNER_TEMP/source.git"
+          git fetch --no-tags "https://github.com/$GITHUB_REPOSITORY.git" \
+            "refs/heads/dev:refs/heads/base" "refs/pull/$PR/head:refs/heads/topic" \
+            "refs/pull/$PR/merge:refs/heads/integration"
+          test "$(git rev-parse refs/heads/base)" = "$BASE"
+          test "$(git rev-parse refs/heads/topic)" = "$HEAD"
+          test "$(git rev-parse refs/heads/integration)" = "$MERGE"
+          test "$(git show -s --format=%P "$MERGE")" = "$BASE $HEAD"
+          git diff --check "$BASE" "$MERGE"
+          echo "base=$BASE head=$HEAD integration=$MERGE"
+      - name: Prepare the test image without candidate files
+        shell: bash
+        run: |
+          docker build -t speculoos-tests - <<'IMAGE'
+          FROM python:3.12-bookworm@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+          COPY --from=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e /usr/local/bin/node /usr/local/bin/node
+          COPY <<'WHEELS' /requirements.txt
+          PyYAML==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc
+          ruamel.yaml==0.18.16 --hash=sha256:048f26d64245bae57a4f9ef6feb5b552a386830ef7a826f235ffb804c59efbba
+          ruamel.yaml.clib==0.2.14 --hash=sha256:a05ba88adf3d7189a974b2de7a9d56731548d35dc0a822ec3dc669caa7019b29
+          ruff==0.14.10 --hash=sha256:59aabd2e2c4fd614d2862e7939c34a532c04f1084476d6833dddef4afab87e9f
+          WHEELS
+          RUN git --version && node --version && python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /requirements.txt
+          IMAGE
+      - name: Test the selected commit offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            head) revision="$HEAD"; ref=refs/heads/topic ;;
+            integration) revision="$MERGE"; ref=refs/heads/integration ;;
+            *) exit 2 ;;
+          esac
+          echo "Testing $TARGET $revision"
+          marker="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::stop-commands::$marker"
+          trap 'echo "::$marker::"' EXIT
+          git --git-dir="$RUNNER_TEMP/source.git" bundle create - "$ref" |
+            docker run --rm -i --network=none --read-only --user=1000:1000 \
+              --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=512 \
+              --memory=4g --tmpfs /tmp:rw,exec,nosuid,nodev,size=2g \
+              --env REVISION="$revision" --env SOURCE_REF="$ref" \
+              --env HOME=/tmp/home --env PYTHONPATH=/tmp/project/src \
+              speculoos-tests bash -euc '
+                mkdir -p "$HOME" /tmp/project
+                cd /tmp/project
+                cat > /tmp/verified.bundle
+                git init -q
+                git fetch -q --no-tags /tmp/verified.bundle "$SOURCE_REF"
+                test "$(git rev-parse FETCH_HEAD)" = "$REVISION"
+                git checkout --quiet --detach "$REVISION"
+                test "$(git rev-parse HEAD)" = "$REVISION"
+                git config --global user.name "Speculoos test runner"
+                git config --global user.email "runner@example.invalid"
+                git config --global init.defaultBranch main
+                python -m venv --system-site-packages --without-pip .venv
+                export PATH="$PWD/.venv/bin:$PATH"
+                python -m compileall -q src tests scripts
+                ruff check src tests scripts
+                python scripts/ci/public_tests.py
+              '
+
+  result:
+    name: Speculoos test result
+    needs: verify
+    if: always() && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both Linux jobs
+        env:
+          RESULT: ${{ needs.verify.result }}
+        run: test "$RESULT" = success

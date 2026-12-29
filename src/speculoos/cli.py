@@ -59,11 +59,11 @@ from .publish_check import publish_check_command
 from .publish_review import publish_review_command
 from .publish_rereview_plan import publish_rereview_plan_command
 from .release_evidence import release_evidence_command
-from .request_review import request_review_command
+from .request_review import add_pullfrog_options, request_review_command
 from .reprise import reprise_command
 from .review_evidence import review_evidence_command
 from .review_trigger import review_trigger_command
-from .runtime_gate import runtime_gate_command
+from .runtime_gate import add_task_evidence_options, runtime_gate_command
 from .tmux_runtime import launch_tmux
 from .self_review import self_review_evidence_command
 from .simplicity import simplicity_check_command
@@ -2197,6 +2197,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     cockpit_parser = subparsers.add_parser("cockpit-plan", help="Plan a bounded cockpit/executor run without writing.")
     add_common_repo_options(cockpit_parser)
+    add_task_evidence_options(cockpit_parser)
     cockpit_parser.add_argument("--task")
     cockpit_parser.add_argument("--branch")
     cockpit_parser.add_argument("--title")
@@ -2221,6 +2222,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     cockpit_run_parser = subparsers.add_parser("cockpit-run", help="Run one bounded executor adapter and capture evidence.")
     add_common_repo_options(cockpit_run_parser)
+    add_task_evidence_options(cockpit_run_parser)
     cockpit_run_parser.add_argument("--task")
     cockpit_run_parser.add_argument("--executor", choices=("local-command",), help="Executor adapter. First adapter: local-command.")
     cockpit_run_parser.add_argument(
@@ -2636,10 +2638,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     request_review_parser = subparsers.add_parser(
         "request-review",
-        help="Request exact-head Mergeguez PR review through the approved broker path.",
+        help="Request or reconcile an exact-head review through the selected broker policy.",
     )
     add_common_repo_options(request_review_parser)
-    request_review_parser.add_argument("--reviewer", choices=("mergeguez",), default="mergeguez")
+    add_task_evidence_options(request_review_parser)
+    request_review_parser.add_argument("--task", help="Bind Pullfrog review to committed task metadata at the exact PR head.")
+    add_pullfrog_options(request_review_parser)
     request_review_parser.add_argument("--pr", help="GitHub pull request number.")
     request_review_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")
     request_review_parser.add_argument("--expected-base", help="Expected PR base branch. Defaults to --base.")

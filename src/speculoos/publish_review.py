@@ -11,6 +11,7 @@ from typing import Any
 from .github_pr_state import _broker_repo_alias, _mergeguez_evidence, _run_broker
 from .publish_check import collect_publish_check
 from .reporting import emit_report
+from .role_models import canonical_role_bindings, validate_mergeguez_review_policy
 from .request_review import collect_request_review
 from .surfaces import default_broker_command
 
@@ -289,6 +290,16 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
     request_review_report: dict[str, Any] = {}
     post_request_facts: dict[str, Any] = {}
 
+    # This combined command can only invoke the legacy reviewer. Check its
+    # policy before any branch push or PR creation, including in dry-run.
+    blockers.extend(validate_mergeguez_review_policy(repo, canonical_role_bindings()["review_model"]))
+    if any(getattr(args, key, None) is not None for key in (
+        "boussole_evidence_file", "boussole_evidence_sha256", "boussole_advisory_selection",
+        "boussole_advisory_context_digest", "boussole_advisory_request_digest",
+    )):
+        blockers.append("legacy publish-review cannot honor task evidence options")
+
+
     try:
         publish_check_report = collect_publish_check(args)
     except Exception as exc:
@@ -459,7 +470,9 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
         facts["pr_number"] = pr_number
 
     if not blockers:
-        review_args = Namespace(**vars(args))
+        # publish-check already validated the publication task. The legacy
+        # adapter cannot accept a separate exact-head task binding.
+        review_args = Namespace(**{key: value for key, value in vars(args).items() if key != "task"})
         review_args.reviewer = "mergeguez"
         review_args.pr = pr_number
         review_args.expected_base = args.base

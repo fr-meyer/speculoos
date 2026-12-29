@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from .artifacts import SAFE_ALIAS_RE
+from .model_evidence import capture_model_evidence
+
 RUN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 RESUMABLE_STATUSES = {"failed", "not_started", "out_of_scope", "timed_out"}
 
@@ -94,6 +96,23 @@ def read_cockpit_run_evidence(
         blockers.append("cockpit-run evidence must contain a JSON object")
         return None, raw
     return payload, raw
+
+
+def cockpit_model_evidence(payload: dict[str, Any]) -> dict[str, Any]:
+    """Only bind a checked selection to the operation actually recorded."""
+    return capture_model_evidence(
+        payload["runtime_gate"],
+        task=payload["task"],
+        executor=payload["executor"],
+        step="implementation_handoff",
+        operation={
+            "kind": "cockpit-run",
+            "run_id": payload["run_id"],
+            "attempt": payload["attempt"],
+            "status": payload["status"],
+            "command_sha256": command_argv_sha256(payload["command"]),
+        },
+    )
 
 
 def validate_cockpit_run_evidence(
@@ -194,6 +213,13 @@ def validate_cockpit_run_evidence(
                 blockers.append("cockpit-run resume evidence attempt must be at least 2")
     elif attempt is not None and attempt != 1:
         blockers.append("cockpit-run evidence without resume lineage must use attempt 1")
+
+    if "model_evidence" in payload:
+        try:
+            if cockpit_model_evidence(payload) != payload["model_evidence"]:
+                blockers.append("cockpit-run model evidence does not match the checked operation")
+        except (AttributeError, KeyError, TypeError, ValueError):
+            blockers.append("cockpit-run model evidence lacks a valid runtime gate")
 
     return {
         "valid": len(blockers) == starting_blockers,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -418,8 +419,57 @@ def validate_committed_role_contract(repo_root: Path) -> tuple[dict[str, Any] | 
     return payload, errors
 
 
+def requires_pullfrog_review(repo_root: Path) -> bool:
+    """A worktree edit or deletion cannot retire a committed Pullfrog requirement."""
+    relative = ".speculoos/manifest.yaml"
+    from .git_safety import scrubbed_git_environment
+
+    path = repo_root / relative
+    if path.is_symlink():
+        raise ValueError("review manifest must be a regular file")
+    candidates = [path.read_bytes()] if path.exists() else []
+    # Legacy consumers also use this API outside a Git checkout.
+    if (repo_root / ".git").exists():
+        tracked = subprocess.run(
+            ["git", "--no-replace-objects", "-C", str(repo_root), "ls-tree", "-z", "HEAD", "--", relative],
+            check=False, capture_output=True, env=scrubbed_git_environment(),
+        )
+        if tracked.returncode:
+            raise ValueError("could not inspect committed review policy")
+        if tracked.stdout:
+            blob = subprocess.run(
+                ["git", "--no-replace-objects", "-C", str(repo_root), "cat-file", "blob", tracked.stdout.split()[2].decode("ascii")],
+                check=False, capture_output=True, env=scrubbed_git_environment(),
+            )
+            if blob.returncode or not tracked.stdout.startswith((b"100644 blob ", b"100755 blob ")):
+                raise ValueError("could not read committed review policy")
+            candidates.append(blob.stdout)
+    for raw in candidates:
+        manifest = yaml.safe_load(raw)
+        if not isinstance(manifest, dict):
+            raise ValueError("invalid review manifest")
+        policy = manifest.get("review_policy", {})
+        if not isinstance(policy, dict):
+            raise ValueError("invalid review policy")
+        primary = policy.get("pullfrog_review")
+        group = policy.get("required_pr_review")
+        actor = manifest.get("actor_policy")
+        if (
+            (isinstance(primary, dict) and primary.get("policy") == "primary")
+            or (isinstance(group, dict) and isinstance(group.get("primary"), list)
+                and "pullfrog_review" in group["primary"])
+            or (isinstance(actor, dict) and actor.get("review_actor") == "pullfrog_review")
+        ):
+            return True
+    return False
+
+
 def validate_mergeguez_review_policy(repo_root: Path, binding: RoleBinding) -> list[str]:
     """Bind review_model to the existing manifest policy, never a second reviewer route."""
+    try:
+        pullfrog_required = requires_pullfrog_review(repo_root)
+    except (OSError, ValueError, yaml.YAMLError):
+        return ["manifest review policy is unreadable"]
     errors = validate_role_binding(binding)
     path = repo_root / ".speculoos" / "manifest.yaml"
     try:
@@ -432,8 +482,8 @@ def validate_mergeguez_review_policy(repo_root: Path, binding: RoleBinding) -> l
     mergeguez = review_policy.get("mergeguez_review") if isinstance(review_policy, dict) else None
     required = review_policy.get("required_pr_review") if isinstance(review_policy, dict) else None
     primary = required.get("primary") if isinstance(required, dict) else None
-    if not isinstance(mergeguez, dict) or mergeguez.get("policy") != "primary":
-        errors.append("manifest mergeguez_review policy must remain primary")
-    if not isinstance(primary, list) or primary != ["mergeguez_review"]:
-        errors.append("manifest required_pr_review.primary must contain only mergeguez_review")
+    if pullfrog_required or not isinstance(mergeguez, dict) or mergeguez.get("policy") != "primary":
+        errors.append("legacy Mergeguez review adapter is disabled unless the manifest explicitly opts in as primary")
+    if pullfrog_required or not isinstance(primary, list) or primary != ["mergeguez_review"]:
+        errors.append("legacy Mergeguez request adapter cannot satisfy the current required review policy")
     return errors

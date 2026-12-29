@@ -207,6 +207,7 @@ RUNTIME_GATE_STEPS = {
     "fallback",
 }
 RUNTIME_GATE_MODES = {
+    "review",
     "planning",
     "implementation_handoff",
     "validation",

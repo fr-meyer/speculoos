@@ -357,6 +357,32 @@ class WorkboardDurableCorrelationTests(unittest.TestCase):
         self.assertEqual(self.journal_path.read_bytes(), before)
         self.assertEqual(len(self.writer.dispatched), 1)
 
+    def test_journal_operations_reject_ambient_checkout_before_readback(self):
+        before = self.journal_path.read_bytes()
+        reader = RunsReader(self.runs())
+        for name in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"):
+            with self.subTest(name=name), patch.dict(os.environ, {name: str(self.repo / ".git")}):
+                with self.assertRaisesRegex(ValueError, "Git context overrides"):
+                    self.reconcile(reader)
+                with self.assertRaisesRegex(ValueError, "Git context overrides"):
+                    self.reserve("renew", "renew-one", 150,
+                                 lease_id=self.reservation_lease_id, expires_at=350)
+        self.assertEqual(reader.cards, [])
+        self.assertEqual(self.journal_path.read_bytes(), before)
+
+    def test_reader_cannot_redirect_the_journal_during_recovery(self):
+        before = self.journal_path.read_bytes()
+        plan = self.reconcile(RunsReader(self.runs()))
+
+        def change_context():
+            os.environ["GIT_DIR"] = str(self.repo / ".git")
+
+        reader = RunsReader(self.runs(), change_context)
+        with patch.dict(os.environ), self.assertRaisesRegex(ValueError, "Git context overrides"):
+            self.reconcile(reader, apply=True, confirmation=plan["confirmation"])
+        self.assertEqual(reader.cards, ["card-a"])
+        self.assertEqual(self.journal_path.read_bytes(), before)
+
     def test_distinct_lease_and_scheduler_contract_identity_are_required(self):
         before = self.journal_path.read_bytes()
         reader = RunsReader(self.runs())

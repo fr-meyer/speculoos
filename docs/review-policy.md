@@ -1,226 +1,68 @@
-# Review Policy
+# Review policy
 
-Speculoos review evidence can come from several sources, but no external
-reviewer owns merge authority.
+Pullfrog is the sole AI reviewer for this repository. The manifest disables
+Mergeguez review and self-managed fallback. Publication and merge use separate
+authority. A reviewer cannot push, publish, merge, change provider settings or
+administer repository policy.
 
-## Current Defaults
+## Request and verify a review
 
-- Codex/OpenClaw remains the supervising implementation and review lane.
-- Self-managed reviewer evidence is the current required PR-review fallback
-  when a third-party reviewer is unavailable or intentionally removed.
-- Pullfrog and CodeRabbit are retired reviewer integrations. They are not
-  valid policy sources, trigger targets, or merge gates for Speculoos PRs.
-- `mergeguez_review` evidence is the first-party replacement lane under
-  dogfood. After three clean hosted runs, it is the primary PR-review source.
-  Speculoos can consume sanitized broker PR-state summaries, PR reviews, check
-  runs, and commit statuses for this source.
-- The hosted Mergeguez-side polling listener can now process
-  `@mergeguez review --sha <head>` comments for Speculoos PRs and publish
-  sanitized review evidence. The command protocol is defined in
-  `docs/mergeguez-pr-command-protocol.md`.
-- The listener may be run manually or by a small external scheduler. Scheduling
-  is operational glue around the same review-only broker command; it should
-  provide locking, logs, and alerts without granting push, merge, release,
-  secret, app-admin, or ProjectV2 authority.
-- This polling listener is the private, low-volume MVP. The scalable
-  multi-repository public/private architecture is documented in
-  `docs/scalable-pr-bot-architecture.md` and requires webhook ingress,
-  idempotent claims, explicit policy, and budget controls before broad rollout.
+Use [the Pullfrog adapter](pullfrog-review.md) to preview or request an
+exact-head review through the protected broker, or to check a pinned receipt
+against live GitHub state. A confirmed request records a request id. Only
+readback can record a clean review observation. The host controls the
+repository allowlist, workflow, dispatch journal and credentials.
 
-## Feature Branch Naming
+The task and manifest must match the checked-out PR head. A declared
+[review runtime gate](artifact-schemas.md#task-model-evidence) can require
+Boussole evidence for the reviewer independently of the worker's handoff.
+The workflow gate requires zero findings, zero unresolved Pullfrog threads
+and an exact match for both the PR base and head.
 
-Feature pull requests targeting `dev` should use a head branch matching
-`speculoos/pr-*`. A semantic branch that must remain outside that pattern may
-be added as one explicit `head_refs` entry in `.speculoos/actors.json`; do not
-replace the allowlist with a broad wildcard. The broker evaluates this policy
-from the integration base, so a pull request cannot authorize its own branch.
+## Merge readiness
 
-## Review Evidence
-
-Review evidence is normalized in `.speculoos/review-evidence.json` so merge
-planning can produce a clear ready or blocked result before any write command is
-considered.
-
-Required merge-ready sources are:
-
-- `local_validation`
-- `github_checks`
-
-Reviewer sources have explicit policy modes:
-
-- `required`: block merge planning until the reviewer result is completed and
-  clean.
-- `optional`: record reviewer evidence when present, but do not block if it is
-  missing or pending.
-- `disabled`: do not expect this reviewer for the repo or task.
-
-Current Speculoos repository policy:
-
-- `required_pr_review`: requires a primary `mergeguez_review` result when
-  hosted exact-head evidence exists
-- `mergeguez_review`: the primary PR-review source for new Speculoos PRs
-- `self_managed`: exact-head emergency fallback when hosted
-  `@mergeguez review` evidence is unavailable; fallback use should be visible as
-  a warning/fallback state, not treated as the normal path
-- `ponytail`: optional and warn-only
-
-Primary/fallback reviewer groups use this shape:
+`.speculoos/review-evidence.json` declares required local validation, GitHub
+checks and a single required reviewer group.
 
 ```json
 {
   "required_pr_review": {
     "policy": "required",
-    "primary": ["mergeguez_review"],
-    "fallback_any_of": ["self_managed"],
-    "summary": "Mergeguez review evidence is the primary required PR-review source.",
-    "fallback_summary": "Self-managed evidence is accepted only as an emergency fallback."
+    "primary": ["pullfrog_review"],
+    "fallback_any_of": []
   }
 }
 ```
 
-Evidence entries should record:
+A committed status string, a broker status override or a previously observed
+review cannot prove that the base, head and review threads are still current
+at merge time. When the manifest requires Pullfrog, `review-evidence` and
+`merge-plan` report the missing fresh verification as a blocker. Both merge
+execution commands inherit the blocker. The legacy auto-merge adapter cannot
+use a native Mergeguez approval to satisfy Pullfrog policy. A worktree edit
+or deletion cannot remove the requirement from a committed manifest.
 
-- reviewer or tool name;
-- review status;
-- relevant run URL or PR review URL;
-- high-level finding summary;
-- local validation commands and results;
-- any fix-forward commits or follow-up tasks.
+The host must supply fresh review and CI evidence and guard both refs at
+the point of integration. The current protected review request and receipt
+adapter has no merge operation. Host qualification and human approval remain
+separate from local test results. Do not open artificial PRs, enable billing,
+or change App grants or branch protection for review tests.
 
-The default for `allow_skipped` should be `false`. A skipped required reviewer
-is not the same as a clean review.
+## Feature branches and legacy compatibility
 
-## Retired Third-Party Reviewer History
+Feature pull requests targeting `dev` should use a branch matching
+`speculoos/pr-*`. Additional named branches require a narrow `head_refs`
+entry in the integration base's `.speculoos/actors.json`. A PR cannot approve
+its own branch.
 
-Historical task records, closeout reports, release notes, and surface logs may
-mention Pullfrog or CodeRabbit. Those records remain immutable context, but the
-active Speculoos runtime does not parse, normalize, trigger, or gate on either
-reviewer. New metadata must use `mergeguez_review` or `self_managed` only.
+The older Mergeguez requester is available only to repositories explicitly
+configured for that primary. The combined legacy `publish-review` command checks
+that policy before its first write. Historical records and the older protocol
+remain available for interpreting prior runs. `review-trigger` stays disabled.
 
-Do not add a Pullfrog or CodeRabbit workflow, trigger, billing path, app grant,
-or merge-gate entry. Any account-level app revocation remains an owner action
-outside the Speculoos broker surface.
+## Optional simplicity review
 
-Mergeguez review output is exposed as a first-class reviewer source named
-`mergeguez_review`, replacing the need for hosted reviewer apps once dogfooded.
-Speculoos can consume that source from broker reviewer summaries, PR reviews,
-check runs, or commit statuses. `mergeguez_review` must include or imply the
-current reviewed head SHA, and should include blocking finding count, command
-comment URL, and review or check URL when available. It is not ready when the
-reviewed head is stale or missing, the run is pending, or blocking findings
-remain.
-
-The `@mergeguez review` surface is review-only. It may publish comments,
-reviews, checks, and sanitized broker evidence; it must not push commits,
-merge, release, update secrets, administer GitHub Apps, or update ProjectV2
-state through the review command.
-
-For multi-repository or public-repository use, `@mergeguez review` must be
-guarded by the policy, idempotency, queue, and cost controls described in
-`docs/scalable-pr-bot-architecture.md`; outside-contributor activity should not
-trigger paid review by default.
-
-## Ponytail Simplicity Evidence
-
-`ponytail` is a separate optional evidence source for over-engineering review.
-It requires native Ponytail output when the lane is used. It complements
-normal review; it does not replace correctness, security,
-accessibility, or CI checks.
-
-The preferred native path is to run Ponytail in the active agent host and save
-the `/ponytail-review` output. Speculoos can inspect that saved text:
-
-```bash
-speculoos simplicity-check \
-  --repo . \
-  --base dev \
-  --ponytail-review-file .speculoos/ponytail-review.md \
-  --json
-```
-
-If no native Ponytail output is supplied, Speculoos reports the source as
-unavailable:
-
-```bash
-speculoos simplicity-check --repo . --base dev --json
-```
-
-The summary is `Native Ponytail review evidence missing; install/run Ponytail
-to populate this source.` While the lane remains optional, `unavailable` only
-warns in `review-evidence` and `merge-plan`; it must not block merge planning.
-If a later task promotes Ponytail to a required gate, unavailable native
-Ponytail evidence should block.
-
-`review-evidence` can also perform the same read-only live check when the goal
-is to inspect reviewer readiness before planning a merge:
-
-```bash
-speculoos review-evidence \
-  --pr 33 \
-  --expected-head-sha <40-char-sha> \
-  --expected-base dev \
-  --expected-head-branch speculoos/pr-033-live-review-evidence \
-  --broker-command mergeguez \
-  --broker-repo speculoos \
-  --broker-with-project-token \
-  --live-check
-```
-
-This command reads PR state through the broker and overrides transient
-`github_checks` evidence in memory only. It does not trigger third-party
-reviewers, write metadata, approve, or merge.
-
-New Speculoos PRs should request hosted review through the first-class
-Mergeguez requester:
-
-```bash
-speculoos request-review \
-  --reviewer mergeguez \
-  --pr 150 \
-  --expected-base dev \
-  --expected-head-branch speculoos/pr-150-mergeguez-review-gate-hardening \
-  --expected-head-sha <sha> \
-  --broker-command mergeguez \
-  --broker-repo speculoos \
-  --broker-with-project-token \
-  --confirm-request
-```
-
-`request-review` rereads live PR state first, verifies the exact PR, base,
-optional head branch, and head SHA, refuses to request another review when
-clean exact-head Mergeguez evidence already exists unless `--force` is
-supplied, and posts only the broker-owned `@mergeguez review --sha <head>`
-request. It does not merge after requesting review.
-
-`review-trigger` remains only as a disabled compatibility placeholder. It
-accepts no retired reviewer target and never invokes a hosted reviewer. Use
-`request-review --reviewer mergeguez` for the active review-request lane.
-
-For merge planning, `review-evidence` may still show emergency fallback state
-for diagnosis, but `merge-plan --live-check` and `merge-execute` fail closed
-until the required reviewer group has clean primary `mergeguez_review` evidence
-for the exact head. A missing, stale, pending, blocked, or fallback-only review
-must block the merge.
-
-When Mergeguez publishes a stable check-run name, repository owners may require
-that check in GitHub branch protection or rulesets for `dev`. Speculoos should
-prepare exact recommended settings, but changing GitHub rulesets remains an
-explicit maintainer action.
-
-`speculoos ruleset plan` is the dry-run proposal surface for that action. It
-can spell out required Mergeguez review checks, pull-request review settings,
-conversation-resolution gates, enforcement mode, and rollback notes without
-calling GitHub or mutating repository admin settings.
-
-`speculoos tourniquet plan` is the no-write policy/budget counterpart for the
-future webhook queue. It should be used to test public-repo maintainer opt-in,
-fork policy, duplicate-run keys, and budget counters before any live webhook
-or paid review worker is enabled.
-
-## Boundaries
-
-- Do not open artificial PRs just to exercise reviewers.
-- Do not enable billing or paid reviewer paths without explicit approval.
-- Do not allow reviewer bots to merge or publish.
-- Do not give reviewer tools broad secrets or write access unless a later task
-  explicitly designs and approves that path.
+Ponytail can report overengineering independently of correctness and CI.
+Capture native feedback through the active agent host and inspect it with
+`speculoos simplicity-check --repo . --base dev --ponytail-review-file
+.speculoos/ponytail-review.md --json`. Missing native output is advisory.
