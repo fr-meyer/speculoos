@@ -58,8 +58,11 @@ receipt digest, launch-file digest, launch head, and runtime-profile digest.
 Before recording an intent, the seam also checks that the held directory is the
 Git worktree root and its live HEAD matches the launch head.
 That check invokes an absolute, root-owned system Git binary through a minimal
-environment; an inherited `PATH` cannot replace the executable or forge the
-head and worktree-root readback.
+environment. Linux uses the held directory through `/proc/self/fd`. On macOS
+the system Python child uses `fchdir` on the inherited descriptor and then
+executes Git. A writer should use `workspace.directory_fd` for relative
+operations. Darwin's `/dev/fd/N` is a handle that cannot serve as a working
+directory. Neither platform reopens the original workspace path to run Git.
 The receipt itself binds the operation and plan, contract, lease, reservation,
 attempt, launch, allowed paths, and live no-follow workspace identity. It
 stores a workspace-path digest rather than a host-private path.
@@ -108,23 +111,58 @@ reservation lease cannot overwrite the association.
 Planning returns an exact content `confirmation` digest. Applying requires
 that digest and `apply=True`. The canonical journal transaction revalidates
 source, intent and reservation facts immediately before replacement.
-An identical recovery is a byte-preserving replay. Legacy reservation schema
-v1 is verified before a confirmed binding write migrates it to v2; acquire,
-renew and expiry continue to preserve and validate v2 bindings.
+An identical recovery is a byte-preserving replay. The first confirmed launch
+binding upgrades a v1 reservation to v2. Verified Gateway observations upgrade
+v1 or v2 to v3. Acquire, renewal and expiry preserve and validate all existing
+bindings. A project under local execution cannot acquire Workboard reservations.
 
 The operational seam accepts `VerifiedGatewayRunsReader` for a fresh installed
 Gateway read. That reader pins the Docker image and container start, reads the
 worker namespace, then uses `gateway call --verified-read` for both namespace
 and `workboard.cards.runs` on the same Gateway boot with configured
 authentication and exactly `operator.read`. It rejects image, boot, namespace,
-destination, card and authentication drift. The resulting reconciliation
-reports `authenticated_transport_implemented: true` and the observed boot,
-namespace, image and container start for that call; those observations are not
-persisted as physical-owner authority. Caller-supplied readers remain offline
-evidence and report `authenticated_transport_implemented: false`. Neither
-route authorizes release, worker output, or redispatch; persisted JSON, a
-terminal status and producer settlement never authenticate a physical cleanup
-owner.
+destination, card and authentication drift. The v3 binding retains the observed
+Gateway boot, worker namespace, image, container start and authentication
+method. It contains no credentials. Apply repeats the observation before
+entering the journal transaction. A change to that identity blocks replacement
+and preserves the reservation. An offline `WorkboardRunsReader` can still
+produce a v2 association but cannot replace an authenticated observation.
+
+## Physical owner correlation
+
+For an accepted launch with a linked attempt, `reconcile_workboard_dispatch`
+also accepts an optional `owner_reader` alongside `VerifiedGatewayRunsReader`.
+The `WorkerOwnerReader` protocol in `speculoos.worker_owner` requires two
+operations from the producer.
+
+1. `read_admission(launch_key)` returns a `WorkerAdmission` carrying the
+   retained Workboard identities, the original node launch ID, the actual
+   admitted node receipt, the physical owner launch ID and all predecessor
+   receipts in order. For a rearm, each predecessor must report
+   `not-started` with reason `admission-deadline`. The deterministic turn ID
+   check verifies this lineage only after the producer supplies the receipts.
+2. `read_snapshot(turn_id=..., owner_launch_id=...)` returns the separate
+   `turn` and `owner` records from one read-only journal snapshot using the
+   [OpenClaw PR #10 shape](https://github.com/fr-meyer/openclaw/blob/8b1f5c8ff5d02d45e23d685e67d460c21514c87a/src/node-host/node-worker-turn-snapshot.types.ts).
+   A missing or pruned turn blocks the association. Do not substitute
+   `supervisor.status` or `turn.get`, which can mutate runtime state.
+
+The result reports `worker_owner_correlated` for a successful observation.
+The v3 journal stores the linked attempt, original launch, rearm index, turn
+and owner IDs, plus digests of the admission lineage and physical identity.
+The physical digest binds the namespace, placement generation, owner epoch,
+node session and environment, physical plan and run, supervisor and worker PID
+births, cleanup mode and any node boot or container engine, target and full ID.
+The logical and physical runs can differ when a warm worker executes another
+turn. Changes to a pinned identity block reconciliation. Worker output and
+diagnostic text stay out of the journal.
+
+The producer must provide these operations. An installed Gateway card read
+alone cannot supply them. The fixture in `tests/test_worker_owner.py` exercises
+the real private journal and receipt paths with simulated external producers.
+These observations never grant permission to clean up a process or container,
+release capacity, admit output or dispatch another attempt. Those actions
+require separate owner and admission evidence.
 
 ## Three-lane recovery validation
 
@@ -264,3 +302,36 @@ the surface and card-sync modules above do not implement it.
    independent review, integration, and task advancement remain separate later
    transitions. Admission failure leaves the card in review or blocked with a
    precise reason and never turns a worker claim into source authority.
+
+## Verified recovery CLI
+
+Probe a known card without writing a mapping or a reservation.
+
+```sh
+speculoos ritournelle recover --probe-card "$CARD" --container "$GATEWAY" \
+  --image-id "$PINNED_IMAGE" --json
+```
+
+The CLI pins the full Docker image ID, checks health and start time before and
+after the reads and requires authenticated operator-read evidence for both
+the worker namespace and Workboard runs. Supply `--expected-boot "$BOOT"` only
+with an independently observed current Gateway boot identity. A CLI that
+requires a boot for namespace discovery reports
+`independent_gateway_boot_required`. A CLI allowing verified reads only on the
+namespace method reports `verified_workboard_runs_unavailable`. An ordinary
+card read never substitutes for either proof.
+
+For an existing private intent, use the original run ID, owned receipt directory,
+project and retained reservation lease. The policy comes from the journal.
+
+```sh
+speculoos ritournelle recover --project "$PROJECT" --run-id "$RUN_ID" \
+  --receipt-directory "$PRIVATE_RECEIPTS" --reservation-lease "$LEASE" \
+  --container "$GATEWAY" --image-id "$PINNED_IMAGE" --json
+```
+
+The default prints a sanitized plan. After inspection, repeat with
+`--apply --confirm "$DIGEST"` to persist only the correlation against the
+same journal and receipt. The CLI has no physical owner writer, dispatch,
+release or worker output admission operation. Missing producer evidence must
+be resolved with the service owner.

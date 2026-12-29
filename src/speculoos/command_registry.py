@@ -116,7 +116,7 @@ def build_ritournelle_registry(
     registry.register(
         CommandSpec(
             name="run",
-            help="Build one bounded no-write Ritournelle supervisor plan.",
+            help="Plan a frontier or run an explicitly confirmed local project.",
             build=lambda parser: _build_ritournelle_run_parser(
                 parser,
                 add_common_repo_options,
@@ -124,7 +124,31 @@ def build_ritournelle_registry(
             handle=ritournelle_command,
         )
     )
+    registry.register(
+        CommandSpec(
+            name="recover",
+            help="Inspect verified Gateway compatibility or reconcile a saved Workboard intent.",
+            build=lambda parser: _build_recovery_parser(parser, add_common_repo_options),
+            handle=ritournelle_command,
+        )
+    )
     return registry
+
+
+def _build_recovery_parser(parser, add_common_repo_options):
+    add_common_repo_options(parser)
+    parser.add_argument("--container", required=True, help="Pinned local Gateway container.")
+    parser.add_argument("--image-id", required=True, help="Expected full Docker image digest.")
+    parser.add_argument("--expected-boot", help="Independently verified Gateway boot identity.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--probe-card", help="Read-only transport check using a known card.")
+    mode.add_argument("--run-id", help="Saved intent run id. Requires project, receipt directory and lease.")
+    parser.add_argument("--project", dest="project_id")
+    parser.add_argument("--receipt-directory")
+    parser.add_argument("--reservation-lease")
+    parser.add_argument("--apply", action="store_true", help="Persist verified correlation only.")
+    parser.add_argument("--confirm", dest="confirmation")
+    parser.add_argument("--json", action="store_true")
 
 
 def _build_ritournelle_parser(
@@ -266,7 +290,7 @@ def _build_ritournelle_run_parser(
     parser: argparse.ArgumentParser,
     add_common_repo_options: Callable[[argparse.ArgumentParser], None],
 ) -> None:
-    """Build only the bounded no-write supervisor parser."""
+    """Plan by default. Local execution requires a bound plan and confirmation."""
 
     add_common_repo_options(parser)
     parser.add_argument(
@@ -295,6 +319,12 @@ def _build_ritournelle_run_parser(
         type=_parse_lane_json,
         help="JSON TaskLane contract object. Repeatable. Required when selecting multiple task ids.",
     )
+    parser.add_argument("--local-run", metavar="JSON", help="Trusted local worker and integrated validation arguments, pinned by the dry run.")
+    parser.add_argument("--apply", action="store_true", help="Apply the exact confirmed local plan.")
+    parser.add_argument("--confirm", dest="confirmation", help="Exact approval digest from the dry run.")
+    parser.add_argument("--control", choices=("status", "watch", "pause", "resume", "cancel", "kill_switch", "prioritize"),
+                        help="Inspect or change durable local execution state.")
+    parser.add_argument("--priority-task", help="One pending task to prefer on the next frontier.")
     parser.add_argument("--max-parallel", type=int, default=4)
     parser.add_argument("--max-steps", type=int, default=100)
     parser.add_argument("--max-attempts", type=int, default=3)

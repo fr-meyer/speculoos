@@ -2115,7 +2115,7 @@ def _reducer_stop_reasons(
             f"expected bound head {source_head or 'missing'}, found {resolved_base_head or 'missing'}"
         )
     journal = envelope.get("journal")
-    if isinstance(journal, dict) and "parallel_reservations" in journal:
+    if isinstance(journal, dict) and ("parallel_reservations" in journal or "local_execution" in journal):
         blockers.append("parallel reservation journal owns project execution")
     if state.cancelled:
         blockers.append("ritournelle reducer is cancelled")
@@ -2609,6 +2609,10 @@ def ritournelle_command(args: Namespace) -> int:
         return project_init_command(args)
     if subcommand == "step":
         return reducer_step_command(args)
+    if subcommand == "recover":
+        from .workboard_recovery import recovery_command
+
+        return recovery_command(args)
     if subcommand == "run":
         from .ritournelle_supervisor import supervisor_command
 

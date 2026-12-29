@@ -840,7 +840,14 @@ def collect_supervisor_run(args: Any) -> dict[str, Any]:
 def supervisor_command(args: Any) -> int:
     from .ritournelle import emit_report
 
+    if any(getattr(args, key, None) for key in ("local_run", "control", "apply", "confirmation", "priority_task")):
+        from .local_supervisor import local_command
+        return local_command(args)
     report = collect_supervisor_run(args)
+    if not getattr(args, "json", False):
+        report.update(repo=getattr(args, "repo", "."), facts={
+            key: report[key] for key in ("stop_reason", "next_safe_action", "selected_task_ids") if key in report
+        })
     emit_report(report, bool(getattr(args, "json", False)))
     return 1 if report["status"] in {"blocked", "cancelled", "paused"} else 0
 

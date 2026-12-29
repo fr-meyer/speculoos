@@ -118,10 +118,18 @@ class IndependentCiTests(unittest.TestCase):
 
     def test_registry_versions_duplicates_and_shell_text_are_rejected(self):
         bad = []
-        item = registry(); item["schema_version"] = "future"; bad.append(item)
-        item = registry(); item["suites"].append(item["suites"][0]); bad.append(item)
-        item = registry(); item["suites"][0]["command"] = "python3 -m unittest"; bad.append(item)
-        item = registry(); item["suites"][0]["minimum_tests"] = 0; bad.append(item)
+        item = registry()
+        item["schema_version"] = "future"
+        bad.append(item)
+        item = registry()
+        item["suites"].append(item["suites"][0])
+        bad.append(item)
+        item = registry()
+        item["suites"][0]["command"] = "python3 -m unittest"
+        bad.append(item)
+        item = registry()
+        item["suites"][0]["minimum_tests"] = 0
+        bad.append(item)
         for item in bad:
             with self.assertRaises(ci.PolicyError):
                 ci.build_plan(item, self.context, self.paths)
@@ -146,7 +154,8 @@ class IndependentCiTests(unittest.TestCase):
 
     def test_missing_integration_and_extra_context_fields_are_rejected(self):
         for key, value in (("integration_sha", self.context["head_sha"]), ("run_attempt", True), ("candidate_override", "allowed")):
-            altered = context(); altered[key] = value
+            altered = context()
+            altered[key] = value
             with self.assertRaises(ci.PolicyError):
                 ci.build_plan(self.registry, altered, self.paths)
 

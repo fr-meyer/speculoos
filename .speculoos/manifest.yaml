@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: cloud-development-c03-independent-ci-20261110
+canonical_task: autonomous-local-execution
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-c03-independent-ci-20261110
+  working_branch: speculoos/pr-autonomous-local-execution
   default_branch: main
 status:
   phase: local_preparation
@@ -38,7 +38,7 @@ review_policy:
   pullfrog_review:
     policy: primary
     evidence_source: independent exact-head Pullfrog review and check readback
-    implementation_status: request_adapter_pending_cloud_backend
+    implementation_status: broker_adapter_available_host_qualification_pending
   required_pr_review:
     policy: required
     primary:
@@ -89,9 +89,9 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: none-active
+    status: pending-publication
     base_branch: dev
-    head_branch: null
+    head_branch: speculoos/pr-autonomous-local-execution
     default_branch: main
     stacked_on_pull_request: null
     pull_request: null
@@ -120,8 +120,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: cloud-development-c03-independent-ci-20261110
-next_task: parallel-module-boundaries-v1
-current_task_metadata: .speculoos/tasks/cloud-development-c03-independent-ci-20261110.yaml
+current_task: autonomous-local-execution
+next_task: workboard-dispatch-reconcile-v1
+current_task_metadata: .speculoos/tasks/autonomous-local-execution.yaml
 role_model_contract: .speculoos/role-models.yaml
 surfaces_local_only: false

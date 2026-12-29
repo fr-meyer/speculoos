@@ -82,6 +82,13 @@ class AutoMergePolicyTests(unittest.TestCase):
                 self.assertEqual(result["status"], "blocked")
                 self.assertIn(message, " ".join(result["blockers"]))
 
+    def test_pullfrog_policy_excludes_legacy_approval_even_when_evidence_says_ready(self):
+        supplied = evidence()
+        supplied["facts"]["required_review_backend"] = "pullfrog_review"
+        result = self.report(evidence=supplied)
+        self.assertFalse(result["eligible"])
+        self.assertIn("Pullfrog", " ".join(result["blockers"]))
+
     def test_blocks_later_request_changes(self) -> None:
         result = self.report(
             live_state=live(

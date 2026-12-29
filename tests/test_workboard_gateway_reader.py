@@ -97,5 +97,79 @@ class VerifiedGatewayRunsReaderTests(unittest.TestCase):
         self.assertNotIn("secret", str(raised.exception))
 
 
+class RecoveryTransportTests(unittest.TestCase):
+    def arguments(self, *extra):
+        from speculoos.cli import build_parser
+        return build_parser().parse_args([
+            "ritournelle", "recover", "--container", CONTAINER, "--image-id", IMAGE, "--json", *extra,
+        ])
+
+    def test_verified_only_dialect_fails_closed_without_plain_fallback(self):
+        from speculoos.workboard_recovery import collect_recovery
+        args = self.arguments("--probe-card", "card-1", "--expected-boot", "boot-1")
+        namespace = {"bootId": "boot-1", "namespace": "gateway-probe"}
+        outputs = [
+            (0, f"{IMAGE} healthy {STARTED}"),
+            (0, json.dumps(proof("gateway.workerNamespace.get", namespace))),
+            (1, json.dumps({"ok": False, "error": {
+                "type": "cli_error", "message": "--verified-read is only available for gateway.workerNamespace.get.",
+            }})),
+        ]
+        calls = []
+
+        def invoke(command, **kwargs):
+            calls.append(command)
+            status, data = outputs.pop(0)
+            return subprocess.CompletedProcess(command, status, data, "private error")
+
+        with patch("speculoos.workboard_gateway_reader.subprocess.run", side_effect=invoke):
+            report = collect_recovery(args)
+        self.assertEqual(report["blockers"], ["verified_workboard_runs_unavailable"])
+        self.assertFalse(report["release_authorized"])
+        self.assertFalse(report["written"])
+        self.assertNotIn("private", json.dumps(report))
+        self.assertEqual(len(calls), 3)
+        for command in calls[1:]:
+            self.assertIn("--verified-read", command)
+            self.assertIn("--expect-url", command)
+
+    def test_successful_probe_is_redacted_and_cannot_apply(self):
+        from speculoos.workboard_recovery import collect_recovery
+        case = VerifiedGatewayRunsReaderTests()
+        case.setUp()
+        _, calls, fake = case.responses()
+        args = self.arguments("--probe-card", "card-1")
+        with patch("speculoos.workboard_gateway_reader.subprocess.run", side_effect=fake):
+            result = collect_recovery(args)
+            args.apply = True
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(result["status"], "ok")
+        self.assertFalse(result["correlation_performed"])
+        self.assertNotIn("card-1", json.dumps(result))
+        self.assertNotIn("boot-1", json.dumps(result))
+
+    def test_fifo_is_rejected_before_receipt_read(self):
+        import os
+        import tempfile
+        from speculoos.workboard_receipt import read_dispatch_intent
+        with tempfile.TemporaryDirectory() as directory:
+            fd = os.open(directory, os.O_DIRECTORY | os.O_RDONLY)
+            try:
+                run_id = "wb-" + "a" * 40
+                os.mkfifo(os.path.join(directory, run_id + ".json"), mode=0o600)
+                with self.assertRaises(PermissionError):
+                    read_dispatch_intent(directory_fd=fd, run_id=run_id)
+            finally:
+                os.close(fd)
+
+    def test_missing_intent_never_contacts_gateway(self):
+        from speculoos.workboard_recovery import collect_recovery
+        args = self.arguments("--run-id", "wb-" + "1" * 40)
+        with patch.object(VerifiedGatewayRunsReader, "read_card_runs_with_evidence") as read:
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+            read.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

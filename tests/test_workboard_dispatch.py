@@ -1159,9 +1159,10 @@ class WorkboardDispatchTests(unittest.TestCase):
         self.assertEqual(len(run_id), 43)
         self.assertEqual(writer.dispatched[0]["intentRunId"], run_id)
         self.assertEqual(len(writer.dispatched[0]["dispatch_receipt_sha256"]), 64)
-        names = os.listdir(f"/proc/self/fd/{receipt_args['receipt_directory_fd']}")
-        self.assertEqual(names, [f"{run_id}.json"])
-        with open(f"/proc/self/fd/{receipt_args['receipt_directory_fd']}/{run_id}.json", encoding="utf-8") as handle:
+        directory_fd = receipt_args["receipt_directory_fd"]
+        self.assertEqual(os.listdir(directory_fd), [f"{run_id}.json"])
+        fd = os.open(f"{run_id}.json", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory_fd)
+        with os.fdopen(fd, encoding="utf-8") as handle:
             recorded = json.load(handle)
         self.assertEqual(recorded["run_id"], run_id)
         self.assertNotIn(self.workspace, json.dumps(recorded))
@@ -1350,7 +1351,8 @@ class WorkboardDispatchTests(unittest.TestCase):
         os.chmod(name, 0o600, dir_fd=directory_fd)
         original = read_dispatch_intent(directory_fd=directory_fd, run_id=run_id).payload
         tampered = {**original, "policy_digest": "c" * 64}
-        with open(f"/proc/self/fd/{directory_fd}/{name}", "w", encoding="utf-8") as handle:
+        fd = os.open(name, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW, dir_fd=directory_fd)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(tampered, handle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
             handle.write("\n")
         with self.assertRaisesRegex(ValueError, "digest mismatch"):

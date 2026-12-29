@@ -23,6 +23,15 @@ class GitContext:
         object.__setattr__(self, "git_dir", self.git_dir.resolve())
 
 
+def reject_context_overrides() -> None:
+    """A journal must belong to the selected checkout, regardless of the caller's environment."""
+    if any(key.upper().startswith((
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_", "GIT_REPLACE_", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    )) for key in os.environ):
+        raise ValueError("Git context overrides are not permitted")
+
+
 def scrubbed_git_environment(
     context: GitContext | None = None,
     *,

@@ -175,7 +175,10 @@ def main() -> int:
     parser.add_argument("--plan")
     parser.add_argument("--jobs")
     args = parser.parse_args()
-    load = lambda path: json.loads(Path(path).read_text(encoding="utf-8"))
+
+    def load(path):
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+
     try:
         registry, context, paths = load(args.registry), load(args.context), load(args.paths)
         if args.action == "plan":

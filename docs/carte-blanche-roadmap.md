@@ -1069,23 +1069,25 @@ Remaining implementation order:
    cards use Manège-prepared workspaces to avoid dual worktree ownership; local
    Gateway card ids remain replaceable derived mappings.
 
-   The Python Workboard recovery entry now binds a private dispatch intent and
-   an injected runs readback to the existing durable reservation journal.
-   Prepared-to-accepted correlation preserves the original launch identity,
-   keeps reservation and admission lease identities separate, and replays
-   without another dispatch. The authenticated live transport, physical
-   resource-owner mapping, verified cleanup/fencing and worker-output admission
-   remain required before retries or reservation release.
+   The [local runner](local-lane-execution.md) uses exact project contracts,
+   a durable reservation ledger, one-time runtime receipts, independent
+   worktrees and validated feature commits. It runs the integrated suite on a
+   detached candidate before selecting dependent tasks. Three synchronized
+   workers and a dependent fourth exercise the path across two batches.
+   Completion of local validation stops at independent review.
 
-   The final control wave adds worker-pool backpressure and heartbeat recovery,
-   deterministic integration trains, idempotent external reconciliation, and
-   concurrency/restart simulations before composing `ritournelle run`. Dogfood must
-   prove at least three genuinely independent
-   lanes execute concurrently without shared-write loss or duplicate external
-   actions. Each reducer event remains atomic; a supervisor cycle may coordinate
-   several independently leased lanes. Stable promotion, releases, deployment,
-   credentials, rulesets, app permissions, model routes, broad deletion, and
-   destructive cleanup remain outside the loop.
+   [Workboard recovery](workboard-bridge.md) persists authenticated Gateway
+   observations and accepts independently sourced node ownership evidence.
+   Operational acceptance still needs verified card-runs support, an actual
+   retained intent, a live admission and owner journal, owner-proven cleanup,
+   and a bounded live multiworker trial. Local process observations grant
+   no remote capacity or retry authority.
+
+   [Pullfrog requests and readback](pullfrog-review.md) are separate from
+   publication. Hosted workflow qualification, fresh review-thread readback,
+   independent CI, eligible integration, closeout and advancement still require
+   external evidence. Stable promotion, releases, deployment and administrative
+   changes remain manual.
 2. **Tourniquet live service.** Add durable queue, webhook ingress, policy
    engine, budget ledger, and worker claim handling after no-write dogfood.
    Starting this slice requires explicit durable-queue and host selection,
@@ -1101,13 +1103,12 @@ Remaining implementation order:
 
 ## Ritournelle Supervisor Dogfood
 
-The no-write supervisor composes ready-lane selection only after the recovery
-and simulation slices. Its bounded controls are max parallelism, steps,
-attempts, external calls, wall time, lease lifetime, pause, cancel, and
-kill-switch. Each cycle returns to queue selection after local completion and
-emits a deterministic stop reason plus next safe action. External adapters,
-worker launch, publication, review, merge, and deployment remain separate
-manual or policy-gated surfaces.
+The default supervisor remains a no-write planner. Run the isolated
+integration exercise with `python -m unittest tests.test_local_supervisor -v`.
+The test requires distinct workers to reach a common barrier, verifies both
+integration batches and checks that replay produces no duplicate worker.
+It also tests failure and interruption paths. Never infer hosted authorization
+or a production cleanup receipt from a passing local run.
 
 ## Release Policy
 

@@ -90,6 +90,39 @@ class RequestReviewTests(unittest.TestCase):
             exit_code = request_review_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def test_task_evidence_is_never_ignored_by_legacy_request(self):
+        with patch("speculoos.request_review._run_broker") as broker:
+            code, result = self.run_request_review(
+                self.args(confirm_request=True, boussole_advisory_selection="any")
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("cannot honor", " ".join(result["blockers"]))
+        broker.assert_not_called()
+
+    def test_pullfrog_evidence_cannot_be_routed_to_legacy_request(self):
+        with patch("speculoos.request_review._run_broker") as broker:
+            code, result = self.run_request_review(
+                self.args(confirm_request=True, pullfrog_receipt="gate.json")
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("cannot honor", " ".join(result["blockers"]))
+        broker.assert_not_called()
+
+    def test_pullfrog_request_refuses_unpinned_base_before_broker_read(self):
+        from speculoos.cli import build_parser
+
+        args = build_parser().parse_args([
+            "request-review", "--reviewer", "pullfrog", "--repo", str(self.legacy_repo),
+            "--task", "test-1", "--pr", "1", "--repo-slug", "fr-meyer/speculoos",
+            "--expected-head-sha", "1" * 40, "--expected-head-branch", "feat/example",
+            "--confirm-request", "--json",
+        ])
+        with patch("speculoos.pullfrog_review._run_broker") as broker:
+            code, result = self.run_request_review(args)
+        self.assertEqual(code, 1)
+        self.assertIn("base and head", " ".join(result["blockers"]))
+        broker.assert_not_called()
+
     def test_dry_run_reports_ready_without_requesting(self) -> None:
         with patch("speculoos.request_review._run_broker", return_value=(self.broker_payload(), None)):
             with patch("speculoos.request_review._run_mergeguez_review_request") as request:

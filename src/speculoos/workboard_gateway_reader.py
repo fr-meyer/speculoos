@@ -42,6 +42,10 @@ class AuthenticatedGatewayRead:
     started_at: str
 
 
+class GatewayReadIncompatible(RuntimeError):
+    """The CLI cannot supply the required proof. Never retry without it."""
+
+
 class VerifiedGatewayRunsReader:
     """Local Docker adapter for the pinned installed Gateway image.
 
@@ -50,13 +54,14 @@ class VerifiedGatewayRunsReader:
     Every invocation checks the exact image and container start identity.
     """
 
-    def __init__(self, *, container: str, image_id: str) -> None:
+    def __init__(self, *, container: str, image_id: str, expected_boot: str | None = None) -> None:
         if not _CONTAINER_RE.fullmatch(container):
             raise ValueError("Gateway container name is invalid")
         if not _IMAGE_RE.fullmatch(image_id):
             raise ValueError("Gateway image digest is invalid")
         self.container = container
         self.image_id = image_id
+        self.expected_boot = None if expected_boot is None else _bounded_identity(expected_boot)
         self.last_evidence: AuthenticatedGatewayRead | None = None
 
     def _run(self, args: list[str]) -> str:
@@ -71,6 +76,19 @@ class VerifiedGatewayRunsReader:
             or len(completed.stdout) > _MAX_OUTPUT
             or len(completed.stderr) > _MAX_OUTPUT
         ):
+            # Map only the two documented incompatibilities. Never echo CLI output.
+            if completed.returncode and len(completed.stdout) <= _MAX_OUTPUT:
+                try:
+                    failure = json.loads(completed.stdout)
+                except ValueError:
+                    failure = None
+                error = failure.get("error") if isinstance(failure, dict) else None
+                if isinstance(error, dict) and error.get("type") == "cli_error":
+                    message = error.get("message")
+                    if message == "gateway.workerNamespace.get requires --verified-read <boot-id> and --expect-url <url>.":
+                        raise GatewayReadIncompatible("independent_gateway_boot_required")
+                    if message == "--verified-read is only available for gateway.workerNamespace.get.":
+                        raise GatewayReadIncompatible("verified_workboard_runs_unavailable")
             # CLI output can contain operational details; do not include it.
             raise RuntimeError("Gateway read transport failed")
         return completed.stdout
@@ -140,16 +158,21 @@ class VerifiedGatewayRunsReader:
         if not isinstance(card_id, str) or not _CARD_RE.fullmatch(card_id):
             raise ValueError("Workboard card id is invalid")
         before = self._container_state()
-        plain = self._call("gateway.workerNamespace.get", params={})
-        if not isinstance(plain, Mapping):
-            raise RuntimeError("Gateway namespace read is missing")
-        boot_id = _bounded_identity(plain.get("bootId"))
-        namespace = _bounded_identity(plain.get("namespace"))
+        boot_id, observed_namespace = self.expected_boot, None
+        if boot_id is None:
+            plain = self._call("gateway.workerNamespace.get", params={})
+            if not isinstance(plain, Mapping):
+                raise RuntimeError("Gateway namespace read is missing")
+            boot_id = _bounded_identity(plain.get("bootId"))
+            observed_namespace = _bounded_identity(plain.get("namespace"))
         namespace_proof, auth_method = self._proof(
             self._call("gateway.workerNamespace.get", params={}, boot_id=boot_id),
             method="gateway.workerNamespace.get", boot_id=boot_id,
         )
-        if namespace_proof.get("bootId") != boot_id or namespace_proof.get("namespace") != namespace:
+        namespace = _bounded_identity(namespace_proof.get("namespace"))
+        if namespace_proof.get("bootId") != boot_id or (
+            observed_namespace is not None and observed_namespace != namespace
+        ):
             raise RuntimeError("Gateway worker namespace changed")
         runs, runs_auth = self._proof(
             self._call("workboard.cards.runs", params={"id": card_id}, boot_id=boot_id),
@@ -175,4 +198,4 @@ class VerifiedGatewayRunsReader:
         return runs
 
 
-__all__ = ["AuthenticatedGatewayRead", "VerifiedGatewayRunsReader"]
+__all__ = ["AuthenticatedGatewayRead", "GatewayReadIncompatible", "VerifiedGatewayRunsReader"]

@@ -20,7 +20,7 @@ from .validation import commit_identity, metadata_closeout_residue_gate
 
 MERGE_ACTOR_ROLE = "merge_actor"
 SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
-REQUIRED_REVIEWER_NAMES = {"mergeguez_review"}
+REQUIRED_REVIEWER_NAMES = {"mergeguez_review", "pullfrog_review"}
 
 
 def _check(name: str, status: str, detail: str = "") -> dict[str, str]:
@@ -69,7 +69,7 @@ def _required_primary_reviewers(reviewer_groups: list[dict[str, Any]]) -> list[s
             continue
         for reviewer in primary:
             name = str(reviewer).strip()
-            if name == "mergeguez_review" and name not in reviewers:
+            if name in REQUIRED_REVIEWER_NAMES and name not in reviewers:
                 reviewers.append(name)
     return reviewers
 
@@ -81,23 +81,24 @@ def _primary_reviewer_group_gate(reviewer_groups: list[dict[str, Any]]) -> tuple
         if not group.get("required"):
             continue
         primary = group.get("primary", [])
-        if not isinstance(primary, list) or "mergeguez_review" not in primary:
+        if not isinstance(primary, list) or not REQUIRED_REVIEWER_NAMES.intersection(primary):
             continue
+        reviewer = "pullfrog_review" if "pullfrog_review" in primary else "mergeguez_review"
         group_name = str(group.get("name", "unknown"))
         primary_ready = group.get("primary_ready_sources", [])
-        if isinstance(primary_ready, list) and "mergeguez_review" in primary_ready:
-            checks.append(_check(f"reviewer_group_primary:{group_name}", "passed", "mergeguez_review"))
+        if isinstance(primary_ready, list) and reviewer in primary_ready:
+            checks.append(_check(f"reviewer_group_primary:{group_name}", "passed", reviewer))
             continue
         member_statuses = group.get("member_statuses", {})
         if not isinstance(member_statuses, dict):
             member_statuses = {}
-        mergeguez_status = str(member_statuses.get("mergeguez_review", "missing")).strip().lower()
-        detail = f"mergeguez_review={mergeguez_status or 'missing'}"
+        review_status = str(member_statuses.get(reviewer, "missing")).strip().lower()
+        detail = f"{reviewer}={review_status or 'missing'}"
         fallback_ready = group.get("fallback_ready_sources", [])
         if isinstance(fallback_ready, list) and fallback_ready:
             detail = f"{detail}; fallback_ready={','.join(str(item) for item in fallback_ready)}"
         blockers.append(
-            f"required reviewer group {group_name} needs primary mergeguez_review evidence before merge: {detail}"
+            f"required reviewer group {group_name} needs primary {reviewer} evidence before merge: {detail}"
         )
         checks.append(_check(f"reviewer_group_primary:{group_name}", "blocked", detail))
     return blockers, checks

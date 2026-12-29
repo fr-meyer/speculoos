@@ -1,54 +1,45 @@
 {
   "schema_version": "0.1",
   "requirements": {
-    "required_sources": ["local_validation", "github_checks"],
-    "optional_sources": ["self_managed", "mergeguez_review", "ponytail"],
+    "required_sources": [
+      "local_validation",
+      "github_checks"
+    ],
+    "optional_sources": [
+      "ponytail"
+    ],
     "reviewers": {
+      "pullfrog_review": {
+        "policy": "required"
+      },
       "self_managed": {
-        "policy": "optional"
+        "policy": "disabled"
       },
       "mergeguez_review": {
-        "policy": "optional"
+        "policy": "disabled"
       }
     },
     "reviewer_groups": {
       "required_pr_review": {
         "policy": "required",
-        "primary": ["mergeguez_review"],
-        "fallback_any_of": ["self_managed"],
-        "summary": "Mergeguez review evidence is the primary required PR-review source.",
-        "fallback_summary": "Self-managed evidence is accepted only as an emergency fallback when hosted Mergeguez review is unavailable."
+        "primary": [
+          "pullfrog_review"
+        ],
+        "fallback_any_of": [],
+        "summary": "Only a fresh exact-head Pullfrog review qualifies."
       }
     }
   },
   "sources": {
     "local_validation": {
       "kind": "local_validation",
-      "status": "passed",
-      "summary": "PR-282 reusable cockpit evidence passed 59 focused and 484 full tests, compileall, metadata parse, diff check, private-data scan, documentation sync, and a successful real cockpit-run dogfood attempt.",
-      "evidence_ref": "tmp/speculoos/runs/pr-282-cockpit-run-resume-evidence-dogfood/runs/focused-success/run.json",
-      "updated_at": "pr-282-cockpit-run-resume-evidence"
+      "status": "pending",
+      "summary": "Capture validation of the current candidate before integration."
     },
     "github_checks": {
       "kind": "github_checks",
       "status": "pending-live-read",
-      "summary": "Live GitHub checks must be read through the broker before merge execution.",
-      "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-282-cockpit-run-resume-evidence"
-    },
-    "self_managed": {
-      "kind": "self_managed",
-      "status": "pending",
-      "summary": "Ignored local self-managed reviewer artifact is the emergency fallback if hosted mergeguez_review evidence is unavailable.",
-      "evidence_ref": "tmp/speculoos/reviews/pr-282-cockpit-run-resume-evidence/self-managed-review.json",
-      "updated_at": "pr-282-cockpit-run-resume-evidence"
-    },
-    "mergeguez_review": {
-      "kind": "mergeguez_review",
-      "status": "pending-live-read",
-      "summary": "Live @mergeguez review evidence is the primary required reviewer source when exact-head and clean.",
-      "evidence_ref": "broker:mergeguez pr-state --json",
-      "updated_at": "pr-282-cockpit-run-resume-evidence"
+      "summary": "Read current independent GitHub checks from the broker before integration."
     },
     "ponytail": {
       "kind": "ponytail",
@@ -56,6 +47,11 @@
       "summary": "Native Ponytail simplicity evidence is optional for this feature branch.",
       "evidence_ref": "speculoos simplicity-check",
       "updated_at": "pr-282-cockpit-run-resume-evidence"
+    },
+    "pullfrog_review": {
+      "kind": "pullfrog_review",
+      "status": "pending-live-read",
+      "summary": "Verify the current base, head, Pullfrog workflow checks and review threads before merge."
     }
   }
 }

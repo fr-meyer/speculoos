@@ -359,7 +359,7 @@ def persist_dispatch_intent(
     try:
         fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
     except FileExistsError as exc:
-        read_flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        read_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
         existing_fd = os.open(name, read_flags, dir_fd=directory_fd)
         try:
             existing_stat = os.fstat(existing_fd)
@@ -398,7 +398,7 @@ def read_dispatch_intent(*, directory_fd: int, run_id: str) -> DispatchIntentRec
     _require_private_directory(directory_fd)
     if not isinstance(run_id, str) or not _RUN_ID_RE.fullmatch(run_id):
         raise ValueError("Workboard receipt run_id is invalid")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
     fd = os.open(f"{run_id}.json", flags, dir_fd=directory_fd)
     try:
         before = os.fstat(fd)

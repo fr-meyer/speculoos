@@ -953,9 +953,43 @@ is unchanged. A dirty or uncommitted task file cannot remove the committed gate.
 For required gates, the report includes the gate result plus the task metadata
 path, selected task id and captured HEAD. A launched run records that same
 preflight result in its private immutable per-run evidence and latest view.
-Cockpit currently accepts declared direct Boussole evidence; its CLI does not
-provide Moulinette's dynamic advisory bundle pins. Automatic model-evidence
-capture and advisory bundle support remain separate work.
+
+## Task model evidence
+
+`cockpit-plan`, `cockpit-run` and `request-review --reviewer pullfrog` accept
+`--boussole-evidence-sha256`, `--boussole-advisory-selection`,
+`--boussole-advisory-context-digest` and `--boussole-advisory-request-digest`
+together. The optional `--boussole-evidence` path override requires the same
+four pins. Use the context and request digests from `boussole resolve` at
+the captured HEAD. A CLI selection cannot override conflicting committed
+pins. Store dynamic files in the ignored `tmp/` directory to keep the
+Cockpit worktree clean. Direct evidence uses the declared path without CLI
+pins. If evidence includes an executor, it must match the actual adapter.
+
+For Pullfrog, place the independent declaration alongside the task's
+implementation gate. Both configurations must match their committed files.
+
+```yaml
+review_runtime_gate:
+  required: true
+  task: pr-236-runtime-gate-wiring
+  step: review
+  mode: review
+  boussole_profile: balanced
+  compagnon: pullfrog-review
+  boussole_evidence: tmp/review.json
+```
+
+When the declared gate succeeds, Cockpit records a
+`speculoos.model-selection.v1` receipt under `model_evidence` in the immutable
+run and latest view. It binds the selected profile, optional public model
+alias, selection id, SHA-256 of the checked evidence, task, head, executor,
+run id, attempt, command digest and outcome. Run verification recomputes the
+receipt against the saved gate and operation. Pullfrog reports bind their
+selection to the PR identity and request or readback operation. The
+`provider_invocation_verified` field remains false. A provider's actual model
+requires separate host attestation. No raw model output or credentials belong
+in a selection receipt.
 
 ## Compagnonnage Run Verification
 

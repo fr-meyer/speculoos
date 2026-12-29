@@ -21,6 +21,14 @@ class PublishReviewTests(unittest.TestCase):
         subprocess.run(["git", "init", "-b", "dev"], cwd=self.repo, check=True, stdout=subprocess.PIPE)
         subprocess.run(["git", "config", "user.email", "tests@example.invalid"], cwd=self.repo, check=True)
         subprocess.run(["git", "config", "user.name", "Speculoos Tests"], cwd=self.repo, check=True)
+        (self.repo / ".speculoos").mkdir()
+        self.manifest = self.repo / ".speculoos" / "manifest.yaml"
+        self.manifest.write_text(
+            "review_policy:\n  mergeguez_review: {policy: primary}\n"
+            "  required_pr_review: {primary: [mergeguez_review]}\n",
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "add", ".speculoos/manifest.yaml"], cwd=self.repo, check=True)
         (self.repo / "README.md").write_text("# test\n", encoding="utf-8")
         subprocess.run(["git", "add", "README.md"], cwd=self.repo, check=True)
         subprocess.run(["git", "commit", "-m", "initial"], cwd=self.repo, check=True, stdout=subprocess.PIPE)
@@ -88,6 +96,24 @@ class PublishReviewTests(unittest.TestCase):
             "reviewers": {},
             "reviews": {"errors": [], "pull_request_reviews": []},
         }
+
+    def test_retired_or_missing_review_policy_blocks_before_publication(self):
+        self.manifest.write_text(
+            "review_policy:\n  mergeguez_review: {policy: disabled}\n"
+            "  required_pr_review: {primary: [pullfrog_review]}\n",
+            encoding="utf-8",
+        )
+        for missing in (False, True):
+            if missing:
+                self.manifest.unlink()
+            with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()), \
+                    patch("speculoos.publish_review._run_text_command") as write:
+                code, result = self.run_publish_review(
+                    self.args(confirm_publish=True, confirm_request_review=True)
+                )
+            self.assertEqual(code, 1)
+            self.assertEqual(result["status"], "blocked")
+            write.assert_not_called()
 
     def test_dry_run_plans_without_writes(self) -> None:
         with patch("speculoos.publish_review.collect_publish_check", return_value=self.publish_check_ok()):

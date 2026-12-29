@@ -1,4 +1,4 @@
-"""First-class Mergeguez review request command."""
+"""Exact-head review request commands and legacy compatibility."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Any
 from .actors import load_actor_profiles
 from .github_pr_state import _author_payload, _broker_repo_alias, _mergeguez_evidence, _run_broker
 from .reporting import emit_report
+from .pullfrog_review import add_pullfrog_options as add_pullfrog_options, collect_pullfrog_review
 from .role_models import (
     binding_sha256,
     canonical_role_bindings,
@@ -129,6 +130,8 @@ def _run_mergeguez_review_request(
 
 
 def collect_request_review(args: Namespace) -> dict[str, Any]:
+    if getattr(args, "reviewer", None) == "pullfrog":
+        return collect_pullfrog_review(args)
     expected_base = _safe_text(getattr(args, "expected_base", None)) or args.base
     expected_head_branch = _safe_text(getattr(args, "expected_head_branch", None))
     expected_head_sha = _safe_text(getattr(args, "expected_head_sha", None)).lower()
@@ -145,6 +148,12 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
     request_result: dict[str, Any] = {}
+    if any(getattr(args, field, None) is not None for field in (
+        "pullfrog_receipt", "pullfrog_receipt_sha256", "expected_base_sha",
+        "boussole_evidence_file", "boussole_evidence_sha256", "boussole_advisory_selection",
+        "boussole_advisory_context_digest", "boussole_advisory_request_digest",
+    )):
+        blockers.append("legacy review cannot honor Pullfrog or task evidence options")
     review_binding = canonical_role_bindings("tmux")["review_model"]
     review_binding_record = sanitize_binding(review_binding)
     review_binding_record["sha256"] = binding_sha256(review_binding)

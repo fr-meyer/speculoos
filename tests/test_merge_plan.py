@@ -277,6 +277,28 @@ github:
             }
         return payload
 
+    def test_pullfrog_policy_blocks_legacy_and_self_review_even_after_manifest_deletion(self) -> None:
+        repo = self.make_repo()
+        self.write_review_evidence(repo, mergeguez_status="approved", reviewer_group=True,
+                                   include_self_managed=True)
+        manifest = repo / ".speculoos/manifest.yaml"
+        manifest.write_text(
+            "review_policy:\n  pullfrog_review: {policy: primary}\n"
+            "  required_pr_review: {primary: [pullfrog_review]}\n", encoding="utf-8",
+        )
+        git(repo, "add", ".speculoos/manifest.yaml")
+        git(repo, "commit", "-m", "Pullfrog required")
+        payload = self.broker_payload(include_mergeguez_reviewer=True, mergeguez_status="approved")
+        for removed in (False, True):
+            if removed:
+                manifest.unlink()
+            with patch("speculoos.github_pr_state._run_broker", return_value=(payload, None)):
+                code, result = self.run_merge_plan(self.args(repo, live_check=True))
+            self.assertEqual(code, 1)
+            self.assertEqual(result["facts"]["review_evidence"], "blocked")
+            self.assertIn("needs primary pullfrog_review", " ".join(result["blockers"]))
+            self.assertFalse(result["auto_merge"]["eligible"])
+
     def test_plans_merge_without_writes(self) -> None:
         exit_code, report = self.run_merge_plan(self.args(self.make_repo()))
         self.assertEqual(exit_code, 0)

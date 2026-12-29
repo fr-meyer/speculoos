@@ -18,6 +18,18 @@ Initial scope:
 The current dry-run/read-only helper parity is summarized in
 `docs/loop-command-parity.md`.
 
+## Run a project locally
+
+On the development branch, [Ritournelle](docs/local-lane-execution.md) can now
+reserve a conflict-free batch, start trusted local processes in separate Git
+worktrees and test a detached integration candidate. The default is a dry run.
+An exact confirmation enables local execution. A successful batch can feed
+dependent work without moving `dev`. The final candidate still needs review.
+
+Use [Workboard recovery](docs/workboard-bridge.md) to check verified transport
+or correlate a private saved intent. The recovery command never sends another
+dispatch or releases capacity.
+
 ## Independent CI bootstrap (source checkpoint only)
 
 The C03 [CI policy and executor core](.ci/README.md) adds versioned suites, trusted
@@ -32,27 +44,17 @@ Pullfrog is the sole intended AI reviewer. The committed manifest now disables
 Mergeguez review and self-managed fallback. The publication/merge broker is not
 review authority; publication or merge capability does not authorize an AI review.
 
-The Pullfrog request adapter is not implemented in this CLI yet. The retained
-Mergeguez request adapter and role/model schema are legacy compatibility surfaces,
-not a working substitute. On this repository's current manifest, the old request
-is blocked before any broker/provider call. Other repositories' explicit legacy
-fixtures remain testable; this change does not migrate their policies silently.
-Do not invent a `--reviewer pullfrog` command or claim a hosted Pullfrog receipt.
-Cloud-backend integration and exact-head acceptance remain separate work.
+The [Pullfrog adapter](docs/pullfrog-review.md) binds the task, repository,
+PR, base and head to a broker request. Readback requires an independently
+pinned workflow receipt and corroborating live GitHub checks and review. It
+grants no merge authority. The host must separately allowlist the repository
+and qualify the default-branch workflow. This checkout contains no hosted
+qualification or review receipt.
 
-`docs/mergeguez-pr-command-protocol.md` and old review records are historical
-protocol evidence. They are retained, not active reviewer instructions. Existing
-publication/merge adapters remain separately scope-gated; Pullfrog's review verdict
-never substitutes for explicit human merge approval.
-
-The role-model contract preserves the old code/fix and review binding grammar;
-its schema status does not enable a provider. The manifest is the current request-
-admission policy and fails closed on the retired reviewer. Qualified cloud worker
-adapters, rather than the legacy tmux/Composer binding, are the target architecture.
-Historical actor/branch review aliases also remain compatibility metadata, not
-evidence of an active Pullfrog adapter. Backend integration must migrate those
-aliases before managed execution; the task delivery boundary forbids inheriting
-the old automatic integration policy.
+The older Mergeguez request and role schema remain for legacy compatibility.
+The manifest blocks their use for review here. The combined legacy
+`publish-review` checks reviewer policy before pushing a branch or creating a
+PR. Historical protocol and actor aliases confer no publication authority.
 
 ## Install
 
@@ -95,7 +97,7 @@ distribution decision and the package-index deferral policy.
 ./.venv/bin/speculoos artifact validate --kind feuilleton --file .speculoos/feuilletons/example.yaml --json
 ./.venv/bin/speculoos self-review-evidence --repo . --artifact tmp/speculoos/reviews/pr-072/self-managed-review.json --expected-head-sha <sha> --json
 # Current manifest blocks the retired request-review adapter before any broker call.
-# No Pullfrog request command is advertised until its backend exists.
+# See docs/pullfrog-review.md for exact-head request and receipt examples.
 # publish-review is a legacy workflow surface; do not request its retired review lane.
 # A supported publication path still requires explicit publication authority.
 ./.venv/bin/speculoos merge-plan --repo . --task pr-222-example --pr 222 --expected-base dev --expected-head-branch speculoos/pr-222-example --expected-head-sha <sha> --self-review-artifact tmp/speculoos/reviews/pr-222/self-managed-review.json --live-check --json
@@ -279,6 +281,9 @@ null unless local git supplied a matching tag object, and the report names its
 evidence source.
 
 ## Self-Managed Reviewer Evidence
+
+This compatibility command is for other policies. Speculoos itself requires
+Pullfrog and refuses self-managed review as an alternative.
 
 `self-review-evidence` validates an ignored local reviewer artifact and returns
 the normalized `self_managed` evidence source that `review-evidence` and
@@ -464,12 +469,13 @@ worktrees, branch checkouts elsewhere, supported branch/worktree strategies,
 and the default release-flow rule: feature PRs target `dev`, while release and
 promotion PRs target `main`.
 
-The runtime roadmap is to turn Boussole and Compagnonnage from advisory metadata
-into enforceable contracts: each workflow step can require a model profile, an
-executor profile, and matching evidence before its output counts. The committed
-`.speculoos/role-models.yaml` contract now binds `code_model` and `fix_model` to
-Cursor Composer 2.5 standard/non-Fast in tmux sessions and binds `review_model`
-to the existing primary Mergeguez review policy. Cursor execution fails closed
+Cockpit and Pullfrog use separate committed task gates. Each gate accepts
+direct evidence or an advisory selection with all four external pins. Runs
+capture the checked selection, evidence digest and operation in a
+[model receipt](docs/artifact-schemas.md#task-model-evidence).
+The legacy `.speculoos/role-models.yaml` contract binds `code_model` and
+`fix_model` to Cursor Composer 2.5 standard in tmux sessions. Its old review role
+cannot satisfy the current manifest. Cursor execution fails closed
 until repo-contained sanitized evidence identifies an exact current CLI catalog
 entry, proves `variant: standard` and `fast: false`, and matches the catalog and
 entry SHA-256 digests. Private host command material remains outside the

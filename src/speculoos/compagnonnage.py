@@ -17,13 +17,15 @@ from .cockpit_evidence import read_cockpit_run_evidence, validate_cockpit_run_ev
 from .reporting import emit_report
 from .status import collect_status
 
-COMPAGNONNAGE_MODES = (
+REQUIRED_MODES = (
     "planning",
     "implementation_handoff",
     "validation",
     "review_fix",
     "fallback",
 )
+
+COMPAGNONNAGE_MODES = (*REQUIRED_MODES, "review")
 
 DEFAULT_COMPAGNONNAGE_FILE = ".speculoos/compagnonnage.yaml"
 PERMISSION_TIERS = {"read_only", "local_command", "agent_handoff", "manual"}
@@ -237,7 +239,7 @@ def _validate_config(config: object) -> tuple[dict[str, str], list[str], list[st
 
     configured_modes = _list(config.get("required_modes"))
     facts["compagnonnage_required_mode_count"] = str(len(configured_modes)) if configured_modes else "missing"
-    missing_required = [mode for mode in COMPAGNONNAGE_MODES if mode not in configured_modes]
+    missing_required = [mode for mode in REQUIRED_MODES if mode not in configured_modes]
     if missing_required:
         blockers.append(f"Compagnonnage required_modes missing: {', '.join(missing_required)}")
         checks.append(_check("compagnonnage_required_modes", "blocked", ", ".join(missing_required)))
@@ -377,7 +379,7 @@ def collect_compagnonnage_list(args: Namespace) -> dict[str, Any]:
         "blockers": loaded["blockers"],
         "checks": loaded["checks"],
         "profiles": profiles,
-        "required_modes": list(COMPAGNONNAGE_MODES),
+        "required_modes": list(REQUIRED_MODES),
     }
 
 
