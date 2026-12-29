@@ -146,6 +146,9 @@ def _build_recovery_parser(parser, add_common_repo_options):
     parser.add_argument("--project", dest="project_id")
     parser.add_argument("--receipt-directory")
     parser.add_argument("--reservation-lease")
+    parser.add_argument("--owner-evidence-sha256", help=(
+        "Independently verified digest of the producer's private <run-id>.owner.json export."
+    ))
     parser.add_argument("--apply", action="store_true", help="Persist verified correlation only.")
     parser.add_argument("--confirm", dest="confirmation")
     parser.add_argument("--json", action="store_true")

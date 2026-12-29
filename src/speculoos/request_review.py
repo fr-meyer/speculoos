@@ -148,7 +148,7 @@ def collect_request_review(args: Namespace) -> dict[str, Any]:
     blockers: list[str] = []
     checks: list[dict[str, str]] = []
     request_result: dict[str, Any] = {}
-    if any(getattr(args, field, None) is not None for field in (
+    if getattr(args, "check_review_threads", False) or any(getattr(args, field, None) is not None for field in (
         "pullfrog_receipt", "pullfrog_receipt_sha256", "expected_base_sha",
         "boussole_evidence_file", "boussole_evidence_sha256", "boussole_advisory_selection",
         "boussole_advisory_context_digest", "boussole_advisory_request_digest",

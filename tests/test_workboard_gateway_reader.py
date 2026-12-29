@@ -149,17 +149,35 @@ class RecoveryTransportTests(unittest.TestCase):
         self.assertNotIn("card-1", json.dumps(result))
         self.assertNotIn("boot-1", json.dumps(result))
 
-    def test_fifo_is_rejected_before_receipt_read(self):
+    def test_nonregular_receipts_never_block_or_read_content(self):
         import os
         import tempfile
         from speculoos.workboard_receipt import read_dispatch_intent
+        from speculoos.worker_owner_export import PinnedOwnerExport
+
+        original_open = os.open
+
+        def checked_open(path, flags, **kwargs):
+            # A regression must fail the test, not hang waiting for a FIFO writer.
+            self.assertTrue(flags & os.O_NONBLOCK)
+            self.assertTrue(flags & os.O_NOFOLLOW)
+            return original_open(path, flags, **kwargs)
+
         with tempfile.TemporaryDirectory() as directory:
             fd = os.open(directory, os.O_DIRECTORY | os.O_RDONLY)
             try:
-                run_id = "wb-" + "a" * 40
-                os.mkfifo(os.path.join(directory, run_id + ".json"), mode=0o600)
-                with self.assertRaises(PermissionError):
-                    read_dispatch_intent(directory_fd=fd, run_id=run_id)
+                fifo, folder = ("wb-" + value * 40 for value in ("a", "b"))
+                for suffix in (".json", ".owner.json"):
+                    os.mkfifo(os.path.join(directory, fifo + suffix), mode=0o600)
+                    os.mkdir(folder + suffix, mode=0o700, dir_fd=fd)
+                with patch.object(os, "open", side_effect=checked_open), patch.object(os, "pread") as read:
+                    for run_id in (fifo, folder):
+                        with self.subTest(run=run_id):
+                            with self.assertRaisesRegex(PermissionError, "unsafe"):
+                                read_dispatch_intent(directory_fd=fd, run_id=run_id)
+                            with self.assertRaisesRegex(PermissionError, "unsafe"):
+                                PinnedOwnerExport(fd, run_id, "a" * 64).verify()
+                    read.assert_not_called()
             finally:
                 os.close(fd)
 

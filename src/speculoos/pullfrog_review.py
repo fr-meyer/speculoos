@@ -21,6 +21,7 @@ from .boussole import (
 from .committed_artifact import load_committed_mapping
 from .github_pr_state import _broker_repo_alias, _run_broker
 from .model_evidence import capture_model_evidence
+from .pullfrog_threads import ThreadReadError, inspect_review_threads
 from .runtime_gate import collect_task_runtime_gate, recheck_task_runtime_gate_head
 from .task_metadata import canonical_payload_sha256
 
@@ -36,6 +37,8 @@ _GATE_NAME = "pullfrog-review-gate"
 
 def add_pullfrog_options(parser: ArgumentParser) -> None:
     parser.add_argument("--reviewer", choices=("mergeguez", "pullfrog"), default="mergeguez")
+    parser.add_argument("--check-review-threads", action="store_true",
+                        help="Only observe review threads and exact refs via GitHub CLI. Never dispatch.")
     parser.add_argument("--expected-base-sha", help="Exact PR base commit for Pullfrog.")
     parser.add_argument("--pullfrog-receipt", help="Read back a Pullfrog workflow gate receipt without dispatch.")
     parser.add_argument("--pullfrog-receipt-sha256", help="Independently pinned digest of the receipt bytes.")
@@ -267,10 +270,14 @@ def collect_pullfrog_review(args: Namespace) -> dict[str, Any]:
     ):
         blockers.append("Pullfrog needs a supported repository, exact PR, base and head refs and SHAs, without force or project token")
         return report
+    threads_only = getattr(args, "check_review_threads", False)
+    if threads_only and (args.confirm_request or reading):
+        blockers.append("--check-review-threads is a separate read-only observation")
+        return report
     if reading and (args.confirm_request or not args.pullfrog_receipt or not _digest(args.pullfrog_receipt_sha256)):
         blockers.append("Pullfrog readback requires a receipt and external SHA-256 without confirmation")
         return report
-    if not reading and bool(args.dry_run) == bool(args.confirm_request):
+    if not reading and not threads_only and bool(args.dry_run) == bool(args.confirm_request):
         blockers.append("Pullfrog request needs exactly one of --dry-run or --confirm-request")
         return report
 
@@ -302,6 +309,25 @@ def collect_pullfrog_review(args: Namespace) -> dict[str, Any]:
             receipt = _strict_json(raw)
         if not receipt:
             blockers.append("Pullfrog receipt is unreadable, invalid or does not match its digest")
+            return report
+
+    if reading or threads_only:
+        try:
+            snapshot = inspect_review_threads(slug, int(number_text), base, base_sha, branch, head)
+        except ThreadReadError as exc:
+            blockers.append(str(exc))
+            return report
+        report["review_threads"] = snapshot
+        if snapshot["unresolved_pullfrog_count"]:
+            blockers.append("unresolved Pullfrog review threads remain")
+            return report
+        if reading and snapshot["draft"]:
+            blockers.append("a draft PR cannot validate a completed review receipt")
+            return report
+        if threads_only:
+            recheck_task_runtime_gate_head(repo, task_gate, blockers, checks, label="review")
+            if not blockers:
+                report["status"] = "ok"
             return report
 
     payload, error = _run_broker(args, number_text)

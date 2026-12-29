@@ -16,6 +16,7 @@ import yaml
 
 from .artifacts import ID_RE
 from .conflict_reservations import ConflictGraph, build_conflict_graph
+from .git_safety import reject_context_overrides
 from .parallel_reservations import (
     ReservationEvent,
     ReservationLedger,
@@ -194,6 +195,7 @@ def collect_parallel_reservation_step(
         raise ValueError("parallel reservation project id must be slug-safe")
     if event.kind == "release":
         raise ValueError("parallel reservation release requires a verified-stop adapter")
+    reject_context_overrides()
     blockers: list[str] = []
     loaded = _load_project_envelope(repo, project_id, blockers)
     _fail_if_blocked(blockers)
@@ -348,6 +350,7 @@ def collect_parallel_launch_binding(
     read_launch: Callable[[], WorkboardLaunchReadback],
     verify_receipt: Callable[[], None],
     observe: Callable[[WorkboardLaunchReadback], dict[str, Any]] | None = None,
+    owner_export_sha256: str | None = None,
     apply: bool = False,
     confirmation: str | None = None,
 ) -> dict[str, Any]:
@@ -358,6 +361,7 @@ def collect_parallel_launch_binding(
     """
     if not isinstance(project_id, str) or not ID_RE.fullmatch(project_id):
         raise ValueError("parallel launch project id must be slug-safe")
+    reject_context_overrides()
     blockers: list[str] = []
     loaded = _load_project_envelope(repo, project_id, blockers)
     _fail_if_blocked(blockers)
@@ -386,6 +390,7 @@ def collect_parallel_launch_binding(
     launch = read_launch()
 
     def verify_current() -> None:
+        reject_context_overrides()
         current = _load_project_envelope(repo, project_id, blockers)
         _fail_if_blocked(blockers)
         if current is None or current[1] != expected_content:
@@ -471,6 +476,12 @@ def collect_parallel_launch_binding(
     new_content = _serialize_json(revised)
     plan_sha256 = hashlib.sha256(new_content).hexdigest()
     written = False
+    if owner_export_sha256 is not None:
+        if observe is None or binding["observation"]["worker"] is None:
+            raise ValueError("owner export requires verified worker correlation")
+        plan_sha256 = canonical_payload_sha256({
+            "journal_sha256": plan_sha256, "owner_export_sha256": owner_export_sha256,
+        })
     if apply:
         if confirmation != plan_sha256:
             raise ValueError("parallel launch apply requires the exact dry-run confirmation")
@@ -480,6 +491,7 @@ def collect_parallel_launch_binding(
             fresh = read_launch()
             if fresh != launch or observe(fresh) != binding["observation"]:
                 raise ValueError("parallel launch observation changed before commit")
+        reject_context_overrides()
         written, transaction_blockers = _transactional_replace_journal(
             repo, project_id, expected_content, new_content, before_commit=verify_current,
         )

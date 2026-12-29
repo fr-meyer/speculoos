@@ -392,12 +392,19 @@ class LocalRun:
 
         def check_candidate():
             ensure_current()
-            if (_git(target, "rev-parse", "HEAD").decode().strip() != head
+            # A checkout can attach a branch without changing the commit or
+            # dirtying a file. Never merge into, or certify, that branch.
+            observed = _git(target, "rev-parse", "--show-toplevel", "--absolute-git-dir",
+                            "HEAD", "--symbolic-full-name", "HEAD").splitlines()
+            if (not os.path.samestat(location, target.lstat())
+                    or observed != [os.fsencode(target), git_dir, head.encode(), b"HEAD"]
                     or _git(target, "status", "--porcelain=v1", "-z", "-uall")):
                 raise LaneError("candidate changed during verification")
 
         ensure_current()
         _git(self.repo, "worktree", "add", "--detach", str(target), head)
+        location = target.lstat()
+        git_dir = _git(target, "rev-parse", "--absolute-git-dir").rstrip(b"\n")
         for key in sorted(results):
             check_candidate()
             incoming = results[key]["head_sha"]

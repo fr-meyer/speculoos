@@ -24,12 +24,30 @@ class GitContext:
 
 
 def reject_context_overrides() -> None:
-    """A journal must belong to the selected checkout, regardless of the caller's environment."""
+    """Reject redirected checkouts. Git subprocesses must still use scrubbed_git_environment."""
     if any(key.upper().startswith((
         "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
-        "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_", "GIT_REPLACE_", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_OBJECT_DIRECTORY", "GIT_REPLACE_", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     )) for key in os.environ):
         raise ValueError("Git context overrides are not permitted")
+    # Isolated runners can disable global configuration and supply HTTP or
+    # credential helpers. Never read helper values or forward these settings.
+    config = {key for key in os.environ if key.upper().startswith("GIT_CONFIG_")}
+    for name, disabled in (
+        ("GIT_CONFIG_GLOBAL", os.devnull), ("GIT_CONFIG_SYSTEM", os.devnull),
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+    ):
+        if os.environ.get(name) == disabled:
+            config.discard(name)
+    if not config:
+        return
+    count = sum(key.startswith("GIT_CONFIG_KEY_") for key in config)
+    if os.environ.get("GIT_CONFIG_COUNT") != str(count) or len(config) != 1 + 2 * count:
+        raise ValueError("Git context overrides are not permitted")
+    for index in range(count):
+        key, value = f"GIT_CONFIG_KEY_{index}", f"GIT_CONFIG_VALUE_{index}"
+        if value not in config or not os.environ.get(key, "").lower().startswith(("http.", "credential.")):
+            raise ValueError("Git context overrides are not permitted")
 
 
 def scrubbed_git_environment(

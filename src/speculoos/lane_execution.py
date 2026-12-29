@@ -145,11 +145,28 @@ def _command(argv: tuple[str, ...]) -> tuple[str, ...]:
     return argv
 
 
+def _check_stop(should_stop: Callable[[], bool] | None, label: str) -> None:
+    if should_stop is None:
+        return
+    try:
+        stopped = should_stop()
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+        raise LaneError(f"{label} stop state unavailable") from None
+    if stopped is not False:
+        raise LaneError(f"{label} cancelled")
+
+
 def _run(
     lane: Path, argv: tuple[str, ...], seconds: float, label: str, task_id: str,
     on_started: Callable[[str], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> None:
+    # A cancellation may arrive after authorization, while verifying the
+    # receipt or worktree. Do not spawn a process to observe a pending stop.
+    deadline = time.monotonic() + seconds
+    _check_stop(should_stop, label)
+    if time.monotonic() >= deadline:
+        raise LaneError(f"{label} timed out")
     # No user/provider environment, command text, process output or prompts in evidence.
     with subprocess.Popen(
         argv, cwd=lane, start_new_session=True, stdin=subprocess.DEVNULL,
@@ -157,16 +174,14 @@ def _run(
         env={"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C",
              "PYTHONDONTWRITEBYTECODE": "1", "SPECULOOS_TASK_ID": task_id},
     ) as child:
-        deadline = time.monotonic() + seconds
         try:
             if on_started is not None:
                 on_started(task_id)
             while True:
+                _check_stop(should_stop, label)
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(argv, seconds)
-                if should_stop is not None and should_stop():
-                    raise LaneError(f"{label} cancelled")
                 try:
                     code = child.wait(timeout=min(remaining, 0.5) if should_stop else remaining)
                     break
@@ -316,6 +331,7 @@ def execute_lane(
             remaining()
             if authorize(action, paths) is not True:
                 raise LaneError(f"lane authorization denied for {action}")
+            _check_stop(should_stop, action)
             remaining()
 
         source, error = discover_git_context(repo)
@@ -406,6 +422,7 @@ def execute_lane(
                     raise LaneError("untracked files appeared before commit")
                 _git(lane, "diff", "--quiet", "--no-ext-diff")
                 verify()
+                _check_stop(should_stop, "commit")
                 remaining()
                 _git(lane, "update-ref", f"refs/heads/{branch}", head, base)
                 _head(lane, branch, head)

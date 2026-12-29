@@ -50,7 +50,7 @@ test surfaces.
 | replay-safe reducer step | `speculoos ritournelle step` | replays the Git-private append-only journal into reducer state, recomputes the immutable project plan, verifies the exact bound base commit, revalidates selected task-contract path/bytes/schema/identity/branch bindings, and dry-runs at most one typed transition with `step_plan_sha256`; apply appends exactly one event after `--confirm` while preserving journal mode `0600` and exact prior-byte checks; stops automatic advancement on stale base or contract drift, foreign active lease, pause, cancel, manual gate, timeout, or exhausted limits; rejects malformed/duplicate/out-of-order events during replay and never starts workers, worktrees, branches, publication, review, merge, or external writes |
 | bounded Ritournelle supervisor | `speculoos ritournelle run` | plans by default. [Confirmed local execution](local-lane-execution.md) uses one journal, bounded parallel workers, optional feature commits and mandatory detached integration validation. |
 | local controls | `speculoos ritournelle run --project ID --control status` | read status or watch one change. Pause, resume, prioritize, cancel and kill switch require a separate confirmation. |
-| Workboard recovery | `speculoos ritournelle recover` | [Probe a card or reconcile a saved intent](workboard-bridge.md) against the installed Gateway. Only correlation may be persisted. |
+| Workboard recovery | `speculoos ritournelle recover` | [Probe a card or correlate a saved intent and worker owner](workboard-bridge.md) against the installed Gateway. Only correlation may be persisted. |
 | review-task draft | `speculoos loupe draft` | emits a proposed Loupe review-task artifact without writing it |
 | review-task run | `speculoos loupe run` | reads a Loupe artifact and emits a categorized no-write review report |
 | review-task handoff | `speculoos loupe handoff` | selects explicit findings for a no-write future Reprise handoff |
@@ -115,7 +115,7 @@ test surfaces.
 | user_api merge planning | `speculoos merge-plan --pr <n> --expected-head-sha <sha> --actor user_api` | dry-run merge planner ported; no auth or merge execution |
 | review evidence readiness | `speculoos review-evidence --json` | read-only local evidence model ported |
 | retired reviewer trigger | `speculoos review-trigger` | disabled compatibility command |
-| exact-head review | `speculoos request-review --reviewer pullfrog` | [Verify a pinned receipt or submit one confirmed broker request](pullfrog-review.md). The committed policy rejects legacy requests. |
+| exact-head review | `speculoos request-review --reviewer pullfrog` | [Inspect live review threads, verify a pinned receipt or submit one confirmed broker request](pullfrog-review.md). The committed policy rejects legacy requests. |
 | app-bot review evidence | `@mergeguez review` / `mergeguez_review` | protocol documented in `docs/mergeguez-pr-command-protocol.md`; Speculoos consumes exact-head broker evidence from hosted Mergeguez reviews, check runs, or statuses |
 | simplicity review evidence | `speculoos simplicity-check --json` | optional Ponytail-style warn-only over-engineering evidence |
 | ready frontier scheduler | `speculoos ritournelle ready-frontier --json` (planned CLI surface) | deterministic dependency/conflict/resource/budget selection with explicit starvation and blocker reasons; no dispatch |

@@ -12,12 +12,52 @@ from speculoos.git_safety import (
     discover_git_context,
     git_command,
     popen_git,
+    reject_context_overrides,
     run_git,
     scrubbed_git_environment,
 )
 
 
 class GitSafetyTests(unittest.TestCase):
+    def test_journal_allows_isolated_transport_config_but_never_forwards_it(self):
+        from speculoos import ritournelle
+
+        ambient = {
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "credential.https://example.invalid/.helper",
+            "GIT_CONFIG_VALUE_0": "unused",
+            "GIT_CONFIG_KEY_1": "http.https://example.invalid/.followRedirects",
+            "GIT_CONFIG_VALUE_1": "false",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        with patch.dict(os.environ, ambient, clear=True), patch("speculoos.ritournelle.subprocess.run") as run:
+            reject_context_overrides()
+            ritournelle._git(Path("/repo"), "rev-parse", "--git-dir")
+        argv = run.call_args.args[0]
+        self.assertIn("--no-replace-objects", argv)
+        env = run.call_args.kwargs["env"]
+        self.assertEqual({key for key in env if key.startswith("GIT_CONFIG_")},
+                         {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"})
+        self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+        self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+
+    def test_journal_rejects_redirects_and_unrecognized_or_incomplete_config(self):
+        for ambient in (
+            {"GIT_CONFIG_GLOBAL": "/other/config"},
+            {"GIT_CONFIG_PARAMETERS": "core.worktree=/other"},
+            {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.worktree",
+             "GIT_CONFIG_VALUE_0": "/other"},
+            {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper"},
+            {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_1": "http.followRedirects",
+             "GIT_CONFIG_VALUE_1": "false"},
+            {"GIT_CONFIG_COUNT": "0", "GIT_WORK_TREE": "/other"},
+            {"git_common_dir": "/other"},
+        ):
+            with self.subTest(keys=sorted(ambient)), patch.dict(os.environ, ambient, clear=True):
+                with self.assertRaisesRegex(ValueError, "Git context overrides"):
+                    reject_context_overrides()
+
     def make_repo(self) -> Path:
         self.tempdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tempdir.cleanup)

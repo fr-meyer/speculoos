@@ -31,15 +31,36 @@ A timeout, malformed response or ambiguous dispatch requires reconciliation
 through that journal. There is no forced retry. A broker acceptance returns
 `requested` and no review verdict.
 
+## Inspect current review threads
+
+Replace `--dry-run` in the preview command with `--check-review-threads`.
+This runs a read-only GitHub GraphQL query through an authenticated `gh` for
+`github.com`. It needs neither the broker nor a workflow receipt. Each page
+must match the open PR, both repositories, branch names and commit SHAs.
+The command accepts up to five pages of 100 threads each, at most 256 KiB
+per page, with a 30-second query budget. Missing access, incomplete pages
+and changes to the observed refs or thread count block the result.
+
+`review_threads` reports the draft flag, total and unresolved thread counts,
+the number of unresolved threads opened by Pullfrog, and a digest of the
+thread metadata. The query excludes comment bodies. An unresolved Pullfrog
+thread blocks the observation even if GitHub marks the diff outdated.
+The root comment must identify the Pullfrog bot by login and account ID
+`226033991`. A draft can be inspected. A successful inspection provides
+no review verdict or merge permission.
+
 ## Check the result
 
 Replace `--dry-run` with both `--pullfrog-receipt "$receipt"` and
 `--pullfrog-receipt-sha256 "$verified_digest"`. Obtain the digest independently
 from the trusted workflow. The file must be a regular UTF-8 JSON file with
-no symlink components and at most 64 KiB. This mode never dispatches.
+no symlink components and at most 64 KiB. This mode also runs the live
+thread inspection above and reads current broker state. It never dispatches.
 
 A passing observation requires all of the following.
 
+- The PR is ready for review and the live inspection finds no unresolved
+  Pullfrog threads, including any opened since the workflow ran.
 - The protected `pullfrog-review-authority-gate.v1` receipt contains a clean
   `pullfrog-review-contract.v3` exact-workflow result with no findings,
   blockers or unresolved Pullfrog threads.

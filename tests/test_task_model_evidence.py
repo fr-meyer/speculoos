@@ -190,6 +190,38 @@ class TaskEvidenceTests(unittest.TestCase):
             self.assertIn("four non-empty", out.getvalue())
             self.assertFalse((self.repo / "tmp/refused").exists())
 
+    def test_thread_check_never_requests_or_claims_a_review(self):
+        args = self.review_args("--check-review-threads")
+        with patch.object(pf, "inspect_review_threads", return_value={
+            "draft": True, "unresolved_pullfrog_count": 0,
+        }) as inspect, patch.object(pf, "_run_broker") as read, patch.object(pf, "_request") as send:
+            result = collect_request_review(args)
+            self.assertEqual(result["status"], "ok", result["blockers"])
+            self.assertNotIn("review_evidence", result)
+            self.assertFalse(result["merge_authorized"])
+            args.confirm_request = True
+            self.assertEqual(collect_request_review(args)["status"], "blocked")
+            inspect.assert_called_once()
+            read.assert_not_called()
+            send.assert_not_called()
+
+    def test_receipt_does_not_override_unresolved_threads_or_a_draft(self):
+        live = self.live()
+        path = self.repo / "tmp/old-receipt.json"
+        path.write_text(json.dumps(self.receipt(live)), encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        args = self.review_args("--pullfrog-receipt", str(path), "--pullfrog-receipt-sha256", digest)
+        for draft, count, reason in ((False, 1, "unresolved Pullfrog"), (True, 0, "draft PR")):
+            with patch.object(pf, "inspect_review_threads", return_value={
+                "draft": draft, "unresolved_pullfrog_count": count,
+            }), patch.object(pf, "_run_broker") as read, patch.object(pf, "_request") as send:
+                result = collect_request_review(args)
+                self.assertEqual(result["status"], "blocked")
+                self.assertIn(reason, " ".join(result["blockers"]))
+                self.assertNotIn("review_evidence", result)
+                read.assert_not_called()
+                send.assert_not_called()
+
     def test_pullfrog_pinned_gate_matches_current_head_and_never_dispatches(self):
         live = self.live()
         receipt = self.receipt(live)
@@ -197,7 +229,9 @@ class TaskEvidenceTests(unittest.TestCase):
         path.write_text(json.dumps(receipt), encoding="utf-8")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         args = self.review_args("--pullfrog-receipt", str(path), "--pullfrog-receipt-sha256", digest)
-        with patch.object(pf, "_run_broker", return_value=(live, None)), patch.object(pf, "_request") as send:
+        with patch.object(pf, "inspect_review_threads", return_value={
+            "draft": False, "unresolved_pullfrog_count": 0,
+        }), patch.object(pf, "_run_broker", return_value=(live, None)), patch.object(pf, "_request") as send:
             report = collect_request_review(args)
             send.assert_not_called()
         self.assertEqual(report["status"], "ok", report["blockers"])

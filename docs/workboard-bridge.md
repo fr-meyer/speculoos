@@ -335,3 +335,39 @@ The default prints a sanitized plan. After inspection, repeat with
 same journal and receipt. The CLI has no physical owner writer, dispatch,
 release or worker output admission operation. Missing producer evidence must
 be resolved with the service owner.
+
+### Correlate a retained owner export
+
+When the trusted dispatch producer has retained the original admission and an
+atomic state-reader reply, the saved-intent command can check both against a
+fresh verified Gateway read. Place the producer's private export at
+`<run-id>.owner.json` beside the original receipt in the owned, private
+receipt directory. Supply its exact SHA-256 through an independent trusted
+channel. Computing the pin from an unverified file cannot authenticate it.
+Leave this option off when no producer export exists. The probe mode rejects
+owner exports.
+
+```sh
+speculoos ritournelle recover --project "$PROJECT" --run-id "$RUN_ID" \
+  --receipt-directory "$PRIVATE_RECEIPTS" --reservation-lease "$LEASE" \
+  --container "$GATEWAY" --image-id "$PINNED_IMAGE" \
+  --owner-evidence-sha256 "$VERIFIED_OWNER_DIGEST" --json
+```
+
+The export must be a private, singly linked regular file of at most 512 KiB.
+It contains one UTF-8 JSON object with exactly three keys.
+
+| Field | Producer data |
+| --- | --- |
+| `schema_version` | `speculoos-worker-owner/v1` |
+| `admission` | The complete `WorkerAdmission` record from the dispatch producer, including an ordered `predecessors` array. Use an empty array for an initial launch. |
+| `reply` | The successful `nodeWorker.turnJournalSnapshot` state-reader reply with `ok` and `sourceAdmitted` true and a single `snapshot` containing the matching `turn` and `owner`. |
+
+Recheck the dry-run result before supplying `--apply --confirm "$DIGEST"`.
+The confirmation covers the proposed journal and the pinned export. Recovery
+rereads both the export and Gateway before writing and checks the file again
+during the journal transaction. A stale boot, missing turn, owner mismatch,
+changed export or dropped owner binding blocks the write. The result reports
+`pinned_historical_export` when correlation succeeds. The export describes
+the association at observation time. Only the worker owner can establish
+current process state and safe cleanup.

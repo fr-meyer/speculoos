@@ -12,6 +12,7 @@ from .parallel_reservations import ReservationPolicy
 from .ritournelle import _load_project_envelope
 from .task_metadata import canonical_payload_sha256
 from .workboard_dispatch import reconcile_workboard_dispatch
+from .worker_owner_export import PinnedOwnerExport
 from .workboard_gateway_reader import GatewayReadIncompatible, VerifiedGatewayRunsReader
 
 
@@ -35,15 +36,21 @@ def _reconcile(args, reader):
         raise ValueError("expected canonical receipt directory")
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
+        owner = None
+        if args.owner_evidence_sha256 is not None:
+            owner = PinnedOwnerExport(fd, args.run_id, args.owner_evidence_sha256)
+            owner.verify()
         result = reconcile_workboard_dispatch(
             repo, project_id=args.project_id, reservation_policy=policy,
             reservation_lease_id=args.reservation_lease, receipt_directory_fd=fd,
-            run_id=args.run_id, reader=reader, apply=args.apply, confirmation=args.confirmation,
+            run_id=args.run_id, reader=reader, owner_reader=owner,
+            apply=args.apply, confirmation=args.confirmation,
         )
     finally:
         os.close(fd)
     return {key: result[key] for key in (
         "status", "written", "launch_phase", "binding_sha256", "confirmation", "pending", "blockers",
+        "worker_owner_correlated",
     ) if key in result}
 
 
@@ -58,13 +65,15 @@ def collect_recovery(args):
         )
         if args.probe_card is not None:
             if any((args.apply, args.confirmation, args.project_id, args.receipt_directory,
-                    args.reservation_lease, args.run_id)):
+                    args.reservation_lease, args.run_id, args.owner_evidence_sha256 is not None)):
                 raise ValueError("probe cannot apply or use saved-intent arguments")
             _, evidence = reader.read_card_runs_with_evidence(args.probe_card)
             report.update(status="ok", transport_verified=True, correlation_performed=False,
                           transport_sha256=canonical_payload_sha256(vars(evidence)))
         else:
             report.update(_reconcile(args, reader))
+            if report.get("worker_owner_correlated"):
+                report["owner_evidence"] = "pinned_historical_export"
     except GatewayReadIncompatible as error:
         report["blockers"] = [str(error)]
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, AttributeError):

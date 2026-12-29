@@ -16,7 +16,7 @@ from typing import Any, Mapping, Protocol
 from .task_metadata import HEX_SHA256_RE, canonical_payload_sha256
 from .workboard_gateway_reader import AuthenticatedGatewayRead, _AUTH_METHODS, _IMAGE_RE
 from .workboard_readback import WorkboardLaunchReadback, _positive_text
-from .workboard_receipt import DispatchIntentReceipt
+from .workboard_receipt import DispatchIntentReceipt, _unique_json_object
 
 _TERMINAL = ("completed", "cancelled", "failed", "interrupted")
 _MODES = ("owned-anchor", "process-group", "linux-subreaper", "windows-job")
@@ -130,7 +130,7 @@ def _lineage(admission: WorkerAdmission) -> list[dict[str, Any]]:
         if row.get("state") != "completed" or not isinstance(result, str) or len(result) > 65536:
             raise ValueError("worker owner rearm requires an actual predecessor receipt")
         try:
-            reason = json.loads(result)
+            reason = json.loads(result, object_pairs_hook=_unique_json_object)
         except (ValueError, RecursionError):
             raise ValueError("worker owner predecessor result is invalid") from None
         if (

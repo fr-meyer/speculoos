@@ -100,13 +100,12 @@ class RequestReviewTests(unittest.TestCase):
         broker.assert_not_called()
 
     def test_pullfrog_evidence_cannot_be_routed_to_legacy_request(self):
-        with patch("speculoos.request_review._run_broker") as broker:
-            code, result = self.run_request_review(
-                self.args(confirm_request=True, pullfrog_receipt="gate.json")
-            )
-        self.assertEqual(code, 1)
-        self.assertIn("cannot honor", " ".join(result["blockers"]))
-        broker.assert_not_called()
+        for option in ({"pullfrog_receipt": "gate.json"}, {"check_review_threads": True}):
+            with patch("speculoos.request_review._run_broker") as broker:
+                code, result = self.run_request_review(self.args(confirm_request=True, **option))
+                self.assertEqual(code, 1)
+                self.assertIn("cannot honor", " ".join(result["blockers"]))
+                broker.assert_not_called()
 
     def test_pullfrog_request_refuses_unpinned_base_before_broker_read(self):
         from speculoos.cli import build_parser

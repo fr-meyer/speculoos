@@ -23,6 +23,7 @@ except ImportError:  # pragma: no cover - unavailable on non-POSIX platforms
     fcntl = None  # type: ignore[assignment]
 
 from .artifacts import ID_RE, is_safe_branch_alias, validate_artifact
+from .git_safety import scrubbed_git_environment
 from .reporting import emit_report
 from .ritournelle_core import ActiveLease, ReducerState, SelectedTask
 from .ritournelle_execution import propose_lease_transition
@@ -160,7 +161,8 @@ def _string_list(value: object) -> list[str]:
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", str(repo), *args],
+        env=scrubbed_git_environment(),
         check=False,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

@@ -392,14 +392,16 @@ def persist_dispatch_intent(
     return receipt
 
 
-def read_dispatch_intent(*, directory_fd: int, run_id: str) -> DispatchIntentReceipt:
-    """Read an exact private intent for ledger reconciliation, without dispatching."""
+def _read_private_record(directory_fd: int, run_id: str, *, owner_export: bool = False) -> bytes:
+    """Read a single bounded record relative to the held receipt directory."""
 
     _require_private_directory(directory_fd)
     if not isinstance(run_id, str) or not _RUN_ID_RE.fullmatch(run_id):
         raise ValueError("Workboard receipt run_id is invalid")
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
-    fd = os.open(f"{run_id}.json", flags, dir_fd=directory_fd)
+    filename = f"{run_id}.owner.json" if owner_export else f"{run_id}.json"
+    limit = 512 * 1024 if owner_export else MAX_RECEIPT_BYTES
+    fd = os.open(filename, flags, dir_fd=directory_fd)
     try:
         before = os.fstat(fd)
         if (
@@ -407,15 +409,22 @@ def read_dispatch_intent(*, directory_fd: int, run_id: str) -> DispatchIntentRec
             or before.st_uid != os.geteuid()
             or before.st_nlink != 1
             or before.st_mode & 0o077
-            or not 1 <= before.st_size <= MAX_RECEIPT_BYTES
+            or not 1 <= before.st_size <= limit
         ):
             raise PermissionError("Workboard receipt file is unsafe")
-        raw = os.pread(fd, MAX_RECEIPT_BYTES + 1, 0)
+        raw = os.pread(fd, limit + 1, 0)
         after = os.fstat(fd)
         if len(raw) != before.st_size or _file_identity(before) != _file_identity(after):
             raise PermissionError("Workboard receipt changed during read")
     finally:
         os.close(fd)
+    return raw
+
+
+def read_dispatch_intent(*, directory_fd: int, run_id: str) -> DispatchIntentReceipt:
+    """Read an exact private intent for ledger reconciliation, without dispatching."""
+
+    raw = _read_private_record(directory_fd, run_id)
     try:
         payload = json.loads(
             raw, object_pairs_hook=_unique_json_object,

@@ -178,14 +178,47 @@ class LocalSupervisorTests(unittest.TestCase):
         self.assertEqual(len(result["active_task_ids"]), 3)
         self.assertIsNone(self.collect()["confirmation"])
 
+    def test_attached_checkout_at_same_sha_preserves_only_the_previous_batch(self):
+        self.project(dependent=True)
+        self.config["full_validation"].append([sys.executable, "-c", """
+from pathlib import Path
+import subprocess
+if Path('src/fourth.py').exists():
+    subprocess.run(['git', 'switch', '-c', 'unexpected-attachment'], check=True)
+"""])
+        self.config_path.write_text(json.dumps(self.config))
+        result = self.apply()
+        self.assertEqual(result["stop_reason"], "validation_failed", result)
+        self.assertEqual(len(result["integrated_task_ids"]), 3)
+        self.assertEqual(len(result["batches"]), 1)
+        self.assertEqual(result["candidate_sha"], result["batches"][0]["candidate_sha"])
+        self.assertEqual(result["active_task_ids"], ["pr-104-fourth"])
+        saved = self.journal.read_bytes()
+        replay = self.collect("--apply", "--confirm", "0" * 64)
+        self.assertFalse(replay["writes"])
+        self.assertFalse(replay["started_task_ids"])
+        self.assertEqual(replay["active_task_ids"], result["active_task_ids"])
+        self.assertEqual(self.journal.read_bytes(), saved)
+        self.assertEqual(fixture.git(self.repo, "rev-parse", "dev").stdout.strip(), self.base)
+
     def test_live_cancel_stops_an_owned_process_group_and_prevents_replay(self):
         from speculoos.lane_execution import LaneError, _run
         with tempfile.TemporaryDirectory() as work:
             observed = []
             with self.assertRaisesRegex(LaneError, "cancelled"):
                 _run(Path(work), (sys.executable, "-c", "import time; time.sleep(15)"),
-                     30, "worker", "first", observed.append, lambda: True)
+                     30, "worker", "first", observed.append, lambda: bool(observed))
             self.assertEqual(observed, ["first"])
+
+    def test_pending_stop_or_spent_deadline_never_starts_a_process(self):
+        from speculoos.lane_execution import LaneError, _run
+
+        with tempfile.TemporaryDirectory() as work, patch("speculoos.lane_execution.subprocess.Popen") as launch:
+            for seconds, stopped in ((30, True), (0, False), (30, None)):
+                with self.subTest(seconds=seconds, stopped=stopped), self.assertRaises(LaneError):
+                    _run(Path(work), (sys.executable, "-c", "pass"), seconds, "worker", "first",
+                         should_stop=lambda stop=stopped: stop)
+            launch.assert_not_called()
 
     def test_no_start_after_process_creation_failure(self):
         self.project()

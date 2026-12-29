@@ -164,6 +164,120 @@ class OwnerJournalTests(unittest.TestCase):
             self.assertNotIn(self.gateway.boot_id, json.dumps(applied))
             self.assertFalse(applied["release_authorized"])
 
+    def owner_export(self, *, raw=None):
+        from dataclasses import asdict
+        from speculoos.cli import build_parser
+        p = self.project
+        self.export_path = p.receipt_directory / (p.run_id + ".owner.json")
+        if raw is None:
+            raw = json.dumps({
+                "schema_version": "speculoos-worker-owner/v1",
+                "admission": asdict(self.owner.admission),
+                "reply": {
+                    "ok": True, "type": "nodeWorker.turnJournalSnapshot",
+                    "sourceAdmitted": True, "snapshot": self.owner.snapshot,
+                },
+            }).encode()
+        self.export_path.write_bytes(raw)
+        self.export_path.chmod(0o600)
+        return build_parser().parse_args([
+            "ritournelle", "recover", "--repo", str(p.repo), "--project", "project",
+            "--container", "gateway", "--image-id", self.gateway.image_id,
+            "--run-id", p.run_id, "--receipt-directory", str(p.receipt_directory.resolve()),
+            "--reservation-lease", p.reservation_lease_id, "--json",
+            "--owner-evidence-sha256", hashlib.sha256(raw).hexdigest(),
+        ])
+
+    def test_private_owner_export_cli_plan_commit_replay_and_no_downgrade(self):
+        from speculoos.workboard_recovery import collect_recovery
+        p = self.project
+        before = p.journal_path.read_bytes()
+        with patch.object(VerifiedGatewayRunsReader, "read_card_runs_with_evidence",
+                          return_value=(self.runs, self.gateway)):
+            args = self.owner_export()
+            dry = collect_recovery(args)
+            self.assertEqual(dry["status"], "planned", dry)
+            self.assertEqual(dry["owner_evidence"], "pinned_historical_export")
+            self.assertEqual(before, p.journal_path.read_bytes())
+            # Even a changed export producing the same reduced identity needs a new confirmation.
+            other = self.owner_export(raw=self.export_path.read_bytes() + b"\n")
+            other.apply, other.confirmation = True, dry["confirmation"]
+            self.assertEqual(collect_recovery(other)["status"], "blocked")
+            self.assertEqual(before, p.journal_path.read_bytes())
+            args = self.owner_export()
+            args.apply, args.confirmation = True, dry["confirmation"]
+            applied = collect_recovery(args)
+            self.assertTrue(applied["written"], applied)
+            self.assertTrue(applied["worker_owner_correlated"])
+            self.assertEqual(p.saved()["launch_bindings"][0]["observation"]["worker"]["rearm_index"], 1)
+            saved = p.journal_path.read_bytes()
+            replay = collect_recovery(args)
+            self.assertEqual(replay["status"], "replayed")
+            self.assertFalse(replay["written"])
+            args.owner_evidence_sha256 = None
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+            self.assertEqual(saved, p.journal_path.read_bytes())
+            self.assertEqual(len(p.writer.dispatched), 1)
+            for output in (dry, applied, replay):
+                for flag in ("redispatch_performed", "release_authorized", "worker_output_admitted"):
+                    self.assertFalse(output[flag])
+                for sensitive in ("sensitive-result", "private-diagnostic", "node-boot", p.run_id):
+                    self.assertNotIn(sensitive, json.dumps(output))
+
+    def test_owner_export_drift_during_authenticated_recheck_preserves_hold(self):
+        from speculoos.workboard_recovery import collect_recovery
+        args = self.owner_export()
+        before = self.project.journal_path.read_bytes()
+        reads = 0
+
+        def gateway(*unused):
+            nonlocal reads
+            reads += 1
+            if reads == 3:
+                self.export_path.write_bytes(b"{}")
+            return self.runs, self.gateway
+
+        with patch.object(VerifiedGatewayRunsReader, "read_card_runs_with_evidence", side_effect=gateway):
+            dry = collect_recovery(args)
+            args.apply, args.confirmation = True, dry["confirmation"]
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+        self.assertEqual(reads, 3)
+        self.assertEqual(before, self.project.journal_path.read_bytes())
+
+    def test_untrusted_or_unbound_export_never_substitutes_for_producer(self):
+        from speculoos.workboard_recovery import collect_recovery
+        before = self.project.journal_path.read_bytes()
+        args = self.owner_export()
+        raw = self.export_path.read_bytes()
+        with patch.object(VerifiedGatewayRunsReader, "read_card_runs_with_evidence",
+                          return_value=(self.runs, self.gateway)):
+            for changed in (
+                raw.replace(b'"sourceAdmitted": true', b'"sourceAdmitted": 1'),
+                raw.replace(b'"ok": true', b'"ok": false, "ok": true'),
+                raw.replace(b'nodeWorker.turnJournalSnapshot', b'nodeWorker.turn.get'),
+                raw.replace(b'"turn":', b'"pruned":'),
+                raw.replace(b'"gateway-boot"', b'"stale-boot"'),
+                raw.replace(b'"ownerLaunchId": "warm-physical-launch"', b'"ownerLaunchId": "other"'),
+                raw.replace(b'"predecessors": [', b'"predecessors": [false,'),
+                b"[" * 2000, raw + b" " * 524288,
+            ):
+                self.assertNotEqual(raw, changed)
+                self.assertEqual(collect_recovery(self.owner_export(raw=changed))["status"], "blocked")
+            self.owner_export()
+            self.export_path.chmod(0o644)
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+            target = self.export_path.with_suffix(".priv")
+            self.export_path.rename(target)
+            target.chmod(0o600)
+            self.export_path.symlink_to(target)
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+            self.export_path.unlink()
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+            args.probe_card = "card"
+            args.run_id = args.receipt_directory = args.reservation_lease = args.project_id = None
+            self.assertEqual(collect_recovery(args)["status"], "blocked")
+        self.assertEqual(before, self.project.journal_path.read_bytes())
+
     def test_first_turn_without_rearm_or_container(self):
         admitted = self.owner.admission.admitted
         self.owner.admission = replace(

@@ -23,6 +23,7 @@ from . import workspace_descriptors
 from .task_metadata import HEX_SHA256_RE, TASK_ID_RE, canonical_payload_sha256
 from .worker_pool import WorkerPoolPlan
 from .worker_owner import WorkerOwnerReader, observe_worker_owner
+from .worker_owner_export import PinnedOwnerExport
 from .parallel_reservation_journal import collect_parallel_launch_binding
 from .parallel_reservations import ReservationPolicy
 from .workboard_readback import inspect_workboard_launch
@@ -411,7 +412,11 @@ def reconcile_workboard_dispatch(
     try:
         receipt = read_dispatch_intent(directory_fd=receipt_fd, run_id=run_id)
 
+        export = owner_reader if isinstance(owner_reader, PinnedOwnerExport) else None
+
         def verify_receipt() -> None:
+            if export is not None:
+                export.verify()
             current = read_dispatch_intent(directory_fd=receipt_fd, run_id=run_id)
             if current != receipt:
                 raise ValueError("Workboard dispatch intent changed during readback")
@@ -439,6 +444,7 @@ def reconcile_workboard_dispatch(
             receipt=receipt, reservation_lease_id=reservation_lease_id,
             read_launch=read_launch, verify_receipt=verify_receipt,
             observe=observe if verified else None,
+            owner_export_sha256=export.sha256 if export is not None else None,
             apply=apply, confirmation=confirmation,
         )
         if isinstance(reader, VerifiedGatewayRunsReader):
