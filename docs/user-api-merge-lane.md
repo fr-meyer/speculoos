@@ -221,8 +221,43 @@ speculoos merge-execute \
   --json
 ```
 
-For release promotion PRs, add `--release-pr` and use the exact release base and
-integration head, for example `--expected-base main --expected-head-branch dev`.
+### Release promotions
+
+Use `--release-pr` on both the plan and execution. Run the plan from a clean
+`dev` checkout with current remote-tracking refs and complete history.
+
+```bash
+speculoos merge-plan --release-pr --live-check --dry-run \
+  --repo-slug owner/repo --pr 123 --actor user_api \
+  --expected-base main --expected-head-branch dev \
+  --expected-head-sha <40-char-dev-sha> --json
+```
+
+The manifest must identify the same repository, integration branch and stable
+branch (`main` or `master`). The matching actor policy must explicitly select
+`dev`, the stable base and `user_api`, with automatic merging and branch
+deletion disabled. Use a merge commit to preserve integration history.
+
+The read-only broker must confirm the open, same-repository PR and ready
+checks with an empty error list. Each reported check run must be complete
+on the exact head with a successful, neutral or skipped conclusion. Legacy
+commit statuses must agree with the summary. GitHub's pending state for
+zero legacy contexts is valid when no contexts are reported.
+
+The checked-out commit and `origin/dev` must match the live head,
+and the tracked stable branch must match the live base. The stable tip must
+be an ancestor of `dev` or a previous promotion merge whose second parent
+is the unique common ancestor and has the same tree as the stable tip.
+Missing evidence, local changes or divergence block promotion.
+
+These checks establish that the promotion introduces no new branch commits.
+Earlier integration merges and historical commits retain their recorded
+attribution. The configured author still has to match the manifest. Ordinary
+feature validation and merge plans keep their existing commit identity checks.
+The execution step repeats the live checks and still requires exact approval,
+review, CI and the normal post-merge verification.
+
+### Post-merge metadata
 
 When the task has a valid `post_merge_expected` contract, `merge-execute`
 requests the repo-local `.speculoos` metadata commit by default so operators do

@@ -1,12 +1,12 @@
 schema_version: 0.1
 project: Speculoos
 workflow: speculoos-v1
-canonical_task: autonomous-local-execution
+canonical_task: release-attribution
 repository:
   upstream: null
   fork: fr-meyer/speculoos
   base_branch: dev
-  working_branch: speculoos/pr-autonomous-local-execution
+  working_branch: speculoos/pr-release-attribution
   default_branch: main
 status:
   phase: review
@@ -89,12 +89,12 @@ surfaces:
     file: .speculoos/surfaces/github.yaml
   github_pull_request:
     enabled: true
-    status: open
+    status: planned
     base_branch: dev
-    head_branch: speculoos/pr-autonomous-local-execution
+    head_branch: speculoos/pr-release-attribution
     default_branch: main
     stacked_on_pull_request: null
-    pull_request: 345
+    pull_request: null
     head_sha: null
     head_sha_source: live-pr-head
   vibe_kanban:
@@ -120,8 +120,8 @@ gates:
     - tests-pass
     - private-data-check-pass
     - review-policy-recorded
-current_task: autonomous-local-execution
+current_task: release-attribution
 next_task: workboard-dispatch-reconcile-v1
-current_task_metadata: .speculoos/tasks/autonomous-local-execution.yaml
+current_task_metadata: .speculoos/tasks/release-attribution.yaml
 role_model_contract: .speculoos/role-models.yaml
 surfaces_local_only: false
