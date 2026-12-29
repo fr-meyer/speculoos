@@ -41,6 +41,46 @@ from .task_metadata import (
 class LaneError(ValueError):
     """A local lane failed closed. Its worktree and spent receipt are retained."""
 
+    def __init__(self, message: str, *, reason: str = "verification_failed", stage: str = "dispatch"):
+        super().__init__(message)
+        self.stage = stage
+        self.reason = reason
+
+
+_STAGES = {
+    "dispatch", "contract", "source", "location", "prepare_lane", "verify_worktree",
+    "receipt", "execute_worker", "snapshot", "validate", "recheck_source", "commit",
+}
+_REASONS = {
+    "verification_failed", "git_failed", "workspace_conflict", "attempt_spent", "receipt_changed",
+    "deadline", "authorization_denied", "stop_unavailable", "cancelled", "process_failed",
+    "observation_failed", "descendants_running", "io_failed", "unverified_stop",
+}
+
+
+def valid_lane_failure(value: Any) -> bool:
+    return (
+        isinstance(value, dict) and set(value) == {"stage", "reason"}
+        and type(value["stage"]) is str and value["stage"] in _STAGES
+        and type(value["reason"]) is str and value["reason"] in _REASONS
+    )
+
+
+def lane_failure(error: Exception) -> dict[str, str]:
+    """Only known codes may enter a journal. Never include an exception message."""
+    reason = "verification_failed"
+    if isinstance(error, LaneError):
+        diagnostic = {"stage": error.stage, "reason": error.reason}
+        if valid_lane_failure(diagnostic):
+            return diagnostic
+    elif isinstance(error, subprocess.TimeoutExpired):
+        reason = "deadline"
+    elif isinstance(error, OSError):
+        reason = "io_failed"
+    elif isinstance(error, subprocess.SubprocessError):
+        reason = "process_failed"
+    return {"stage": "dispatch", "reason": reason}
+
 
 def _git(root: Path, *args: str, index: Path | None = None) -> bytes:
     env = scrubbed_git_environment()
@@ -55,7 +95,7 @@ def _git(root: Path, *args: str, index: Path | None = None) -> bytes:
         timeout=30, check=False,
     )
     if result.returncode:
-        raise LaneError(f"lane git {args[0]} failed")
+        raise LaneError(f"lane git {args[0]} failed", reason="git_failed")
     return result.stdout
 
 
@@ -87,14 +127,31 @@ def _project(repo: Path, task: dict[str, Any]) -> str:
 
 def _location(repo: Path, workspace: Path) -> Path:
     if not workspace.is_absolute() or ".." in workspace.parts or os.path.lexists(workspace):
-        raise LaneError("lane requires a new absolute worktree path")
+        raise LaneError("lane requires a new absolute worktree path", reason="workspace_conflict")
     target = workspace.parent.resolve(strict=True) / workspace.name
     for entry in _git(repo, "worktree", "list", "--porcelain", "-z").split(b"\0"):
         if entry.startswith(b"worktree "):
             existing = Path(os.fsdecode(entry[9:])).resolve()
             if target.is_relative_to(existing) or existing.is_relative_to(target):
-                raise LaneError("lane path overlaps another worktree")
+                raise LaneError("lane path overlaps another worktree", reason="workspace_conflict")
     return target
+
+
+def _add_worktree(repo: Path, target: Path, base: str, *, branch: str | None = None) -> os.stat_result:
+    # Git accepts a pre-existing empty directory. Claim this one exclusively
+    # after authorization, before allowing Git to create even a branch.
+    try:
+        target.mkdir(mode=0o700)
+    except FileExistsError:
+        raise LaneError("lane worktree path already claimed", reason="workspace_conflict") from None
+    location = target.lstat()
+    if not stat.S_ISDIR(location.st_mode) or target.resolve(strict=True) != target:
+        raise LaneError("lane workspace changed", reason="workspace_conflict")
+    mode = ("--detach",) if branch is None else ("--no-track", "-b", branch)
+    _git(repo, "worktree", "add", *mode, str(target), base)
+    if not os.path.samestat(location, target.lstat()):
+        raise LaneError("lane workspace changed", reason="workspace_conflict")
+    return location
 
 
 def _in_scope(path: str, allowed: tuple[str, ...]) -> bool:
@@ -151,9 +208,9 @@ def _check_stop(should_stop: Callable[[], bool] | None, label: str) -> None:
     try:
         stopped = should_stop()
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
-        raise LaneError(f"{label} stop state unavailable") from None
+        raise LaneError(f"{label} stop state unavailable", reason="stop_unavailable") from None
     if stopped is not False:
-        raise LaneError(f"{label} cancelled")
+        raise LaneError(f"{label} cancelled", reason="cancelled")
 
 
 def _run(
@@ -166,7 +223,7 @@ def _run(
     deadline = time.monotonic() + seconds
     _check_stop(should_stop, label)
     if time.monotonic() >= deadline:
-        raise LaneError(f"{label} timed out")
+        raise LaneError(f"{label} timed out", reason="deadline")
     # No user/provider environment, command text, process output or prompts in evidence.
     with subprocess.Popen(
         argv, cwd=lane, start_new_session=True, stdin=subprocess.DEVNULL,
@@ -197,19 +254,19 @@ def _run(
                     pass
             child.wait()
             if isinstance(error, subprocess.TimeoutExpired):
-                raise LaneError(f"{label} timed out") from None
+                raise LaneError(f"{label} timed out", reason="deadline") from None
             if isinstance(error, LaneError):
                 raise
             if isinstance(error, Exception):
-                raise LaneError(f"{label} start observation failed") from None
+                raise LaneError(f"{label} start observation failed", reason="observation_failed") from None
             raise
         if code:
-            raise LaneError(f"{label} failed")
+            raise LaneError(f"{label} failed", reason="process_failed")
         try:
             os.killpg(child.pid, 0)
         except ProcessLookupError:
             return
-        raise LaneError(f"{label} left descendants running")
+        raise LaneError(f"{label} left descendants running", reason="descendants_running")
 
 
 def _receipt_path(git_dir: Path, project_id: str, task_id: str, attempt: int) -> Path:
@@ -229,7 +286,7 @@ def _spend(git_dir: Path, path: Path, receipt: dict[str, Any]) -> Iterator[Calla
             fd = os.open(path.name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                          0o600, dir_fd=parent)
         except FileExistsError:
-            raise LaneError("lane attempt already consumed") from None
+            raise LaneError("lane attempt already consumed", reason="attempt_spent") from None
         data = _serialize_json(receipt)
         with os.fdopen(fd, "w+b") as stream:
             stream.write(data)
@@ -246,7 +303,7 @@ def _spend(git_dir: Path, path: Path, receipt: dict[str, Any]) -> Iterator[Calla
                     or meta.st_nlink != 1 or stat.S_IMODE(meta.st_mode) != 0o600
                     or stream.read(len(data) + 1) != data
                 ):
-                    raise LaneError("spent lane receipt drifted")
+                    raise LaneError("spent lane receipt drifted", reason="receipt_changed")
 
             verify()
             yield verify
@@ -281,6 +338,7 @@ def execute_lane(
     and enforce budgets in authorize(). The callback is required even without
     auto-commit. No command grants review, publication or merge authority.
     """
+    stage = "contract"
     try:
         task = deepcopy(contract)
         if (
@@ -324,16 +382,17 @@ def execute_lane(
         def remaining() -> float:
             budget = min(deadline - time.monotonic(), expires_at - time.time())
             if budget <= 0:
-                raise LaneError("lane lease or deadline expired")
+                raise LaneError("lane lease or deadline expired", reason="deadline")
             return budget
 
         def require(action: str, paths: tuple[str, ...] = allowed) -> None:
             remaining()
             if authorize(action, paths) is not True:
-                raise LaneError(f"lane authorization denied for {action}")
+                raise LaneError(f"lane authorization denied for {action}", reason="authorization_denied")
             _check_stop(should_stop, action)
             remaining()
 
+        stage = "source"
         source, error = discover_git_context(repo)
         if source is None or error:
             raise LaneError("invalid source checkout")
@@ -351,14 +410,16 @@ def execute_lane(
         _git(repo, "merge-base", "--is-ancestor", source_head, base)
         receipt_path = _receipt_path(source.git_dir, task["project_id"], task_id, attempt)
         if os.path.lexists(receipt_path):
-            raise LaneError("lane attempt already consumed")
+            raise LaneError("lane attempt already consumed", stage="receipt", reason="attempt_spent")
+        stage = "location"
         lane = _location(repo, workspace)
+        stage = "prepare_lane"
         require("prepare_lane")
-        _git(repo, "worktree", "add", "--no-track", "-b", branch, str(lane), base)
+        location = _add_worktree(repo, lane, base, branch=branch)
+        stage = "verify_worktree"
         context, error = discover_git_context(lane)
         if context is None or error or context.root != lane:
             raise LaneError("could not resolve the prepared worktree")
-        location = lane.lstat()
 
         def check_lane() -> None:
             actual = _git(lane, "rev-parse", "--show-toplevel", "--absolute-git-dir",
@@ -388,14 +449,18 @@ def execute_lane(
         }
         if repair_digest:
             receipt.update(repair_sha256=repair_digest, repair_paths_sha256=canonical_payload_sha256(allowed))
+        stage = "receipt"
         with _spend(source.git_dir, receipt_path, receipt) as verify:
+            stage = "execute_worker"
             require("execute_worker")
             verify()
             check_lane()
             _run(lane, worker_argv, remaining(), "worker", task_id, on_started, should_stop)
+            stage = "snapshot"
             check_lane()
             tree, paths = _snapshot(lane, base, allowed)
             for command in validations:
+                stage = "validate"
                 require("validate", paths)
                 verify()
                 check_lane()
@@ -403,12 +468,14 @@ def execute_lane(
                 check_lane()
                 if _snapshot(lane, base, allowed) != (tree, paths):
                     raise LaneError("validation changed the candidate tree")
+            stage = "recheck_source"
             if _project(repo, task) != digest:
                 raise LaneError("source contract drifted")
             verify()
             remaining()
             head = base
             if auto_commit:
+                stage = "commit"
                 require("commit", paths)
                 check_lane()
                 if _snapshot(lane, base, allowed) != (tree, paths):
@@ -432,7 +499,12 @@ def execute_lane(
                 "receipt_sha256": canonical_payload_sha256(receipt), "worker_stopped": True,
                 "changed_paths": list(paths), "validation_count": len(validations),
             }
-    except LaneError:
+    except LaneError as error:
+        if error.stage == "dispatch":
+            error.stage = stage
         raise
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        raise LaneError("local lane input, source or runtime verification failed") from None
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        raise LaneError(
+            "local lane input, source or runtime verification failed",
+            stage=stage, reason=lane_failure(error)["reason"],
+        ) from None

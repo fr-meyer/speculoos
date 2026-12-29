@@ -116,12 +116,11 @@ binding upgrades a v1 reservation to v2. Verified Gateway observations upgrade
 v1 or v2 to v3. Acquire, renewal and expiry preserve and validate all existing
 bindings. A project under local execution cannot acquire Workboard reservations.
 
-The operational seam accepts `VerifiedGatewayRunsReader` for a fresh installed
-Gateway read. That reader pins the Docker image and container start, reads the
-worker namespace, then uses `gateway call --verified-read` for both namespace
-and `workboard.cards.runs` on the same Gateway boot with configured
-authentication and exactly `operator.read`. It rejects image, boot, namespace,
-destination, card and authentication drift. The v3 binding retains the observed
+Use `VerifiedGatewayRunsReader` for a fresh installed Gateway read. It pins
+the Docker image and container start and checks the worker namespace and
+`workboard.cards.runs` on the same authenticated Gateway boot with exactly
+`operator.read`. It rejects changes to the image, boot, namespace, endpoint,
+card or authentication method. The v3 binding retains the observed
 Gateway boot, worker namespace, image, container start and authentication
 method. It contains no credentials. Apply repeats the observation before
 entering the journal transaction. A change to that identity blocks replacement
@@ -321,8 +320,39 @@ requires a boot for namespace discovery reports
 namespace method reports `verified_workboard_runs_unavailable`. An ordinary
 card read never substitutes for either proof.
 
+### Choose a verified transport
+
+The default `--transport cli` uses `gateway call --verified-read` for both
+methods. Where the installed CLI supports only namespace verification,
+explicitly select the installed SDK instead.
+
+```sh
+speculoos ritournelle recover --transport sdk --probe-card "$CARD" \
+  --container "$GATEWAY" --image-id "$PINNED_IMAGE" --json
+```
+
+The SDK reader sends a fixed program over stdin to Node inside the pinned
+container. It uses the exported `openclaw/plugin-sdk/gateway-runtime`
+`GatewayClient` with read-only shared state and the client's existing local
+authentication. The client connects to `ws://127.0.0.1:18789`. Its authenticated
+hello must advertise both methods and grant exactly `operator.read` to the
+operator. The reader checks the boot and connection IDs before requesting the
+namespace. It then checks the namespace boot and requests only the selected
+card on that same connection. An optional `--expected-boot` must match.
+
+Both transports require the exact card ID and a list of at most 200 attempt
+objects. A connection change, failed proof, or unavailable method blocks the
+read. A busy Workboard store may return `workboard_database_locked`. Preserve
+the intent and hold, then repeat the probe once the store is available.
+There is no automatic fallback to a different transport or direct database
+read. A successful probe verifies transport only.
+
+### Correlate a saved intent
+
 For an existing private intent, use the original run ID, owned receipt directory,
 project and retained reservation lease. The policy comes from the journal.
+Use the same transport for planning, applying and replaying. Add
+`--transport sdk` to each command if the probe used the SDK.
 
 ```sh
 speculoos ritournelle recover --project "$PROJECT" --run-id "$RUN_ID" \

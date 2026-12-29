@@ -140,6 +140,7 @@ def _build_recovery_parser(parser, add_common_repo_options):
     parser.add_argument("--container", required=True, help="Pinned local Gateway container.")
     parser.add_argument("--image-id", required=True, help="Expected full Docker image digest.")
     parser.add_argument("--expected-boot", help="Independently verified Gateway boot identity.")
+    parser.add_argument("--transport", choices=("cli", "sdk"), default="cli", help="Verified Gateway reader (default: cli).")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--probe-card", help="Read-only transport check using a known card.")
     mode.add_argument("--run-id", help="Saved intent run id. Requires project, receipt directory and lease.")

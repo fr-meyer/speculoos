@@ -9,15 +9,17 @@ from pathlib import Path
 from unittest.mock import patch
 
 from speculoos.cli import build_parser
-from speculoos.local_supervisor import collect_local_run
+from speculoos.local_supervisor import LocalRun, collect_local_run
 from speculoos.policy_envelope import REQUIRED_MANUAL_STOP_GATES
 from speculoos.ritournelle import collect_project_init, collect_reducer_step
+from speculoos.task_metadata import canonical_payload_sha256
 from tests import test_ritournelle as fixture
 
 WORKER = """
 import os, sys, time
 from pathlib import Path
 name, barrier = sys.argv[1], Path(sys.argv[2])
+required = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 directory = Path('src')
 directory.mkdir(exist_ok=True)
 if name == 'fourth':
@@ -26,7 +28,7 @@ else:
     with (barrier / (name+'.started')).open('x') as marker:
         marker.write(str(os.getpid()))
     deadline = time.monotonic() + 45
-    while len(list(barrier.glob('*.started'))) < 3:
+    while len(list(barrier.glob('*.started'))) < required:
         if time.monotonic() >= deadline:
             raise SystemExit(1)
         time.sleep(0.02)
@@ -227,8 +229,59 @@ if Path('src/fourth.py').exists():
         self.assertEqual(report["started_task_ids"], [])
         self.assertEqual(report["stop_reason"], "uncertain")
         self.assertEqual(len(report["active_task_ids"]), 3)
+        self.assertEqual(report["lane_failures"], {
+            key: {"stage": "dispatch", "reason": "io_failed"} for key in report["active_task_ids"]
+        })
         self.assertEqual(self.collect(control="watch"), self.collect(control="status"))
         self.assertNotIn("private detail", json.dumps(report))
+        self.assertNotIn(b"private detail", self.journal.read_bytes())
+        journal = json.loads(self.journal.read_bytes())
+        state = journal["journal"]["local_execution"]
+        state["lane_failures"]["pr-101-first"]["reason"] = "private message"
+        del state["seal"]
+        state["seal"] = canonical_payload_sha256(state)
+        self.journal.write_text(json.dumps(journal))
+        with self.assertRaisesRegex(ValueError, "invalid local lane diagnostics"):
+            self.collect(control="status")
+
+    def test_contended_third_directory_is_not_adopted_and_all_holds_survive_restart(self):
+        self.project()
+        for argv in self.config["workers"].values():
+            argv.append("2")
+        self.config["auto_commit"] = False
+        self.config_path.write_text(json.dumps(self.config))
+        original = LocalRun.approved
+        third = "pr-103-third"
+        target = self.root / third
+
+        def race(run, key, action, paths, state):
+            allowed = original(run, key, action, paths, state)
+            if allowed and key == third and action == "prepare_lane":
+                # A different owner claims this path after the last preflight.
+                # Git itself would accept the existing empty directory.
+                target.mkdir()
+            return allowed
+
+        with patch.object(LocalRun, "approved", race):
+            result = self.apply()
+        self.assertEqual(result["started_task_ids"], ["pr-101-first", "pr-102-second"])
+        self.assertEqual(result["stop_reason"], "uncertain")
+        self.assertEqual(result["lane_failures"], {
+            third: {"stage": "prepare_lane", "reason": "workspace_conflict"},
+        })
+        self.assertEqual(list(target.iterdir()), [])
+        self.assertFalse(fixture.git(self.repo, "branch", "--list", "speculoos/" + third).stdout)
+        self.assertEqual(len(list(self.journal.parent.glob("lane-*.json"))), 2)
+        self.assertEqual(len(result["active_task_ids"]), 3)
+        self.assertFalse(result["integrated_task_ids"])
+        saved = self.journal.read_bytes()
+        replay = self.collect()
+        self.assertEqual(replay["lane_failures"], result["lane_failures"])
+        self.assertEqual(replay["active_task_ids"], result["active_task_ids"])
+        self.assertEqual(replay["started_task_ids"], [])
+        self.assertIsNone(replay["confirmation"])
+        self.assertEqual(saved, self.journal.read_bytes())
+        self.assertNotIn(str(self.root), json.dumps(result))
 
     def test_local_command_cannot_attest_provider_profile(self):
         self.project()

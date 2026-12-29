@@ -61,7 +61,7 @@ class TaskEvidenceTests(unittest.TestCase):
             "boussole_evidence": "tmp/model.json",
         }
         metadata = {
-            "id": TASK, "branch": BRANCH, "base_branch": "dev", "github": {"pull_request": 7},
+            "id": TASK, "branch": BRANCH, "base_branch": "dev", "base_sha": BASE, "github": {"pull_request": 7},
             "runtime_gate": gate, "review_runtime_gate": {
                 **gate, "step": "review", "mode": "review",
                 "compagnon": "pullfrog-review", "boussole_evidence": "tmp/review.json",
@@ -274,6 +274,18 @@ class TaskEvidenceTests(unittest.TestCase):
             self.assertFalse(pf._readback(live, identity, mutated))
         self.assertFalse(pf._strict_json(b'{"a":1,"a":2}'))
         self.assertFalse(pf._strict_json(b'{"a":NaN}'))
+
+    def test_ambiguous_task_or_different_pinned_base_blocks_before_broker(self):
+        for option, value in (("--task", f" {TASK} "), ("--expected-base-sha", "e" * 40)):
+            with (
+                self.subTest(option=option),
+                patch.object(pf, "_run_broker", return_value=(self.live(), None)) as read,
+                patch.object(pf, "_request", return_value={"dispatched": True}) as send,
+            ):
+                result = collect_request_review(self.review_args("--confirm-request", option, value))
+                self.assertEqual(result["status"], "blocked")
+                read.assert_not_called()
+                send.assert_not_called()
 
     def test_task_and_repository_drift_prevent_broker_writes(self):
         args = self.review_args("--confirm-request")

@@ -3,21 +3,26 @@ title: Run bounded local projects and reconcile verified worker evidence
 status: pending_review
 branch: speculoos/pr-autonomous-local-execution
 base_branch: dev
-base_sha: 2286b1966cd37fef935c7bcec5893a5ea24567ad
+base_sha: 4d7ee00dead88181311b444c18c74ac3136f6d26
+github:
+  pull_request: 345
 delivery_policy:
   mode: stop_after_review
-  reason: Private branch and PR only. Do not request hosted review, merge, deploy or clean up.
+  reason: Keep automatic delivery disabled. The owner separately authorized a manual dev merge of PR 345 after independent Codex review of the final commit and passing free public checks.
 scope:
   - Run local batches with trusted workers and isolate validation of the integrated candidate.
   - Bind recovery, model evidence and review to their current source identities.
-  - Carry forward the independent CI and reviewer-transition source checkpoints.
+  - Check live branch identities and preserve the separate independent CI and review contracts.
+  - Test the public PR head and integration commit independently on standard GitHub runners.
+  - Support an opt-in verified Workboard read without installing a Gateway patch.
 acceptance:
   - Three independent workers overlap and a fourth sees their validated output.
   - Dry runs, duplicate starts, failed validation and interrupted ownership preserve dev.
   - Receipt and policy drift block state changes, publication and legacy approval.
   - Saved intent readback cannot release capacity or initiate another dispatch.
+  - Neither public tests nor a local review can issue a Pullfrog or cloud runtime receipt.
 non_goals:
-  - Hosted qualification, production worker dispatch, service restarts, remote cleanup and release.
+  - Cloud runtime qualification, production worker dispatch, service restarts, remote cleanup and release.
   - Treating a local batch as an accepted GitHub integration or advancing live cards.
 validation:
   - python -m unittest discover -s tests -q

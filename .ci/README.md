@@ -1,4 +1,26 @@
-# Independent CI policy core — C03 source checkpoint
+# Public pull request tests
+
+The [GitHub workflow](../.github/workflows/speculoos-tests.yml) runs on public
+pull requests to `dev`. The two jobs fetch the advertised branch, PR head and
+temporary merge from public Git refs and verify the exact event commits and
+ordered merge parents. Each job builds the same test image from an immutable
+Python base image and checks wheel hashes before it receives project files.
+A Git bundle carries the selected commit and its history into the disposable
+container, which verifies the commit again before checkout. The
+container has no network access, repository token, checkout credentials or
+host mounts. The result job requires both jobs to succeed.
+
+To reproduce the test selection in a trusted checkout, install development
+dependencies and run `PYTHONPATH=src python scripts/ci/public_tests.py`.
+Every test must pass. The minimum counts include the review suites within
+the overall count. Failures, skipped tests and incomplete discovery block
+the result. See the workflow for the exact Linux environment.
+
+These regression checks provide feedback for human review. They cannot
+sign an independent CI receipt, select a trusted controller, qualify a
+runtime, request an AI review, dispatch work or merge a pull request.
+
+## Independent CI policy core
 
 This implements a versioned suite registry, deterministic change selection,
 separate head/integration semantics, strict context binding and fail-closed
@@ -46,7 +68,7 @@ qualified suites, never substituted for required unit or integration evidence.
 
 ## Bootstrap and acceptance still missing
 
-No workflow was enabled, no check made required, and no hosted success is claimed.
+No independent controller workflow or required repository check is configured here.
 No approved runtime qualification is recorded for this registry. Selecting or
 installing a runtime, using a hosted candidate lane, publishing workflows or consuming
 paid quota requires its own explicit scope authority.
@@ -69,7 +91,7 @@ empty qualification registry, invalid paths/schema and bool/int coercion.
 The standalone executor can run only already-trusted local tests until the runtime
 boundary is qualified. Never use local success as an independent hosted receipt.
 
-## Native metadata admission (unpublished source, not a test runner)
+## Native metadata admission
 
 The callable-only `independent-ci-admission-reusable.yml` is canonical under
 `templates/reusable-workflows/` with an identical local runtime copy. No trigger,

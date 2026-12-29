@@ -90,6 +90,24 @@ class RequestReviewTests(unittest.TestCase):
             exit_code = request_review_command(args)
         return exit_code, json.loads(stdout.getvalue())
 
+    def test_legacy_request_cannot_ignore_explicit_task(self):
+        from speculoos.cli import build_parser
+
+        args = build_parser().parse_args([
+            "request-review", "--repo", str(self.legacy_repo), "--pr", "41",
+            "--expected-head-sha", "a" * 40, "--task", "missing-task",
+            "--confirm-request", "--json",
+        ])
+        with (
+            patch("speculoos.request_review._run_broker", return_value=(self.broker_payload(), None)) as read,
+            patch("speculoos.request_review._run_mergeguez_review_request", return_value=({}, None)) as dispatch,
+        ):
+            code, report = self.run_request_review(args)
+        self.assertEqual(code, 1)
+        self.assertIn("cannot honor", " ".join(report["blockers"]))
+        read.assert_not_called()
+        dispatch.assert_not_called()
+
     def test_task_evidence_is_never_ignored_by_legacy_request(self):
         with patch("speculoos.request_review._run_broker") as broker:
             code, result = self.run_request_review(

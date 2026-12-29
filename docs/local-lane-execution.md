@@ -15,7 +15,10 @@ credentials. Review both the executable and any scripts or tests it loads.
 2. Each planned episode needs an explicit v0.2 contract, a `new-worktree` branch
    named `speculoos/<task_id>`, and exclusive reservations covering every allowed
    path. Set up an existing workspace parent outside all registered worktrees.
-   Individual lane directories and branches must be new.
+   Individual lane directories and branches must be new. After authorization,
+   the runner claims each lane or integration directory with exclusive creation
+   and verifies its identity across Git worktree setup. An empty directory
+   claimed by someone else blocks preparation.
 3. Supply worker argv with an absolute executable. Validation entries in the
    reviewed task contract are parsed as argv with POSIX quoting. Shell syntax
    such as pipes and redirects has no special meaning. No provider environment,
@@ -165,3 +168,11 @@ a pause, then confirm the refreshed execution plan. Cancel and `kill_switch`
 stop new admissions and interrupt owned foreground groups at the next poll.
 Unknown outcomes retain their holds. The deadline and lease remain finite,
 and replay never uses elapsed time alone as permission to start another worker.
+
+When a worker attempt fails, inspect `lane_failures` in the JSON report. Each
+affected task has a stage and a reason code. For example, `prepare_lane` and
+`workspace_conflict` mean another owner claimed the path before Git setup.
+An `uncertain` batch retains those codes for subsequent status reads. The
+report omits exception messages, command output and workspace paths. Use
+`started_task_ids` to see which launches this invocation observed. An empty
+list on restart does not establish that earlier workers stopped.

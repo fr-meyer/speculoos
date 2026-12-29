@@ -226,6 +226,7 @@ class PublishReviewTests(unittest.TestCase):
         self.assertEqual(report["facts"]["post_request_head_sha"], self.head_sha)
         self.assertEqual(broker_write.call_count, 2)
         request_review.assert_called_once()
+        self.assertIsNone(getattr(request_review.call_args.args[0], "task", None))
 
     def test_blocks_existing_pr_scope_before_push(self) -> None:
         bad_scope = self.pr_payload()

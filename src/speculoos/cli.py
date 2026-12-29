@@ -2642,7 +2642,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_common_repo_options(request_review_parser)
     add_task_evidence_options(request_review_parser)
-    request_review_parser.add_argument("--task", help="Bind review to committed task metadata at the exact PR head.")
+    request_review_parser.add_argument("--task", help="Bind Pullfrog review to committed task metadata at the exact PR head.")
     add_pullfrog_options(request_review_parser)
     request_review_parser.add_argument("--pr", help="GitHub pull request number.")
     request_review_parser.add_argument("--expected-head-sha", help="Expected 40-character PR head commit SHA.")

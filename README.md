@@ -30,13 +30,16 @@ Use [Workboard recovery](docs/workboard-bridge.md) to check verified transport
 or correlate a private saved intent. The recovery command never sends another
 dispatch or releases capacity.
 
-## Independent CI bootstrap (source checkpoint only)
+## Testing pull requests
 
-The C03 [CI policy and executor core](.ci/README.md) adds versioned suites, trusted
-selection, fail-closed aggregation and actual unittest/JUnit execution. Local
-execution is not an authenticated hosted check. Native workflow wiring and
-candidate execution are blocked until an approved C04 runtime qualification is
-registered; no provider, publication, activation or merge is authorized by it.
+The [public test workflow](.github/workflows/speculoos-tests.yml) checks the PR
+head and GitHub’s temporary merge with `dev` in separate Linux jobs. It verifies
+both parents before testing, compiles the code, runs Ruff and requires the full
+test suite to pass without skips. The tests run offline in disposable containers.
+
+The [independent CI policy](.ci/README.md) separately tracks which suites and
+runtime qualifications are required for automated delivery. A passing public
+test run does not register a cloud runtime or grant automatic merge authority.
 
 ## Reviewer transition and separate publication authority
 

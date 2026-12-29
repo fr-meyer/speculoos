@@ -26,7 +26,7 @@ class NativeAdmissionTests(unittest.TestCase):
         self.base, self.head, self.merge, self.controller = [c * 40 for c in "abcd"]
         self.pr = {"number": 7, "state": "open", "merged": False, "changed_files": 1,
                    "base": {"sha": self.base, "ref": "dev", "repo": {"full_name": self.repository}},
-                   "head": {"sha": self.head, "repo": {"full_name": self.repository}},
+                   "head": {"sha": self.head, "ref": "feat/example", "repo": {"full_name": self.repository}},
                    "merge_commit_sha": self.merge}
         self.policy = registry()
         self.files = [{"filename": "src/new.py", "status": "renamed", "previous_filename": "tests/old.py"}]
@@ -41,8 +41,9 @@ class NativeAdmissionTests(unittest.TestCase):
             if self.reads == 2 and self.mutate_second:
                 self.mutate_second(result)
             return result
-        if path == prefix + "/git/ref/pull/7/merge":
-            return {"ref": "refs/pull/7/merge", "object": {"type": "commit", "sha": self.merge}}
+        for suffix, sha in (("heads/dev", self.base), ("heads/feat/example", self.head), ("pull/7/merge", self.merge)):
+            if path == prefix + "/git/ref/" + suffix:
+                return {"ref": "refs/" + suffix, "object": {"type": "commit", "sha": sha}}
         if path == prefix + "/git/commits/" + self.merge:
             return {"sha": self.merge, "parents": [{"sha": self.base}, {"sha": self.head}]}
         if path.startswith(prefix + "/pulls/7/files?"):
@@ -108,7 +109,7 @@ class NativeAdmissionTests(unittest.TestCase):
                             {"sha": self.merge, "parents": [{"sha": self.head}, {"sha": self.base}]},
                             {"sha": self.merge, "parents": [{"sha": self.head}]}):
             def fetch(path):
-                if ("object" in replacement and "/git/ref/" in path) or ("parents" in replacement and "/git/commits/" in path):
+                if ("object" in replacement and "/git/ref/pull/" in path) or ("parents" in replacement and "/git/commits/" in path):
                     return replacement
                 return original(path)
             with self.subTest(replacement=replacement), self.assertRaises(native.PolicyError):
@@ -117,12 +118,59 @@ class NativeAdmissionTests(unittest.TestCase):
 
     def test_head_base_merge_and_count_races_fail_closed(self):
         for mutate in (lambda p: p["head"].update(sha="e" * 40),
+                       lambda p: p["head"].update(ref="feat/renamed"),
                        lambda p: p["base"].update(sha="e" * 40),
                        lambda p: p.update(merge_commit_sha="e" * 40),
                        lambda p: p.update(changed_files=2), lambda p: p.update(state="closed")):
             self.reads, self.mutate_second = 0, mutate
             with self.subTest(mutation=mutate), self.assertRaises(native.PolicyError):
                 self.collect()
+
+    def test_ref_tips_must_match_the_pr_even_with_a_matching_merge_commit(self):
+        original = self.fetch
+        for suffix, sha in (("heads/dev", self.base), ("heads/feat/example", self.head)):
+            for replacement in (
+                None, {}, {"ref": "refs/" + suffix, "object": None},
+                {"ref": "refs/tags/dev", "object": {"type": "commit", "sha": sha}},
+                {"ref": "refs/" + suffix, "object": {"type": "tag", "sha": sha}},
+                {"ref": "refs/" + suffix, "object": {"type": "commit", "sha": "e" * 40}},
+            ):
+                def fetch(path):
+                    return replacement if path.endswith("/git/ref/" + suffix) else original(path)
+                with self.subTest(suffix=suffix, replacement=replacement), self.assertRaises(native.PolicyError):
+                    native.collect_preflight(fetch, repository=self.repository, pull_number=7, policy_branch="dev",
+                                             run_id=11, run_attempt=1, controller_sha=self.controller)
+
+    def test_each_changed_file_page_and_final_pr_read_recheck_all_three_refs(self):
+        self.pr["changed_files"] = 101
+        self.files = [{"filename": f"src/{i}.py", "status": "added"} for i in range(101)]
+        for suffix in ("heads/dev", "heads/feat/example", "pull/7/merge"):
+            for boundary in ("page=1", "page=2", "final"):
+                self.calls, self.reads = [], 0
+
+                def fetch(path):
+                    result = self.fetch(path)
+                    if path.endswith("/git/ref/" + suffix):
+                        if boundary == "final":
+                            changed = self.reads == 2
+                        else:
+                            pages = [p for p in self.calls if "/files?" in p]
+                            changed = self.reads == 1 and pages and pages[-1].endswith(boundary)
+                        if changed:
+                            result["object"]["sha"] = "e" * 40
+                    return result
+
+                with self.subTest(suffix=suffix, boundary=boundary), self.assertRaises(native.PolicyError):
+                    native.collect_preflight(fetch, repository=self.repository, pull_number=7, policy_branch="dev",
+                                             run_id=11, run_attempt=1, controller_sha=self.controller)
+
+    def test_branch_names_cannot_change_the_metadata_endpoint(self):
+        for branch in (None, "", "dev//x", "../dev", "a%2Fb", "a?b", "a#b", "feat/.hidden", "a.lock", "x/"):
+            self.pr["head"]["ref"] = branch
+            self.calls = []
+            with self.subTest(branch=branch), self.assertRaises(native.PolicyError):
+                self.collect()
+            self.assertEqual(self.calls, ["/repos/owner/product/pulls/7"])
 
     def test_incomplete_oversized_bool_or_duplicate_inventory_is_rejected(self):
         for count in (0, True, 2, 3001):
@@ -189,6 +237,9 @@ class NativeAdmissionTests(unittest.TestCase):
     def test_stale_event_cannot_be_rebound_to_fresh_api_head(self):
         stale = copy.deepcopy(self.pr)
         stale["head"]["sha"] = "e" * 40
+        with self.assertRaises(native.PolicyError):
+            self.collect(event_pull_request=stale)
+        stale["head"].update(sha=self.head, ref="feat/same-commit")
         with self.assertRaises(native.PolicyError):
             self.collect(event_pull_request=stale)
 

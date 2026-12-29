@@ -24,6 +24,10 @@ def thread(index=1, *, resolved=False, outdated=False, author="pullfrog"):
     }
 
 
+def tip(name, sha):
+    return {"prefix": "refs/heads/", "name": name, "target": {"__typename": "Commit", "oid": sha}}
+
+
 def page(*nodes, cursor=None, count=None, **drift):
     pr = {
         "number": ARGS[1], "state": "OPEN", "isDraft": False,
@@ -36,7 +40,10 @@ def page(*nodes, cursor=None, count=None, **drift):
         },
         **drift,
     }
-    return {"data": {"repository": {"nameWithOwner": SLUG, "pullRequest": pr}}}
+    return {"data": {"repository": {
+        "nameWithOwner": SLUG, "pullRequest": pr,
+        "baseTip": tip(ARGS[2], ARGS[3]), "headTip": tip(ARGS[4], ARGS[5]),
+    }}}
 
 
 class PullfrogThreadsTests(unittest.TestCase):
@@ -66,6 +73,23 @@ class PullfrogThreadsTests(unittest.TestCase):
         ):
             with self.subTest(drift=drift), self.assertRaises(threads.ThreadReadError):
                 self.observe(page(thread(), count=2, cursor="next"), page(thread(2), count=2, **drift))
+
+    def test_independent_branch_tips_must_match_even_when_the_pr_is_unchanged(self):
+        for key, name, sha in (("baseTip", ARGS[2], ARGS[3]), ("headTip", ARGS[4], ARGS[5])):
+            for changed in (
+                None, {}, tip(name, "c" * 40), tip("another", sha),
+                {**tip(name, sha), "prefix": "refs/tags/"},
+                {**tip(name, sha), "target": {"__typename": "Tag", "oid": sha}},
+                {**tip(name, sha), "target": None},
+            ):
+                with self.subTest(key=key, changed=changed), self.assertRaises(threads.ThreadReadError):
+                    bad = page()
+                    bad["data"]["repository"][key] = changed
+                    self.observe(bad)
+            second = page(thread(2), count=2)
+            second["data"]["repository"][key] = tip(name, "c" * 40)
+            with self.assertRaises(threads.ThreadReadError):
+                self.observe(page(thread(), count=2, cursor="next"), second)
 
     def test_incomplete_pagination_and_duplicates_fail_closed(self):
         for pages in (
@@ -100,6 +124,9 @@ class PullfrogThreadsTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0][:3], ["gh", "api", "graphql"])
         body = json.loads(run.call_args.kwargs["input"])
         self.assertTrue(body["query"].strip().startswith("query("))
+        for key, name in (("base", ARGS[2]), ("head", ARGS[4])):
+            self.assertIn(f"{key}Tip: ref(qualifiedName: ${key})", body["query"])
+            self.assertEqual(body["variables"][key], "refs/heads/" + name)
         self.assertNotIn("body", body["query"])
         self.assertLessEqual(run.call_args.kwargs["timeout"], 30)
 

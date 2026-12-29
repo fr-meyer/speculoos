@@ -62,6 +62,7 @@ def collect_recovery(args):
     try:
         reader = VerifiedGatewayRunsReader(
             container=args.container, image_id=args.image_id, expected_boot=args.expected_boot,
+            transport=getattr(args, "transport", "cli"),
         )
         if args.probe_card is not None:
             if any((args.apply, args.confirmation, args.project_id, args.receipt_directory,

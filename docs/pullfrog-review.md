@@ -10,7 +10,8 @@ responses. They make no hosted qualification claim.
 ## Preview a request
 
 Check out the PR head. The committed task must match the selected identifier,
-branch, base and PR when those fields are declared. The manifest must select
+branch, base branch, base commit and PR when those fields are declared.
+Task identifiers must be exact. Legacy requests reject an explicit `--task`. The manifest must select
 Pullfrog alone. See [task model evidence](artifact-schemas.md#task-model-evidence)
 for the optional `review_runtime_gate`. A required declaration blocks a request
 until its profile, adapter and evidence match.
@@ -37,6 +38,11 @@ Replace `--dry-run` in the preview command with `--check-review-threads`.
 This runs a read-only GitHub GraphQL query through an authenticated `gh` for
 `github.com`. It needs neither the broker nor a workflow receipt. Each page
 must match the open PR, both repositories, branch names and commit SHAs.
+Each page also resolves both branch tips independently under `refs/heads/`.
+GitHub can still report a PR's earlier base after the integration branch
+moves. If either ref is missing, has moved or disagrees with the PR,
+inspection stops. Wait for GitHub to refresh the PR and verify the new
+commit pair before repeating the read.
 The command accepts up to five pages of 100 threads each, at most 256 KiB
 per page, with a 30-second query budget. Missing access, incomplete pages
 and changes to the observed refs or thread count block the result.

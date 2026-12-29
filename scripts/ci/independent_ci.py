@@ -45,7 +45,8 @@ def validate_context(context: dict[str, Any]) -> dict[str, Any]:
         _require(type(context[key]) is int and context[key] > 0, f"invalid {key}")
     for key in ("base_sha", "head_sha", "integration_sha", "policy_sha"):
         _require(isinstance(context[key], str) and bool(SHA.fullmatch(context[key])), f"invalid {key}")
-    _require(context["head_sha"] != context["integration_sha"], "integration may not fall back to head semantics")
+    _require(context["integration_sha"] not in (context["base_sha"], context["head_sha"]),
+             "integration must be distinct from both parent revisions")
     return dict(context)
 
 

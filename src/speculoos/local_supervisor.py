@@ -19,7 +19,10 @@ from typing import Any
 
 from .artifacts import ID_RE
 from .git_safety import reject_context_overrides
-from .lane_execution import LaneError, _command, _git, _in_scope, _location, _run, execute_lane
+from .lane_execution import (
+    LaneError, _add_worktree, _command, _git, _in_scope, _location, _run,
+    execute_lane, lane_failure, valid_lane_failure,
+)
 from .parallel_reservation_journal import _project_context
 from .parallel_reservations import ReservationEvent, ReservationPolicy, replay_reservation_events
 from .policy_envelope import (
@@ -61,6 +64,13 @@ def _load(repo, project):
         or state.get("phase") not in _NEXT
     ):
         raise ValueError("local execution journal mismatch")
+    if state and "lane_failures" in state:
+        failures = state["lane_failures"]
+        if (not isinstance(failures, dict) or state["phase"] != "uncertain"
+                or not isinstance(state.get("active"), dict) or not failures.keys() <= state["active"].keys()
+                or any(not ID_RE.fullmatch(key) or not valid_lane_failure(value)
+                       for key, value in failures.items())):
+            raise ValueError("invalid local lane diagnostics")
     return envelope, raw, state
 
 
@@ -77,7 +87,7 @@ def _save(repo, project, envelope, raw, state, event):
     return content
 
 
-def _report(project, state, *, wrote=False, confirmation=None, selected=(), started=()):
+def _report(project, state, *, wrote=False, confirmation=None, selected=(), started=(), failures=None):
     phase = state["phase"] if state else "ready"
     status = "planned" if confirmation else (
         "ok" if phase in {"ready", "review_required", "validated"} else "blocked"
@@ -87,6 +97,7 @@ def _report(project, state, *, wrote=False, confirmation=None, selected=(), star
         "status": status, "stop_reason": phase, "next_action": _NEXT[phase],
         "writes": wrote, "started_task_ids": sorted(started),
         "active_task_ids": sorted(state["active"]) if state else [],
+        "lane_failures": failures or (state.get("lane_failures", {}) if state else {}),
         "selected_task_ids": list(selected), "confirmation": confirmation,
         "integrated_task_ids": sorted(state["integrated"]) if state else [],
         "candidate_sha": state["candidate"] if state else None,
@@ -242,6 +253,7 @@ class LocalRun:
         self.deadline = time.monotonic() + max(0, self.state["deadline"] - time.time())
         self.envelope, self.raw = envelope, raw
         self.started = set()
+        self.failures = {}
         self.ledger(self.state)
 
     def ledger(self, state):
@@ -402,8 +414,7 @@ class LocalRun:
                 raise LaneError("candidate changed during verification")
 
         ensure_current()
-        _git(self.repo, "worktree", "add", "--detach", str(target), head)
-        location = target.lstat()
+        location = _add_worktree(self.repo, target, head)
         git_dir = _git(target, "rev-parse", "--absolute-git-dir").rstrip(b"\n")
         for key in sorted(results):
             check_candidate()
@@ -435,15 +446,21 @@ class LocalRun:
                 key = futures[future]
                 try:
                     result = future.result()
-                except (ValueError, OSError, subprocess.SubprocessError):
+                except Exception as error:
+                    # An unexpected worker exception also has an unknown stop.
+                    # Keep every reservation and report only a bounded code.
+                    self.failures[key] = lane_failure(error)
                     continue
-                if result.get("worker_stopped") is True:
+                if isinstance(result, dict) and result.get("worker_stopped") is True:
                     results[key] = result
+                else:
+                    self.failures[key] = {"stage": "execute_worker", "reason": "unverified_stop"}
         self.refresh()
         if self.state["phase"] != "running":
             return
         if set(results) != set(selected) or self.should_stop():
             self.state["phase"] = "uncertain"
+            self.state["lane_failures"] = dict(sorted(self.failures.items()))
             self.state["observed_receipts"] = {
                 k: v["receipt_sha256"] for k, v in sorted(results.items())
             }
@@ -538,7 +555,7 @@ class LocalRun:
                 break
             if self.state["phase"] == "ready":
                 selected, reason = self.frontier()
-        return _report(self.project, self.state, wrote=True, started=self.started)
+        return _report(self.project, self.state, wrote=True, started=self.started, failures=self.failures)
 
 
 def collect_local_run(args: Any) -> dict[str, Any]:

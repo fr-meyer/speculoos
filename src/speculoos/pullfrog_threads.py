@@ -16,9 +16,11 @@ _PAGE_SIZE = 100
 _PAGE_BYTES = 256 * 1024
 _BOT_ID = 226033991
 _QUERY = """
-query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+query($owner: String!, $repo: String!, $number: Int!, $cursor: String, $base: String!, $head: String!) {
   repository(owner: $owner, name: $repo) {
     nameWithOwner
+    baseTip: ref(qualifiedName: $base) { prefix name target { __typename oid } }
+    headTip: ref(qualifiedName: $head) { prefix name target { __typename oid } }
     pullRequest(number: $number) {
       number state isDraft baseRefName baseRefOid headRefName headRefOid
       baseRepository { nameWithOwner }
@@ -86,6 +88,15 @@ def _number(value: Any) -> int:
     return value
 
 
+def _check_tip(value: Any, branch: str, sha: str) -> None:
+    # A PR can still report its previous base SHA after the branch has moved.
+    ref = _object(value)
+    target = _object(ref.get("target"))
+    if (ref.get("prefix") != "refs/heads/" or ref.get("name") != branch
+            or target.get("__typename") != "Commit" or target.get("oid") != sha):
+        raise ThreadReadError("review thread branch tip differs from the pinned commit")
+
+
 def _thread(node: dict[str, Any]) -> _Thread:
     node_id = node.get("id")
     resolved, outdated = node.get("isResolved"), node.get("isOutdated")
@@ -118,6 +129,8 @@ def inspect_review_threads(
 ) -> dict[str, Any]:
     """Bind each page to both repositories, both refs, PR and immutable commit ids."""
     owner, name = slug.split("/")
+    variables = {"owner": owner, "repo": name, "number": number,
+                 "base": "refs/heads/" + base, "head": "refs/heads/" + branch}
     deadline = time.monotonic() + 30
     cursor = None
     cursors: set[str] = set()
@@ -128,7 +141,7 @@ def inspect_review_threads(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise ThreadReadError("review thread time limit reached")
-        page = _read_page({"owner": owner, "repo": name, "number": number, "cursor": cursor}, remaining)
+        page = _read_page({**variables, "cursor": cursor}, remaining)
         repo = _object(_object(page.get("data")).get("repository"))
         pr = _object(repo.get("pullRequest"))
         draft = pr.get("isDraft")
@@ -139,6 +152,8 @@ def inspect_review_threads(
                 or (pr.get("baseRefName"), pr.get("baseRefOid")) != (base, base_sha)
                 or (pr.get("headRefName"), pr.get("headRefOid")) != (branch, head)):
             raise ThreadReadError("review thread repository, PR, base or head changed")
+        _check_tip(repo.get("baseTip"), base, base_sha)
+        _check_tip(repo.get("headTip"), branch, head)
         connection = _object(pr.get("reviewThreads"))
         info = _object(connection.get("pageInfo"))
         count, nodes = connection.get("totalCount"), connection.get("nodes")

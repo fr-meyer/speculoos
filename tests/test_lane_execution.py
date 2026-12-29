@@ -220,6 +220,21 @@ class LaneExecutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work, self.assertRaisesRegex(LaneError, "timed out"):
             _run(Path(work), python("import time; time.sleep(15)"), 0.1, "worker", "test")
 
+    def test_untrusted_diagnostic_fields_never_enter_reports(self):
+        from speculoos.lane_execution import lane_failure
+
+        error = LaneError("private message", stage="private path", reason="private output")
+        self.assertEqual(lane_failure(error), {"stage": "dispatch", "reason": "verification_failed"})
+
+    def test_detached_integration_never_adopts_an_existing_empty_directory(self):
+        from speculoos.lane_execution import _add_worktree
+
+        self.project()
+        self.lane.mkdir()
+        with self.assertRaisesRegex(LaneError, "already claimed"):
+            _add_worktree(self.repo, self.lane, self.base)
+        self.assertEqual(list(self.lane.iterdir()), [])
+
     def test_worker_start_callback_is_exact_and_failures_stop_the_worker(self):
         from speculoos.lane_execution import _run
 

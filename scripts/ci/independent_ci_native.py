@@ -37,6 +37,15 @@ def _sha(value, label):
     return value
 
 
+def _branch(value):
+    # Admit a bounded subset of ref names that are safe as REST path components.
+    require(isinstance(value, str) and bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,199}", value))
+            and ".." not in value and not value.endswith(".")
+            and all(part and not part.startswith(".") and not part.endswith(".lock")
+                    for part in value.split("/")), "invalid branch name")
+    return value
+
+
 def _object(value, label):
     require(isinstance(value, dict), "missing " + label)
     return value
@@ -67,13 +76,29 @@ def _snapshot(pr, repository, pull_number, policy_branch):
     require(base.get("ref") == policy_branch, "base is not the configured trusted policy branch")
     count = _positive(pr.get("changed_files"), "changed file count")
     require(count <= 3000, "changed-file inventory exceeds GitHub API qualification limit")
-    result = {"base_sha": _sha(base.get("sha"), "base SHA"),
+    result = {"base_ref": policy_branch, "head_ref": _branch(head.get("ref")),
+              "base_sha": _sha(base.get("sha"), "base SHA"),
               "head_sha": _sha(head.get("sha"), "head SHA"),
               "integration_sha": _sha(pr.get("merge_commit_sha"), "integration SHA"),
               "changed_files": count}
     require(result["integration_sha"] not in (result["head_sha"], result["base_sha"]),
             "integration must be a distinct merge candidate")
     return result
+
+
+def _verify_refs(fetch, prefix, pull_number, observed):
+    # The PR snapshot and its temporary merge can both lag behind a changed
+    # branch. Use exact Git refs independently of the PR API on every pass.
+    for suffix, expected in (
+        ("heads/" + observed["base_ref"], observed["base_sha"]),
+        ("heads/" + observed["head_ref"], observed["head_sha"]),
+        (f"pull/{pull_number}/merge", observed["integration_sha"]),
+    ):
+        ref = _object(fetch(prefix + "/git/ref/" + suffix), "Git ref")
+        require(ref.get("ref") == "refs/" + suffix, "wrong Git ref")
+        obj = _object(ref.get("object"), "Git ref target")
+        require(obj.get("type") == "commit" and obj.get("sha") == expected,
+                "base, head or integration ref moved or is not a commit")
 
 
 def validate_event(environment, event, pull_number):
@@ -102,8 +127,7 @@ def collect_preflight(fetch, *, repository, pull_number, policy_branch, run_id, 
     _positive(run_id, "run id")
     _positive(run_attempt, "run attempt")
     _sha(controller_sha, "immutable controller SHA")
-    require(isinstance(policy_branch, str) and bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,199}", policy_branch))
-            and ".." not in policy_branch, "invalid trusted policy branch")
+    _branch(policy_branch)
     prefix = "/repos/" + repository
     pr_path = prefix + "/pulls/" + str(pull_number)
     observed = _snapshot(fetch(pr_path), repository, pull_number, policy_branch)
@@ -111,10 +135,7 @@ def collect_preflight(fetch, *, repository, pull_number, policy_branch, run_id, 
         require(_snapshot(event_pull_request, repository, pull_number, policy_branch) == observed,
                 "stale event PR identity")
     merge = observed["integration_sha"]
-    ref = _object(fetch(prefix + "/git/ref/pull/" + str(pull_number) + "/merge"), "merge ref")
-    require(ref.get("ref") == "refs/pull/" + str(pull_number) + "/merge", "wrong integration ref")
-    obj = _object(ref.get("object"), "merge object")
-    require(obj.get("type") == "commit" and obj.get("sha") == merge, "integration ref moved or is not a commit")
+    _verify_refs(fetch, prefix, pull_number, observed)
     commit = _object(fetch(prefix + "/git/commits/" + merge), "integration commit")
     require(commit.get("sha") == merge and commit.get("parents") is not None, "wrong integration commit")
     parents = commit["parents"]
@@ -127,6 +148,7 @@ def collect_preflight(fetch, *, repository, pull_number, policy_branch, run_id, 
         rows = fetch(pr_path + "/files?per_page=100&page=" + str(offset // 100 + 1))
         require(isinstance(rows, list) and len(rows) == min(100, count - offset),
                 "incomplete changed-file pagination")
+        _verify_refs(fetch, prefix, pull_number, observed)
         for row in rows:
             row = _object(row, "changed file")
             path = ci._safe_path(row.get("filename"))
@@ -150,6 +172,7 @@ def collect_preflight(fetch, *, repository, pull_number, policy_branch, run_id, 
     registry = _json(data)
     require(_snapshot(fetch(pr_path), repository, pull_number, policy_branch) == observed,
             "PR changed during trusted metadata collection")
+    _verify_refs(fetch, prefix, pull_number, observed)
     context = {"repository": repository, "run_id": run_id, "run_attempt": run_attempt,
                "base_sha": observed["base_sha"], "head_sha": observed["head_sha"],
                "integration_sha": merge, "policy_sha": observed["base_sha"]}

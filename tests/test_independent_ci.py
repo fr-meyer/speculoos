@@ -153,7 +153,12 @@ class IndependentCiTests(unittest.TestCase):
         self.assertEqual(ci.aggregate(missing, self.context, self.paths, plan, jobs(plan))["status"], "blocked")
 
     def test_missing_integration_and_extra_context_fields_are_rejected(self):
-        for key, value in (("integration_sha", self.context["head_sha"]), ("run_attempt", True), ("candidate_override", "allowed")):
+        for key, value in (
+            ("integration_sha", self.context["head_sha"]),
+            ("integration_sha", self.context["base_sha"]),
+            ("run_attempt", True),
+            ("candidate_override", "allowed"),
+        ):
             altered = context()
             altered[key] = value
             with self.assertRaises(ci.PolicyError):

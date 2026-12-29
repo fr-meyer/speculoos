@@ -470,7 +470,9 @@ def collect_publish_review(args: Namespace) -> dict[str, Any]:
         facts["pr_number"] = pr_number
 
     if not blockers:
-        review_args = Namespace(**vars(args))
+        # publish-check already validated the publication task. The legacy
+        # adapter cannot accept a separate exact-head task binding.
+        review_args = Namespace(**{key: value for key, value in vars(args).items() if key != "task"})
         review_args.reviewer = "mergeguez"
         review_args.pr = pr_number
         review_args.expected_base = args.base

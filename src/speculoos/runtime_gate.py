@@ -462,7 +462,11 @@ def collect_task_runtime_gate(
     label = "review" if reviewing else "cockpit"
     owner = f"{label} runtime gate"
     step = "review" if reviewing else "implementation_handoff"
-    task = _text(getattr(args, "task", None))
+    raw_task = getattr(args, "task", None)
+    task = _text(raw_task)
+    if raw_task is not None and (not task or task != raw_task):
+        blockers.append(f"{owner} needs an exact task id without surrounding whitespace")
+        return None
     pins = {key: getattr(args, key, None) for key in _TASK_PINS}
     path_arg = getattr(args, "boussole_evidence_file", None)
     dynamic = path_arg is not None or any(value is not None for value in pins.values())
@@ -526,6 +530,7 @@ def collect_task_runtime_gate(
         for field, expected in (
             ("branch", getattr(args, "expected_head_branch", None)),
             ("base_branch", getattr(args, "expected_base", None) or args.base),
+            ("base_sha", getattr(args, "expected_base_sha", None)),
         ):
             if field in artifact and artifact[field] != expected:
                 blockers.append(f"{owner} task {field} mismatch")
