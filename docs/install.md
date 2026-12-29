@@ -1,13 +1,8 @@
 # Installing Speculoos
 
-Speculoos is currently distributed as a GitHub Release and installable Python
-project from the repository tag. Do not publish it to PyPI or another package
-index until the repository visibility, security posture, and credential path are
-explicitly approved.
-
-While the repository is private, the install commands require GitHub access.
-Configure Git authentication through your local credential helper and keep
-credentials out of install URLs.
+You can clone the public repository over HTTPS or download a GitHub release
+without credentials. Install the Python CLI from a release tag. Publishing to
+PyPI or another package index requires separate approval.
 
 ## Recommended Install
 

@@ -186,6 +186,9 @@ a local tag object SHA.
 
 ## Brokered Issue Closeout
 
+The same broker lookup also applies to `speculoos publish-review`. Supply
+`--broker-command` if your wrapper is outside the trusted `PATH`.
+
 `speculoos close` remains a dry-run planner by default. When explicitly called
 with `--sync-github-issue`, it can close or reopen the recorded issue through
 the configured host-side broker:
@@ -203,6 +206,9 @@ relied on automatic detection of a host wrapper, add its directory to the
 trusted `PATH` or pass `--broker-command "$BROKER"` with `BROKER` set to the
 wrapper's absolute path in your local environment. Issue closeout runs
 `mergeguez issue-update` through that broker.
+
+`speculoos validate` checks for `mergeguez` on `PATH` before warning about
+an unsynced ProjectV2 item.
 
 ## user_api Merge Lane
 

@@ -83,8 +83,13 @@ class BootstrapReferenceTests(unittest.TestCase):
     def test_failed_validation_never_echoes_input_or_silently_falls_back(self) -> None:
         env_name = "SPECULOOS_TOURNIQUET_WEBHOOK_SECRET_REF"
         for command in ("le-commis", "tourniquet"):
-            for value in ("", "invalid-sample", "secretref:example/../invalid-sample",
-                          "secretref:example/name\ninvalid-sample", "secretref:example/" + "gh" + "p_" + "x" * 25):
+            for value in (
+                "", "invalid-sample", "secretref:example/../invalid-sample",
+                "secretref:example/name\ninvalid-sample", "secretref:example/" + "gh" + "p_" + "x" * 25,
+                "secretref:example/" + "AK" + "IA" + "X" * 16,
+                "secretref:example/" + "AS" + "IA" + "X" * 16,
+                "secretref:example/" + "AI" + "za" + "X" * 35,
+            ):
                 for source in ("cli", "environment"):
                     with self.subTest(command=command, source=source):
                         if source == "cli":
